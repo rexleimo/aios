@@ -9,6 +9,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 - fix(mcp): settle pending JSON-RPC calls with correlated internal errors when the upstream process exits, fails to start, or loses its response stream. Later requests fail immediately; healthy concurrent responses and AIOS compression metadata retain their existing contracts.
 - test(mcp): exercise real upstream processes for successful/nonzero exit, spawn failure, later requests and healthy concurrent responses. The original transport failed three new cases; the repair passes all seven focused cases in both the working tree and a clean baseline checkout.
+- test(clients): construct client-management fixture paths with the host path API so Windows reaches the original subprocess, error and timeout assertions. All seven tests pass after correcting five failures reproduced on the unchanged baseline; no assertions are removed or relaxed.
 
 ## [8.2.0] - 2026-11-24
 

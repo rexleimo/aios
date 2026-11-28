@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
 import { clientManagementStatus, loadClients, previewClientUpdate, runClientManagement, updateClient } from '../../../../apps/shell/ui/src/lib/data/clients.mjs';
 
 const revision = 'a'.repeat(64);
+const cliScript = path.join(path.parse(process.cwd()).root, 'installed runtime', 'scripts', 'aios.mjs');
+const capabilityScript = path.join(path.dirname(cliScript), 'aios-client-management.mjs');
 function fixture(reply = { ok: true, clients: [] }) {
   const calls = [];
   const options = {
     rootDir: '/project with spaces',
-    resolveCli: () => ({ ok: true, script: '/installed runtime/scripts/aios.mjs' }),
-    exists: (file) => file === '/installed runtime/scripts/aios-client-management.mjs',
+    resolveCli: () => ({ ok: true, script: cliScript }),
+    exists: (file) => file === capabilityScript,
     async run(file, args, options) { calls.push({ file, args, options }); return { stdout: JSON.stringify(reply), stderr: '' }; },
   };
   return { calls, options };
@@ -19,7 +22,7 @@ test('Next inventory subprocess uses bounded execFile argv, never a shell or dir
   assert.deepEqual(await loadClients(f.options), { ok: true, clients: [] });
   const [call] = f.calls;
   assert.equal(call.file, process.execPath);
-  assert.deepEqual(call.args, ['/installed runtime/scripts/aios-client-management.mjs', 'inventory']);
+  assert.deepEqual(call.args, [capabilityScript, 'inventory']);
   assert.equal(call.options.cwd, '/project with spaces');
   assert.equal(call.options.shell, false);
   assert.equal(call.options.timeout, 20_000);
