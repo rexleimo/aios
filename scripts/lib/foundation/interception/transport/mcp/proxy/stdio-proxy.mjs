@@ -9,11 +9,30 @@ export async function runJsonRpcStdioProxy({ command, args = [], cwd = process.c
   if (!command) throw new TypeError('MCP proxy command is required');
 
   const child = spawnImpl(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-  child.on?.('error', error => stderr.write(`[aios-mcp-proxy] upstream failed: ${error.message}\n`));
   child.stderr?.on('data', chunk => stderr.write(chunk));
 
   const pending = new Map();
+  let unavailable = false;
+  const transportFailure = id => ({
+    jsonrpc: '2.0', id,
+    error: { code: -32603, message: 'Upstream MCP transport is unavailable' },
+  });
+  /* 中文注释：子进程或管道结束后一次性结算等待者；后续请求也必须立即失败，不能挂到客户端超时。 */
+  const settleUnavailable = () => {
+    if (unavailable) return;
+    unavailable = true;
+    for (const [id, resolve] of pending) resolve(transportFailure(id));
+    pending.clear();
+  };
+  child.on?.('error', error => {
+    stderr.write(`[aios-mcp-proxy] upstream failed: ${error.message}\n`);
+    settleUnavailable();
+  });
+  child.once?.('close', settleUnavailable);
+  child.stdin?.on('error', settleUnavailable);
   const childLines = createInterface({ input: child.stdout });
+  childLines.on('close', settleUnavailable);
+  childLines.on('error', settleUnavailable);
   childLines.on('line', line => {
     if (!line.trim()) return;
     let message;
@@ -28,13 +47,20 @@ export async function runJsonRpcStdioProxy({ command, args = [], cwd = process.c
 
   /* 中文注释：JSON-RPC 通过 id 匹配请求和响应；pending map 保证并发请求返回时不会串包。 */
   const forward = (message, { expectResponse = true } = {}) => new Promise(resolve => {
-    if (!expectResponse) {
-      child.stdin.write(`${JSON.stringify(message)}\n`);
-      resolve(undefined);
+    if (unavailable || child.stdin.destroyed || !child.stdin.writable) {
+      settleUnavailable();
+      resolve(expectResponse ? transportFailure(message.id) : undefined);
       return;
     }
-    pending.set(message.id, resolve);
-    child.stdin.write(`${JSON.stringify(message)}\n`);
+    if (expectResponse) pending.set(message.id, resolve);
+    else resolve(undefined);
+    try {
+      child.stdin.write(`${JSON.stringify(message)}\n`, error => {
+        if (error) settleUnavailable();
+      });
+    } catch {
+      settleUnavailable();
+    }
   });
 
   const handler = createJsonRpcProxyHandler({ forward, workspaceRoot, sessionId, host, metrics });

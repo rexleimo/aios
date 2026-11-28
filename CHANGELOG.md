@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 
+## [8.2.1] - 2026-11-28
+
+- fix(mcp): settle pending JSON-RPC calls with correlated internal errors when the upstream process exits, fails to start, or loses its response stream. Later requests fail immediately; healthy concurrent responses and AIOS compression metadata retain their existing contracts.
+- test(mcp): exercise real upstream processes for successful/nonzero exit, spawn failure, later requests and healthy concurrent responses. The original transport failed three new cases; the repair passes all seven focused cases in both the working tree and a clean baseline checkout.
+
 ## [8.2.0] - 2026-11-24
 
 - feat(plugins): add `aios plugin install github:owner/repo[#ref]` and the `aios plugin add` alias. Public GitHub repositories are cloned into project-local `.aios/plugins/<id>`, validated with the existing manifest contract, pinned to the resolved commit in detached HEAD state, and registered in `config/plugins.json`. Repository build/install scripts never run.
