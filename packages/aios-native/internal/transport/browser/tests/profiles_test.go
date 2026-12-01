@@ -101,3 +101,28 @@ func TestResolveLaunchPreferences(t *testing.T) {
 		t.Fatalf("expected cdpUrl override, got %q", ep)
 	}
 }
+
+func TestResolveWorkspaceRootFromTargetedBinaryLayout(t *testing.T) {
+	tmp := t.TempDir()
+	installRoot := filepath.Join(tmp, "aios-install")
+	outsideCwd := filepath.Join(tmp, "user-project")
+	cfgDir := filepath.Join(installRoot, "config")
+	binDir := filepath.Join(installRoot, "dist", "native", "win32-x64")
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(outsideCwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "browser-profiles.json"), []byte(`{"profiles":{"default":{"cdpPort":9222}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := browser.ResolveWorkspaceRootFrom(outsideCwd, filepath.Join(binDir, "aios-native.exe"))
+	if got != filepath.Clean(installRoot) {
+		t.Fatalf("expected %q for dist/native/<platform>-<arch>/aios-native.exe layout, got %q", installRoot, got)
+	}
+}

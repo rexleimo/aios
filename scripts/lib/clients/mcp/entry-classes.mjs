@@ -41,6 +41,30 @@ export function classifyServerName(serverName) {
 }
 
 /**
+ * 识别 AIOS 托管的浏览器 MCP server 条目：同时接受原生 Go 运行时
+ * （`{ command: <aios-native[.exe]>, args: ['browser'] }` 及 opencode 数组形态）
+ * 与旧版 Node 兼容启动器（`run-local-browser-mcp.mjs`）。
+ */
+export function isManagedBrowserMcpEntry(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  let command = '';
+  let args = [];
+  if (Array.isArray(entry.command)) {
+    command = String(entry.command[0] || '');
+    args = entry.command.slice(1).map(String);
+  } else {
+    command = String(entry.command || '');
+    args = Array.isArray(entry.args) ? entry.args.map(String) : [];
+  }
+  const basename = command.replaceAll('\\', '/').split('/').at(-1).toLowerCase();
+  if ((basename === 'aios-native' || basename === 'aios-native.exe') && args[0] === 'browser') {
+    return true;
+  }
+  return command.includes('run-local-browser-mcp.mjs')
+    || args.some((arg) => arg.includes('run-local-browser-mcp.mjs'));
+}
+
+/**
  * 允许集合判定。`browser` 在 pi 上还要一个显式前提：运行时确已安装——
  * Pi 的全局 mcp.json 不该登记一个起不来的 server（`pi/mcp-adapter.mjs:78-81` 的同一条理由）。
  * `user-defined` 不因类别被拒：那是用户自己要求的 server，边界由归属账本管，不由这里管。

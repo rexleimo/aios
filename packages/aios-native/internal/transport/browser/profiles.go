@@ -100,6 +100,14 @@ func ResolveProfileRelativePath(raw, profileRoot, workspaceRoot string) string {
 
 // ResolveWorkspaceRoot finds the workspace root containing config/browser-profiles.json.
 func ResolveWorkspaceRoot(start string) string {
+	exe, _ := os.Executable()
+	return ResolveWorkspaceRootFrom(start, exe)
+}
+
+// ResolveWorkspaceRootFrom resolves the root containing config/browser-profiles.json
+// starting from start/cwd and walking up from executablePath (covering flat
+// dist/native/aios-native and targeted dist/native/<platform>-<arch>/aios-native).
+func ResolveWorkspaceRootFrom(start, executablePath string) string {
 	cwd := strings.TrimSpace(start)
 	if cwd == "" {
 		if wd, err := os.Getwd(); err == nil {
@@ -110,13 +118,16 @@ func ResolveWorkspaceRoot(start string) string {
 	if cwd != "" {
 		candidates = append(candidates, filepath.Dir(cwd))
 	}
-	if exe, err := os.Executable(); err == nil {
-		exeDir := filepath.Dir(exe)
-		candidates = append(candidates,
-			exeDir,
-			filepath.Dir(exeDir),
-			filepath.Dir(filepath.Dir(exeDir)),
-		)
+	if exe := strings.TrimSpace(executablePath); exe != "" {
+		dir := filepath.Dir(exe)
+		for i := 0; i < 4 && dir != ""; i++ {
+			candidates = append(candidates, dir)
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
 	}
 	for _, root := range candidates {
 		if root == "" {

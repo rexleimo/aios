@@ -5,12 +5,15 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  buildBrowserMcpServer,
   buildLocalBrowserMcpServer,
   buildPreferredMcpServer,
 } from '../../../lib/tooling/components/browser/mcp/mcp-server-builders.mjs';
 import { ensurePiBrowserMcpServer, installBrowserMcp } from '../../../lib/tooling/components/browser/lifecycle/install.mjs';
+import { doctorBrowserMcp } from '../../../lib/tooling/components/browser/lifecycle/doctor.mjs';
 import { isBrowserMcpRuntimeInstalled } from '../../../lib/tooling/components/browser/runtime/runtime-readiness.mjs';
 import { resolveLocalBrowserMcpScript } from '../../../lib/tooling/components/browser/runtime/runtime-paths.mjs';
+import { isManagedBrowserMcpEntry } from '../../../lib/clients/mcp/entry-classes.mjs';
 import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 test('local browser MCP uses the platform-neutral Node entrypoint', async () => {
@@ -135,4 +138,39 @@ test('missing Pi home skips the bridge instead of writing user config', async ()
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-pi-bridge-skip-'));
   const result = await ensurePiBrowserMcpServer({ rootDir, piHome: '', io: { log: () => {} } });
   assert.equal(result.status, 'skipped');
+});
+
+test('buildBrowserMcpServer, readiness, doctor, and entry classifier prefer aios-native browser while recognizing legacy fallback', async () => {
+  const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-native-browser-builder-'));
+  const artifact = installSelectorArtifact(rootDir, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
+  await mkdir(path.join(rootDir, 'config'), { recursive: true });
+  await writeFile(path.join(rootDir, 'config', 'browser-profiles.json'), JSON.stringify({ profiles: { default: { cdpPort: 9222 } } }));
+
+  const built = buildBrowserMcpServer(rootDir, {}, { nodeCommand: '/ignored/node' });
+  assert.equal(built.command, artifact.binary);
+  assert.deepEqual(built.args, ['browser']);
+  assert.equal('cwd' in built, false);
+  assert.equal(built.env.BROWSER_USE_CDP_URL, 'http://127.0.0.1:9222');
+  assert.equal(isBrowserMcpRuntimeInstalled({ rootDir }), true);
+
+  assert.equal(isManagedBrowserMcpEntry(built), true);
+  assert.equal(isManagedBrowserMcpEntry({ type: 'local', command: [artifact.binary, 'browser'] }), true);
+  assert.equal(isManagedBrowserMcpEntry({ command: 'node', args: [resolveLocalBrowserMcpScript(rootDir)] }), true);
+  assert.equal(isManagedBrowserMcpEntry({ command: artifact.binary, args: ['shell'] }), false);
+  assert.equal(isManagedBrowserMcpEntry({ command: 'node', args: ['/other/tool.mjs'] }), false);
+
+  const logs = [];
+  const report = await doctorBrowserMcp({
+    rootDir,
+    io: { log: (line) => logs.push(String(line)) },
+    runtime: {
+      platform: 'linux',
+      commandExists: () => true,
+      captureCommand: () => ({ status: 0, stdout: '24.0.0\n', stderr: '', error: null }),
+      testPortOpen: async () => true,
+    },
+  });
+  assert.equal(report.errors, 0, logs.join('\n'));
+  assert.equal(report.effectiveWarnings, 0, logs.join('\n'));
+  assert.match(logs.join('\n'), /native browser MCP binary found/u);
 });

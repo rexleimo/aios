@@ -5,16 +5,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { resolveNativeRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { resolveLocalBrowserMcpScript } from './runtime-paths.mjs';
 
-// Same three facts `aios internal browser doctor` reports as "local browser
-// runtime": the launcher script, the mcp-server package, and the installed
-// Playwright dependency. A missing CDP profile is deliberately NOT a blocker —
-// without one the runtime launches its own local Chromium, which is the
-// supported default; CDP only matters for attaching to an external browser.
+// Browser MCP runtime is ready when either the pure-Go `aios-native browser`
+// binary is built/verified or the legacy Node/Playwright fallback (launcher
+// script, mcp-server package, and installed Playwright dependency) is present.
+// A missing CDP profile is deliberately NOT a blocker — without one the runtime
+// launches its own local Chromium/Chrome, which is the supported default; CDP
+// only matters for attaching to an external browser.
 export function isBrowserMcpRuntimeInstalled({ rootDir = '', existsSync = fs.existsSync } = {}) {
   const root = String(rootDir || '').trim();
   if (!root) return false;
+  if (existsSync === fs.existsSync && resolveNativeRuntime(root, { service: 'browser' })) {
+    return true;
+  }
   return existsSync(resolveLocalBrowserMcpScript(root))
     && existsSync(path.join(root, 'mcp-server', 'package.json'))
     && existsSync(path.join(root, 'mcp-server', 'node_modules', 'playwright', 'package.json'));

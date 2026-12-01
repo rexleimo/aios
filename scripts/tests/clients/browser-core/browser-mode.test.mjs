@@ -215,3 +215,24 @@ test('migrate 默认 none：client .mcp.json 有 auth/shell、无 browser（默�
   const codexToml2 = await readFile(path.join(codexHome2, 'config.toml'), 'utf8');
   assert.match(codexToml2, /mcp_servers\.mcp-browser-use\]/, 'playwright → 有 browser 段');
 });
+
+test('migrate 在具备原生 browser 二进制时不依赖 mcp-server/package.json 且产出 aios-native browser', async () => {
+  const nativeRoot = await makeTemp('aios-browser-migrate-native-');
+  const codexHome = await makeTemp('aios-browser-migrate-native-codex-');
+  const artifact = installSelectorArtifact(nativeRoot, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
+  await mkdir(path.join(nativeRoot, 'config'), { recursive: true });
+  await mkdir(codexHome, { recursive: true });
+  await writeFile(path.join(nativeRoot, 'config', 'browser-profiles.json'), JSON.stringify({ profiles: {} }), 'utf8');
+  await writeFile(path.join(nativeRoot, 'config', 'settings.json'), JSON.stringify({ browser: { mcp: 'playwright' } }), 'utf8');
+  await writeFile(path.join(codexHome, 'config.toml'), 'model = "gpt"\n', 'utf8');
+
+  const result = await import('../../../lib/tooling/components/browser/browser.mjs').then((m) => m.migrateBrowserMcpConfig({
+    rootDir: nativeRoot,
+    io: { log: () => {} },
+    clientHomes: { codex: codexHome },
+  }));
+  assert.equal(result.errors, 0);
+  const codexToml = await readFile(path.join(codexHome, 'config.toml'), 'utf8');
+  assert.ok(codexToml.includes(`command = ${JSON.stringify(artifact.binary)}`));
+  assert.match(codexToml, /args = \["browser"\]/u);
+});

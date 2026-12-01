@@ -159,3 +159,18 @@ test('Hermes whole writer refuses missing or incomplete Auth without changing co
     }
   });
 });
+
+test('migrateOneHermesYaml emits aios-native browser when verified native binary declares browser', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-hermes-native-browser-'));
+  try {
+    const artifact = installSelectorArtifact(root, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
+    const target = path.join(root, 'config.yaml');
+    const result = migrateOneHermesYaml(target, root);
+    assert.equal(result.status, 'created');
+    const parsed = parseYaml(result.nextRaw);
+    assert.equal(parsed.mcp_servers[PRIMARY_BROWSER_ALIAS].command, artifact.binary);
+    assert.deepEqual(parsed.mcp_servers[PRIMARY_BROWSER_ALIAS].args, ['browser']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

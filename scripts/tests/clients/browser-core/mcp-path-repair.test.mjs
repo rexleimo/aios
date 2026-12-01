@@ -147,6 +147,8 @@ test('findVolatileAiosPaths: 转义形态的稳定根条目受信，不拿已修
 test('isAiosManagedPath: 认 AIOS 自有条目，不认用户自有路径', () => {
   assert.equal(isAiosManagedPath('/tmp/x/aios-bsk-1/scripts/auth-tools-server.py'), true);
   assert.equal(isAiosManagedPath('/tmp/x/aios-bsk-1/scripts/run-local-browser-mcp.mjs'), true);
+  assert.equal(isAiosManagedPath('/tmp/x/aios-bsk-1/dist/native/win32-x64/aios-native.exe'), true);
+  assert.equal(isAiosManagedPath('/tmp/x/aios-bsk-1/dist/native/linux-x64/aios-native'), true);
   assert.equal(isAiosManagedPath('/Users/rex/own-tools/server.py'), false);
 });
 
@@ -317,4 +319,30 @@ test('B4/B5 doctor 卫生诊断: 易失路径与 2.x 不兼容插件都被说出
   assert.equal(hygiene.opencode_plugins[0].owned, false);
   assert.match(hygiene.opencode_plugins_remediation[0].action, /third-party/u);
   assert.equal(fs.readFileSync(path.join(fx.clientHomes.opencode, 'plugins', 'rtk.ts'), 'utf8'), before, '诊断是只读的');
+});
+
+test('修复器: 同时检出并修复易失 aios-native browser 路径到稳定根的原生二进制', async (t) => {
+  const fx = makeFixture('aios-mcp-repair-native-browser-');
+  t.after(() => fs.rmSync(fx.base, { recursive: true, force: true }));
+  const stableNative = installSelectorArtifact(fx.stableRoot, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
+  fs.mkdirSync(fx.clientHomes.opencode, { recursive: true });
+  const configPath = path.join(fx.clientHomes.opencode, 'opencode.json');
+  const staleBin = path.join(fx.tmpdir, 'aios-bsk-switch-DEADBEEF', 'dist', 'native', 'aios-native.exe');
+  fs.writeFileSync(configPath, JSON.stringify({
+    mcp: {
+      'mcp-browser-use': { type: 'local', command: [staleBin, 'browser'], enabled: true },
+    },
+  }, null, 2) + '\n', 'utf8');
+
+  const result = await repairStaleAiosMcpPaths({
+    rootDir: fx.staleScripts,
+    env: { ...fx.env, AIOS_ROOT_DIR: fx.stableRoot },
+    clientHomes: fx.clientHomes,
+    tmpdir: fx.tmpdir,
+    dryRun: false,
+    io: silentIo(),
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const after = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  assert.deepEqual(after.mcp['mcp-browser-use'].command, [stableNative.binary, 'browser']);
 });

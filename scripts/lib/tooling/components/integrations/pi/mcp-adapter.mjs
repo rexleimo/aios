@@ -22,7 +22,7 @@
 // gate, and auth stays niche.
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
+import { resolveBrowserRuntime, resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 
 import { planServerEdits } from '../../../../clients/mcp/server-writer.mjs';
 
@@ -90,9 +90,10 @@ export function resolvePiMcpJsonPath(piHome) {
 export function buildAiosPiBrowserServer({ aiosRoot = '' } = {}) {
   const root = String(aiosRoot || '').trim();
   if (!root) return null;
+  const runtime = resolveBrowserRuntime(root);
   return {
-    command: 'node',
-    args: [resolveLocalBrowserMcpScript(root)],
+    command: runtime.command,
+    args: runtime.args.length ? runtime.args : [resolveLocalBrowserMcpScript(root)],
     lifecycle: 'lazy',
   };
 }

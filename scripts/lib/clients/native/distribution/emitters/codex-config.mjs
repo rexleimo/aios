@@ -13,7 +13,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { isVolatileAiosRoot } from '../../../../foundation/platform/aios-runtime-root.mjs';
-import { resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
+import { resolveBrowserRuntime, resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { buildAiosShellMcpServer } from '../../../../foundation/interception/transport/mcp/proxy/proxy-config.mjs';
 import { buildAuthToolsMcpServer } from '../../../../tooling/components/browser/mcp/mcp-server-builders.mjs';
 import { readTomlEntries } from '../../../mcp/formats/toml-editor.mjs';
@@ -45,6 +45,7 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
    * ~/.workbuddy/mcp.json 是同一套服务的两份落点——新增第六个服务时两处都要改，
    * codex-config.test.mjs 锁定了 5 个表名防漏。 */
   const root = path.resolve(rootDir);
+  const browser = resolveBrowserRuntime(root);
   const shell = buildAiosShellMcpServer({ rootDir: root });
   const memory = resolveMemoryRuntime(root);
   const auth = buildAuthToolsMcpServer(root, existingAuth);
@@ -63,8 +64,8 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
   lines.push('');
   lines.push('[mcp_servers.mcp-browser-use]');
   lines.push('type = "stdio"');
-  lines.push('command = "node"');
-  lines.push(`args = ${tomlBasicArray([path.join(root, 'scripts', 'run-local-browser-mcp.mjs')])}`);
+  lines.push(`command = ${tomlBasic(browser.command)}`);
+  lines.push(`args = ${tomlBasicArray(browser.args)}`);
   lines.push('startup_timeout_sec = 60');
   lines.push('');
   lines.push('[mcp_servers.mcp-browser-use.env]');

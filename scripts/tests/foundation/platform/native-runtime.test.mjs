@@ -7,11 +7,11 @@ import test from 'node:test';
 
 import { buildAiosMcpProxyServer, buildAiosShellMcpServer, isAiosMcpProxyEntry, unwrapAiosMcpProxyEntry } from '../../../lib/foundation/interception/transport/mcp/proxy/proxy-config.mjs';
 import { inspectMcpProxyTarget } from '../../../lib/foundation/interception/transport/mcp/proxy/proxy-inspector.mjs';
-import { buildShellMcpServer } from '../../../lib/tooling/components/browser/mcp/mcp-server-builders.mjs';
+import { buildBrowserMcpServer, buildShellMcpServer } from '../../../lib/tooling/components/browser/mcp/mcp-server-builders.mjs';
 import { buildManagedCodexConfig } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-toml.mjs';
-import { resolveContextDbRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
+import { resolveBrowserRuntime, resolveContextDbRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
@@ -228,6 +228,55 @@ test('contextdb resolver selects only a verified native runtime declaring contex
     assert.throws(() => resolveContextDbRuntime(rootDir), /Native ContextDB runtime unavailable/u);
     writeManifest(['cli', 'contextdb']);
     assert.deepEqual(resolveContextDbRuntime(rootDir), { command: binary, args: ['contextdb'] });
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('browser resolver and client emitters select verified aios-native browser and fall back cleanly when absent', () => {
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-browser-config-'));
+  try {
+    const fallback = { command: 'node', args: [path.join(rootDir, 'scripts', 'run-local-browser-mcp.mjs')] };
+    assert.deepEqual(resolveBrowserRuntime(rootDir), fallback, 'absent binary falls back to local launcher');
+    assert.deepEqual(resolveBrowserRuntime(rootDir, { nodeCommand: '/custom/node' }), {
+      command: '/custom/node',
+      args: [path.join(rootDir, 'scripts', 'run-local-browser-mcp.mjs')],
+    });
+
+    const binary = path.join(rootDir, 'dist', 'native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+    const content = 'native browser runtime fixture';
+    mkdirSync(path.dirname(binary), { recursive: true });
+    writeFileSync(binary, content, { mode: 0o755 });
+    const manifest = path.join(path.dirname(binary), 'capabilities.json');
+    const base = {
+      schemaVersion: 1, runtime: 'aios-native', services: ['auth', 'shell'], commands: ['cred'],
+      binarySha256: createHash('sha256').update(content).digest('hex'),
+    };
+    writeFileSync(manifest, JSON.stringify(base));
+    assert.deepEqual(resolveBrowserRuntime(rootDir), fallback, 'binary without browser service falls back');
+
+    writeFileSync(manifest, JSON.stringify({ ...base, services: ['auth', 'browser', 'shell'] }));
+    assert.deepEqual(resolveBrowserRuntime(rootDir), { command: binary, args: ['browser'] });
+    const built = buildBrowserMcpServer(rootDir);
+    assert.equal(built.command, binary);
+    assert.deepEqual(built.args, ['browser']);
+    assert.equal('cwd' in built, false);
+    assert.deepEqual(buildAiosPiMcpServers({ aiosRoot: rootDir, browserRuntime: true })['mcp-browser-use'], {
+      command: binary, args: ['browser'], lifecycle: 'lazy',
+    });
+
+    const codex = buildManagedCodexConfig({ rootDir });
+    const codexBrowser = codex.slice(codex.indexOf('[mcp_servers.mcp-browser-use]'), codex.indexOf('[mcp_servers.aios-auth-tools]'));
+    assert.ok(codexBrowser.includes(`command = ${JSON.stringify(binary)}`));
+    assert.match(codexBrowser, /args = \["browser"\]/u);
+
+    const opencode = JSON.parse(migrateOneMcpOpencodeJson(path.join(rootDir, 'opencode.json'), rootDir).nextRaw);
+    assert.deepEqual(opencode.mcp['mcp-browser-use'].command, [binary, 'browser']);
+
+    const toml = migrateOneMcpToml(path.join(rootDir, 'config.toml'), rootDir).nextRaw;
+    const tomlBrowser = toml.slice(toml.indexOf('[mcp_servers.mcp-browser-use]'), toml.indexOf('[mcp_servers.aios-auth-tools]'));
+    assert.ok(tomlBrowser.includes(`command = ${JSON.stringify(binary)}`));
+    assert.match(tomlBrowser, /args = \["browser"\]/u);
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }

@@ -1,4 +1,4 @@
-// mcp-server/src/index.ts
+// mcp-server/src/index.ts — DEPRECATED fallback Browser MCP server (superseded by pure-Go `aios-native browser`).
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
@@ -263,7 +263,7 @@ async function startStdioServer() {
   const server = createAiosBrowserServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('AIOS Browser MCP Server running on stdio');
+  console.error('AIOS Browser MCP Server (deprecated Node/Playwright fallback) running on stdio; build pure-Go runtime with: node packages/aios-native/build.mjs');
 }
 
 async function startHttpServer() {

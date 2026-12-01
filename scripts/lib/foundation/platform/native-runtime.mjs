@@ -183,6 +183,13 @@ export function resolveMemoryRuntime(rootDir, { nodeCommand = 'node' } = {}) {
     : { command: nodeCommand, args: [path.join(rootDir, 'scripts', 'memory-mcp-server.mjs')] };
 }
 
+export function resolveBrowserRuntime(rootDir, { nodeCommand = 'node' } = {}) {
+  const binary = resolveNativeRuntime(rootDir, { service: 'browser' });
+  return binary
+    ? { command: binary, args: ['browser'] }
+    : { command: nodeCommand, args: [path.join(rootDir, 'scripts', 'run-local-browser-mcp.mjs')] };
+}
+
 export function resolveMemoCliRuntime(rootDir) {
   const binary = resolveNativeRuntime(rootDir, { service: 'memory', command: 'cli' });
   return binary ? { command: binary, args: ['cli', 'memo'] } : null;

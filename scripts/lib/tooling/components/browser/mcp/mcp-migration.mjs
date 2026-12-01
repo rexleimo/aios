@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { getClientHomes } from '../../../../foundation/platform/paths.mjs';
 import { isVolatileAiosRoot } from '../../../../foundation/platform/aios-runtime-root.mjs';
+import { resolveNativeRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { AUTH_TOOLS_ALIAS, PRIMARY_BROWSER_ALIAS, SHELL_ALIAS } from '../constants.mjs';
 import { planServerEdits } from '../../../../clients/mcp/server-writer.mjs';
 import { writeFileAtomic } from '../../../../environment/fs/atomic-write.mjs';
@@ -112,6 +113,7 @@ function hasExplicitBrowserModeInSettings(rootDir) {
 }
 
 const BROWSER_ENTRY_MARKERS = [...BROWSER_MCP_ALIASES, 'aios-mcp-proxy', 'run-local-browser-mcp'];
+const NATIVE_BROWSER_ENTRY_PATTERN = /aios-native(?:\.exe)?["']?[\s,\]]+["']?browser["']?/iu;
 function targetsHaveExistingBrowser(targets) {
   for (const target of targets || []) {
     if (!target?.path) continue;
@@ -125,6 +127,7 @@ function targetsHaveExistingBrowser(targets) {
     for (const marker of BROWSER_ENTRY_MARKERS) {
       if (text.includes(marker)) return true;
     }
+    if (NATIVE_BROWSER_ENTRY_PATTERN.test(text)) return true;
   }
   return false;
 }
@@ -157,8 +160,8 @@ export async function migrateBrowserMcpConfig({ rootDir, mode = null, io = conso
     io.log('[info] existing browser entry found with no explicit mode; preserving as playwright (direct) instead of dropping to none.');
   }
 
-  // 只有选 Playwright 才要求仓库内 Node/Playwright 运行期；none/bsk 无需它。
-  if (browserModeAppliesPlaywright(resolvedMode)) {
+  // 只有选 Playwright 且原生 Go `aios-native browser` 未构建时，才要求仓库内 Node/Playwright 兼容运行期；none/bsk 无需它。
+  if (browserModeAppliesPlaywright(resolvedMode) && !resolveNativeRuntime(rootDir, { service: 'browser' })) {
     const localMcpScript = resolveLocalBrowserMcpScript(rootDir);
     const localMcpPackage = path.join(rootDir, 'mcp-server', 'package.json');
     if (!fs.existsSync(localMcpScript)) {

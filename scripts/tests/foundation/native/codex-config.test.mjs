@@ -254,3 +254,17 @@ test('stripManagedTables: 无标记遗留表只吞到自己的表头边界，人
   assert.match(stripped, /hooks = true/);
   assert.equal(stripped.includes('trust_level'), false, 'AIOS 拥有的那一段要被剔掉');
 });
+
+test('buildManagedCodexConfig: 原生 browser 二进制存在时 mcp-browser-use 直连 aios-native browser', () => {
+  const nativeRoot = mkdtempSync(path.join(temporaryRoot(), 'aios-codex-browser-native-'));
+  try {
+    const artifact = installSelectorArtifact(nativeRoot, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
+    const config = buildManagedCodexConfig({ rootDir: nativeRoot });
+    const section = config.slice(config.indexOf('[mcp_servers.mcp-browser-use]'), config.indexOf('[mcp_servers.aios-auth-tools]'));
+    assert.ok(section.includes(`command = ${JSON.stringify(artifact.binary)}`));
+    assert.match(section, /args = \["browser"\]/u);
+    assert.doesNotMatch(section, /^\s*cwd\s*=/mu);
+  } finally {
+    rmSync(nativeRoot, { recursive: true, force: true });
+  }
+});
