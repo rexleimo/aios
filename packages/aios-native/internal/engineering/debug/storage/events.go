@@ -3,20 +3,25 @@ package storage
 import d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 
 func (s *Store) RecordEvent(input d.Value) (d.Value, error) {
-	return d.Catch(func() d.Value {
-		s.ensure()
-		id := input.Get("eventId")
-		if id.Nullish() {
-			id = d.S(s.uuid())
+	if err := s.ensure(); err != nil {
+		return d.U, err
+	}
+	id := input.Get("eventId")
+	if id.Nullish() {
+		id = d.S(s.uuid())
+	}
+	event := d.Event(input, id, s.epoch())
+	if err := s.appendJSONL(s.daily("events"), event); err != nil {
+		return d.U, err
+	}
+	if sid := event.Get("sessionId"); sid.Truthy() {
+		if err := s.updateTimestamp(sid, event.Get("timestamp")); err != nil {
+			return d.U, err
 		}
-		event := d.Event(input, id, s.epoch())
-		s.append(s.daily("events"), event)
-		if event.Get("sessionId").Truthy() {
-			s.updateTimestamp(event.Get("sessionId"), event.Get("timestamp"))
-		}
-		return event
-	})
+	}
+	return event, nil
 }
+
 func (s *Store) ReadEvents(limit d.Value) (d.Value, error) {
-	return d.Catch(func() d.Value { return s.readRows("events", funcDefault(limit, 1000), true) })
+	return s.readRows("events", defaultNum(limit, 1000), true)
 }

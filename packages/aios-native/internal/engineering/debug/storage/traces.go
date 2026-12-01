@@ -1,24 +1,34 @@
 package storage
 
 import (
-	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 	"sort"
 	"time"
+
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 )
 
 func (s *Store) WriteTrace(trace d.Value) (d.Value, error) {
-	return d.Catch(func() d.Value {
-		s.ensure()
-		s.write(s.named("traces", d.Property(trace, "traceId")), trace, 2)
-		return d.U
-	})
+	if err := s.ensure(); err != nil {
+		return d.U, err
+	}
+	p, err := s.named("traces", trace.Get("traceId"))
+	if err != nil {
+		return d.U, err
+	}
+	if err := s.writeJSON(p, trace, 2); err != nil {
+		return d.U, err
+	}
+	return d.U, nil
 }
+
 func (s *Store) GetTrace(id d.Value) (d.Value, error) {
-	return d.Catch(func() d.Value { return s.get("traces", id) })
+	return s.get("traces", id)
 }
+
 func (s *Store) ListTraces(limit d.Value) (d.Value, error) {
-	return d.Catch(func() d.Value { return s.list("traces", funcDefault(limit, 50), false) })
+	return s.list("traces", defaultNum(limit, 50), false)
 }
+
 func (s *Store) debounce(id d.Value) {
 	key := id.JSString()
 	s.mu.Lock()
@@ -36,8 +46,8 @@ func (s *Store) debounce(id d.Value) {
 	p := pending{id: id, generation: generation, order: order}
 	p.timer = s.after(200*time.Millisecond, func() {
 		s.mu.Lock()
-		p, ok := s.traces[key]
-		if !ok || p.generation != generation {
+		cur, ok := s.traces[key]
+		if !ok || cur.generation != generation {
 			s.mu.Unlock()
 			return
 		}
@@ -49,26 +59,28 @@ func (s *Store) debounce(id d.Value) {
 	})
 	s.traces[key] = p
 }
+
 func (s *Store) materialize(id d.Value) {
-	_, _ = d.Catch(func() d.Value {
-		rows := s.Virtual("readLogs", d.N(10000))
-		trace := d.Materialize(rows.Items, id)
-		if !trace.Nullish() {
-			s.Virtual("writeTrace", trace)
-		}
-		return d.U
-	})
+	rows, err := s.ReadLogs(d.N(10000))
+	if err != nil {
+		return
+	}
+	trace, err := d.Materialize(rows.Items, id)
+	if err != nil || trace.Nullish() {
+		return
+	}
+	_, _ = s.WriteTrace(trace)
 }
+
 func (s *Store) FlushPendingTraces() (d.Value, error) {
 	s.mu.Lock()
-	snapshot := []pending{}
+	snapshot := make([]pending, 0, len(s.traces))
 	for _, p := range s.traces {
 		p.timer.Stop()
 		snapshot = append(snapshot, p)
 	}
 	s.traces = map[string]pending{}
 	s.mu.Unlock()
-	// Snapshot in original insertion order, including resets of existing keys.
 	sort.Slice(snapshot, func(i, j int) bool { return snapshot[i].order < snapshot[j].order })
 	for _, p := range snapshot {
 		s.materialize(p.id)

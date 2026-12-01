@@ -1,48 +1,66 @@
 package domain
 
-func Materialize(rows []Value, id Value) Value {
+import "errors"
+
+func levelSeverity(v Value) int {
+	switch v.Text {
+	case "debug":
+		return 0
+	case "info":
+		return 1
+	case "warn":
+		return 2
+	case "error":
+		return 3
+	case "fatal":
+		return 4
+	default:
+		return -1
+	}
+}
+
+func Materialize(rows []Value, id Value) (Value, error) {
 	logs := []Value{}
 	for _, r := range rows {
-		if Equal(Optional(Property(r, "trace"), "traceId"), id) {
+		if Equal(r.Get("trace").Get("traceId"), id) {
 			logs = append(logs, r)
 		}
 	}
 	TimestampSort(logs)
 	if len(logs) == 0 {
-		return U
+		return U, nil
 	}
+
 	spans := map[string]Value{}
 	first, last, parents := map[string]Value{}, map[string]Value{}, map[string]Value{}
 	order := []string{}
-	severity := func(v Value) float64 {
-		return O(F("debug", N(0)), F("info", N(1)), F("warn", N(2)), F("error", N(3)), F("fatal", N(4))).Get(v.JSString()).JSNumber()
-	}
 	for _, r := range logs {
-		trace := Property(r, "trace")
-		sid := Optional(trace, "spanId")
+		trace := r.Get("trace")
+		sid := trace.Get("spanId")
 		if !sid.Truthy() {
 			continue
 		}
 		key := sid.JSString()
 		span, ok := spans[key]
 		if !ok {
-			span = O(F("spanId", sid), F("message", Property(r, "message")), F("level", Property(r, "level")))
+			span = O(F("spanId", sid), F("message", r.Get("message")), F("level", r.Get("level")))
 			order = append(order, key)
-			first[key] = Property(r, "timestamp")
-			parents[key] = Optional(trace, "parentSpanId")
-		} else if severity(Property(r, "level")) > severity(span.Get("level")) {
-			span.Set("level", Property(r, "level"))
+			first[key] = r.Get("timestamp")
+			parents[key] = trace.Get("parentSpanId")
+		} else if levelSeverity(r.Get("level")) > levelSeverity(span.Get("level")) {
+			span.Set("level", r.Get("level"))
 		}
-		last[key] = Property(r, "timestamp")
+		last[key] = r.Get("timestamp")
 		spans[key] = span
 	}
 	for _, key := range order {
 		span := spans[key]
-		if Less(first[key], last[key]) {
+		if Number(first[key]) < Number(last[key]) {
 			span.Set("duration", N(Number(last[key])-Number(first[key])))
 		}
 		spans[key] = span
 	}
+
 	children := map[string][]string{}
 	for _, key := range order {
 		parent := parents[key]
@@ -52,55 +70,75 @@ func Materialize(rows []Value, id Value) Value {
 			}
 		}
 	}
-	var tree func(string, map[string]bool) Value
-	tree = func(key string, seen map[string]bool) Value {
+
+	var buildTree func(string, map[string]bool) (Value, error)
+	buildTree = func(key string, seen map[string]bool) (Value, error) {
 		if seen[key] {
-			panicError("Converting circular structure to JSON")
+			return U, errors.New("circular span parent reference in trace")
 		}
-		next := map[string]bool{}
+		next := make(map[string]bool, len(seen)+1)
 		for k, v := range seen {
 			next[k] = v
 		}
 		next[key] = true
 		r := spans[key]
 		if len(children[key]) > 0 {
-			kids := []Value{}
+			kids := make([]Value, 0, len(children[key]))
 			for _, k := range children[key] {
-				kids = append(kids, tree(k, next))
+				kid, err := buildTree(k, next)
+				if err != nil {
+					return U, err
+				}
+				kids = append(kids, kid)
 			}
 			r.Set("children", A(kids...))
 		}
-		return r
+		return r, nil
 	}
+
 	root := logs[0]
 	for _, r := range logs {
-		if !Optional(Property(r, "trace"), "parentSpanId").Truthy() {
+		if !r.Get("trace").Get("parentSpanId").Truthy() {
 			root = r
 			break
 		}
 	}
-	sid := Optional(Property(root, "trace"), "spanId")
-	span := O(F("spanId", Coalesce(sid, S("unknown"))), F("message", Property(root, "message")), F("level", Property(root, "level")))
+	sid := root.Get("trace").Get("spanId")
+	span := O(F("spanId", Coalesce(sid, S("unknown"))), F("message", root.Get("message")), F("level", root.Get("level")))
 	if sid.Truthy() {
 		if _, ok := spans[sid.JSString()]; ok {
-			span = tree(sid.JSString(), map[string]bool{})
+			var err error
+			span, err = buildTree(sid.JSString(), map[string]bool{})
+			if err != nil {
+				return U, err
+			}
 		}
 	}
+
 	tags := O()
-	errors := 0
+	errorCount := 0
 	for _, r := range logs {
-		for _, k := range Coalesce(Property(r, "tags"), O()).Keys() {
-			tags.Set(k, Property(r, "tags").Get(k))
+		rowTags := r.Get("tags")
+		for _, k := range rowTags.Keys() {
+			tags.Set(k, rowTags.Get(k))
 		}
-		l := Property(r, "level").JSString()
-		if l == "error" || l == "fatal" {
-			errors++
+		if l := r.Get("level").Text; l == "error" || l == "fatal" {
+			errorCount++
 		}
 	}
-	start, end := Property(logs[0], "timestamp"), Property(logs[len(logs)-1], "timestamp")
-	result := O(F("traceId", id), F("startTime", start), F("endTime", end), F("duration", N(Number(end)-Number(start))), F("spanCount", N(float64(len(spans)))), F("errorCount", N(float64(errors))), F("rootSpan", span))
+
+	start, end := logs[0].Get("timestamp"), logs[len(logs)-1].Get("timestamp")
+	result := O(
+		F("traceId", id),
+		F("startTime", start),
+		F("endTime", end),
+		F("duration", N(Number(end)-Number(start))),
+		F("spanCount", N(float64(len(spans)))),
+		F("errorCount", N(float64(errorCount))),
+		F("rootSpan", span),
+	)
 	if len(tags.Keys()) > 0 {
 		result.Set("tags", tags)
 	}
-	return result
+	return result, nil
 }

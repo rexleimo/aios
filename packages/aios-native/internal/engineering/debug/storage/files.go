@@ -1,22 +1,16 @@
 package storage
 
 import (
-	"errors"
-	"fmt"
-	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"sort"
 	"strings"
-	"syscall"
+
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
+	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
-// Files is the filesystem fault/barrier port. It never substitutes business
-// results, so tests exercise the same Store and projections as production.
+// Files is the filesystem port used by Store and cleanup tests.
 type Files interface {
 	Exists(string) bool
 	Ensure(string) error
@@ -27,156 +21,137 @@ type Files interface {
 	Unlink(string) error
 	RemoveTree(string) error
 }
+
 type OSFiles struct{}
 
-func (OSFiles) Exists(p string) bool { _, e := os.Stat(p); return e == nil }
+func (OSFiles) Exists(p string) bool { _, err := os.Stat(p); return err == nil }
 func (OSFiles) Ensure(p string) error {
-	err := os.MkdirAll(p, 0777)
-	if err != nil && runtime.GOOS == "windows" {
-		for current := p; ; current = filepath.Dir(current) {
-			if info, e := os.Stat(current); e == nil && !info.IsDir() {
-				return fileError("mkdir", current, syscall.ENOTDIR)
-			}
-			if filepath.Dir(current) == current {
-				break
-			}
-		}
-	}
-	return fileError("mkdir", p, err)
+	return os.MkdirAll(p, 0755)
 }
-func (OSFiles) Read(p string) ([]byte, error) {
-	b, e := os.ReadFile(p)
-	return b, fileError("open", p, e)
-}
-func (OSFiles) Write(p string, b []byte) error { return fileError("open", p, os.WriteFile(p, b, 0666)) }
+func (OSFiles) Read(p string) ([]byte, error)  { return os.ReadFile(p) }
+func (OSFiles) Write(p string, b []byte) error { return os.WriteFile(p, b, 0644) }
+func (OSFiles) Unlink(p string) error          { return os.Remove(p) }
+func (OSFiles) RemoveTree(p string) error      { return os.RemoveAll(p) }
 func (OSFiles) Append(p string, b []byte) error {
-	f, e := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0666)
-	if e != nil {
-		return fileError("open", p, e)
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
 	}
-	_, e = f.Write(b)
-	c := f.Close()
-	if e == nil {
-		e = c
+	_, writeErr := f.Write(b)
+	closeErr := f.Close()
+	if writeErr != nil {
+		return writeErr
 	}
-	return fileError("open", p, e)
+	return closeErr
 }
 func (OSFiles) List(p string) ([]string, error) {
-	entries, e := os.ReadDir(p)
-	r := []string{}
-	for _, x := range entries {
-		r = append(r, x.Name())
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return nil, err
 	}
-	return r, fileError("scandir", p, e)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names, nil
 }
-func (OSFiles) Unlink(p string) error     { return fileError("unlink", p, os.Remove(p)) }
-func (OSFiles) RemoveTree(p string) error { return fileError("rm", p, os.RemoveAll(p)) }
-func fileError(op, p string, e error) error {
-	if e == nil {
-		return nil
-	}
-	code, message := "UNKNOWN", e.Error()
-	switch {
-	case errors.Is(e, syscall.ENOTDIR):
-		code, message = "ENOTDIR", "not a directory"
-	case errors.Is(e, os.ErrNotExist):
-		code, message = "ENOENT", "no such file or directory"
-	case errors.Is(e, os.ErrPermission):
-		code, message = "EACCES", "permission denied"
-	case errors.Is(e, syscall.EISDIR):
-		code, message = "EISDIR", "illegal operation on a directory"
-	}
-	errno := map[string]int{"ENOENT": -2, "EACCES": -13, "EISDIR": -21, "ENOTDIR": -20}[code]
-	if runtime.GOOS == "windows" {
-		errno = map[string]int{"ENOENT": -4058, "EACCES": -4092, "EISDIR": -4068, "ENOTDIR": -4052}[code]
-	}
-	return &d.Exception{Name: "Error", Message: fmt.Sprintf("%s: %s, %s '%s'", code, message, op, p), Code: code, Path: p, Syscall: op, Errno: errno}
-}
+
 func (s *Store) path(parts ...string) string {
-	all := append([]string{s.root}, parts...)
-	for i, p := range all {
-		all[i] = text16.UTF8(p)
-	}
+	all := make([]string, 0, len(parts)+1)
+	all = append(all, s.root)
+	all = append(all, parts...)
 	return filepath.Join(all...)
 }
-func (s *Store) named(dir string, id d.Value) string { return s.path(dir, d.Sanitize(id)+".json") }
-func (s *Store) read(p string) []byte {
-	b, e := s.files.Read(p)
-	d.Must(e)
-	return []byte(text16.DecodeUTF8(b))
-}
-func (s *Store) write(p string, v d.Value, indent int) {
-	encode := s.encode
-	if encode == nil {
-		encode = j.Stringify
+
+func (s *Store) named(dir string, id d.Value) (string, error) {
+	clean, err := d.Sanitize(id)
+	if err != nil {
+		return "", err
 	}
-	b, e := encode(v, indent)
-	d.Must(e)
-	d.Must(s.files.Write(p, b))
+	return s.path(dir, clean+".json"), nil
 }
-func (s *Store) append(p string, v d.Value) {
-	encode := s.encode
-	if encode == nil {
-		encode = j.Stringify
+
+func (s *Store) writeJSON(p string, v d.Value, indent int) error {
+	b, err := j.Stringify(v, indent)
+	if err != nil {
+		return err
 	}
-	b, e := encode(v, 0)
-	d.Must(e)
-	d.Must(s.files.Append(p, append(b, '\n')))
+	return s.files.Write(p, b)
 }
-func (s *Store) names(dir, ext string) []string {
+
+func (s *Store) appendJSONL(p string, v d.Value) error {
+	b, err := j.Stringify(v, 0)
+	if err != nil {
+		return err
+	}
+	return s.files.Append(p, append(b, '\n'))
+}
+
+func (s *Store) names(dir, ext string) ([]string, error) {
 	p := s.path(dir)
 	if !s.files.Exists(p) {
-		return []string{}
+		return []string{}, nil
 	}
-	names, e := s.files.List(p)
-	d.Must(e)
-	r := []string{}
-	for _, n := range names {
-		if strings.HasSuffix(n, ext) {
-			r = append(r, n)
+	entries, err := s.files.List(p)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]string, 0, len(entries))
+	for _, name := range entries {
+		if strings.HasSuffix(name, ext) {
+			result = append(result, name)
 		}
 	}
-	sort.Slice(r, func(a, b int) bool { return slices.Compare(text16.Units(r[a]), text16.Units(r[b])) > 0 })
-	return r
+	sort.Slice(result, func(a, b int) bool { return result[a] > result[b] })
+	return result, nil
 }
-func (s *Store) get(dir string, id d.Value) d.Value {
-	p := s.named(dir, id)
+
+func (s *Store) get(dir string, id d.Value) (d.Value, error) {
+	p, err := s.named(dir, id)
+	if err != nil {
+		return d.U, err
+	}
 	if !s.files.Exists(p) {
-		return d.Null
+		return d.Null, nil
 	}
-	v, e := d.Catch(func() d.Value { r, e := j.Parse(s.read(p)); d.Must(e); return r })
-	if e != nil {
-		return d.Null
+	raw, err := s.files.Read(p)
+	if err != nil {
+		return d.Null, nil
 	}
-	return v
+	v, err := j.Parse(raw)
+	if err != nil {
+		return d.Null, nil
+	}
+	return v, nil
 }
-func (s *Store) list(dir string, limit d.Value, skipRead bool) d.Value {
-	names := s.names(dir, ".json")
+
+func (s *Store) list(dir string, limit d.Value, skipReadErrors bool) (d.Value, error) {
+	names, err := s.names(dir, ".json")
+	if err != nil {
+		return d.U, err
+	}
 	if limit.Kind != j.Undefined {
-		n := []d.Value{}
-		for _, s := range names {
-			n = append(n, d.S(s))
+		n := int(d.Number(limit))
+		if n < 0 {
+			n = 0
 		}
-		names = nil
-		for _, v := range d.Limit(n, limit).Items {
-			names = append(names, v.Text)
+		if n < len(names) {
+			names = names[:n]
 		}
 	}
-	r := []d.Value{}
+	rows := make([]d.Value, 0, len(names))
 	for _, name := range names {
-		p := s.path(dir, name)
-		if skipRead {
-			v, e := d.Catch(func() d.Value { x, e := j.Parse(s.read(p)); d.Must(e); return x })
-			if e == nil {
-				r = append(r, v)
+		raw, readErr := s.files.Read(s.path(dir, name))
+		if readErr != nil {
+			if skipReadErrors {
+				continue
 			}
-		} else {
-			b := s.read(p)
-			v, e := j.Parse(b)
-			if e == nil {
-				r = append(r, v)
-			}
+			return d.U, readErr
+		}
+		v, parseErr := j.Parse(raw)
+		if parseErr == nil {
+			rows = append(rows, v)
 		}
 	}
-	return d.A(r...)
+	return d.A(rows...), nil
 }

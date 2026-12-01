@@ -1,46 +1,44 @@
-// Package storage owns debug-hub's source-compatible JSON/JSONL store.
+// Package storage owns debug-hub's JSON/JSONL file store.
 package storage
 
 import (
 	"crypto/rand"
 	"fmt"
-	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 	"sync"
 	"time"
+
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 )
 
 type Timer interface{ Stop() bool }
+
 type Config struct {
-	DataDir      string
-	Files        Files
-	Now          func() time.Time
-	UUID         func() string
-	After        func(time.Duration, func()) Timer
-	Encode       func(d.Value, int) ([]byte, error)
-	BeginVirtual func(string, []d.Value) func() (d.Value, error)
-	SetProperty  func(d.Value, string, d.Value) (d.Value, error)
+	DataDir string
+	Files   Files
+	Now     func() time.Time
+	UUID    func() string
+	After   func(time.Duration, func()) Timer
 }
+
 type pending struct {
 	id         d.Value
 	timer      Timer
 	generation uint64
 	order      uint64
 }
+
 type Store struct {
-	root         string
-	files        Files
-	now          func() time.Time
-	uuid         func() string
-	after        func(time.Duration, func()) Timer
-	mu           sync.Mutex
-	traces       map[string]pending
-	sequence     uint64
-	running      sync.WaitGroup
-	invalid      int
-	closing      bool
-	encode       func(d.Value, int) ([]byte, error)
-	beginVirtual func(string, []d.Value) func() (d.Value, error)
-	setProperty  func(d.Value, string, d.Value) (d.Value, error)
+	root     string
+	files    Files
+	now      func() time.Time
+	uuid     func() string
+	after    func(time.Duration, func()) Timer
+	mu       sync.Mutex
+	traces   map[string]pending
+	sequence uint64
+	running  sync.WaitGroup
+	invalid  int
+	closing  bool
 }
 
 func New(c Config) *Store {
@@ -51,52 +49,61 @@ func New(c Config) *Store {
 		c.Now = time.Now
 	}
 	if c.UUID == nil {
-		c.UUID = uuid
+		c.UUID = generateUUID
 	}
 	if c.After == nil {
 		c.After = func(t time.Duration, f func()) Timer { return time.AfterFunc(t, f) }
 	}
-	return &Store{root: c.DataDir, files: c.Files, now: c.Now, uuid: c.UUID, after: c.After, traces: map[string]pending{}, encode: c.Encode, beginVirtual: c.BeginVirtual, setProperty: c.SetProperty}
-}
-func uuid() string {
-	var b [16]byte
-	d.Must(func() error { _, e := rand.Read(b[:]); return e }())
-	b[6] = (b[6] & 15) | 64
-	b[8] = (b[8] & 63) | 128
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
-}
-func (s *Store) DataDir() string { return s.root }
-func (s *Store) ensure() {
-	for _, name := range []string{"logs", "traces", "sessions", "events", "instruments"} {
-		d.Must(s.files.Ensure(s.path(name)))
+	return &Store{
+		root:   c.DataDir,
+		files:  c.Files,
+		now:    c.Now,
+		uuid:   c.UUID,
+		after:  c.After,
+		traces: map[string]pending{},
 	}
 }
-func (s *Store) daily(name string) string { return s.path(name, s.now().Format("2006-01-02")+".jsonl") }
-func (s *Store) epoch() d.Value           { return d.N(float64(s.now().UnixMilli())) }
 
-// Close settles pending and already-running materializations. The runtime first
-// stops admission and joins handlers, so no accepted write is abandoned here.
+func generateUUID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+func (s *Store) DataDir() string { return s.root }
+
+func (s *Store) ensure() error {
+	for _, name := range []string{"logs", "traces", "sessions", "events", "instruments"} {
+		if err := s.files.Ensure(s.path(name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) daily(name string) string {
+	return s.path(name, s.now().Format("2006-01-02")+".jsonl")
+}
+
+func (s *Store) epoch() d.Value { return d.N(float64(s.now().UnixMilli())) }
+
+// Close settles pending and already-running trace materializations.
 func (s *Store) Close() error {
 	s.mu.Lock()
 	s.closing = true
 	s.mu.Unlock()
-	_, e := s.FlushPendingTraces()
-	return e
-}
-func (s *Store) Pending() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.traces) }
-func (s *Store) Begin(method string, args ...d.Value) func() (d.Value, error) {
-	if s.beginVirtual != nil {
-		return s.beginVirtual(method, args)
-	}
-	return func() (d.Value, error) { return s.Call(method, args...) }
-}
-func (s *Store) Virtual(method string, args ...d.Value) d.Value {
-	v, e := s.Begin(method, args...)()
-	d.Must(e)
-	return v
+	_, err := s.FlushPendingTraces()
+	return err
 }
 
-// Call is a closed public Storage operation table, never a private-export resolver.
+func (s *Store) Pending() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.traces)
+}
+
 func (s *Store) Call(method string, args ...d.Value) (d.Value, error) {
 	a := func(i int) d.Value {
 		if i < len(args) {
@@ -145,6 +152,7 @@ func (s *Store) Call(method string, args ...d.Value) (d.Value, error) {
 		return s.RecordInstrument(a(0), a(1))
 	case "listInstruments":
 		return s.ListInstruments(a(0))
+	default:
+		return d.U, fmt.Errorf("unknown storage operation: %s", method)
 	}
-	return d.U, fmt.Errorf("Unknown public Storage operation: %s", method)
 }

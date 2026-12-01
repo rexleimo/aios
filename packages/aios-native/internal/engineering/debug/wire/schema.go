@@ -2,30 +2,48 @@ package wire
 
 import (
 	_ "embed"
-	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
+
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
+	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 //go:embed schemas.json
 var schemaBytes []byte
-var schemas = func() d.Value { v, e := j.Parse(schemaBytes); d.Must(e); return v.Get("definitions") }()
+
+var schemas = func() d.Value {
+	v, err := j.Parse(schemaBytes)
+	if err != nil {
+		panic(fmt.Sprintf("invalid embedded wire schemas: %v", err))
+	}
+	return v.Get("definitions")
+}()
 
 func validEnvelope(v d.Value) bool {
 	return len(validate(schemas.Get("JSONRPCMessageSchema"), v, nil)) == 0 && v.Get("method").Kind == j.String
 }
+
 func validation(request d.Value) string {
-	name := map[string]string{"initialize": "InitializeRequestSchema", "tools/call": "CallToolRequestSchema", "tools/list": "ListToolsRequestSchema", "ping": "PingRequestSchema"}[request.Get("method").Text]
+	name := map[string]string{
+		"initialize": "InitializeRequestSchema",
+		"tools/call": "CallToolRequestSchema",
+		"tools/list": "ListToolsRequestSchema",
+		"ping":       "PingRequestSchema",
+	}[request.Get("method").Text]
 	issues := validate(schemas.Get(name), request, nil)
 	if len(issues) == 0 {
 		return ""
 	}
-	b, e := j.Stringify(d.A(issues...), 2)
-	d.Must(e)
+	b, err := j.Stringify(d.A(issues...), 2)
+	if err != nil {
+		return err.Error()
+	}
 	return string(b)
 }
+
 func typename(v d.Value) string {
 	switch v.Kind {
 	case j.Undefined:
@@ -44,14 +62,18 @@ func typename(v d.Value) string {
 		return "object"
 	}
 }
+
 func issue(expected string, v d.Value, path []d.Value) d.Value {
-	return d.O(d.F("expected", d.S(expected)), d.F("code", d.S("invalid_type")), d.F("path", d.A(path...)), d.F("message", d.S("Invalid input: expected "+expected+", received "+typename(v))))
+	return d.O(
+		d.F("expected", d.S(expected)),
+		d.F("code", d.S("invalid_type")),
+		d.F("path", d.A(path...)),
+		d.F("message", d.S("Invalid input: expected "+expected+", received "+typename(v))),
+	)
 }
+
 func child(path []d.Value, k d.Value) []d.Value { return append(append([]d.Value{}, path...), k) }
 
-// Schema data is frozen from SDK 1.29, including strict envelopes and nested
-// capability schemas. This interpreter operates on canonical JSON values;
-// it does not execute JavaScript, generate handlers or enforce tool inputSchema.
 func validate(schema, v d.Value, path []d.Value) []d.Value {
 	kind := schema.Get("type").Text
 	issues := []d.Value{}
@@ -76,15 +98,15 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		return []d.Value{d.O(d.F("code", d.S("custom")), d.F("path", d.A(path...)), d.F("message", d.S("Invalid input")))}
 	case "union":
-		errors := []d.Value{}
+		errs := []d.Value{}
 		for _, option := range schema.Get("options").Items {
 			failure := validate(option, v, path)
 			if len(failure) == 0 {
 				return nil
 			}
-			errors = append(errors, d.A(failure...))
+			errs = append(errs, d.A(failure...))
 		}
-		return []d.Value{d.O(d.F("code", d.S("invalid_union")), d.F("errors", d.A(errors...)), d.F("path", d.A(path...)), d.F("message", d.S("Invalid input")))}
+		return []d.Value{d.O(d.F("code", d.S("invalid_union")), d.F("errors", d.A(errs...)), d.F("path", d.A(path...)), d.F("message", d.S("Invalid input")))}
 	case "literal", "enum":
 		vals := schema.Get("values")
 		for _, x := range vals.Items {
@@ -127,7 +149,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 			}
 		}
 		if len(extra) > 0 {
-			names := []string{}
+			names := make([]string, 0, len(extra))
 			for _, x := range extra {
 				names = append(names, strconv.Quote(x.Text))
 			}

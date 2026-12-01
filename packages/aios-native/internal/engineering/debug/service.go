@@ -1,4 +1,4 @@
-// Package debug owns one debug-hub Store, MCP endpoint and optional HTTP listener.
+// Package debug owns one debug-hub Store, MCP endpoint, and optional HTTP listener.
 package debug
 
 import (
@@ -6,12 +6,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	api "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/http"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/instrument"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/wire"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
 	"net"
 	"net/http"
@@ -20,10 +14,29 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
+	api "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/http"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/instrument"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/wire"
+	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 //go:embed assets/ui.html assets/tools.json
 var assets embed.FS
+
+var parsedTools = func() d.Value {
+	b, err := assets.ReadFile("assets/tools.json")
+	if err != nil {
+		panic(fmt.Sprintf("missing embedded tools.json: %v", err))
+	}
+	v, err := j.Parse(b)
+	if err != nil {
+		panic(fmt.Sprintf("invalid embedded tools.json: %v", err))
+	}
+	return v
+}()
 
 type Config struct {
 	Port      int
@@ -36,6 +49,7 @@ type Config struct {
 	AfterBind func() error
 	Events    *api.EventBus
 }
+
 type Runtime struct {
 	Store     *storage.Store
 	Events    *api.EventBus
@@ -57,26 +71,11 @@ type Runtime struct {
 	cancel    context.CancelFunc
 }
 
-func Tools() d.Value {
-	b, e := assets.ReadFile("assets/tools.json")
-	d.Must(e)
-	v, e := j.Parse(b)
-	d.Must(e)
-	return v
-}
+func Tools() d.Value        { return parsedTools }
 func UI() ([]byte, error)   { return assets.ReadFile("assets/ui.html") }
 func ServerInfo() d.Value   { return d.O(d.F("name", d.S("debug-hub")), d.F("version", d.S("0.3.0"))) }
 func Capabilities() d.Value { return d.O(d.F("tools", d.O())) }
-func OccupiedWarning(port int) string {
-	return fmt.Sprintf("⚠ debug-hub HTTP API port %d is already in use; continuing MCP on stdio", port)
-}
-func StartupLines(port int, owns bool) []string {
-	suffix := ""
-	if !owns {
-		suffix = " (existing listener)"
-	}
-	return []string{"✓ debug-hub server started", fmt.Sprintf("  HTTP API:  http://127.0.0.1:%d/api%s", port, suffix), fmt.Sprintf("  Web UI:    http://127.0.0.1:%d%s", port, suffix), "  MCP:       stdio mode"}
-}
+
 func Start(ctx context.Context, c Config) (r *Runtime, err error) {
 	if c.DataDir == "" {
 		home, e := os.UserHomeDir()
@@ -105,8 +104,17 @@ func Start(ctx context.Context, c Config) (r *Runtime, err error) {
 	if c.Cleanup.Files == nil {
 		c.Cleanup.Files = c.Store.Files
 	}
+
 	life, cancel := context.WithCancel(ctx)
-	r = &Runtime{Store: storage.New(c.Store), Events: c.Events, port: c.Port, httpDone: make(chan struct{}), inputs: map[uint64]io.ReadCloser{}, ctx: life, cancel: cancel}
+	r = &Runtime{
+		Store:    storage.New(c.Store),
+		Events:   c.Events,
+		port:     c.Port,
+		httpDone: make(chan struct{}),
+		inputs:   map[uint64]io.ReadCloser{},
+		ctx:      life,
+		cancel:   cancel,
+	}
 	r.Handler = wire.Handler{Store: r.Store, Cleanup: c.Cleanup}
 	r.API = api.Handler{Store: r.Store, Events: r.Events, Asset: UI}
 	defer func() {
@@ -114,8 +122,9 @@ func Start(ctx context.Context, c Config) (r *Runtime, err error) {
 			_ = r.Close()
 		}
 	}()
+
 	if c.Port < 0 || c.Port > 65535 {
-		return r, fmt.Errorf("options.port should be >= 0 and < 65536. Received type number (%d).", c.Port)
+		return r, fmt.Errorf("invalid port %d: must be between 0 and 65535", c.Port)
 	}
 	listener, e := c.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(c.Port)))
 	if e != nil {
@@ -143,7 +152,9 @@ func Start(ctx context.Context, c Config) (r *Runtime, err error) {
 	fmt.Fprintf(c.Error, "✓ debug-hub server started\n  HTTP API:  http://127.0.0.1:%d/api%s\n  Web UI:    http://127.0.0.1:%d%s\n  MCP:       stdio mode\n", r.port, suffix, r.port, suffix)
 	return r, nil
 }
+
 func (r *Runtime) Port() int { return r.port }
+
 func (r *Runtime) Serve(ctx context.Context, in io.ReadCloser, out io.Writer) error {
 	r.mu.Lock()
 	if r.closing {
@@ -157,6 +168,7 @@ func (r *Runtime) Serve(ctx context.Context, in io.ReadCloser, out io.Writer) er
 	r.mu.Unlock()
 	defer r.wireWG.Done()
 	defer func() { r.mu.Lock(); delete(r.inputs, key); r.mu.Unlock() }()
+
 	wireCtx, cancel := context.WithCancel(ctx)
 	callbackDone := make(chan struct{})
 	stop := context.AfterFunc(r.ctx, func() { defer close(callbackDone); cancel() })
@@ -168,11 +180,12 @@ func (r *Runtime) Serve(ctx context.Context, in io.ReadCloser, out io.Writer) er
 	}()
 	return wire.Serve(wireCtx, in, out, wire.Config{Handler: r.Handler.Call, Tools: Tools()})
 }
+
 func (r *Runtime) Close() error {
 	r.closeOnce.Do(func() {
 		r.mu.Lock()
 		r.closing = true
-		inputs := []io.ReadCloser{}
+		inputs := make([]io.ReadCloser, 0, len(r.inputs))
 		for _, in := range r.inputs {
 			inputs = append(inputs, in)
 		}
@@ -220,13 +233,21 @@ Options:
 `
 
 type runOptions struct {
-	port    float64
+	port    int
 	dataDir string
 	help    bool
 }
 
+func parsePort(raw string) (int, error) {
+	p, err := strconv.Atoi(raw)
+	if err != nil || p < 0 || p > 65535 {
+		return 0, fmt.Errorf("invalid --port value %q: must be an integer between 0 and 65535", raw)
+	}
+	return p, nil
+}
+
 func parseRunArgs(args []string, defaultDataDir, cwd string) (runOptions, error) {
-	opts := runOptions{port: 39200.0, dataDir: defaultDataDir}
+	opts := runOptions{port: 39200, dataDir: defaultDataDir}
 	dataDirFromFlag := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -234,13 +255,26 @@ func parseRunArgs(args []string, defaultDataDir, cwd string) (runOptions, error)
 		case arg == "--help" || arg == "-h":
 			opts.help = true
 			return opts, nil
-		case arg == "--port" && i+1 < len(args) && args[i+1] != "":
-			opts.port = d.S(args[i+1]).JSNumber()
+		case arg == "--port":
+			if i+1 >= len(args) || args[i+1] == "" {
+				return opts, errors.New("--port requires a port number")
+			}
+			p, err := parsePort(args[i+1])
+			if err != nil {
+				return opts, err
+			}
+			opts.port = p
 			i++
 		case strings.HasPrefix(arg, "--port="):
-			if val := strings.TrimPrefix(arg, "--port="); val != "" {
-				opts.port = d.S(val).JSNumber()
+			val := strings.TrimPrefix(arg, "--port=")
+			if val == "" {
+				return opts, errors.New("--port requires a port number")
 			}
+			p, err := parsePort(val)
+			if err != nil {
+				return opts, err
+			}
+			opts.port = p
 		case arg == "--data-dir":
 			if i+1 >= len(args) || args[i+1] == "" {
 				return opts, errors.New("--data-dir requires a non-empty path")
@@ -275,17 +309,14 @@ func Run(ctx context.Context, in Invocation) error {
 		}
 		return nil
 	}
-	if opts.port != float64(int(opts.port)) || opts.port < 0 || opts.port > 65535 {
-		return fmt.Errorf("options.port should be >= 0 and < 65536. Received type number (%s).", j.NumberString(opts.port))
+	r, err := Start(ctx, Config{Port: opts.port, DataDir: opts.dataDir, Cwd: in.Cwd, Error: in.Error})
+	if err != nil {
+		return err
 	}
-	r, e := Start(ctx, Config{Port: int(opts.port), DataDir: opts.dataDir, Cwd: in.Cwd, Error: in.Error})
-	if e != nil {
-		return e
-	}
-	e = r.Serve(ctx, in.Input, in.Output)
+	serveErr := r.Serve(ctx, in.Input, in.Output)
 	closeErr := r.Close()
-	if e != nil {
-		return e
+	if serveErr != nil {
+		return serveErr
 	}
 	return closeErr
 }
