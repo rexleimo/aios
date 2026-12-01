@@ -15,6 +15,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/wire/embedding"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth"
+	"github.com/rexleimo/aios/packages/aios-native/internal/transport/browser"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell"
 )
@@ -48,6 +49,19 @@ func commandRegistry(input io.ReadCloser, output io.Writer) map[string]command {
 			if err != nil {
 				return err
 			}
+			return mcp.ServeService(ctx, input, output, service)
+		}},
+		"browser": {service: true, run: func(ctx context.Context, args []string) error {
+			if len(args) != 0 {
+				return &usageError{command: "browser"}
+			}
+			service, cleanup, err := browser.NewService(browser.Config{
+				WorkspaceRoot: os.Getenv("AIOS_WORKSPACE_ROOT"),
+			})
+			if err != nil {
+				return err
+			}
+			defer cleanup()
 			return mcp.ServeService(ctx, input, output, service)
 		}},
 		"cred": {run: func(ctx context.Context, args []string) error {
