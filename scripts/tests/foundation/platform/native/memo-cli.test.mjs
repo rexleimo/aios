@@ -55,7 +55,7 @@ test('native CLI advertises the explicit command frontend independently of MCP',
   const capabilities = JSON.parse(result.stdout);
   assert.ok(capabilities.commands.includes('cli'));
   assert.ok(capabilities.commands.includes('cred'));
-  assert.deepEqual(capabilities.services, ['auth', 'browser', 'debug-hub', 'memory', 'shell']);
+  assert.deepEqual(capabilities.services, ['auth', 'browser', 'debug-hub', 'gateway', 'memory', 'shell']);
 });
 
 test('native Memo frontend preserves production help and usage errors', async t => {
