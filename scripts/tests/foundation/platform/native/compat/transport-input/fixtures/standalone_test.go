@@ -182,7 +182,7 @@ func TestStandaloneMainEntryStatus(t *testing.T) {
 		{"unknown", []string{"unknown-transport-command"}, 2, "Usage: aios-native <"},
 		{"service-usage", []string{"shell", "--bad"}, 2, "Usage: aios-native shell"},
 		{"capabilities", []string{"capabilities"}, 0, "\"runtime\":\"aios-native\""},
-		{"cli-help", []string{"cli", "--help"}, 0, "Usage: aios-native cli memo"},
+		{"cli-help", []string{"cli", "--help"}, 0, "AIOS unified entry"},
 		{"rex-api-error", []string{"rex-api"}, 1, "usage: aios-native rex-api"},
 	}
 	for _, scenario := range cases {

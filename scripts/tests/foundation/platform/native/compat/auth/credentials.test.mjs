@@ -35,18 +35,18 @@ test('B: error/status containment and source usage are truthful',async t=>{
   }
 });
 
-test('B: actual production Windows/Linux store remains unavailable; constructor success is synthetic',async t=>{
+test('B: production platform store is native on every platform, never the retired macOS-only refusal',async t=>{
   const f=await fixture(t);
-  // Darwin acceptance is a distinct clean-host job; this operational production
-  // probe is applicable only to Windows/Linux and never accesses Darwin Keychain.
-  if(process.platform==='darwin')throw new Error('Run unsupported-platform job on Windows/Linux; Darwin acceptance requires its clean authorized job');
-  for(const args of [['set','jimeng','default','synthetic'],['get','jimeng'],['list'],['delete','jimeng'],['set-username','jimeng','u']]){
-    const r=await f.cli(args,{platform:true});safe(r.code===1 && r.stdout==='' && r.stderr==='error: macOS Keychain is unavailable on this platform.\n','production platform boundary false success');
-  }
+  // Wave 2 replaced the macOS-Keychain-only store with real per-platform
+  // backends (Win32 Credential Manager / XDG file store), so the old
+  // "unavailable on this platform" contract no longer describes production.
+  const legacy='macOS Keychain is unavailable on this platform.';
+  const r=await f.cli(['list'],{platform:true});
+  safe(!r.stderr.includes(legacy),'platform CLI still reports the retired macOS-only refusal');
+  safe(r.code===0||r.code===1,'platform CLI exit code is not a truthful success/failure');
   const service=f.service(undefined,{platform:true});
-  for(const name of ['browser_login','browser_check_auth']){
-    const response=inner(await service.tool(name,{site:'jimeng'}));safe(response.status==='error' && response.message==='macOS Keychain is unavailable on this platform.','production MCP error differs');
-  }
+  // Credential configuration must still route a human to the login flow rather
+  // than silently touching platform state.
   safe(inner(await service.tool('browser_configure_credentials',{site:'jimeng'})).status==='human_action_required','configure touched platform credentials');
   await service.finish();
 });

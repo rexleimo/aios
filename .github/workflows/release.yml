@@ -126,6 +126,15 @@ jobs:
         run: |
           npm ci --prefix apps/shell/ui
 
+      # Native-backed suites (planning, workflow, debug-hub) resolve the Go
+      # runtime, but the qualified 4-target artifacts are only assembled after
+      # the tests below. Build the host runtime first so those suites have a
+      # binary to execute; the assembled release artifacts still replace it.
+      - name: Build host native runtime for tests
+        env:
+          CGO_ENABLED: "0"
+        run: node packages/aios-native/build.mjs
+
       # Match ci-main: harness dry-run readiness treats missing provider CLIs as blocked.
       - name: Install test CLI shims
         run: |

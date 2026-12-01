@@ -8,7 +8,7 @@ test('Memo maintenance private protocols execute against exact native source', {
   const controller = path.join(root, 'packages/aios-native/internal/memory/store/maintenance/tests/protocol-check.mjs');
   const result = spawnSync(process.execPath, [controller], {
     cwd: root, encoding: 'utf8', windowsHide: true, timeout: 100000, maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, GOTOOLCHAIN: 'go1.25.0', CGO_ENABLED: '0', GOWORK: 'off',
+    env: { ...process.env, GOTOOLCHAIN: 'local', CGO_ENABLED: '0', GOWORK: 'off',
       GOFLAGS: '-mod=readonly', GOPROXY: 'off', GOSUMDB: 'off' },
   });
   assert.equal(result.error, undefined, result.error?.message);

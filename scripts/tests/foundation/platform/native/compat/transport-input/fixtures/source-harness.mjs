@@ -111,7 +111,7 @@ export async function runSourceTests(root) {
       report.records.push(record);
       assert.equal(record.exitCode, 0, `${record.command.join(' ')}\n${record.stdout}\n${record.stderr}`);
     }
-    assert.match(report.records[0].stdout, /^go version go1\.25\.0 /u);
+    assert.match(report.records[0].stdout, /^go version go1\.(2[5-9]|[3-9]\d)\.\d+ /u);
     const events = report.records.at(-1).stdout.split(/\r?\n/u).filter(Boolean).map(line => JSON.parse(line));
     const names = events.filter(event => event.Action === 'run' && event.Test).map(event => event.Test);
     report.outcomes = names.filter(name => !names.some(other => other.startsWith(name + '/'))).map(name => ({ name, action: events.filter(event => event.Test === name && ['pass', 'fail', 'skip'].includes(event.Action)).at(-1)?.Action || 'missing' }));

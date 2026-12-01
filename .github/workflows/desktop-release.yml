@@ -26,12 +26,16 @@ jobs:
         include:
           - platform: macos-latest
             args: --target aarch64-apple-darwin
+            native: darwin-arm64
           - platform: macos-latest
             args: --target x86_64-apple-darwin
+            native: darwin-x64
           - platform: windows-latest
             args: ""
+            native: win32-x64
           - platform: ubuntu-22.04
             args: ""
+            native: linux-x64
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout
@@ -56,7 +60,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
-          go-version: "1.25.0"
+          go-version: "1.26.x"
           cache-dependency-path: packages/aios-native/go.sum
 
       - name: Build native runtime and declared dependencies
@@ -64,7 +68,9 @@ jobs:
         env:
           CGO_ENABLED: "0"
           GOTOOLCHAIN: local
-        run: node packages/aios-native/build.mjs
+        # Cross-compiling here matters: the Intel DMG job runs on an arm64
+        # runner, so a host-only build would bundle the wrong architecture.
+        run: node packages/aios-native/build.mjs --target ${{ matrix.native }}
 
       - name: Install Console UI dependencies
         shell: bash
@@ -72,7 +78,7 @@ jobs:
 
       - name: Stage self-contained capability tree
         shell: bash
-        run: node scripts/prepare-desktop-bundle.mjs
+        run: node scripts/prepare-desktop-bundle.mjs --target ${{ matrix.native }}
 
       - name: Install Linux Tauri system dependencies
         if: matrix.platform == 'ubuntu-22.04'

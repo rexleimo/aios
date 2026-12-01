@@ -33,7 +33,7 @@ export async function installForwarder(t){
   const staged=await stageFrontend(t),binary=path.join(staged.root,'dist','native',nativeName);
   await mkdir(path.dirname(binary),{recursive:true});
   const source=fileURLToPath(new URL('./forwarder.go',import.meta.url));
-  const built=await run('go',['build','-o',binary,source],{cwd:staged.root,env:{...process.env,GOTOOLCHAIN:'go1.25.0',CGO_ENABLED:'0',GOWORK:'off',GOFLAGS:'-mod=readonly'}});
+  const built=await run('go',['build','-o',binary,source],{cwd:staged.root,env:{...process.env,GOTOOLCHAIN: 'local',CGO_ENABLED:'0',GOWORK:'off',GOFLAGS:'-mod=readonly'}});
   safe(built.code===0,'Synthetic literal-argv fixture did not compile');
   const artifact=authenticateArtifact(staged.root);return {...staged,artifact,synthetic:true};
 }

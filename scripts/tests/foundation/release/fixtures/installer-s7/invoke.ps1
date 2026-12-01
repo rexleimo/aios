@@ -8,8 +8,15 @@ $global:S7Faulted = $false
 # No real process or profile inspection. The installer still executes its public flow.
 function global:Get-CimInstance { param([string]$ClassName) return @() }
 function global:Stop-Process { throw 'Unexpected holder termination' }
+# PowerShell returns long-form paths from Get-ChildItem/Get-Item while the fixture
+# passes short 8.3 forms (C:\Users\ADMINI~1\...). Comparing raw strings silently
+# never matches, so every injected fault is skipped and the installer exits 0.
+function Get-S7ComparablePath([string]$Path) {
+  if (-not $Path) { return $Path }
+  return [System.IO.Path]::GetFullPath($Path)
+}
 function Test-S7Restore([string]$Source) {
-  return $Source.StartsWith($global:S7Install + '.retired-', [StringComparison]::OrdinalIgnoreCase) -and
+  return (Get-S7ComparablePath $Source).StartsWith((Get-S7ComparablePath ($global:S7Install + '.retired-')), [StringComparison]::OrdinalIgnoreCase) -and
     (($Source -replace '\\','/') -match '/\.browser-profiles$')
 }
 function Invoke-S7Fault([string]$Source, [string]$Destination) {
@@ -42,7 +49,7 @@ function global:Move-Item {
 }
 function global:Get-FileHash {
   [CmdletBinding()]param([string]$LiteralPath, [string]$Algorithm)
-  if ($global:S7Scenario -eq 'inventory-error' -and $LiteralPath -eq (Join-Path $global:S7Install '.browser-profiles/user.txt')) {
+  if ($global:S7Scenario -eq 'inventory-error' -and (Get-S7ComparablePath $LiteralPath) -eq (Get-S7ComparablePath (Join-Path $global:S7Install '.browser-profiles/user.txt'))) {
     $global:S7Faulted = $true
     throw 'synthetic readback inventory denied'
   }
@@ -50,7 +57,7 @@ function global:Get-FileHash {
 }
 function global:New-Item {
   [CmdletBinding(SupportsShouldProcess=$true)]param([string]$Path, [Alias('Type')][string]$ItemType, [switch]$Force)
-  if ($global:S7Scenario -eq 'parent-error' -and $Path -eq (Join-Path $global:S7Install 'mcp-server')) {
+  if ($global:S7Scenario -eq 'parent-error' -and (Get-S7ComparablePath $Path) -eq (Get-S7ComparablePath (Join-Path $global:S7Install 'mcp-server'))) {
     $global:S7Faulted = $true
     throw 'synthetic restore parent denied'
   }
@@ -58,7 +65,7 @@ function global:New-Item {
 }
 function global:Remove-Item {
   [CmdletBinding(SupportsShouldProcess=$true)]param([Alias('Path')][string]$LiteralPath, [switch]$Recurse, [switch]$Force)
-  if ($global:S7Scenario -eq 'cleanup-warning' -and $LiteralPath.StartsWith($global:S7Install + '.retired-')) {
+  if ($global:S7Scenario -eq 'cleanup-warning' -and (Get-S7ComparablePath $LiteralPath).StartsWith((Get-S7ComparablePath ($global:S7Install + '.retired-')))) {
     $global:S7Faulted = $true
     throw 'synthetic retired cleanup denied'
   }

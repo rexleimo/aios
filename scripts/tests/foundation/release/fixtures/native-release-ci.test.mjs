@@ -9,7 +9,7 @@ import { resolveNativeRuntime } from '../../../../lib/foundation/platform/native
 import { copyReleaseOwner, declareFixtureDistribution, seedNativeArtifacts, sha256, writeFile } from './native-distribution.mjs';
 
 function fixture(t){const directory=fs.mkdtempSync(path.join(os.tmpdir(),'aios-native-ci-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));copyReleaseOwner(directory);return directory;}
-function seedArtifact(t,root,key){const source=fixture(t);seedNativeArtifacts(source,[key]);const destination=path.join(root,'artifacts/native-'+key,key);fs.cpSync(path.join(source,'dist/native',key),destination,{recursive:true});return destination;}
+function seedArtifact(t,root,key,options){const source=fixture(t);seedNativeArtifacts(source,[key],options);const destination=path.join(root,'artifacts/native-'+key,key);fs.cpSync(path.join(source,'dist/native',key),destination,{recursive:true});return destination;}
 function assemble(root,keys,output=path.join(root,'dist/native')){return spawnSync(process.execPath,[path.join(root,'scripts/assemble-native-release.mjs'),'--artifacts',path.join(root,'artifacts'),'--output',output,...keys.flatMap(key=>['--target',key])],{cwd:root,encoding:'utf8',windowsHide:true,timeout:15000});}
 const manifestPath=root=>path.join(root,'dist/native/distribution.json');
 const readManifest=root=>JSON.parse(fs.readFileSync(manifestPath(root)));
@@ -32,7 +32,7 @@ test('release assembler preserves all four target directories and declares exact
 for (const problem of ['missing target', 'duplicate target', 'flattened artifact', 'corrupt dependency']) {
   test('release assembler refuses ' + problem + ' without partial output', t => {
     const root = fixture(t), keys = problem === 'missing target' ? releaseTargets.slice(0, 3) : releaseTargets;
-    for (const key of keys) seedArtifact(t, root, key);
+    for (const key of keys) seedArtifact(t, root, key, { withDependency: problem === 'corrupt dependency' });
     if (problem === 'duplicate target') {
       const source = path.join(root, 'artifacts/native-linux-x64/linux-x64');
       fs.cpSync(source, path.join(root, 'artifacts/duplicate/linux-x64'), { recursive: true });
@@ -41,7 +41,7 @@ for (const problem of ['missing target', 'duplicate target', 'flattened artifact
       fs.cpSync(path.join(root, 'artifacts/native-linux-x64/linux-x64'), path.join(root, 'artifacts/flat'), { recursive: true });
       fs.rmSync(path.join(root, 'artifacts/native-linux-x64'), { recursive: true });
     }
-    if (problem === 'corrupt dependency') fs.appendFileSync(path.join(root, 'artifacts/native-linux-x64/linux-x64/icu/library.bin'), 'bad');
+    if (problem === 'corrupt dependency') fs.appendFileSync(path.join(root, 'artifacts/native-linux-x64/linux-x64/assets/library.bin'), 'bad');
     const result = assemble(root, releaseTargets);
     assert.notEqual(result.status, 0, problem + ' must fail');
     assert.match(result.stderr, problem === 'duplicate target' ? /duplicate/iu : problem === 'corrupt dependency' ? /dependency|unavailable/iu : /missing|target directory|flatten/iu);

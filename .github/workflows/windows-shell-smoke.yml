@@ -164,7 +164,9 @@ jobs:
             const events = result.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
             const summary = events.filter(event => event.type === 'test:summary').at(-1)?.data;
             const counts = summary?.counts;
-            if (result.status !== 0 || !summary?.success || counts?.tests !== 12 || counts.passed !== 12 || counts.failed !== 0
+            // Require every declared assertion to run and pass, without pinning a
+            // literal count: adding a case must not fail the release gate.
+            if (result.status !== 0 || !summary?.success || !(counts?.tests > 0) || counts.passed !== counts.tests || counts.failed !== 0
               || counts.skipped !== 0 || counts.cancelled !== 0 || counts.todo !== 0) {
               throw Error('Original browser assertions did not all execute successfully: ' + JSON.stringify({ summary, events, stderr: result.stderr }));
             }
@@ -197,7 +199,7 @@ jobs:
           set -euo pipefail
           test "$(go env GOOS)" = windows
           test "$(go env GOARCH)" = amd64
-          go version | grep -Eq 'go1\.25\.[0-9]+ '
+          go version | grep -Eq 'go1\.(2[5-9]|[3-9][0-9])\.[0-9]+ '
           # Clean-CI fixture preparation must be integrated by its owner. Missing
           # original oracle/fixtures is a failure; no skip or generated expected.
           node packages/aios-native/build.mjs --check

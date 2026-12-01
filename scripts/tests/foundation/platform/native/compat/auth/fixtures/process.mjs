@@ -52,7 +52,7 @@ export async function fixture(t) {
   await fs.writeFile(mod,source+(source.includes('github.com/coder/websocket')?'':'\nrequire github.com/coder/websocket v1.8.15\n'));
   await fs.copyFile(path.join(cwd,'go.sum'),path.join(temp,'fixture.sum'));
   const overlay=process.env.AIOS_AUTH_TEST_OVERLAY?`-overlay=${process.env.AIOS_AUTH_TEST_OVERLAY}`:'';
-  const result=await command('go',['test','-c','-o',executable,'./internal/transport/auth/tests'],{cwd,env:{...process.env,GOTOOLCHAIN:'go1.25.0',CGO_ENABLED:'0',GOWORK:'off',GOFLAGS:`-modfile=${mod} -mod=mod ${overlay}`}});
+  const result=await command('go',['test','-c','-o',executable,'./internal/transport/auth/tests'],{cwd,env:{...process.env,GOTOOLCHAIN: 'local',CGO_ENABLED:'0',GOWORK:'off',GOFLAGS:`-modfile=${mod} -mod=mod ${overlay}`}});
   safe(result.code===0,`Fixture compilation failed: ${redacted(result.stderr)}`);
   const store=path.join(temp,'store.json');
   await fs.writeFile(store,JSON.stringify({entries:{}}));

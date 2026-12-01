@@ -18,12 +18,12 @@ const temp = t => {
 };
 const checked = result => assert.equal(result.status, 0, result.stderr || result.stdout || result.error?.message);
 
-for (const problem of ['none', 'missing Windows', 'corrupt ICU']) {
+for (const problem of ['none', 'missing Windows', 'corrupt dependency']) {
   test('Windows target declaration through existing assembler: ' + problem, t => {
     const root = temp(t), producer = path.join(root, 'producer');
     copyReleaseOwner(root);
-    const [target] = seedNativeArtifacts(producer, [problem === 'missing Windows' ? 'linux-x64' : 'win32-x64']);
-    if (problem === 'corrupt ICU') fs.appendFileSync(target.payload, 'corrupt');
+    const [target] = seedNativeArtifacts(producer, [problem === 'missing Windows' ? 'linux-x64' : 'win32-x64'], { withDependency: problem === 'corrupt dependency' });
+    if (problem === 'corrupt dependency') fs.appendFileSync(target.payload, 'corrupt');
     fs.cpSync(path.join(producer, 'dist/native'), path.join(root, 'artifacts/producer'), { recursive: true });
     const result = run(process.execPath, ['scripts/assemble-native-release.mjs', '--artifacts', 'artifacts', '--output', 'dist/native', '--target', 'win32-x64'], root);
     if (problem === 'none') {
