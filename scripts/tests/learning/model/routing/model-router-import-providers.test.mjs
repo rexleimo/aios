@@ -1,3 +1,4 @@
+import { assertPrivateBackup } from '../../../tooling/clients/mcp/assert-private-backup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -59,7 +60,7 @@ async function importRegistry(f) {
   if (writes) {
     const backup = path.join(f.backupDir, added[0]);
     assert.equal(fs.readFileSync(backup, 'utf8'), before, 'backup retains exact pre-import registry bytes');
-    assert.equal(fs.statSync(backup).mode & 0o777, 0o600);
+    assertPrivateBackup(backup);
   } else assert.equal(fs.readFileSync(f.file, 'utf8'), before);
   assert.equal(f.network.mock.callCount(), 0);
   return loadRegistry({ rootDir: f.root });

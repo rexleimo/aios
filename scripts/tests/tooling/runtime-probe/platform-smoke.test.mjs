@@ -124,12 +124,16 @@ describe('Browser Executable Paths — Multi-Platform (static analysis)', () => 
 });
 
 describe('REQUIRED: py/py3 — Cross-Platform Safety', () => {
-  it('aios-cred.mjs uses platform-aware python resolution', () => {
+  it('aios-cred.mjs stays a platform-safe native Auth frontend without backend fallback', () => {
     const content = fs.readFileSync(path.join(rootDir, 'scripts', 'aios-cred.mjs'), 'utf8');
-    assert.ok(content.includes('resolvePython'), 'should have python resolution function');
-    assert.ok(content.includes("platform === 'win32'"), 'should check platform');
-    assert.ok(!content.includes("spawnSync('python3'"), 'should NOT hardcode python3');
-    assert.ok(content.includes("'uv'"), 'should reference uv');
+    // ADR0015 / Auth A14+B17 supersede the Python backend. Actual five-verb
+    // forwarding is exercised by the separate installation/runtime acceptance.
+    assert.match(content, /fileURLToPath\(new URL\('\.\.\/', import\.meta\.url\)\)/u, 'decode the platform path before native selection');
+    assert.match(content, /resolveAuthRuntime\(root\)/u, 'use the canonical Auth artifact selector');
+    assert.match(content, /spawn\(runtime\.command,\s*\['cred',\s*\.\.\.process\.argv\.slice\(2\)\]/u, 'forward every credential verb and literal argument');
+    assert.match(content, /stdio:\s*'inherit',\s*windowsHide:\s*true/u, 'preserve streams and hide Windows child windows');
+    assert.match(content, /process\.exitCode = code \?\? 1/u, 'propagate native failure status');
+    assert.doesNotMatch(content, /\b(?:resolvePython|python3?|credentials\.py|spawnSync)\b|shell:\s*true/u, 'no Python/backend fallback or shell argument interpretation');
   });
 
   it('self-update.mjs uses USERPROFILE fallback', () => {

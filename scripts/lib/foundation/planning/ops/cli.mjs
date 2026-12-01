@@ -439,7 +439,7 @@ export async function runPlanCommand(options = {}, { rootDir = process.cwd(), st
       policyMode: options.policyMode,
       explicitIntent: options.intent || options.explicitIntent || null,
       newWorkItem: Boolean(options.newWorkItem),
-      workItem: declaredGateId || '',
+      ...(declaredGateId === null ? {} : { workItem: declaredGateId }),
       dryRun: Boolean(options.dryRun),
       json,
     });

@@ -1,16 +1,12 @@
-import { startServer } from './server.js';
-
-const args = process.argv.slice(2);
-let port = 39200;
-
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--port' && args[i + 1]) {
-    port = Number(args[i + 1]);
-    i++;
-  }
+import { spawn } from 'node:child_process';
+import { binary } from './native/runtime.js';
+import { homedir } from 'node:os';
+const invocationCwd = process.cwd();
+process.chdir(homedir());
+const child = spawn(binary(), ['debug-hub', ...process.argv.slice(2)], { cwd: invocationCwd, stdio: 'inherit', windowsHide: true });
+if (process.platform !== 'win32') {
+  process.once('SIGINT', () => child.kill('SIGINT'));
+  process.once('SIGTERM', () => child.kill('SIGTERM'));
 }
-
-startServer({ port }).catch((err) => {
-  console.error('Failed to start debug-hub:', err);
-  process.exit(1);
-});
+child.once('error', error => { console.error(error.message); process.exitCode = 1; });
+child.once('exit', (code, signal) => { if (signal) process.kill(process.pid, signal); else process.exitCode = code ?? 1; });

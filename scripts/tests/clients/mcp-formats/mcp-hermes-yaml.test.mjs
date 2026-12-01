@@ -3,13 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
 import { migrateOneHermesYaml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-hermes-yaml.mjs';
 import { AUTH_TOOLS_ALIAS, PRIMARY_BROWSER_ALIAS, SHELL_ALIAS } from '../../../lib/tooling/components/browser/constants.mjs';
+import { declaredDependency, installSelectorArtifact, unavailable } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
-const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
+const rootDir = fileURLToPath(new URL('../../../../', import.meta.url));
 
 test('migrateOneHermesYaml creates config.yaml when missing', () => {
   const tmpFile = path.join(os.tmpdir(), `hermes-mcp-test-${Date.now()}.yaml`);
@@ -129,4 +131,31 @@ test('collectClientMcpTargets includes hermes home scope with createIfMissing', 
   assert.equal(homeTarget.format, 'yaml');
   assert.equal(homeTarget.namespace, 'mcp_servers');
   assert.equal(homeTarget.createIfMissing, true, 'hermes home scope should be creatable');
+});
+
+test('Hermes whole writer refuses missing or incomplete Auth without changing config bytes', async t => {
+  for (const defect of ['absent', 'missing cred', 'missing dependency']) await t.test(defect, () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-hermes-auth-'));
+    try {
+      const target = path.join(root, 'config.yaml');
+      const before = '# human comment\r\nmodel: keep\r\n';
+      fs.writeFileSync(target, before);
+      if (defect !== 'absent') {
+        // Synthetic selector bytes constrain installation, not Go execution.
+        const artifact = installSelectorArtifact(root, { commands: defect === 'missing cred' ? [] : ['cred'] });
+        if (defect === 'missing dependency') {
+          const dependency = declaredDependency(artifact);
+          fs.writeFileSync(artifact.manifest, JSON.stringify({ ...artifact.declaration, nativeDependencies: { owned: dependency.declaration } }));
+          fs.rmSync(dependency.file);
+        }
+      }
+      assert.throws(() => migrateOneHermesYaml(target, root), { message: unavailable });
+      assert.equal(fs.readFileSync(target, 'utf8'), before);
+      const absent = path.join(root, 'absent.yaml');
+      assert.throws(() => migrateOneHermesYaml(absent, root), { message: unavailable });
+      assert.equal(fs.existsSync(absent), false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

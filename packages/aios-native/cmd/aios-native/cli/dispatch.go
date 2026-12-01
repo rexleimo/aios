@@ -15,6 +15,7 @@ import (
 	harness "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/harness"
 	team "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	workflow "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/workflow"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/filesystem"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/standards"
 	surfacescli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces"
@@ -76,6 +77,8 @@ func Run(ctx context.Context, args []string, input io.Reader, output, stderr io.
 		case "init", "setup", "uninstall", "update", "doctor", "verify":
 			terminalInput, _ := input.(io.ReadCloser)
 			err = surfacescli.Run(ctx, args[0], args[1:], surfacescli.Config{ProjectRoot: workspace, InstallRoot: os.Getenv("AIOS_ROOT_DIR"), Input: terminalInput, Output: output, Error: stderr})
+		case "private-file":
+			err = filesystem.Run(ctx, args[1:], input, output)
 		case "workflow":
 			err = workflow.RunWorkflow(ctx, args[1:], workflow.Config{WorkspaceRoot: workspace, Input: input, Output: output, Error: stderr})
 		case "workflow-recipes":

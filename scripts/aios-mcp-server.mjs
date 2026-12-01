@@ -631,120 +631,23 @@ async function handleOrchestrate(params = {}) {
 
 /* 中文注释：planning MCP handlers — 委托 lib/planning，保证 Hermes 与 CLI 共用契约 */
 async function handlePlanStart(params) {
-  const workspace = params.workspace || process.cwd();
-  const title = params.title || params.objective;
-  if (!title) {
-    return { content: [{ type: 'text', text: 'aios_plan_start requires title (or objective)' }] };
-  }
-  try {
-    const { startPlan } = await import('./lib/foundation/planning/contract/contract.mjs');
-    const state = startPlan({
-      rootDir: workspace,
-      title,
-      objective: params.objective || title,
-      client: params.client || 'unknown',
-      sessionId: params.sessionId || params.session_id || '',
-      source: 'mcp:aios_plan_start',
-    });
-    return { content: [{ type: 'text', text: JSON.stringify(state, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_plan_start failed: ${err.message}` }] };
-  }
+  return nativePlanningTool('aios_plan_start', params);
 }
 
 async function handlePlanTask(params = {}) {
-  const workspace = params.workspace || process.cwd();
-  const taskId = String(params.task_id || params.taskId || '').trim();
-  if (!taskId) {
-    return { content: [{ type: 'text', text: 'aios_plan_task requires task_id' }] };
-  }
-  const action = String(params.action || 'propose_context').trim();
-  try {
-    const {
-      proposeTaskContextCandidates,
-      readTaskContextCandidate,
-    } = await import('./lib/foundation/planning/ops/context-candidates.mjs');
-    if (action === 'status') {
-      const proposal = await readTaskContextCandidate(workspace, taskId);
-      return { content: [{ type: 'text', text: JSON.stringify({ proposal }, null, 2) }] };
-    }
-    if (action !== 'propose_context') {
-      return { content: [{ type: 'text', text: 'aios_plan_task action must be propose_context or status' }] };
-    }
-    const proposal = await proposeTaskContextCandidates({
-      rootDir: workspace,
-      taskId,
-      targets: Array.isArray(params.targets) ? params.targets : [],
-      maxCandidates: params.max_candidates || params.maxCandidates,
-      proposedBy: 'mcp:aios_plan_task',
-    });
-    return {
-      content: [{
-        type: 'text',
-        text: JSON.stringify({
-          proposal,
-          confirmationRequired: true,
-          confirmationCommand: {
-            executable: 'aios',
-            args: ['plan', 'task', taskId, '--confirm-context-candidates'],
-          },
-        }, null, 2),
-      }],
-    };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_plan_task failed: ${err.message}` }] };
-  }
+  return nativePlanningTool('aios_plan_task', params);
 }
 
 async function handlePlanStatus(params) {
-  const workspace = params.workspace || process.cwd();
-  try {
-    const { readActivePlan, formatActivePlanInjection } = await import('./lib/foundation/planning/contract/contract.mjs');
-    const state = readActivePlan(workspace);
-    const injection = formatActivePlanInjection(workspace);
-    return {
-      content: [{
-        type: 'text',
-        text: JSON.stringify({ active: state, injection }, null, 2),
-      }],
-    };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_plan_status failed: ${err.message}` }] };
-  }
+  return nativePlanningTool('aios_plan_status', params);
 }
 
 async function handlePlanGate(params) {
-  const workspace = params.workspace || process.cwd();
-  if (!params.status) {
-    return { content: [{ type: 'text', text: 'aios_plan_gate requires status' }] };
-  }
-  try {
-    const { setPlanStatus } = await import('./lib/foundation/planning/contract/contract.mjs');
-    const state = setPlanStatus(workspace, params.status, { note: params.note || '' });
-    return { content: [{ type: 'text', text: JSON.stringify(state, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_plan_gate failed: ${err.message}` }] };
-  }
+  return nativePlanningTool('aios_plan_gate', params);
 }
 
 async function handlePlanAutoGate(params) {
-  const workspace = params.workspace || process.cwd();
-  const message = params.message || params.prompt || params.objective || '';
-  try {
-    const { runAutoGate } = await import('./lib/foundation/planning/flow/auto-gate.mjs');
-    const result = runAutoGate({
-      rootDir: workspace,
-      message,
-      client: params.client || 'unknown',
-      sessionId: params.sessionId || params.session_id || '',
-      policyMode: params.policyMode || params.policy_mode || process.env.AIOS_WORKFLOW_POLICY_MODE,
-      explicitIntent: params.explicitIntent || params.intent || null,
-      dryRun: Boolean(params.dryRun || params.dry_run),
-    });
-    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_plan_auto_gate failed: ${err.message}` }] };
-  }
+  return nativePlanningTool('aios_plan_auto_gate', params);
 }
 
 /* 中文注释：planning 票据参数归一 — schema 只收 planningArtifact，
@@ -756,25 +659,15 @@ export function resolvePlanningArtifactParam(params = {}) {
 }
 
 async function handleCapabilityEvidence(params) {
-  const workspace = params.workspace || process.cwd();
+  return nativePlanningTool('aios_capability_evidence', params);
+}
+
+async function nativePlanningTool(name, params = {}) {
   try {
-    const { recordAiosCapabilityEvidence } = await import('./lib/execution/workflows/adapters/rex-capability-runtime.mjs');
-    const result = recordAiosCapabilityEvidence({
-      rootDir: workspace,
-      activationId: params.activationId || params.activation_id,
-      commandToken: params.commandToken || params.command_token,
-      evidence: params.evidence,
-      requirementsDecision: params.requirementsDecision || params.requirements_decision,
-      wayfinderArtifact: params.wayfinderArtifact || params.wayfinder_artifact,
-      // B1 compat (2026-09-21): callers that learned the rex name `deliveryTicket`
-      // passed it while the schema only accepted `planningArtifact`, and the
-      // unknown field was silently dropped — every ticket shape then failed
-      // with the same message because the validator never saw the argument.
-      planningArtifact: resolvePlanningArtifactParam(params),
-    });
-    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text', text: `aios_capability_evidence failed: ${err.message}` }] };
+    const { callNativePlanningTool } = await import('./lib/tooling/cli/dispatch/workflow.mjs');
+    return callNativePlanningTool(name, params);
+  } catch (error) {
+    return { content: [{ type: 'text', text: `${name} failed: ${error.message}` }] };
   }
 }
 

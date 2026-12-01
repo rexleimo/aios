@@ -248,6 +248,23 @@ function Invoke-Checked([string]$Command, [string[]]$Arguments) {
   }
 }
 
+function Get-InstallRestoreInventory([string]$Path) {
+  $root = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+  $entries = @($root)
+  if ($root.PSIsContainer) {
+    $entries += @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop | Sort-Object FullName)
+  }
+  $rows = @(foreach ($entry in $entries) {
+    $relative = $entry.FullName.Substring($root.FullName.Length)
+    if ($entry.PSIsContainer) {
+      [ordered]@{ path = $relative; directory = $true }
+    } else {
+      [ordered]@{ path = $relative; directory = $false; bytes = $entry.Length; sha256 = (Get-FileHash -LiteralPath $entry.FullName -Algorithm SHA256 -ErrorAction Stop).Hash }
+    }
+  })
+  return ConvertTo-Json -InputObject $rows -Depth 3 -Compress
+}
+
 function Safe-RemoveDir([string]$Path) {
   if (-not $Path) { throw "Refusing to remove empty path" }
   $full = [System.IO.Path]::GetFullPath($Path)
@@ -383,25 +400,43 @@ try {
     Move-Item -LiteralPath $extractedRoot -Destination $InstallDir -Force
   }
 
-  # 用户数据从旧目录搬回来（列新树已就位；搬不动也不影响安装，数据还在 retired 里）。
-  if ($retired -and (Test-Path -LiteralPath $retired)) {
-    foreach ($rel in $preservePaths) {
-      $src = Join-Path $retired $rel
-      if (-not (Test-Path -LiteralPath $src)) { continue }
-      $dst = Join-Path $InstallDir $rel
-      $dstParent = Split-Path -Parent $dst
-      New-Item -Path $dstParent -ItemType Directory -Force | Out-Null
-      try {
-        Move-Item -LiteralPath $src -Destination $dst -Force
-      } catch {
-        Write-Host ("[warn] could not restore {0} from the retired dir: {1}" -f $rel, $_.Exception.Message)
-        Write-Host ("[warn] it is still intact at: {0}" -f $src)
+  # Copy recovery data; never consume originals before every restore passes readback.
+  $restoreVerified = $false
+  if ($retired) {
+    $rel = "<inventory>"
+    try {
+      if (-not (Test-Path -LiteralPath $retired)) { throw "retired recovery directory is missing" }
+      $restores = @(foreach ($rel in $preservePaths) {
+        $src = Join-Path $retired $rel
+        if (Test-Path -LiteralPath $src) {
+          @{ relative = $rel; source = $src; destination = (Join-Path $InstallDir $rel); inventory = (Get-InstallRestoreInventory $src) }
+        }
+      })
+      foreach ($restore in $restores) {
+        $rel = $restore.relative
+        $dst = $restore.destination
+        New-Item -Path (Split-Path -Parent $dst) -ItemType Directory -Force | Out-Null
+        # Replace only the new archive's destination, avoiding Copy-Item's nested-directory behavior.
+        if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force -ErrorAction Stop }
+        Copy-Item -LiteralPath $restore.source -Destination $dst -Recurse -Force -ErrorAction Stop
       }
+      foreach ($restore in $restores) {
+        $rel = $restore.relative
+        if ((Get-InstallRestoreInventory $restore.source) -cne $restore.inventory -or
+            (Get-InstallRestoreInventory $restore.destination) -cne $restore.inventory) {
+          throw "preserved data readback mismatch"
+        }
+      }
+      $restoreVerified = $true
+    } catch {
+      $message = "[error] phase=restore; recovery={0}; item={1}; {2}" -f $retired, $rel, $_.Exception.Message
+      Write-Host $message
+      throw $message
     }
   }
 
   # 旧目录清理：删不掉也不影响本次安装（留一个 .retired-* 目录，退出占用进程后可手删）。
-  if ($retired -and (Test-Path -LiteralPath $retired)) {
+  if ($retired -and $restoreVerified -and (Test-Path -LiteralPath $retired)) {
     try {
       Remove-Item -LiteralPath $retired -Recurse -Force -ErrorAction Stop
       Write-Host ("+ removed retired install dir: {0}" -f $retired)

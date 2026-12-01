@@ -1,3 +1,4 @@
+import {installRexRenameFailure} from '../fixtures/workflow-native-implementation-completion-rex-io-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
@@ -172,19 +173,7 @@ test('failed standalone persist leaves the previous activation command unchanged
     });
     const activationId = started.capabilityActivation.activationId;
     const before = readStoredAiosCapabilityActivation({ rootDir, activationId });
-    const originalRename = fs.renameSync;
-    let injected = false;
-    fs.renameSync = (source, destination) => {
-      const isActivationProjection = path.basename(path.dirname(destination)) === 'activations'
-        && destination.endsWith('.json');
-      if (!injected && isActivationProjection) {
-        injected = true;
-        const error = new Error('injected activation projection write failure');
-        error.code = 'EIO';
-        throw error;
-      }
-      return originalRename(source, destination);
-    };
+    const restoreFault = installRexRenameFailure(rootDir);
     try {
       assert.throws(() => advanceStoredAiosCapabilityActivation({
         rootDir,
@@ -192,7 +181,7 @@ test('failed standalone persist leaves the previous activation command unchanged
         evidence: [{ kind: 'acceptance-criteria-recorded', refs: ['artifact:requirements'] }],
       }), /injected activation projection write failure/u);
     } finally {
-      fs.renameSync = originalRename;
+      restoreFault();
     }
 
     const recovered = readStoredAiosCapabilityActivation({ rootDir, activationId });

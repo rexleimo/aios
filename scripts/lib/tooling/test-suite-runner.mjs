@@ -94,6 +94,10 @@ export function pruneStaleRunDirs({
 }
 
 const SUITES = Object.freeze({
+  'native-runtime': Object.freeze({
+    concurrency: manifest['native-runtime'].concurrency,
+    files: Object.freeze([...manifest['native-runtime'].files]),
+  }),
   // The `unit` suite lives in the manifest like every other suite. It used to be defined
   // here with `roots` discovery only, which made scripts/tests/unit/** invisible to the
   // wiring guard: those files could sit outside every suite and every CI job while the

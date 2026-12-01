@@ -10,9 +10,6 @@ permissions:
 
 jobs:
   native-build:
-    # The `-win` suffix selects release-windows.yml; this workflow is the
-    # four-target qualified channel only.
-    if: ${{ !endsWith(github.ref_name, '-win') }}
     strategy:
       fail-fast: true
       matrix:

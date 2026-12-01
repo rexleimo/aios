@@ -11,6 +11,7 @@ import {
 import { ensurePiBrowserMcpServer, installBrowserMcp } from '../../../lib/tooling/components/browser/lifecycle/install.mjs';
 import { isBrowserMcpRuntimeInstalled } from '../../../lib/tooling/components/browser/runtime/runtime-readiness.mjs';
 import { resolveLocalBrowserMcpScript } from '../../../lib/tooling/components/browser/runtime/runtime-paths.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 test('local browser MCP uses the platform-neutral Node entrypoint', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-local-browser-mcp-'));
@@ -68,6 +69,7 @@ test('preferred browser MCP ignores retired external checkouts', async () => {
 
 test('browser install uses local MCP when external browser-use is absent', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-browser-install-local-'));
+  installSelectorArtifact(rootDir);
   const localScript = resolveLocalBrowserMcpScript(rootDir);
   await mkdir(path.dirname(localScript), { recursive: true });
   await mkdir(path.join(rootDir, 'mcp-server', 'node_modules', 'playwright'), { recursive: true });

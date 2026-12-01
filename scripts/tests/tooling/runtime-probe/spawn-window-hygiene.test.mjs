@@ -140,6 +140,15 @@ test('client-facing plugin templates are inside the scan, not beside it (positiv
   assert.equal(report.violations.some((line) => line.startsWith(template)), false);
 });
 
+test('native ICU build subprocesses hide their windows', () => {
+  for (const name of ['build-source.mjs', 'build-windows.mjs']) {
+    const file = path.join(rootDir, 'packages/aios-native/cmd/prepare-icu', name);
+    const result = scanFile(file);
+    assert.ok(result.sites > 0, `${name} must contribute real subprocess sites`);
+    assert.deepEqual(result.violations, [], `${name} must preserve window-free native preparation`);
+  }
+});
+
 test('every shipped scan root contributes judged launch sites', () => {
   /* 中文注释：release 包只带 config / scripts / mcp-server / packages，不带 apps/shell。
      在安装树里跑这条门禁时，缺失的根不可能有启动点——「不存在」和「静默跳过」不是一回事：

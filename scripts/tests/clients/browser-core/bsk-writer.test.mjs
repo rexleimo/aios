@@ -18,6 +18,9 @@ import { resolveBrowserMode } from '../../../lib/tooling/components/browser/mode
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { declaredDependency, installSelectorArtifact, unavailable } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
+import { planFallbackDialect } from '../../foundation/platform/native/compat/auth/fixtures/migration.mjs';
+import { resolveLocalBrowserMcpScript } from '../../../lib/tooling/components/browser/runtime/runtime-paths.mjs';
 // 单参 mkdtemp(prefix) 会把目录建在 process.cwd() 下——测试一跑就在仓库根里长出
 // aios-browser-mode-*/aios-bsk-switch-* 之类的垃圾，一次 git add -A 就会把它们提交进
 // main（已发生过：v6.2.0 的 tag 树里带了 18 个测试垃圾文件）。统一落 os.tmpdir()，
@@ -215,6 +218,15 @@ test('resolveBskRuntime：未注入时回退真实命令函数', () => {
 test('switch 到 bsk：落盘 + 产出 BSK 引导；切回 playwright 不带引导', async () => {
   const rootDir = await makeTemp('aios-bsk-switch-');
   await mkdir(path.join(rootDir, 'config'), { recursive: true });
+  // Whole-writer selector preconditions; these synthetic bytes never execute Go.
+  const artifact = installSelectorArtifact(rootDir);
+  const dependency = declaredDependency(artifact);
+  await writeFile(artifact.manifest, JSON.stringify({ ...artifact.declaration, nativeDependencies: { owned: dependency.declaration } }));
+  const launcher = resolveLocalBrowserMcpScript(rootDir);
+  await mkdir(path.dirname(launcher), { recursive: true });
+  await writeFile(launcher, '// Selector fixture only; never launched.\n');
+  await mkdir(path.join(rootDir, 'mcp-server'), { recursive: true });
+  await writeFile(path.join(rootDir, 'mcp-server', 'package.json'), '{"name":"owned-browser-selector-fixture"}\n');
 
   const bskLogs = [];
   const switchBsk = await switchBrowserMcpMode({
@@ -223,6 +235,7 @@ test('switch 到 bsk：落盘 + 产出 BSK 引导；切回 playwright 不带引�
     io: { log: (m) => bskLogs.push(String(m)) },
   });
   assert.equal(switchBsk.mode, 'bsk');
+  assert.equal(switchBsk.migrationResult.errors, 0);
   assert.equal(resolveBrowserMode(null, { rootDir }), 'bsk');
   const bskBlob = bskLogs.join('\n');
   assert.ok(bskBlob.includes('BSK / BrowserSkill'), '切到 bsk 下发引导');
@@ -234,6 +247,7 @@ test('switch 到 bsk：落盘 + 产出 BSK 引导；切回 playwright 不带引�
     io: { log: (m) => pwLogs.push(String(m)) },
   });
   assert.equal(switchPw.mode, 'playwright');
+  assert.equal(switchPw.migrationResult.errors, 0);
   assert.equal(resolveBrowserMode(null, { rootDir }), 'playwright');
   const pwBlob = pwLogs.join('\n');
   assert.ok(!pwBlob.includes('BSK / BrowserSkill'), '切回 playwright 不带 BSK 引导');
@@ -246,4 +260,29 @@ test('switch 到 bsk：落盘 + 产出 BSK 引导；切回 playwright 不带引�
   const sandboxConfig = path.join(sandboxClientHomes(rootDir).opencode, 'opencode.json');
   const written = JSON.parse(await readFile(sandboxConfig, 'utf8'));
   assert.ok(written.mcp, '沙箱 opencode.json 应被写入 mcp 段');
+  assert.deepEqual(written.mcp['aios-auth-tools'].command, [artifact.binary, 'auth']);
+  assert.ok(written.mcp['mcp-browser-use'].command.includes(launcher), 'Playwright migration materialized the owned launcher');
+});
+
+test('BSK whole writer refuses missing/incomplete Auth and preserves sandbox client config', async t => {
+  for (const defect of ['absent', 'missing cred']) await t.test(defect, async () => {
+    const rootDir = await makeTemp('aios-bsk-auth-unavailable-');
+    if (defect === 'missing cred') installSelectorArtifact(rootDir, { commands: [] });
+    else {
+      // Shell's real unbuilt fallback remains usable independently of Auth.
+      const fallback = planFallbackDialect(rootDir, path.join(rootDir, 'shell-preview.json'), 'json');
+      assert.equal(fallback.status, 'planned');
+      assert.ok(JSON.parse(fallback.text).mcp['aios-shell'].command.join(' ').includes('shell-mcp-server.mjs'));
+    }
+    const homes = sandboxClientHomes(rootDir);
+    const config = path.join(homes.opencode, 'opencode.json');
+    await mkdir(path.dirname(config), { recursive: true });
+    const before = '{ "theme": "keep", "mcp": {} }\r\n';
+    await writeFile(config, before);
+    const logs = [];
+    const result = await switchBrowserMcpMode({ rootDir, mode: 'bsk', clientHomes: homes, io: { log: line => logs.push(String(line)) } });
+    assert.equal(result.migrationResult, null);
+    assert.ok(logs.some(line => line.includes(unavailable)));
+    assert.equal(await readFile(config, 'utf8'), before);
+  });
 });

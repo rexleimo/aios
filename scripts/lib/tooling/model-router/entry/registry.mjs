@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import { privateFiles, validatePrivatePath } from '../../../environment/fs/private-file.mjs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -97,6 +98,7 @@ export async function withRegistryWriteLock(file, operation) {
 
 // expectedHash protects snapshots held across discovery; compare only under the disk lock.
 export async function saveRegistryDocument(document, { backupDir = '', rootDir = ROOT_DIR, expectedHash } = {}) {
+  validatePrivatePath(backupDir);
   const file = registryFilePath({ rootDir });
   return withRegistryWriteLock(file, async () => {
     const current = await loadRegistrySnapshot({ rootDir });
@@ -108,7 +110,7 @@ export async function saveRegistryDocument(document, { backupDir = '', rootDir =
     if (!current.seeded && backupDir) {
       await fs.mkdir(backupDir, { recursive: true });
       const backup = `model-registry-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.json`;
-      await fs.writeFile(path.join(backupDir, backup), current.text, { flag: 'wx', mode: 0o600 });
+      await privateFiles.writeExclusive(path.join(backupDir, backup), current.text, { flag: 'wx', mode: 0o600 });
     }
     await writeFileAtomic(file, text);
     let savedText;

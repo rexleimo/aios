@@ -14,6 +14,9 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { installSelectorArtifact, nativeName } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
+import { planFallbackDialect } from '../../foundation/platform/native/compat/auth/fixtures/migration.mjs';
+import { readTomlEntries } from '../../../lib/clients/mcp/formats/toml-editor.mjs';
 
 import { migrateOneMcpJsonFile } from '../../../lib/tooling/components/browser/mcp/mcp-migration.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
@@ -25,6 +28,11 @@ import {
 } from '../../../lib/tooling/components/browser/constants.mjs';
 
 const makeTemp = () => mkdtemp(path.join(os.tmpdir(), 'aios-mcp-legacy-'));
+const makeAuthRoot = async () => {
+  const root = await makeTemp();
+  installSelectorArtifact(root);
+  return root;
+};
 
 const BRACKET = (alias) => `[mcp_servers.${alias}]`;
 const ENV_BRACKET = (alias) => `[mcp_servers.${alias}.env]`;
@@ -34,7 +42,7 @@ const splitLines = (raw) => raw.split(/\r?\n/);
 // ── JSON 方言（claude 家族） ────────────────────────────────────────────────
 
 test('migrateOneMcpJsonFile creates browser/auth/shell entries under mcpServers', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'mcp.json');
 
@@ -47,7 +55,7 @@ test('migrateOneMcpJsonFile creates browser/auth/shell entries under mcpServers'
 });
 
 test('migrateOneMcpJsonFile migrates legacy browser aliases into only mcp-browser-use and preserves env', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'mcp.json');
 
@@ -104,7 +112,7 @@ test('migrateOneMcpJsonFile migrates legacy browser aliases into only mcp-browse
 // ── opencode 方言（mcp + experimental.mcp_timeout） ─────────────────────────
 
 test('migrateOneMcpOpencodeJson writes opencode local-shape entries under the mcp namespace', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'opencode.json');
 
@@ -128,27 +136,32 @@ test('migrateOneMcpOpencodeJson writes opencode local-shape entries under the mc
   assert.ok(Array.isArray(shell.command), 'shell command is an array');
 });
 
-test('migrateOneMcpOpencodeJson keeps aios-shell proxy chain and injects mcp_timeout', async () => {
-  const rootDir = process.cwd();
+test('public Node Shell fallback keeps its OpenCode chain; Auth-ready migration injects mcp_timeout', async () => {
   const dir = await makeTemp();
+  const rootDir = await makeAuthRoot();
   const filePath = path.join(dir, 'opencode.json');
-
+  const fallback = planFallbackDialect(dir, path.join(dir, 'fallback.json'), 'json');
+  assert.equal(fallback.status, 'planned');
+  const fallbackEntry = JSON.parse(fallback.text).mcp[SHELL_ALIAS];
   const result = migrateOneMcpOpencodeJson(filePath, rootDir);
   assert.equal(result.status, 'created');
   const parsed = JSON.parse(result.nextRaw);
 
-  // 代理链路保留：shell 命令含 aios-mcp-proxy.mjs + shell-mcp-server.mjs 上游
-  const shellCommand = parsed.mcp[SHELL_ALIAS].command.join(' ');
+  // 未构建 Shell 的公共 builder/方言 seam 保留 Node 链；完整 writer 另用 Auth-ready root。
+  const shellCommand = fallbackEntry.command.join(' ');
   assert.ok(shellCommand.includes('aios-mcp-proxy.mjs'), 'proxy chain retained');
   assert.ok(shellCommand.includes('shell-mcp-server.mjs'), 'upstream shell server retained');
   // 代理 env 保留（压缩/观测依赖这些变量）
-  const shellEnv = parsed.mcp[SHELL_ALIAS].environment || {};
+  const shellEnv = fallbackEntry.environment || {};
   assert.equal(shellEnv.AIOS_MCP_PROXY, '1', 'proxy env var retained');
   assert.equal(shellEnv.AIOS_MCP_UPSTREAM_HOST, 'aios-shell', 'proxy host env retained');
+  assert.deepEqual(parsed.mcp[SHELL_ALIAS].command.slice(-2), [path.join(rootDir, 'dist', 'native', nativeName), 'shell']);
 
   // 全局 opencode.json 注入 experimental.mcp_timeout 兜底，避免工具挂起时无限等待
   assert.ok(parsed.experimental, 'experimental namespace injected');
   assert.equal(parsed.experimental.mcp_timeout, 90_000, 'mcp_timeout default injected');
+  await writeFile(filePath, result.nextRaw, 'utf8');
+  assert.equal(migrateOneMcpOpencodeJson(filePath, rootDir).status, 'unchanged');
 
   // 用户已有的 mcp_timeout 不被覆盖
   const dir2 = await makeTemp();
@@ -164,7 +177,7 @@ test('migrateOneMcpOpencodeJson keeps aios-shell proxy chain and injects mcp_tim
 });
 
 test('migrateOneMcpOpencodeJson preserves unrelated keys and is idempotent', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'opencode.json');
   await writeFile(filePath, JSON.stringify({
@@ -187,7 +200,7 @@ test('migrateOneMcpOpencodeJson preserves unrelated keys and is idempotent', asy
 });
 
 test('migrateOneMcpOpencodeJson migrates legacy browser aliases into only mcp-browser-use and preserves env', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'opencode.json');
   await writeFile(filePath, JSON.stringify({
@@ -233,7 +246,7 @@ test('migrateOneMcpOpencodeJson migrates legacy browser aliases into only mcp-br
 // ── TOML 方言（codex mcp_servers） ──────────────────────────────────────────
 
 test('migrateOneMcpToml creates codex mcp_servers sections for browser + auth aliases', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'config.toml');
 
@@ -248,21 +261,24 @@ test('migrateOneMcpToml creates codex mcp_servers sections for browser + auth al
   assert.doesNotMatch(result.nextRaw, /env = \{/);
 });
 
-test('migrateOneMcpToml keeps aios-shell proxy chain and adds startup timeout', async () => {
-  const rootDir = process.cwd();
+test('public Node Shell fallback keeps its TOML chain; Auth-ready migration adds startup timeout', async () => {
   const dir = await makeTemp();
+  const rootDir = await makeAuthRoot();
   const filePath = path.join(dir, 'config.toml');
-
+  const fallback = planFallbackDialect(dir, path.join(dir, 'fallback.toml'), 'toml');
+  assert.equal(fallback.status, 'planned');
   const result = migrateOneMcpToml(filePath, rootDir);
   assert.equal(result.status, 'created');
   // 代理链路保留：aios-shell 段含 aios-mcp-proxy.mjs + shell-mcp-server.mjs 上游
-  const shellSection = splitLines(result.nextRaw).findIndex((line) => line === BRACKET(SHELL_ALIAS));
+  const shellSection = splitLines(fallback.text).findIndex((line) => line === BRACKET(SHELL_ALIAS));
   assert.ok(shellSection >= 0, 'shell section present');
-  const shellLines = splitLines(result.nextRaw).slice(shellSection, shellSection + 12).join('\n');
+  const shellLines = splitLines(fallback.text).slice(shellSection, shellSection + 12).join('\n');
   assert.match(shellLines, /aios-mcp-proxy\.mjs/, 'proxy chain retained');
   assert.match(shellLines, /shell-mcp-server\.mjs/, 'upstream shell server retained');
   // 代理 env 保留（压缩/观测依赖这些变量）
   assert.match(shellLines, /AIOS_MCP_PROXY/, 'proxy env var retained');
+  const nativeShell = readTomlEntries(result.nextRaw, ['mcp_servers']).entries[SHELL_ALIAS];
+  assert.deepEqual(nativeShell.args.slice(-2), [path.join(rootDir, 'dist', 'native', nativeName), 'shell']);
   // 每个受管 server 都有 startup_timeout_sec 兜底
   for (const alias of [PRIMARY_BROWSER_ALIAS, AUTH_TOOLS_ALIAS, SHELL_ALIAS]) {
     const lines = splitLines(result.nextRaw);
@@ -271,10 +287,12 @@ test('migrateOneMcpToml keeps aios-shell proxy chain and adds startup timeout', 
     const following = lines.slice(section, section + 8).join('\n');
     assert.match(following, /startup_timeout_sec = \d+/, `${alias} has startup timeout`);
   }
+  await writeFile(filePath, result.nextRaw, 'utf8');
+  assert.equal(migrateOneMcpToml(filePath, rootDir).status, 'unchanged');
 });
 
 test('migrateOneMcpToml preserves unrelated codex config and is idempotent', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'config.toml');
   await writeFile(filePath, 'model = "gpt-5"\n\n[history]\npersistence = "save-all"\n', 'utf8');
@@ -292,7 +310,7 @@ test('migrateOneMcpToml preserves unrelated codex config and is idempotent', asy
 });
 
 test('migrateOneMcpToml writes only the primary browser alias', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'config.toml');
   await writeFile(filePath, [
@@ -310,7 +328,7 @@ test('migrateOneMcpToml writes only the primary browser alias', async () => {
 });
 
 test('migrateOneMcpToml removes legacy browser aliases and preserves env from the first existing browser entry', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'config.toml');
   await writeFile(filePath, [
@@ -342,7 +360,7 @@ test('migrateOneMcpToml removes legacy browser aliases and preserves env from th
 });
 
 test('migrateOneMcpToml normalizes mixed inline and nested env tables without losing values', async () => {
-  const rootDir = process.cwd();
+  const rootDir = await makeAuthRoot();
   const dir = await makeTemp();
   const filePath = path.join(dir, 'config.toml');
   await writeFile(filePath, [

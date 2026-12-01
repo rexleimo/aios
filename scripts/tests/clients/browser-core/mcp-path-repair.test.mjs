@@ -21,6 +21,7 @@ import {
   repairStaleAiosMcpPaths,
 } from '../../../lib/tooling/components/browser/mcp/mcp-path-repair.mjs';
 import { migrateBrowserMcpConfig } from '../../../lib/tooling/components/browser/mcp/mcp-migration.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 
 function makeFixture(prefix) {
@@ -39,6 +40,8 @@ function makeFixture(prefix) {
   fs.mkdirSync(tmpdir, { recursive: true });
   const staleRun = path.join(tmpdir, 'aios-bsk-switch-DEADBEEF');
   fs.mkdirSync(path.join(staleRun, 'scripts'), { recursive: true });
+  installSelectorArtifact(stableRoot);
+  installSelectorArtifact(path.join(staleRun, 'scripts'));
   return {
     base,
     tmpdir,

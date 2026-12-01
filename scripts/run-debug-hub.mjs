@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const installRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const entrypoint = join(installRoot, 'packages', 'debug-hub', 'dist', 'cli.js');
-
-if (!existsSync(entrypoint)) {
-  console.error(`[debug-hub] bundled entrypoint not found: ${entrypoint}`);
-  console.error('[debug-hub] rebuild the installed runtime with: npm --prefix packages/debug-hub run build');
-  process.exit(1);
+import { spawn } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { resolveNativeRuntime } from './lib/foundation/platform/native-runtime.mjs';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const binary = resolveNativeRuntime(root, { service: 'debug-hub', command: 'debug-hub' });
+if (!binary) { console.error('Native Debug runtime unavailable; build or update the native runtime.'); process.exitCode = 1; }
+else {
+  const invocationCwd = process.cwd();
+  process.chdir(homedir());
+  const child = spawn(binary, ['debug-hub', ...process.argv.slice(2)], { cwd: invocationCwd, stdio: 'inherit', windowsHide: true });
+  if (process.platform !== 'win32') {
+    process.once('SIGINT', () => child.kill('SIGINT'));
+    process.once('SIGTERM', () => child.kill('SIGTERM'));
+  }
+  child.once('error', error => { console.error(error.message); process.exitCode = 1; });
+  child.once('exit', (code, signal) => { if (signal) process.kill(process.pid, signal); else process.exitCode = code ?? 1; });
 }
-
-// Importing the entrypoint preserves process.argv, including --port overrides.
-await import(pathToFileURL(entrypoint).href);

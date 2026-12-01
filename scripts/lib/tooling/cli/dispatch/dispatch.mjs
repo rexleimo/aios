@@ -372,8 +372,8 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
     }
 
     if (parsed.command === 'plan') {
-      const { runPlanCommand } = await import('../../../foundation/planning/ops/cli.mjs');
-      const result = await runPlanCommand(parsed.options, {
+      const { runNativePlanCommand } = await import('./workflow.mjs');
+      const result = await runNativePlanCommand(parsed.options, {
         rootDir: workspaceFor(parsed) || rootDir,
         stdout,
         stderr,

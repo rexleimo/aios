@@ -19,6 +19,7 @@ import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/f
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneHermesYaml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-hermes-yaml.mjs';
 import { resolveLocalBrowserMcpScript } from '../../../lib/tooling/components/browser/runtime/runtime-paths.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 // 单参 mkdtemp(prefix) 会把目录建在 process.cwd() 下——测试一跑就在仓库根里长出
 // aios-browser-mode-*/aios-bsk-switch-* 之类的垃圾，一次 git add -A 就会把它们提交进
 // main（已发生过：v6.2.0 的 tag 树里带了 18 个测试垃圾文件）。统一落 os.tmpdir()，
@@ -94,6 +95,7 @@ test('setBrowserModeInSettings 写入后再读回一致（随时可改落点）'
 
 test('JSON writer：none 不写入 browser 条目（auth/shell 仍注入），playwright 写入', async () => {
   const rootDir = await makeTemp('aios-browser-mode-json-');
+  installSelectorArtifact(rootDir);
 
   const nonePath = path.join(rootDir, 'none.json');
   await writeFile(nonePath, JSON.stringify({}), 'utf8');
@@ -112,6 +114,7 @@ test('JSON writer：none 不写入 browser 条目（auth/shell 仍注入），pl
 
 test('TOML writer：none 不写 [mcp_servers.mcp-browser-use] 段', async () => {
   const rootDir = await makeTemp('aios-browser-mode-toml-');
+  installSelectorArtifact(rootDir);
   const filePath = path.join(rootDir, 'config.toml');
   await writeFile(filePath, 'model = "gpt-5"\n', 'utf8');
 
@@ -126,6 +129,7 @@ test('TOML writer：none 不写 [mcp_servers.mcp-browser-use] 段', async () => 
 
 test('opencode writer：none 不写 mcp[本 browser 命名空间] 条目', async () => {
   const rootDir = await makeTemp('aios-browser-mode-opencode-');
+  installSelectorArtifact(rootDir);
   const filePath = path.join(rootDir, 'opencode.json');
   await writeFile(filePath, JSON.stringify({ theme: 'dark' }), 'utf8');
 
@@ -142,6 +146,7 @@ test('opencode writer：none 不写 mcp[本 browser 命名空间] 条目', async
 
 test('Hermes YAML writer：none 不写 browser 段', async () => {
   const rootDir = await makeTemp('aios-browser-mode-yaml-');
+  installSelectorArtifact(rootDir);
   const filePath = path.join(rootDir, 'config.yaml');
   await writeFile(filePath, 'model: test\n', 'utf8');
 
@@ -156,6 +161,7 @@ test('Hermes YAML writer：none 不写 browser 段', async () => {
 // ── 顶层 migrate：mode 从 settings 解析，互斥下发 ──
 
 async function makeMigrateRoot(rootDir, { withRuntime } = {}) {
+  installSelectorArtifact(rootDir);
   await mkdir(path.join(rootDir, 'scripts'), { recursive: true });
   await mkdir(path.join(rootDir, 'mcp-server'), { recursive: true });
   await mkdir(path.join(rootDir, 'config'), { recursive: true });
@@ -192,6 +198,7 @@ test('migrate 默认 none：client .mcp.json 有 auth/shell、无 browser（默�
 
   // 切到 playwright 后应出现 browser 段
   const p2 = await makeTemp('aios-browser-migrate-pw-');
+  installSelectorArtifact(p2);
   await mkdir(path.join(p2, 'scripts'), { recursive: true });
   await mkdir(path.join(p2, 'mcp-server'), { recursive: true });
   await mkdir(path.join(p2, 'config'), { recursive: true });

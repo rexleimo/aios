@@ -173,12 +173,34 @@ for (const mode of ['isolated', 'inplace']) {
 
 test('isolated source aliases preserve shell quoting and never execute path characters', async (t) => {
   const f = fixture(t);
+  const originalHome = f.home;
+  f.home = path.join(f.root, "home space's;$not_executed");
+  fs.renameSync(originalHome, f.home);
   assert.equal((await runConnect({ ...f, target: 'model:ready' })).exitCode, 0);
   const script = path.join(f.stateDir, 'connect.sh');
-  const result = spawnSync('/bin/sh', ['-c', '. "$1"; alias claude-gw; alias codex-gw; alias pi-gw', 'verify-aliases', script], { encoding: 'utf8', env: { HOME: f.home, PATH: '/usr/bin:/bin' }, cwd: f.root });
+  let shell = '/bin/sh';
+  let shellScript = script;
+  let shellHome = f.home;
+  if (process.platform === 'win32') {
+    const located = spawnSync('where.exe', ['sh'], { encoding: 'utf8', timeout: 10000, windowsHide: true });
+    assert.equal(located.status, 0, located.stderr || 'real Git sh is required on PATH');
+    shell = located.stdout.split(/\r?\n/u).filter(Boolean).find(file =>
+      fs.existsSync(path.join(path.dirname(file), 'cygpath.exe')) &&
+      fs.existsSync(path.join(path.dirname(file), 'msys-2.0.dll')));
+    assert.ok(shell, 'real Git POSIX sh with cygpath and MSYS runtime is required');
+    const toShellPath = value => {
+      const converted = spawnSync(path.join(path.dirname(shell), 'cygpath.exe'), ['-u', value], { encoding: 'utf8', timeout: 10000, windowsHide: true });
+      assert.equal(converted.status, 0, converted.stderr);
+      assert.ok(converted.stdout.trim().startsWith('/'));
+      return converted.stdout.trim();
+    };
+    shellScript = toShellPath(script);
+    shellHome = toShellPath(f.home);
+  }
+  const result = spawnSync(shell, ['-c', '. "$1"; alias claude-gw; alias codex-gw; alias pi-gw', 'verify-aliases', shellScript], { encoding: 'utf8', env: { HOME: shellHome, PATH: '/usr/bin:/bin' }, cwd: f.root });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /claude.*--settings/u);
   assert.match(result.stdout, /CODEX_HOME=/u);
   assert.match(result.stdout, /aios\/model\/ready/u);
-  assert.deepEqual(fs.readdirSync(f.root).sort(), ['home', 'registry.json', path.basename(f.stateDir)].sort());
+  assert.deepEqual(fs.readdirSync(f.root).sort(), [path.basename(f.home), 'registry.json', path.basename(f.stateDir)].sort());
 });

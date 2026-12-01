@@ -9,9 +9,12 @@ import { migrateOneZcodeJsonFile, normalizeZcodeServerEntry } from '../../../lib
 import { collectClientMcpTargets } from '../../../lib/tooling/components/browser/mcp/mcp-targets.mjs';
 import { PRIMARY_BROWSER_ALIAS } from '../../../lib/tooling/components/browser/constants.mjs';
 import { getClientMcpTarget } from '../../../lib/foundation/clients/integration/native/index.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 async function makeTemp() {
-  return mkdtemp(path.join(os.tmpdir(), 'aios-zcode-mcp-'));
+  const root=await mkdtemp(path.join(os.tmpdir(), 'aios-zcode-mcp-'));
+  installSelectorArtifact(root);
+  return root;
 }
 
 // ZCode CLI 运行时（安装包 resources/glm/zcode.cjs）里 mcp.servers 条目的 zod schema：
@@ -63,8 +66,8 @@ test('collectClientMcpTargets resolves zcode dual scopes with nested namespace',
 });
 
 test('migrateOneMcpJsonFile writes nested mcp.servers and preserves sibling config keys', async () => {
-  const rootDir = process.cwd();
   const dir = await makeTemp();
+  const rootDir = dir;
   const filePath = path.join(dir, 'config.json');
   await writeFile(filePath, JSON.stringify({
     plugins: { 'zcode-guide': true },
@@ -84,8 +87,8 @@ test('migrateOneMcpJsonFile writes nested mcp.servers and preserves sibling conf
 });
 
 test('migrateOneZcodeJsonFile normalizes AIOS servers to ZCode strict schema', async () => {
-  const rootDir = process.cwd();
   const dir = await makeTemp();
+  const rootDir = dir;
   const filePath = path.join(dir, 'config.json');
   await writeFile(filePath, JSON.stringify({
     plugins: {},
@@ -137,8 +140,8 @@ test('normalizeZcodeServerEntry keeps the http branch fields (url) and drops unk
 });
 
 test('migrateOneMcpJsonFile keeps unrelated zcode servers and is idempotent', async () => {
-  const rootDir = process.cwd();
   const dir = await makeTemp();
+  const rootDir = dir;
   const filePath = path.join(dir, 'config.json');
   await writeFile(filePath, JSON.stringify({
     mcp: { servers: { 'user-own-server': { type: 'stdio', command: 'uvx', args: ['own-mcp'] } } },

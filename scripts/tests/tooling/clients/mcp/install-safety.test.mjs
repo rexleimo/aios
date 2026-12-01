@@ -1,3 +1,5 @@
+import { assertPrivateBackup } from './assert-private-backup.mjs';
+import { privateFiles } from '../../../../lib/environment/fs/private-file.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -71,9 +73,9 @@ test('edits during asynchronous backup are detected before rename and are never 
   const options = fixture(t);
   const original = fs.readFileSync(options.filePath, 'utf8');
   const external = '{"external":"changed during backup","mcpServers":{}}\n';
-  const writeFile = fs.promises.writeFile;
-  t.mock.method(fs.promises, 'writeFile', async (file, ...rest) => {
-    await writeFile.call(fs.promises, file, ...rest);
+  const writeFile = privateFiles.writeExclusive;
+  t.mock.method(privateFiles, 'writeExclusive', async (file, ...rest) => {
+    await writeFile.call(privateFiles, file, ...rest);
     if (String(file).endsWith('.bak')) fs.writeFileSync(options.filePath, external);
   });
   const preview = await installServer({ ...options, dryRun: true });
@@ -265,7 +267,7 @@ test('all config backups are private and unique even in the same timestamp', asy
   const removed = await uninstallServer(options);
   const backups = [added, restored, removed].map((result) => result.backupPath);
   assert.equal(new Set(backups).size, 3);
-  for (const file of backups) assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  for (const file of backups) assertPrivateBackup(file);
 });
 
 for (const symlink of [false, true]) {
@@ -275,15 +277,15 @@ for (const symlink of [false, true]) {
     const target = path.join(path.dirname(options.filePath), 'unowned');
     fs.writeFileSync(target, 'external private bytes', { mode: 0o644 });
     const mode = fs.statSync(target).mode;
-    const writeFile = fs.promises.writeFile;
+    const writeFile = privateFiles.writeExclusive;
     let collision;
-    t.mock.method(fs.promises, 'writeFile', async (file, ...args) => {
+    t.mock.method(privateFiles, 'writeExclusive', async (file, ...args) => {
       if (String(file).endsWith('.bak')) {
         collision = String(file);
         if (symlink) fs.symlinkSync(target, file);
         else fs.copyFileSync(target, file);
       }
-      return writeFile.call(fs.promises, file, ...args);
+      return writeFile.call(privateFiles, file, ...args);
     });
     const result = await installServer(options);
     assert.equal(fs.readFileSync(symlink ? target : collision, 'utf8'), 'external private bytes');

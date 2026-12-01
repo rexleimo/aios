@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "windows-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-shell-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   windows-shell-smoke:
@@ -29,6 +38,19 @@ jobs:
       - name: Install mcp-server deps
         run: npm ci
         working-directory: mcp-server
+
+      - name: Setup Go for Windows release smoke
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        uses: actions/setup-go@3041bf56c941b39c61721a86cd11f3bb1338122a # v5.2.0
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Build runtime for Windows release smoke
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+        run: node packages/aios-native/build.mjs
 
       - name: Install contextdb shell
         id: install
@@ -84,3 +106,278 @@ jobs:
               throw "Marker still present in: $profile"
             }
           }
+
+  # Windows-first CLI channel. Stable four-target and Desktop releases retain
+  # their own workflows. This channel never becomes releases/latest.
+  windows-release-quality:
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@3041bf56c941b39c61721a86cd11f3bb1338122a # v5.2.0
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install release dependencies
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix mcp-server
+          npm ci --prefix packages/debug-hub
+          npm ci --prefix apps/shell/ui
+      - name: Install and verify required Chromium
+        working-directory: mcp-server
+        run: |
+          set -euo pipefail
+          npm exec -- playwright install chromium
+          node --input-type=module <<'NODE'
+          import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          import os from 'node:os';
+          import path from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          import { chromium } from 'playwright';
+          const executable = chromium.executablePath();
+          if (!existsSync(executable)) throw Error('Required Chromium executable missing: ' + executable);
+          const browser = await chromium.launch({ headless: true, timeout: 15000 });
+          try { if (!browser.isConnected()) throw Error('Required Chromium launch failed'); }
+          finally { await browser.close(); }
+          const scratch = mkdtempSync(path.join(os.tmpdir(), 'aios-winpub-browser-'));
+          try {
+            const reporter = path.join(scratch, 'reporter.mjs');
+            writeFileSync(reporter, "export default async function* (events) { for await (const event of events) { if (['test:summary','test:fail'].includes(event.type)) yield JSON.stringify(event) + '\\n'; } }");
+            const result = spawnSync(process.execPath, ['scripts/with-project-node.mjs', './node_modules/tsx/dist/cli.mjs', '--test', '--test-reporter=' + pathToFileURL(reporter).href, 'tests/stealth-detection.test.ts'], { encoding: 'utf8', windowsHide: true });
+            if (result.error) throw result.error;
+            const events = result.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+            const summary = events.filter(event => event.type === 'test:summary').at(-1)?.data;
+            const counts = summary?.counts;
+            if (result.status !== 0 || !summary?.success || counts?.tests !== 12 || counts.passed !== 12 || counts.failed !== 0
+              || counts.skipped !== 0 || counts.cancelled !== 0 || counts.todo !== 0) {
+              throw Error('Original browser assertions did not all execute successfully: ' + JSON.stringify({ summary, events, stderr: result.stderr }));
+            }
+            console.log(JSON.stringify({ event: 'windows-browser-qualified', executable, counts }));
+          } finally { rmSync(scratch, { recursive: true, force: true }); }
+          NODE
+      - name: Ensure release audit tools
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rg -ErrorAction SilentlyContinue)) {
+            choco install ripgrep --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'ripgrep install failed' }
+          }
+          rg --version
+          if ($LASTEXITCODE -ne 0) { throw 'ripgrep unavailable for release audit' }
+      - name: Install test CLI shims
+        run: |
+          mkdir -p .ci-bin
+          for name in codex claude gemini opencode hermes grok; do
+            printf '#!/usr/bin/env bash\necho "ci shim"\n' > ".ci-bin/$name"
+            printf '@echo off\r\necho ci shim\r\n' > ".ci-bin/$name.cmd"
+            chmod +x ".ci-bin/$name"
+          done
+          echo "$PWD/.ci-bin" >> "$GITHUB_PATH"
+      - name: Validate and build Windows native target
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          test "$(go env GOOS)" = windows
+          test "$(go env GOARCH)" = amd64
+          go version | grep -Eq 'go1\.25\.[0-9]+ '
+          # Clean-CI fixture preparation must be integrated by its owner. Missing
+          # original oracle/fixtures is a failure; no skip or generated expected.
+          node packages/aios-native/build.mjs --check
+          info="$(go version -m dist/native/win32-x64/aios-native.exe)"
+          echo "$info" | grep -Eq 'build[[:space:]]+GOOS=windows$'
+          echo "$info" | grep -Eq 'build[[:space:]]+GOARCH=amd64$'
+          node scripts/run-test-suite.mjs native-runtime
+      - name: Verify Windows publication contracts
+        run: node --test scripts/tests/foundation/release/fixtures/windows-publication/*.test.mjs
+      - name: Materialize release outputs
+        run: |
+          node scripts/materialize-release-local-outputs.mjs
+          node scripts/sync-skills.mjs
+          node scripts/sync-native.mjs
+      - name: Full release preflight
+        run: |
+          set -euo pipefail
+          # Reuse original version, changelog, root, MCP, training and submodule
+          # checks. This does not create or move a stable v* tag.
+          bash scripts/release-preflight.sh --tag "v${GITHUB_REF_NAME#windows-v}"
+          npm run test:rl
+          npm run test:unit
+      - name: Verify browser and debug-hub
+        run: |
+          set -euo pipefail
+          node --check scripts/run-local-browser-mcp.mjs
+          node scripts/aios.mjs internal browser install --dry-run --skip-playwright-install
+          npm --prefix packages/debug-hub run typecheck
+          npm --prefix packages/debug-hub test
+          npm --prefix packages/debug-hub run build
+      - name: Archive checked native target
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD -- packages/aios-native
+          tar -czf native-win32-x64.tar.gz -C dist/native win32-x64
+      - name: Upload checked target
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-checked-native
+          path: native-win32-x64.tar.gz
+          if-no-files-found: error
+
+  windows-publication:
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: [windows-release-quality, windows-shell-smoke]
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Bind Windows release source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^windows-v([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Windows tag must match windows-vX.Y.Z' }
+          $version = $Matches[1]
+          if ((Get-Content VERSION -Raw).Trim() -cne $version) { throw 'VERSION mismatch' }
+          $heading = '(?m)^## \[' + [regex]::Escape($version) + '\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\r?$'
+          if ((Get-Content CHANGELOG.md -Raw) -cnotmatch $heading) { throw 'changelog missing matching version heading' }
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $commit -cne $env:GITHUB_SHA) { throw 'source commit mismatch' }
+          $tagCommit = git rev-parse --verify "refs/tags/$tag`^{commit}"
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $commit) { throw 'tag commit does not resolve to source commit' }
+          "WINDOWS_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install packaging dependencies
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'root dependency install failed' }
+          npm ci --prefix packages/debug-hub
+          if ($LASTEXITCODE -ne 0) { throw 'debug-hub dependency install failed' }
+      - name: Download checked native target
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-checked-native
+          path: native-artifacts
+      - name: Assemble declared Windows target
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-artifacts-extracted/native-win32-x64
+          tar -xzf native-artifacts/native-win32-x64.tar.gz -C native-artifacts-extracted/native-win32-x64
+          node scripts/assemble-native-release.mjs --artifacts native-artifacts-extracted --output dist/native --target win32-x64
+          node scripts/prepare-native-release.mjs --target win32-x64
+      - name: Package CLI archives
+        run: ./scripts/package-release.ps1 -Out dist/release
+      - name: Smoke archives and record provenance
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binaryHash = (Get-FileHash dist/native/win32-x64/aios-native.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          foreach ($archive in @('aios.zip', 'aios.tar.gz')) {
+            $destination = Join-Path $env:RUNNER_TEMP "windows-release-$archive"
+            New-Item -ItemType Directory -Path $destination | Out-Null
+            try {
+              & "$env:SystemRoot/System32/tar.exe" -xf "dist/release/$archive" -C $destination
+              if ($LASTEXITCODE -ne 0) { throw "archive extraction failed: $archive" }
+              $tree = Join-Path $destination aios
+              if ((Get-Content "$tree/VERSION" -Raw).Trim() -cne $env:WINDOWS_VERSION) { throw 'archive VERSION mismatch' }
+              $binary = Join-Path $tree dist/native/win32-x64/aios-native.exe
+              if ((Get-FileHash $binary -Algorithm SHA256).Hash.ToLowerInvariant() -cne $binaryHash) { throw 'archive binary mismatch' }
+              $capabilities = & $binary capabilities
+              if ($LASTEXITCODE -ne 0) { throw 'archive capabilities failed' }
+              if (($capabilities | ConvertFrom-Json).runtime -cne 'aios-native') { throw 'archive runtime mismatch' }
+              # Reuse completeArtifact validation, including ICU payload hashes.
+              node --input-type=module -e "import {inspectNativeDistribution} from './scripts/lib/foundation/platform/native-runtime.mjs'; const d=inspectNativeDistribution(process.argv[1]).document; if(JSON.stringify(d.requiredTargets)!==JSON.stringify(['win32-x64'])) throw Error('archive target mismatch');" $tree
+              if ($LASTEXITCODE -ne 0) { throw 'archive distribution validation failed' }
+              $sourceFiles = Get-ChildItem packages/aios-native -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]node_modules[\\/]|[\\/]\.git[\\/]' }
+              foreach ($source in $sourceFiles) {
+                $relative = $source.FullName.Substring($PWD.Path.Length + 1)
+                if ((Get-FileHash $source.FullName).Hash -cne (Get-FileHash (Join-Path $tree $relative)).Hash) { throw "archive source mismatch: $relative" }
+              }
+            } finally { Remove-Item -LiteralPath $destination -Recurse -Force }
+          }
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source commit' }
+          $treeHash = git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source tree' }
+          $rexCommit = git rev-parse HEAD:rex-harness
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve pinned rex-harness commit' }
+          $provenance = [ordered]@{ schemaVersion=1; channel='windows-first'; version=$env:WINDOWS_VERSION; tag=$env:GITHUB_REF_NAME; commit=$commit; sourceTree=$treeHash; rexCommit=$rexCommit; requiredTargets=@('win32-x64'); binarySha256=$binaryHash; repository=$env:GITHUB_REPOSITORY; runId=$env:GITHUB_RUN_ID; runAttempt=$env:GITHUB_RUN_ATTEMPT }
+          $provenance | ConvertTo-Json -Depth 6 | Set-Content dist/release/SOURCE.json -Encoding utf8
+          $assets = @('aios.tar.gz', 'aios.zip', 'aios-install.sh', 'aios-install.ps1', 'SOURCE.json')
+          $lines = foreach ($asset in $assets) { "{0}  {1}" -f (Get-FileHash "dist/release/$asset" -Algorithm SHA256).Hash.ToLowerInvariant(), $asset }
+          $lines | Set-Content dist/release/SHA256SUMS -Encoding ascii
+      - name: Publish new immutable Windows prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # A failed API request is only absence when GitHub actually returns 404.
+          $response = gh api --include "repos/$env:GH_REPO/releases/tags/$env:GITHUB_REF_NAME" 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0) { throw 'Windows release already exists; choose a new version/tag' }
+          if ($response -notmatch '(?m)^HTTP/[0-9.]+ 404\b') { throw "Cannot prove release absence: $response" }
+          git fetch --no-tags origin "refs/tags/$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify remote tag' }
+          $remoteCommit = git rev-parse 'FETCH_HEAD^{commit}'
+          if ($LASTEXITCODE -ne 0 -or $remoteCommit -cne $env:GITHUB_SHA) { throw 'Remote tag moved; refusing publication' }
+          @"
+          Windows-first CLI release $env:WINDOWS_VERSION (win32-x64 only).
+          Stable universal installers remain on their existing stable release.
+          Select this channel explicitly: ./aios-install.ps1 -ReleaseTag $env:GITHUB_REF_NAME
+          SOURCE.json binds source commit and binary; SHA256SUMS covers each asset.
+          Desktop remains on desktop-v*. Linux and both Mac targets are not qualified by this release.
+          "@ | Set-Content windows-release-notes.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME --verify-tag --prerelease --latest=false --title "AIOS Windows $env:WINDOWS_VERSION" --notes-file windows-release-notes.md dist/release/aios.tar.gz dist/release/aios.zip dist/release/aios-install.sh dist/release/aios-install.ps1 dist/release/SOURCE.json dist/release/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { throw 'Windows publication failed; never rewrite an existing release' }
+      - name: Read back published assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = gh api "repos/$env:GH_REPO/releases/tags/$env:GITHUB_REF_NAME" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.draft -or -not $release.prerelease -or $release.tag_name -cne $env:GITHUB_REF_NAME) { throw 'Published channel metadata mismatch' }
+          $download = Join-Path $env:RUNNER_TEMP 'windows-published-readback'
+          New-Item -ItemType Directory -Path $download | Out-Null
+          try {
+            gh release download $env:GITHUB_REF_NAME --dir $download
+            if ($LASTEXITCODE -ne 0) { throw 'Published asset download failed' }
+            foreach ($asset in @('aios.tar.gz', 'aios.zip', 'aios-install.sh', 'aios-install.ps1', 'SOURCE.json', 'SHA256SUMS')) {
+              if ((Get-FileHash "dist/release/$asset" -Algorithm SHA256).Hash -cne (Get-FileHash (Join-Path $download $asset) -Algorithm SHA256).Hash) { throw "Published asset mismatch: $asset" }
+            }
+            $source = Get-Content (Join-Path $download SOURCE.json) -Raw | ConvertFrom-Json
+            if ($source.commit -cne $env:GITHUB_SHA -or $source.tag -cne $env:GITHUB_REF_NAME) { throw 'SOURCE event/tag mismatch' }
+            # Final bounded observation, after create/upload/download. An external
+            # actor can still move a tag later; failure never rewrites that tag.
+            git fetch --no-tags origin "refs/tags/$env:GITHUB_REF_NAME"
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot verify final remote tag' }
+            $finalCommit = git rev-parse 'FETCH_HEAD^{commit}'
+            if ($LASTEXITCODE -ne 0 -or $finalCommit -cne $env:GITHUB_SHA -or $finalCommit -cne $source.commit) { throw 'Final remote tag/source mismatch; release qualification failed' }
+          } finally { Remove-Item -LiteralPath $download -Recurse -Force }

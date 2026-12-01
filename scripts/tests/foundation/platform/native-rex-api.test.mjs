@@ -9,9 +9,7 @@ import test from 'node:test';
 import { evaluateSoftwareRequest } from '../../../../rex-harness/src/index.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const nativeName = process.platform === 'win32' ? 'aios-native.exe' : 'aios-native';
-const targeted = path.join(root, 'dist/native', `${process.platform}-${process.arch}`, nativeName);
-const native = fs.existsSync(targeted) ? targeted : path.join(root, 'dist/native', nativeName);
+const native = path.join(root, 'dist/native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
 
 function invoke(t, operation, input) {
   assert.ok(fs.existsSync(native), 'build the native runtime before its integration tests');

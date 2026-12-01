@@ -34,6 +34,7 @@ import { getClientHomes } from '../../../lib/foundation/platform/paths.mjs';
 import { buildPreferredMcpServer } from '../../../lib/tooling/components/browser/mcp/mcp-server-builders.mjs';
 import { PRIMARY_BROWSER_ALIAS } from '../../../lib/tooling/components/browser/constants.mjs';
 import { printSnippet } from '../../../lib/tooling/components/browser/mcp/mcp-snippet.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 async function makeTemp(prefix) {
   return mkdtemp(path.join(os.tmpdir(), prefix));
@@ -742,12 +743,12 @@ test('browser installer runtime files use only repository-local paths', async ()
 
 test('browser install uses only the repository-local Node runtime', async () => {
   const rootDir = await makeTemp('aios-browser-install-local-root-');
+  installSelectorArtifact(rootDir);
   const scriptsDir = path.join(rootDir, 'scripts');
   const mcpServerDir = path.join(rootDir, 'mcp-server');
   const configDir = path.join(rootDir, 'config');
   const dependencyDir = path.join(mcpServerDir, 'node_modules', 'playwright');
   const logs = [];
-
   await mkdir(scriptsDir, { recursive: true });
   await mkdir(mcpServerDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
@@ -758,7 +759,6 @@ test('browser install uses only the repository-local Node runtime', async () => 
   await writeFile(path.join(configDir, 'browser-profiles.json'), JSON.stringify({
     profiles: { default: { cdpPort: 9222 } },
   }, null, 2), 'utf8');
-
   const result = await installBrowserMcp({
     rootDir,
     mode: 'playwright',
@@ -781,10 +781,10 @@ test('browser install uses only the repository-local Node runtime', async () => 
 
 test('browser mcp-migrate removes stale external env values', async () => {
   const rootDir = await makeTemp('aios-browser-migrate-stale-root-');
+  installSelectorArtifact(rootDir);
   const scriptsDir = path.join(rootDir, 'scripts');
   const mcpServerDir = path.join(rootDir, 'mcp-server');
   const configDir = path.join(rootDir, 'config');
-
   await mkdir(scriptsDir, { recursive: true });
   await mkdir(mcpServerDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
@@ -827,6 +827,7 @@ test('browser install fails clearly when the local runtime is missing', async ()
 
 test('browser mcp-migrate updates local and client mcp json configs', async () => {
   const rootDir = await makeTemp('aios-browser-migrate-root-');
+  installSelectorArtifact(rootDir);
   const scriptsDir = path.join(rootDir, 'scripts');
   const mcpServerDir = path.join(rootDir, 'mcp-server');
   const configDir = path.join(rootDir, 'config');
@@ -834,7 +835,6 @@ test('browser mcp-migrate updates local and client mcp json configs', async () =
   const claudeHome = await makeTemp('aios-browser-migrate-claude-');
   const geminiHome = await makeTemp('aios-browser-migrate-gemini-');
   const opencodeHome = await makeTemp('aios-browser-migrate-opencode-');
-
   await mkdir(scriptsDir, { recursive: true });
   await mkdir(mcpServerDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
@@ -915,10 +915,10 @@ test('browser mcp-migrate updates local and client mcp json configs', async () =
 
 test('browser mcp-migrate --dry-run does not modify files', async () => {
   const rootDir = await makeTemp('aios-browser-migrate-dry-run-root-');
+  installSelectorArtifact(rootDir);
   const scriptsDir = path.join(rootDir, 'scripts');
   const mcpServerDir = path.join(rootDir, 'mcp-server');
   const configDir = path.join(rootDir, 'config');
-
   await mkdir(scriptsDir, { recursive: true });
   await mkdir(mcpServerDir, { recursive: true });
   await mkdir(configDir, { recursive: true });

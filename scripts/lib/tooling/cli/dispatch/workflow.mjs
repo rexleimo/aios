@@ -1,0 +1,57 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
+
+export function callNativeWorkflow(operation, input = {}, { rootDir = process.cwd() } = {}) {
+  const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
+  if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
+  const child = spawnSync(binary, ['cli', 'workflow-sdk'], {
+    cwd: process.cwd(), input: JSON.stringify({ operation, input }), encoding: 'utf8', windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024, env: { ...process.env, AIOS_PROJECT_ROOT: path.resolve(rootDir), AIOS_ROOT_DIR: installation },
+  });
+  if (child.error) throw child.error;
+  if (child.status !== 0) throw new Error('Native Workflow SDK transport failed.');
+  const response = JSON.parse(child.stdout);
+  if (!response.ok) {
+    const constructors = { TypeError, RangeError, SyntaxError, Error };
+    const Constructor = Object.hasOwn(constructors, response.error.name) ? constructors[response.error.name] : Error;
+    const error = new Constructor(response.error.message);
+    if (typeof response.error.name === 'string') error.name = response.error.name;
+    if (Object.hasOwn(response.error, 'code')) error.code = response.error.code;
+    if (response.error.transactionId) error.transactionId = response.error.transactionId;
+    throw error;
+  }
+  return response.result;
+}
+
+// Transport only: all planning aliases, policy and state belong to the Go host.
+export function callNativePlanningTool(name, args) {
+  const root = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const binary = resolveNativeRuntime(root, { service: 'shell', command: 'cli' });
+  if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
+  const child = spawnSync(binary, ['cli', 'workflow-mcp'], {
+    cwd: args.workspace || process.cwd(), input: JSON.stringify({ name, arguments: args }),
+    encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, AIOS_ROOT_DIR: root },
+  });
+  if (child.error) throw child.error;
+  if (child.status !== 0) throw new Error('Native planning transport failed.');
+  return JSON.parse(child.stdout);
+}
+
+export function runNativePlanCommand(options, { rootDir, stdout, stderr }) {
+  const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
+  if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
+  const stdinText = options.subcommand === 'hook-user-prompt' ? readFileSync(0, 'utf8') : '';
+  const child = spawnSync(binary, ['cli', 'workflow-plan'], {
+    cwd: rootDir, input: JSON.stringify({ options, stdinText }), encoding: 'utf8', windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024, env: { ...process.env, AIOS_PROJECT_ROOT: rootDir, AIOS_ROOT_DIR: installation },
+  });
+  if (child.error) throw child.error;
+  stdout.write(child.stdout); stderr.write(child.stderr);
+  return { exitCode: child.status ?? 1 };
+}

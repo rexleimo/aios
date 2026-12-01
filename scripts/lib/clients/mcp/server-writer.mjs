@@ -1,6 +1,7 @@
 // MCP text-surgery writer: landing whitelist, read-only planning, backup and checked commit.
 // Ownership belongs to install-policy; format editors preserve unrelated bytes (ADR 0008).
 import fs from 'node:fs';
+import { privateFiles, validatePrivatePath } from '../../environment/fs/private-file.mjs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -374,10 +375,11 @@ function fingerprint(text) {
 }
 // Exclusive creation never follows or changes an existing backup path's permissions.
 async function backupOriginal(filePath, raw, backupDir) {
+  validatePrivatePath(backupDir);
   const dir = backupDir || path.join(path.dirname(filePath), '.aios-config-backups');
   await fs.promises.mkdir(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
   const backupPath = path.join(dir, `${path.basename(filePath)}.${stamp}.${randomUUID()}.bak`);
-  await fs.promises.writeFile(backupPath, raw, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  await privateFiles.writeExclusive(backupPath, raw, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   return backupPath;
 }

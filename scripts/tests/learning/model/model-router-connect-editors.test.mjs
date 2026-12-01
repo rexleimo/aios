@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
 
 import {
   editClaude, restoreClaude,
@@ -138,8 +140,30 @@ test('pi：settings 设 defaultProvider/defaultModel，models 加 provider，保
 });
 
 test('clientConfigPaths：每客户端真实文件路径单一事实源', () => {
-  const paths = clientConfigPaths('/home/u');
-  assert.deepEqual(paths.claude, ['/home/u/.claude/settings.json']);
-  assert.deepEqual(paths.codex, ['/home/u/.codex/config.toml']);
-  assert.deepEqual(paths.pi, ['/home/u/.pi/agent/settings.json', '/home/u/.pi/agent/models.json']);
+  const home = path.resolve(os.tmpdir(), "client home space's;$not_executed");
+  const separator = path.sep;
+  const expected = {
+    claude: [`${home}${separator}.claude${separator}settings.json`],
+    codex: [`${home}${separator}.codex${separator}config.toml`],
+    pi: [`${home}${separator}.pi${separator}agent${separator}settings.json`, `${home}${separator}.pi${separator}agent${separator}models.json`],
+    opencode: [`${home}${separator}.config${separator}opencode${separator}opencode.json`],
+    zcode: [`${home}${separator}.zcode${separator}v2${separator}config.json`],
+    qoder: [`${home}${separator}.qoder${separator}settings.json`],
+    gemini: [`${home}${separator}.gemini${separator}settings.json`],
+    hermes: [`${home}${separator}.hermes${separator}config.yaml`],
+    grok: [`${home}${separator}.grok${separator}config.toml`],
+    workbuddy: [`${home}${separator}.workbuddy${separator}models.json`],
+  };
+  const paths = clientConfigPaths(home);
+  assert.deepEqual(paths.claude, expected.claude);
+  assert.deepEqual(paths.codex, expected.codex);
+  assert.deepEqual(paths.pi, expected.pi);
+  assert.deepEqual(paths, expected);
+  const files = Object.values(paths).flat();
+  assert.equal(files.length, 11);
+  assert.equal(new Set(files).size, 11);
+  for (const file of files) {
+    assert.equal(path.isAbsolute(file), true);
+    assert.ok(file.startsWith(`${home}${separator}`));
+  }
 });

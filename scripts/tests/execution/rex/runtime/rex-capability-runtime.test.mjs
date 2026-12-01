@@ -1,3 +1,4 @@
+import {installNativePublicationPort} from '../fixtures/workflow-native-implementation-completion-native-io-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -498,27 +499,8 @@ test('AIOS serializes evidence writes so one Command token cannot advance twice'
     });
     const activationId = started.capabilityActivation.activationId;
     const commandToken = started.capabilityCommand.executionToken;
-    const originalRename = fs.renameSync;
+    const fixturePort = installNativePublicationPort(rootDir, "nested-writer", {rootDir,activationId,commandToken,evidence:[{kind:'non-goals-recorded',refs:['artifact:requirements']}]});
     let nestedError = null;
-    let triggered = false;
-    fs.renameSync = (source, destination) => {
-      const isTransaction = path.basename(path.dirname(destination)) === 'activations'
-        && path.extname(destination) === '.json';
-      if (!triggered && isTransaction) {
-        triggered = true;
-        try {
-          recordAiosCapabilityEvidence({
-            rootDir,
-            activationId,
-            commandToken,
-            evidence: [{ kind: 'non-goals-recorded', refs: ['artifact:requirements'] }],
-          });
-        } catch (error) {
-          nestedError = error;
-        }
-      }
-      return originalRename(source, destination);
-    };
 
     let outer;
     try {
@@ -529,7 +511,7 @@ test('AIOS serializes evidence writes so one Command token cannot advance twice'
         evidence: [{ kind: 'acceptance-criteria-recorded', refs: ['artifact:requirements'] }],
       });
     } finally {
-      fs.renameSync = originalRename;
+      try { nestedError = fixturePort.readNestedError(); } finally { fixturePort.restore(); }
     }
 
     assert.equal(outer.outcome, 'blocked');
@@ -555,19 +537,7 @@ test('AIOS reports plan evidence mirror failures without hiding committed Rex st
       sessionId: 'plan-mirror',
     });
     const activationId = started.capabilityActivation.activationId;
-    const originalRename = fs.renameSync;
-    let injected = false;
-    fs.renameSync = (source, destination) => {
-      const isActivePlan = path.basename(destination) === 'active.json'
-        && path.basename(path.dirname(destination)) === 'planning';
-      if (!injected && isActivePlan) {
-        injected = true;
-        const error = new Error('injected plan evidence write failure');
-        error.code = 'EIO';
-        throw error;
-      }
-      return originalRename(source, destination);
-    };
+    const fixturePort = installNativePublicationPort(rootDir, "mirror-eio");
 
     let result;
     try {
@@ -578,7 +548,7 @@ test('AIOS reports plan evidence mirror failures without hiding committed Rex st
         evidence: [{ kind: 'acceptance-criteria-recorded', refs: ['artifact:requirements'] }],
       });
     } finally {
-      fs.renameSync = originalRename;
+      fixturePort.restore();
     }
 
     assert.equal(result.outcome, 'blocked');
