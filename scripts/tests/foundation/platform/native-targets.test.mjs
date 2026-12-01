@@ -172,11 +172,7 @@ for (const source of ['environment', 'GOENV file']) {
       const moduleRoot = path.join(root, 'packages/aios-native');
       fs.mkdirSync(moduleRoot, { recursive: true });
       fs.copyFileSync(new URL('../../../../packages/aios-native/build.mjs', import.meta.url), path.join(moduleRoot, 'build.mjs'));
-      fs.cpSync(new URL('../../../../packages/aios-native/cmd/prepare-icu', import.meta.url), path.join(moduleRoot, 'cmd/prepare-icu'), { recursive: true });
       const nativeRoot = path.join(root, 'dist/native', host.platform + '-' + host.arch);
-      const icuSentinel = path.join(nativeRoot, 'icu', host.platform + '-' + host.arch, 'manifest.json');
-      fs.mkdirSync(path.dirname(icuSentinel), { recursive: true });
-      fs.writeFileSync(icuSentinel, '{}');
       const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !['GOOS', 'GOARCH', 'GOENV', 'GOTOOLCHAIN'].includes(key.toUpperCase())));
       env.GOENV = 'off';
       env.GOTOOLCHAIN = 'local';
@@ -192,7 +188,6 @@ for (const source of ['environment', 'GOENV file']) {
       assert.match(result.stderr, /Native Go target mismatch: expected .*; received /u);
       assert.equal(fs.existsSync(path.join(nativeRoot, 'capabilities.json')), false);
       assert.equal(fs.existsSync(path.join(nativeRoot, host.platform === 'win32' ? 'aios-native.exe' : 'aios-native')), false);
-      assert.equal(fs.readFileSync(icuSentinel, 'utf8'), '{}');
     });
   }
 }

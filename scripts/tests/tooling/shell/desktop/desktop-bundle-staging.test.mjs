@@ -92,7 +92,7 @@ test('the bundled node is placed at bin/node and refuses a missing runtime', () 
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('staging carries the exact native runtime and its selectable dependency closure', (t) => {
+test('staging carries the exact pure-Go native runtime without external ICU payloads', (t) => {
   const root = fixtureRoot();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const destination = path.join(root, 'staged');
@@ -104,31 +104,33 @@ test('staging carries the exact native runtime and its selectable dependency clo
   assert.equal(fs.readFileSync(path.join(staged, 'capabilities.json'), 'utf8'), fs.readFileSync(path.join(source, 'capabilities.json'), 'utf8'));
   assert.equal(resolveNativeRuntime(destination, { service: 'shell', command: 'cli' }), path.join(staged, nativeName));
   assert.equal(resolveNativeRuntime(destination, { service: 'memory' }), path.join(staged, nativeName));
-  const declaration = JSON.parse(fs.readFileSync(path.join(staged, 'capabilities.json'))).nativeDependencies.icu;
-  const manifestPath = path.join(staged, declaration.manifest);
-  const manifest = JSON.parse(fs.readFileSync(manifestPath));
-  for (const file of Object.values(manifest.files)) assert.equal(digest(fs.readFileSync(path.join(path.dirname(manifestPath), file.name))), file.sha256);
+  assert.equal(fs.existsSync(path.join(staged, 'icu')), false, 'pure-Go native runtime must not require ICU DLLs');
 });
 
-for (const failure of ['missing binary', 'binary digest mismatch', 'missing dependency', 'corrupt dependency', 'escaping dependency']) {
+test('staging selects only the requested target architecture instead of host process.arch', (t) => {
+  const root = fixtureRoot({ targets: ['darwin-arm64', 'darwin-x64'] });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const destination = path.join(root, 'staged-x64');
+  stageTree(root, destination, { target: 'darwin-x64' });
+  const expectedBinary = path.join(destination, 'dist/native/darwin-x64/aios-native');
+  assert.equal(
+    resolveNativeRuntime(destination, { platform: 'darwin', arch: 'x64', service: 'shell', command: 'cli', completeArtifact: true }),
+    expectedBinary,
+  );
+  assert.equal(fs.existsSync(path.join(destination, 'dist/native/darwin-arm64')), false, 'unrequested target arch must not be bundled');
+  assert.throws(
+    () => stageTree(root, path.join(root, 'staged-missing'), { target: 'linux-x64' }),
+    /native runtime artifacts for linux-x64 are missing or invalid/u,
+  );
+});
+
+for (const failure of ['missing binary', 'binary digest mismatch']) {
   test('staging refuses ' + failure + ' instead of shipping an unusable Desktop runtime', (t) => {
     const root = fixtureRoot();
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const native = path.join(root, 'dist/native');
-    const capabilitiesPath = path.join(native, 'capabilities.json');
-    const capabilities = JSON.parse(fs.readFileSync(capabilitiesPath));
-    const declaration = capabilities.nativeDependencies.icu;
-    const dependencyManifest = path.join(native, declaration.manifest);
-    const dependencyFile = path.join(path.dirname(dependencyManifest), 'fixture-data.bin');
     if (failure === 'missing binary') fs.rmSync(path.join(native, nativeName));
     if (failure === 'binary digest mismatch') fs.appendFileSync(path.join(native, nativeName), 'changed');
-    if (failure === 'missing dependency') fs.rmSync(dependencyFile);
-    if (failure === 'corrupt dependency') fs.appendFileSync(dependencyFile, 'changed');
-    if (failure === 'escaping dependency') {
-      fs.copyFileSync(dependencyManifest, path.join(root, 'dist/escape.json'));
-      declaration.manifest = '../escape.json';
-      fs.writeFileSync(capabilitiesPath, JSON.stringify(capabilities));
-    }
     assert.throws(() => stageTree(root, path.join(root, 'staged')), /native.*runtime|native.*artifact/iu);
   });
 }
@@ -158,15 +160,15 @@ for (const target of ['native directory', 'dependency directory', 'binary', 'cap
       fs.rmSync(root, { recursive: true, force: true });
       fs.rmSync(external, { recursive: true, force: true });
     });
+    const dependency = addMemoryDependency(root);
     const native = path.join(root, 'dist/native');
-    const dependency = path.join(native, 'icu', process.platform + '-' + process.arch);
     const paths = {
       'native directory': native,
-      'dependency directory': dependency,
+      'dependency directory': dependency.directory,
       binary: path.join(native, nativeName),
       'capability manifest': path.join(native, 'capabilities.json'),
-      'dependency manifest': path.join(dependency, 'manifest.json'),
-      'dependency payload': path.join(dependency, 'fixture-data.bin'),
+      'dependency manifest': dependency.manifest,
+      'dependency payload': dependency.payload,
     };
     const original = paths[target];
     const isDirectory = fs.statSync(original).isDirectory();

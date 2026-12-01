@@ -140,13 +140,11 @@ test('client-facing plugin templates are inside the scan, not beside it (positiv
   assert.equal(report.violations.some((line) => line.startsWith(template)), false);
 });
 
-test('native ICU build subprocesses hide their windows', () => {
-  for (const name of ['build-source.mjs', 'build-windows.mjs']) {
-    const file = path.join(rootDir, 'packages/aios-native/cmd/prepare-icu', name);
-    const result = scanFile(file);
-    assert.ok(result.sites > 0, `${name} must contribute real subprocess sites`);
-    assert.deepEqual(result.violations, [], `${name} must preserve window-free native preparation`);
-  }
+test('native Go build subprocesses hide their windows', () => {
+  const file = path.join(rootDir, 'packages/aios-native/build.mjs');
+  const result = scanFile(file);
+  assert.ok(result.sites > 0, 'packages/aios-native/build.mjs must contribute real subprocess sites');
+  assert.deepEqual(result.violations, [], 'packages/aios-native/build.mjs must preserve window-free native builds');
 });
 
 test('every shipped scan root contributes judged launch sites', () => {

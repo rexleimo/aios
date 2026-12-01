@@ -130,18 +130,18 @@ test('proxy configuration uses JS proxy fallback and still recognizes legacy nat
   }
 });
 
-test('memory selection validates declared ICU manifest and payloads while keeping independent services available', () => {
+test('memory selection validates optional declared nativeDependencies manifest while keeping pure-Go zero-dependency selection working', () => {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-assets-config-'));
   try {
     const directory = path.join(rootDir, 'dist', 'native');
     const binary = path.join(directory, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
-    const bundle = path.join(directory, 'icu', 'fixture');
+    const bundle = path.join(directory, 'assets', 'fixture');
     const digest = value => createHash('sha256').update(value).digest('hex');
     mkdirSync(bundle, { recursive: true });
     writeFileSync(binary, 'native with declared assets', { mode: 0o755 });
     const declaration = {
       schemaVersion: 1, runtime: 'aios-native', services: ['memory', 'shell'], binarySha256: digest('native with declared assets'),
-      nativeDependencies: { icu: { services: ['memory'], commands: ['contextdb'], manifest: 'icu/fixture/manifest.json', manifestSha256: '' } },
+      nativeDependencies: { dictionary: { services: ['memory'], commands: ['contextdb'], manifest: 'assets/fixture/manifest.json', manifestSha256: '' } },
     };
     const manifestPath = path.join(directory, 'capabilities.json');
     const save = () => writeFileSync(manifestPath, JSON.stringify(declaration));
@@ -150,14 +150,14 @@ test('memory selection validates declared ICU manifest and payloads while keepin
     assert.deepEqual(resolveMemoryRuntime(rootDir), fallback);
     assert.equal(buildAiosShellMcpServer({ rootDir }).command, binary);
     const files = {};
-    for (const name of ['data', 'common', 'i18n', 'license']) {
+    for (const name of ['data', 'license']) {
       const payload = `fixture-${name}`;
       files[name] = { name, sha256: digest(payload) };
       writeFileSync(path.join(bundle, name), payload);
     }
     const manifest = JSON.stringify({ schemaVersion: 1, files });
     writeFileSync(path.join(bundle, 'manifest.json'), manifest);
-    declaration.nativeDependencies.icu.manifestSha256 = digest(manifest);
+    declaration.nativeDependencies.dictionary.manifestSha256 = digest(manifest);
     save();
     assert.deepEqual(resolveMemoryRuntime(rootDir), { command: binary, args: ['memory'] });
     writeFileSync(path.join(bundle, 'data'), 'changed payload');
@@ -165,9 +165,12 @@ test('memory selection validates declared ICU manifest and payloads while keepin
     writeFileSync(path.join(bundle, 'data'), 'fixture-data');
     writeFileSync(path.join(bundle, 'manifest.json'), manifest + '\n');
     assert.deepEqual(resolveMemoryRuntime(rootDir), fallback, 'modified dependency manifest cannot select memory');
-    declaration.nativeDependencies.icu.manifest = '../outside/manifest.json';
+    declaration.nativeDependencies.dictionary.manifest = '../outside/manifest.json';
     save();
     assert.deepEqual(resolveMemoryRuntime(rootDir), fallback, 'dependency paths remain within the native artifact');
+    delete declaration.nativeDependencies;
+    save();
+    assert.deepEqual(resolveMemoryRuntime(rootDir), { command: binary, args: ['memory'] }, 'pure-Go native runtime requires no external ICU dependency');
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }

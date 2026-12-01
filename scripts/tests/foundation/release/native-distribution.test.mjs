@@ -53,7 +53,8 @@ for (const keys of [[], ['linux-x64', 'linux-x64'], ['../escape-x64'], ['linux-x
 for (const problem of ['missing target', 'binary digest', 'capability platform', 'missing dependency', 'dependency digest', 'escaping dependency']) {
   test('assembly rejects unavailable required artifact before publishing: ' + problem, t => {
     const root = fixture(t);
-    const [target] = seedNativeArtifacts(root);
+    const withDependency = problem.includes('dependency');
+    const [target] = seedNativeArtifacts(root, targetKeys, { withDependency });
     if (problem === 'missing target') fs.rmSync(target.directory, { recursive: true });
     if (problem === 'binary digest') fs.appendFileSync(target.binary, 'changed');
     if (problem === 'capability platform') { target.capabilities.platform = 'wrong'; fs.writeFileSync(target.capabilityPath, JSON.stringify(target.capabilities)); }
@@ -88,7 +89,7 @@ test('staging copies only verified closure and survives source removal', t => {
     const binary = resolveNativeRuntime(destination, { platform: target.platform, arch: target.arch, service: 'shell', command: 'cli', completeArtifact: true });
     assert.equal(binary, path.join(destination, 'dist/native', target.key, path.basename(target.binary)));
     assert.equal(fs.existsSync(path.join(path.dirname(binary), 'unlisted.txt')), false);
-    assert.equal(fs.readFileSync(path.join(path.dirname(binary), 'icu/library.bin'), 'utf8'), 'fixture dependency ' + target.key);
+    assert.equal(fs.existsSync(path.join(path.dirname(binary), 'icu')), false);
   }
 });
 
@@ -98,7 +99,6 @@ test('an explicitly required target cannot be assembled from legacy flat bytes',
   const nativeRoot = path.dirname(target.directory);
   fs.copyFileSync(target.binary, path.join(nativeRoot, path.basename(target.binary)));
   fs.copyFileSync(target.capabilityPath, path.join(nativeRoot, 'capabilities.json'));
-  fs.cpSync(path.join(target.directory, 'icu'), path.join(nativeRoot, 'icu'), { recursive: true });
   fs.rmSync(target.directory, { recursive: true });
   const result = run(root, declareArgs([target.key]));
   assert.notEqual(result.status, 0);
@@ -122,7 +122,7 @@ test('staging rejects corrupt source without emitting a partial destination dist
   const source = fixture(t), destination = fixture(t);
   const targets = seedNativeArtifacts(source);
   declareFixtureDistribution(source, targets);
-  fs.appendFileSync(targets[1].payload, 'changed');
+  fs.appendFileSync(targets[1].binary, 'changed');
   const result = run(source, ['--stage', destination]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Native release target unavailable/u);
@@ -315,7 +315,7 @@ for (const shell of packagers) {
       const root = fixture(t), output = path.join(root, 'out');
       await seedFixtureRepo(root);
       if (problem === 'missing distribution') fs.unlinkSync(manifestPath(root));
-      else fs.appendFileSync(path.join(root, 'dist/native/linux-x64/icu/library.bin'), 'changed');
+      else fs.appendFileSync(path.join(root, 'dist/native/linux-x64/aios-native'), 'changed');
       const result = packageRelease(root, shell, output);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr + result.stdout, /distribution\.json|Native release target unavailable/u);

@@ -266,7 +266,7 @@ func TestStorageSelectionCancellationAndDependencyErrors(t *testing.T) {
 			}
 		})
 	}
-	t.Run("inactive-split-ICU", func(t *testing.T) {
+	t.Run("split-collation-independent-of-icu-env", func(t *testing.T) {
 		root := t.TempDir()
 		s, err := store.Open(store.Config{Workspace: root, Env: map[string]string{"AIOS_ICU_LIBRARY_DIR": filepath.Join(root, "missing-ICU")}})
 		if err != nil {
@@ -275,8 +275,8 @@ func TestStorageSelectionCancellationAndDependencyErrors(t *testing.T) {
 		for _, text := range []string{"first", "second"} {
 			mustAppend(t, s, map[string]any{"storage": "split", "text": text})
 		}
-		if _, err := s.StorageSelection(context.Background()); err == nil || !strings.Contains(err.Error(), "ICU") {
-			t.Fatal("status swallowed inactive collation dependency error", err)
+		if _, err := s.StorageSelection(context.Background()); err != nil {
+			t.Fatalf("pure-Go collation must not require external ICU dir: %v", err)
 		}
 		mustAppend(t, s, map[string]any{"storage": "split", "text": "still independent of ICU"})
 	})

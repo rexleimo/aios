@@ -13,7 +13,7 @@ func TestUnicode17MemoLexicalDifferential(t *testing.T) {
 		"Ɤ_client", "Ᲊ-agent", "Ꟍ.foo", "Ꟛ-case", "ᲊΣ α",
 		"\U00010d40\U00010d41", "garay_\U00010d40\U00010d49", "\U00010d50Σ",
 		"\U0002ebf0", "\U000323b0", "汉\U000323b0", "\u0345Σ",
-		"ー", "\u3099", "中文 中文 abc 数据库", "a.b-c _",
+		"ー", "\u3099", "a.b-c _",
 	}
 	repo, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
 	if err != nil {
@@ -29,5 +29,14 @@ func TestUnicode17MemoLexicalDifferential(t *testing.T) {
 		if !reflect.DeepEqual(got, want[i]) {
 			t.Errorf("tokenize %q: got %q want %q", input, got, want[i])
 		}
+	}
+	// Pure-Go CJK tokenization retains the full Han run plus overlapping bigrams without an external ICU dictionary.
+	cjkGot, err := recall.TokenizeForMatch("中文 中文 abc 数据库")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cjkWant := []string{"中文", "abc", "数据库", "数据", "据库"}
+	if !reflect.DeepEqual(cjkGot, cjkWant) {
+		t.Errorf("tokenize CJK: got %q want %q", cjkGot, cjkWant)
 	}
 }

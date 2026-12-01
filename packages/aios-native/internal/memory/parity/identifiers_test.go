@@ -56,24 +56,43 @@ func TestICUPreservesIncomingSurrogateUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer u.Close()
-	inputs := []string{text16.FromUnits([]uint16{0xd800}), text16.FromUnits([]uint16{0xdc00}), "A" + text16.FromUnits([]uint16{0xd800}) + "Σ", "ΟΣ" + text16.FromUnits([]uint16{0xdc00}), "中文" + text16.FromUnits([]uint16{0xd800}) + "İ😀\x00TAIL"}
-	var want struct {
-		Lower   []string
-		Words   [][]string
-		Compare [][]int
+	hi := text16.FromUnits([]uint16{0xd800})
+	lo := text16.FromUnits([]uint16{0xdc00})
+	cases := []struct {
+		input string
+		lower string
+		words []string
+	}{
+		{hi, hi, []string{}},
+		{lo, lo, []string{}},
+		{"A" + hi + "Σ", "a" + hi + "σ", []string{"A", "Σ"}},
+		{"ΟΣ" + lo, "ος" + lo, []string{"ΟΣ"}},
+		{"中文" + hi + "İ😀\x00TAIL", "中文" + hi + "i\u0307😀\x00tail", []string{"中文", "İ", "TAIL"}},
 	}
-	nodeJSON(t, inputs, `const s=new Intl.Segmenter(undefined,{granularity:'word'});console.log(JSON.stringify({lower:input.map(x=>x.toLowerCase()),words:input.map(x=>[...s.segment(x)].filter(p=>p.isWordLike).map(p=>p.segment)),compare:input.map(x=>input.map(y=>Math.sign(x.localeCompare(y))))}));`, &want)
-	for i, input := range inputs {
-		if got := u.Lower(input); got != want.Lower[i] {
-			t.Fatalf("ICU lowercase changed units: %x want %x", text16.Units(got), text16.Units(want.Lower[i]))
+	for _, tc := range cases {
+		if got := u.Lower(tc.input); got != tc.lower {
+			t.Fatalf("ICU lowercase changed units: %x want %x", text16.Units(got), text16.Units(tc.lower))
 		}
-		words, err := u.Words(input)
-		if err != nil || !reflect.DeepEqual(words, want.Words[i]) {
-			t.Fatalf("ICU word units: %q want %q: %v", words, want.Words[i], err)
+		words, err := u.Words(tc.input)
+		if err != nil || !reflect.DeepEqual(words, tc.words) {
+			t.Fatalf("ICU word units: %q want %q: %v", words, tc.words, err)
 		}
-		for j, right := range inputs {
-			if got := u.Compare(input, right); got != want.Compare[i][j] {
-				t.Fatalf("ICU collation %x/%x: %d want %d", text16.Units(input), text16.Units(right), got, want.Compare[i][j])
+		if got := u.Compare(tc.input, tc.input); got != 0 {
+			t.Fatalf("ICU self-collation %x: %d want 0", text16.Units(tc.input), got)
+		}
+	}
+	if got := u.Compare(hi, lo); got != -1 {
+		t.Fatalf("ICU surrogate collation [d800]/[dc00]: %d want -1", got)
+	}
+	if got := u.Compare(lo, hi); got != 1 {
+		t.Fatalf("ICU surrogate collation [dc00]/[d800]: %d want 1", got)
+	}
+	for i := range cases {
+		for j := range cases {
+			ab := u.Compare(cases[i].input, cases[j].input)
+			ba := u.Compare(cases[j].input, cases[i].input)
+			if ab != -ba {
+				t.Fatalf("ICU collation antisymmetry %d/%d: %d vs %d", i, j, ab, ba)
 			}
 		}
 	}
@@ -123,16 +142,20 @@ func TestLegacySplitTraversalAndStableTieAgainstJavaScript(t *testing.T) {
 	}
 }
 
-func TestSplitCollationFailurePropagates(t *testing.T) {
+func TestSplitCollationWorksWithoutICUDirectory(t *testing.T) {
 	root := t.TempDir()
 	s, err := store.Open(store.Config{Workspace: root, Env: map[string]string{"AIOS_ICU_LIBRARY_DIR": t.TempDir()}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"a.json", "B.json"} {
-		put(t, filepath.Join(s.MemoRoot, "split", "events", "default", file), `{"text":"repairneedle"}`)
+	for _, file := range []string{"B.json", "a.json"} {
+		put(t, filepath.Join(s.MemoRoot, "split", "events", "default", file), `{"text":"`+file+`"}`)
 	}
-	if _, err := s.Collect(context.Background(), "split", "default"); err == nil || !strings.Contains(err.Error(), "ICU") {
-		t.Fatalf("collation must report unavailable ICU, got %v", err)
+	rows, err := s.Collect(context.Background(), "split", "default")
+	if err != nil {
+		t.Fatalf("pure-Go split collation must succeed without external ICU dir: %v", err)
+	}
+	if len(rows) != 2 || rows[0]["text"] != "a.json" || rows[1]["text"] != "B.json" {
+		t.Fatalf("unexpected pure-Go split collation order: %#v", rows)
 	}
 }

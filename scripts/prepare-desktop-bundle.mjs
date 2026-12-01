@@ -6,14 +6,14 @@
 // currently live apart (see docs/adr/0007):
 //   1. the capability tree (scripts/, config/, rex-harness/, skill sources, ...)
 //   2. the built Console UI (apps/shell/ui/.next + its node_modules)
-//   3. a Node runtime and the verified native Go runtime/dependencies
+//   3. a Node runtime and the verified pure-Go native runtime
 //
 // Everything lands in apps/shell/src-tauri/bundle/runtime/. tauri.conf.json declares
 // that directory as a bundle resource, and the Rust shell resolves its install root
 // there. `npm run ui:setup` / `ui:build` are reused as the owners of the UI build —
 // this script stages, it does not reimplement the build.
 //
-// Usage: node scripts/prepare-desktop-bundle.mjs [--root <dir>] [--node <path>] [--json]
+// Usage: node scripts/prepare-desktop-bundle.mjs [--root <dir>] [--node <path>] [--target <platform>-<arch>] [--platform <platform>] [--arch <arch>] [--json]
 // Exit: 0 staged, 1 staging failed, 2 usage error.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -38,6 +38,31 @@ const TREE = [
   'dist/native',
 ];
 
+export function resolveBundleTarget({ target, platform, arch } = {}) {
+  let resolvedPlatform = platform;
+  let resolvedArch = arch;
+  if (target !== undefined) {
+    if (typeof target !== 'string' || !/^[a-z0-9]+-[a-z0-9]+$/u.test(target)) {
+      throw new Error(`[bundle] invalid --target value: ${target}`);
+    }
+    const [targetPlatform, targetArch] = target.split('-');
+    if (resolvedPlatform && resolvedPlatform !== targetPlatform) {
+      throw new Error(`[bundle] conflicting --platform (${resolvedPlatform}) and --target (${target})`);
+    }
+    if (resolvedArch && resolvedArch !== targetArch) {
+      throw new Error(`[bundle] conflicting --arch (${resolvedArch}) and --target (${target})`);
+    }
+    resolvedPlatform = targetPlatform;
+    resolvedArch = targetArch;
+  }
+  resolvedPlatform ||= process.platform;
+  resolvedArch ||= process.arch;
+  if (!/^[a-z0-9]+$/u.test(resolvedPlatform) || !/^[a-z0-9]+$/u.test(resolvedArch)) {
+    throw new Error(`[bundle] invalid target platform/arch: ${resolvedPlatform}-${resolvedArch}`);
+  }
+  return { platform: resolvedPlatform, arch: resolvedArch, key: `${resolvedPlatform}-${resolvedArch}` };
+}
+
 function parseArgs(argv) {
   const options = { root: REPO, node: process.execPath, json: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -46,9 +71,20 @@ function parseArgs(argv) {
       const value = argv[++i];
       if (!value) throw new Error(`[bundle] ${token} needs a value`);
       options[token.slice(2)] = path.resolve(value);
+    } else if (token === '--target' || token === '--platform' || token === '--arch') {
+      const value = argv[++i];
+      if (!value) throw new Error(`[bundle] ${token} needs a value`);
+      options[token.slice(2)] = value;
+    } else if (token.startsWith('--target=')) {
+      options.target = token.slice('--target='.length);
+    } else if (token.startsWith('--platform=')) {
+      options.platform = token.slice('--platform='.length);
+    } else if (token.startsWith('--arch=')) {
+      options.arch = token.slice('--arch='.length);
     } else if (token === '--json') options.json = true;
     else throw new Error(`[bundle] unknown option: ${token}`);
   }
+  resolveBundleTarget(options);
   return options;
 }
 
@@ -65,9 +101,17 @@ export function buildUi(root, { node = process.execPath, runner = run } = {}) {
 }
 
 /** Copy the release tree, excluding generated/ignored output we rebuild or never use. */
-export function stageTree(root, dest, { fsImpl = fs } = {}) {
-  if (!resolveNativeRuntime(root, { service: 'shell', command: 'cli', completeArtifact: true })) {
-    throw new Error('[bundle] native runtime artifacts are missing or invalid; run npm run build:native before staging');
+export function stageTree(root, dest, { fsImpl = fs, target, platform, arch } = {}) {
+  const bundleTarget = resolveBundleTarget({ target, platform, arch });
+  const runtimeQuery = {
+    service: 'shell',
+    command: 'cli',
+    completeArtifact: true,
+    platform: bundleTarget.platform,
+    arch: bundleTarget.arch,
+  };
+  if (!resolveNativeRuntime(root, runtimeQuery)) {
+    throw new Error(`[bundle] native runtime artifacts for ${bundleTarget.key} are missing or invalid; run npm run build:native before staging`);
   }
   // Source trees carry stale .next / node_modules from the developer's machine.
   // We rebuild both at staging time (buildUi) and copy the fresh output explicitly
@@ -77,22 +121,39 @@ export function stageTree(root, dest, { fsImpl = fs } = {}) {
   for (const rel of TREE) {
     const source = path.join(root, rel);
     if (!fsImpl.existsSync(source)) throw new Error(`[bundle] required path missing: ${rel}`);
-    const target = path.join(dest, rel);
-    fsImpl.mkdirSync(path.dirname(target), { recursive: true });
+    const targetPath = path.join(dest, rel);
+    if (rel === 'dist/native') {
+      const targetedSource = path.join(source, bundleTarget.key);
+      if (fsImpl.existsSync(targetedSource) && fsImpl.statSync(targetedSource).isDirectory()) {
+        fsImpl.mkdirSync(targetPath, { recursive: true });
+        fsImpl.cpSync(targetedSource, path.join(targetPath, bundleTarget.key), {
+          recursive: true,
+          force: true,
+          filter: (entry) => !excluded.has(path.basename(entry)),
+        });
+        const distributionPath = path.join(source, 'distribution.json');
+        if (fsImpl.existsSync(distributionPath)) {
+          fsImpl.copyFileSync(distributionPath, path.join(targetPath, 'distribution.json'));
+        }
+        files += 1;
+        continue;
+      }
+    }
+    fsImpl.mkdirSync(path.dirname(targetPath), { recursive: true });
     if (fsImpl.statSync(source).isDirectory()) {
-      fsImpl.cpSync(source, target, {
+      fsImpl.cpSync(source, targetPath, {
         recursive: true,
         force: true,
         filter: (entry) => !excluded.has(path.basename(entry)),
       });
       files += 1;
     } else {
-      fsImpl.copyFileSync(source, target);
+      fsImpl.copyFileSync(source, targetPath);
       files += 1;
     }
   }
-  if (!resolveNativeRuntime(dest, { service: 'shell', command: 'cli', completeArtifact: true })) {
-    throw new Error('[bundle] staged native runtime artifacts failed verification');
+  if (!resolveNativeRuntime(dest, runtimeQuery)) {
+    throw new Error(`[bundle] staged native runtime artifacts for ${bundleTarget.key} failed verification`);
   }
   return files;
 }
@@ -153,17 +214,19 @@ export function stageNode(dest, nodeBinary, { fsImpl = fs, platform = process.pl
   return path.relative(dest, target);
 }
 
-export function stage({ root = REPO, node = process.execPath } = {}) {
+export function stage({ root = REPO, node = process.execPath, target, platform, arch } = {}) {
+  const bundleTarget = resolveBundleTarget({ target, platform, arch });
   const dest = path.join(root, RUNTIME_REL);
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
   buildUi(root, { node });
-  const entries = stageTree(root, dest);
+  const entries = stageTree(root, dest, { platform: bundleTarget.platform, arch: bundleTarget.arch });
   const depsRel = stageRuntimeDependencies(dest);
   const buildIdRel = stageBuiltUi(root, dest);
-  const nodeRel = stageNode(dest, node);
+  const nodeRel = stageNode(dest, node, { platform: bundleTarget.platform });
   const manifest = {
     kind: 'aios.desktop-bundle.v1',
+    target: bundleTarget.key,
     runtime: RUNTIME_REL.replace(/\\/g, '/'),
     entries,
     deps: depsRel,
@@ -179,7 +242,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const options = parseArgs(process.argv.slice(2));
     const { dest, manifest } = stage(options);
     if (options.json) process.stdout.write(`${JSON.stringify(manifest, null, 2)}\n`);
-    else process.stdout.write(`[bundle] staged ${manifest.entries} entries + node -> ${dest}\n`);
+    else process.stdout.write(`[bundle] staged ${manifest.entries} entries + node (${manifest.target}) -> ${dest}\n`);
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

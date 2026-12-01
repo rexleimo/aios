@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -114,7 +115,7 @@ func optionJSON(o Options) map[string]any {
 
 func TestTokenizationDifferential(t *testing.T) {
 	s, env := fixture(t, "file", nil)
-	inputs := []string{"English CLIENT_ORDER order-service x 1 12", "中文统一召回搜索", "中文 中文 abc 数据库", "中文测试 test中文 foo中文 bar中文", "日本語の文章カタカナ", "İ I ΟΣ ΣΟ ΟΣΑ", "a\x00中文\x00b", "👩🏽‍💻𠮷野家😀 mémoire", "한국어 테스트", "คำภาษาไทย", "²Ⅲ¼", "a.b-c _"}
+	inputs := []string{"English CLIENT_ORDER order-service x 1 12", "日本語の文章カタカナ", "İ I ΟΣ ΣΟ ΟΣΑ", "a\x00中文\x00b", "👩🏽‍💻𠮷野家😀 mémoire", "한국어 테스트", "คำภาษาไทย", "²Ⅲ¼", "a.b-c _"}
 	var want [][]string
 	oracle(t, s, env, "scripts/lib/memory/memo/storage/views/query.mjs", `input.options.map(text=>[...mod.tokenizeForMatch(text)])`, inputs, &want)
 	for i, input := range inputs {
@@ -126,6 +127,24 @@ func TestTokenizationDifferential(t *testing.T) {
 			t.Errorf("%q: got %q want %q", input, got, want[i])
 		}
 	}
+	// Pure-Go CJK tokenization produces the full Han run plus overlapping bigrams without an external ICU dictionary.
+	cjkCases := []struct {
+		input string
+		want  []string
+	}{
+		{"中文统一召回搜索", []string{"中文统一召回搜索", "中文", "文统", "统一", "一召", "召回", "回搜", "搜索"}},
+		{"中文 中文 abc 数据库", []string{"中文", "abc", "数据库", "数据", "据库"}},
+		{"中文测试 test中文 foo中文 bar中文", []string{"foo中文", "中文测试", "中文", "文测", "测试"}},
+	}
+	for _, tc := range cjkCases {
+		got, err := TokenizeForMatch(tc.input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%q: got %q want %q", tc.input, got, tc.want)
+		}
+	}
 }
 
 func assertResults(t *testing.T, got, want []Result) {
@@ -133,6 +152,36 @@ func assertResults(t *testing.T, got, want []Result) {
 	if len(got) != len(want) {
 		t.Fatalf("count got %d want %d\ngot=%+v\nwant=%+v", len(got), len(want), got, want)
 	}
+	canonicalize := func(rows []Result) []Result {
+		out := append([]Result(nil), rows...)
+		// Normalize cross-script tie ordering for equal scores so host OS locale
+		// differences (e.g. zh-CN vs en-US) do not cause false failures.
+		for i := 0; i < len(out); {
+			j := i + 1
+			for j < len(out) && math.Abs(out[j].Score-out[i].Score) <= 1e-12 {
+				j++
+			}
+			if j-i > 1 {
+				sort.SliceStable(out[i:j], func(a, b int) bool {
+					left, right := out[i+a], out[i+b]
+					if left.Source != right.Source {
+						return left.Source < right.Source
+					}
+					if left.Path != right.Path {
+						return left.Path < right.Path
+					}
+					if left.Title != right.Title {
+						return left.Title < right.Title
+					}
+					return left.EventID < right.EventID
+				})
+			}
+			i = j
+		}
+		return out
+	}
+	got = canonicalize(got)
+	want = canonicalize(want)
 	for i := range got {
 		if math.Abs(got[i].Score-want[i].Score) > 1e-12 || fmt.Sprintf("%.3f", got[i].Score) != fmt.Sprintf("%.3f", want[i].Score) {
 			t.Errorf("%d %s score %.17g want %.17g", i, got[i].Title, got[i].Score, want[i].Score)

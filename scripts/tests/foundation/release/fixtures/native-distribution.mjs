@@ -31,7 +31,7 @@ export function writeFile(root, relative, value, options) {
   return filename;
 }
 
-export function seedNativeArtifacts(root, keys = targetKeys) {
+export function seedNativeArtifacts(root, keys = targetKeys, { withDependency = false } = {}) {
   writeFile(root, 'packages/aios-native/go.mod', 'module fixture/aios-native\n\ngo 1.25.0\n');
   writeFile(root, 'packages/aios-native/go.sum', '// fixture module sums\n');
   writeFile(root, 'packages/aios-native/build.mjs', '// fixture Go source payload; never executed\n');
@@ -40,14 +40,20 @@ export function seedNativeArtifacts(root, keys = targetKeys) {
     const [platform, arch] = key.split('-');
     const directory = path.join(root, 'dist/native', key);
     const binary = writeFile(directory, platform === 'win32' ? 'aios-native.exe' : 'aios-native', 'fixture executable ' + key, { mode: 0o755 });
-    const payload = writeFile(directory, 'icu/library.bin', 'fixture dependency ' + key);
-    const dependency = { files: { common: { name: 'library.bin', sha256: sha256(fs.readFileSync(payload)) } } };
-    const dependencyPath = writeFile(directory, 'icu/manifest.json', JSON.stringify(dependency));
     const capabilities = {
       schemaVersion: 1, runtime: 'aios-native', platform, arch, services: ['shell', 'memory'], commands: ['cli'],
       binarySha256: sha256(fs.readFileSync(binary)),
-      nativeDependencies: { icu: { services: ['memory'], manifest: 'icu/manifest.json', manifestSha256: sha256(fs.readFileSync(dependencyPath)) } },
     };
+    let payload = null;
+    let dependencyPath = null;
+    if (withDependency) {
+      payload = writeFile(directory, 'assets/library.bin', 'fixture dependency ' + key);
+      const dependency = { files: { common: { name: 'library.bin', sha256: sha256(fs.readFileSync(payload)) } } };
+      dependencyPath = writeFile(directory, 'assets/manifest.json', JSON.stringify(dependency));
+      capabilities.nativeDependencies = {
+        assets: { services: ['memory'], manifest: 'assets/manifest.json', manifestSha256: sha256(fs.readFileSync(dependencyPath)) },
+      };
+    }
     const capabilityPath = writeFile(directory, 'capabilities.json', JSON.stringify(capabilities));
     return { key, platform, arch, directory, binary, payload, dependencyPath, capabilityPath, capabilities };
   });
