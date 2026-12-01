@@ -16,7 +16,7 @@ import (
 
 func (peer *Peer) Capture(t *testing.T, program string) j.Value {
 	t.Helper()
-	runtime, entry := os.Getenv("AIOS_WORKFLOW_REX_RUNTIME"), os.Getenv("AIOS_WORKFLOW_REX_ENTRY")
+	runtime, entry := peer.Runtime, peer.Entry
 	args := []string{entry, "receipt", "--root", peer.Root, "--", runtime, program}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

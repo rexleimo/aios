@@ -33,7 +33,7 @@ func RunMCP(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	h, err := host.Default(root, p.S(p.Or(j.Str(config.InstallationRoot), os.Getenv("AIOS_ROOT_DIR"))))
+	h, err := host.Default(root, config.InstallationRoot)
 	if err != nil {
 		return err
 	}

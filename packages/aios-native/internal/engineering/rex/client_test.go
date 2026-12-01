@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +92,35 @@ func TestInvalidInputFailsBeforeStartingExternalProduct(t *testing.T) {
 		if _, err := client.Call(context.Background(), "request.evaluate", params); err == nil || strings.Contains(err.Error(), "start external") {
 			t.Fatalf("invalid input reached child launch: %v", err)
 		}
+	}
+}
+
+func TestResolveRootSkipsStaleInstallWithoutPublicAPI(t *testing.T) {
+	stale := t.TempDir()
+	fresh := t.TempDir()
+	mustWrite := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("// fixture\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite(filepath.Join(stale, "rex-harness", "bin", "rex-harness.mjs"))
+	mustWrite(filepath.Join(fresh, "rex-harness", "bin", "rex-harness.mjs"))
+	mustWrite(filepath.Join(fresh, "rex-harness", "src", "cli", "api.mjs"))
+
+	t.Setenv("AIOS_ROOT_DIR", stale)
+	got := ResolveRoot("", filepath.Join(fresh, "sub", "dir"))
+	if got != fresh {
+		t.Fatalf("ResolveRoot picked %q; want API-capable %q over stale %q", got, fresh, stale)
+	}
+}
+
+func TestDecodeResponseReportsMissingAPISubcommand(t *testing.T) {
+	_, err := decodeResponse([]byte(`{"usage":"rex-harness <doctor|init|status>"}`), "catalog.get")
+	if err == nil || !strings.Contains(err.Error(), "missing api subcommand") {
+		t.Fatalf("expected missing api subcommand diagnostic, got: %v", err)
 	}
 }

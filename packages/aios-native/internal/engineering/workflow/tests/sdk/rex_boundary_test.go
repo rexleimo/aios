@@ -6,20 +6,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"testing"
 	"time"
 
 	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
+	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
 )
 
 func TestRexSDKUsesActualIndependentPublicJSON(t *testing.T) {
-	runtime, entry := os.Getenv("AIOS_WORKFLOW_REX_RUNTIME"), os.Getenv("AIOS_WORKFLOW_REX_ENTRY")
-	if !filepath.IsAbs(runtime) || !filepath.IsAbs(entry) {
-		t.Fatal("HARNESS_PREREQUISITE: parent-admitted actual independent Rex runtime/entry required")
-	}
+	runtime, entry := fixture.RexRuntime(t)
 	root := t.TempDir()
 	client, err := rex.NewClient(rex.Config{Executable: runtime, Args: []string{entry}, Root: root, Timeout: 20 * time.Second})
 	if err != nil {

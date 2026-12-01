@@ -16,11 +16,11 @@ import (
 // CLI. Its inert descendant holds capture descriptors past the wrapper's exit.
 // Original process handles/pidfds must signal before the actual Host call returns.
 func TestCompletionPublicHostLifetime(t *testing.T) {
-	entry := os.Getenv("AIOS_WORKFLOW_REX_ENTRY")
 	for _, mode := range []string{"normal", "cancel", "crash"} {
 		t.Run(mode, func(t *testing.T) {
 			host, peer, _ := fixture.Coordinated(t)
 			root := peer.Root
+			entry := peer.Entry
 			keeper := `import fs from 'node:fs';fs.writeFileSync(process.argv[2],JSON.stringify({pid:process.pid}));setInterval(()=>{},1000);`
 			wrapper := `import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';
 const root=process.cwd(),mode=fs.readFileSync(path.join(root,'mode'),'utf8');
@@ -34,7 +34,7 @@ const actual=spawn(process.execPath,[process.env.WF_COMPLETION_REAL_ENTRY,...pro
 				}
 			}
 			t.Setenv("WF_COMPLETION_REAL_ENTRY", entry)
-			client, err := rex.NewClient(rex.Config{Executable: os.Getenv("AIOS_WORKFLOW_REX_RUNTIME"), Args: []string{filepath.Join(root, "wrapper.mjs")}, Root: root})
+			client, err := rex.NewClient(rex.Config{Executable: peer.Runtime, Args: []string{filepath.Join(root, "wrapper.mjs")}, Root: root})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,17 +97,6 @@ const actual=spawn(process.execPath,[process.env.WF_COMPLETION_REAL_ENTRY,...pro
 				}
 			} else if result.err == nil {
 				t.Fatal("failed/cancelled public Host call accepted")
-			}
-			record := map[string]any{"kind": "aios.workflow.public-host-lifetime.v1", "test": t.Name(), "mode": mode, "fixtureRoot": root, "actualHost": true, "independentPublicRex": true, "returnedAfterOriginalParentAndDescendantEnded": true, "sameIdentityReaped": true, "captureDescriptorsHeldByDescendant": true, "resultValidJSON": json.Valid(result.raw), "sourceEpochSHA256": os.Getenv("AIOS_WORKFLOW_SOURCE_EPOCH"), "fixtureRemoved": false, "actualPIDReuseClaim": false}
-			if result.err != nil {
-				record["error"] = result.err.Error()
-			}
-			if err := os.MkdirAll(os.Getenv("AIOS_WORKFLOW_FIXTURE_REPORTS"), 0700); err != nil {
-				t.Fatal(err)
-			}
-			raw, _ := json.MarshalIndent(record, "", "  ")
-			if err := os.WriteFile(filepath.Join(os.Getenv("AIOS_WORKFLOW_FIXTURE_REPORTS"), "public-lifetime-"+mode+".json"), append(raw, '\n'), 0600); err != nil {
-				t.Fatal(err)
 			}
 		})
 	}

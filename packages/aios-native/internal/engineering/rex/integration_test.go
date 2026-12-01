@@ -18,7 +18,10 @@ func externalRex(t *testing.T) (*Client, string, string) {
 	if !ok {
 		t.Fatal("cannot resolve test source")
 	}
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../.."))
+	root := ResolveRoot("", filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../..")))
+	if !HasPublicAPI(root) {
+		t.Fatalf("external rex-harness public API not found from repository root %q", root)
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal("real Rex integration requires the repository's Node toolchain:", err)

@@ -16,7 +16,7 @@ import (
 func planCLI(t *testing.T, root string, args ...string) (j.Value, error, string) {
 	t.Helper()
 	var out, stderr bytes.Buffer
-	err := cli.Run(context.Background(), args, cli.Config{WorkspaceRoot: root, InstallationRoot: os.Getenv("AIOS_ROOT_DIR"), Input: bytes.NewReader(nil), Output: &out, Error: &stderr})
+	err := cli.Run(context.Background(), args, cli.Config{WorkspaceRoot: root, InstallationRoot: fixture.RepoRoot(t), Input: bytes.NewReader(nil), Output: &out, Error: &stderr})
 	value, _ := j.Parse(out.Bytes())
 	return value, err, stderr.String()
 }

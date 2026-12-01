@@ -11,7 +11,6 @@
 # Required fixture families for the full tier:
 #   TEAM_COMPLETION_SANDBOX / TEAM_COMPLETION_INSTALLATION / TEAM_COHORT05_FIXTURES
 #   AIOS_REX_RUNTIME / AIOS_EXTERNAL_GUEST_NODE / EXECUTION_* fixture binaries
-#   AIOS_WORKFLOW_REX_* / AIOS_WORKFLOW_SOURCE_ORACLE / AIOS_WORKFLOW_*_VECTORS
 #
 # Frozen original-report oracles and source fixtures.
 github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/tests/public-sdk
@@ -29,11 +28,6 @@ github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/tests
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status/tests
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/watchdog
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/failures
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/io
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers/agent
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers/skill
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/sdk
 #
 # Owned external interpreter / process fixtures.
 github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/privacy
@@ -52,7 +46,6 @@ github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindi
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/dashboard
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/readiness
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/lifecycle/govern/entropy/tests
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/authority
 #
 # Host permission semantics: the Windows deny-ACE permission cases cannot be
 # established reliably on every host token; they run on the dedicated

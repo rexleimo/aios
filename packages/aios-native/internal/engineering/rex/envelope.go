@@ -67,6 +67,12 @@ func decodeResponse(data []byte, operation string) (response, error) {
 		return value, errors.New("response contains trailing output")
 	}
 	if value.SchemaVersion != 1 || value.Kind != "rex.api-response.v1" || value.OK == nil {
+		var usage struct {
+			Usage string `json:"usage"`
+		}
+		if json.Unmarshal(data, &usage) == nil && usage.Usage != "" {
+			return value, errors.New("external Rex executable does not support the public JSON API (missing api subcommand)")
+		}
 		return value, errors.New("response envelope does not match the request")
 	}
 	// Rex omits an unrecognized operation from protocol errors to avoid echoing

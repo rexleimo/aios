@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -104,4 +105,124 @@ func (c *Client) Call(parent context.Context, operation string, params any) (jso
 		return nil, errors.New("external Rex did not finish its response cleanly")
 	}
 	return response.Result, nil
+}
+
+// ResolveRoot locates an AIOS installation root whose external rex-harness
+// supports the public JSON API (`bin/rex-harness.mjs` and `src/cli/api.mjs`).
+// Explicit preferred root and AIOS_ROOT_DIR are checked first, followed by the
+// workspace (including a git worktree's main checkout) and the current binary's
+// installation tree. Falls back cleanly when no candidate exposes `api.mjs`.
+func ResolveRoot(preferred, workspace string) string {
+	candidates := []string{}
+	add := func(dir string) {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			return
+		}
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
+		for _, existing := range candidates {
+			if existing == dir {
+				return
+			}
+		}
+		candidates = append(candidates, dir)
+	}
+	add(preferred)
+	add(os.Getenv("AIOS_ROOT_DIR"))
+	if root := findRexRoot(workspace); root != "" {
+		add(root)
+	}
+	if exe, err := os.Executable(); err == nil {
+		if root := findRexRoot(filepath.Dir(exe)); root != "" {
+			add(root)
+		}
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			if root := findRexRoot(filepath.Dir(resolved)); root != "" {
+				add(root)
+			}
+		}
+	}
+	for _, dir := range candidates {
+		if HasPublicAPI(dir) {
+			return dir
+		}
+	}
+	if preferred != "" {
+		return preferred
+	}
+	if env := os.Getenv("AIOS_ROOT_DIR"); env != "" {
+		return env
+	}
+	return workspace
+}
+
+// HasPublicAPI reports whether dir contains an external rex-harness installation
+// that provides the schema-version-1 public JSON API subcommand.
+func HasPublicAPI(dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		return false
+	}
+	for _, rel := range []string{
+		filepath.Join("rex-harness", "bin", "rex-harness.mjs"),
+		filepath.Join("rex-harness", "src", "cli", "api.mjs"),
+	} {
+		info, err := os.Stat(filepath.Join(dir, rel))
+		if err != nil || info.IsDir() {
+			return false
+		}
+	}
+	return true
+}
+
+func findRexRoot(start string) string {
+	start = strings.TrimSpace(start)
+	if start == "" {
+		return ""
+	}
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		return ""
+	}
+	for {
+		if HasPublicAPI(dir) {
+			return dir
+		}
+		if mainRoot := worktreeMainRoot(dir); mainRoot != "" && HasPublicAPI(mainRoot) {
+			return mainRoot
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
+func worktreeMainRoot(dir string) string {
+	dotGit := filepath.Join(dir, ".git")
+	info, err := os.Stat(dotGit)
+	if err != nil || info.IsDir() {
+		return ""
+	}
+	raw, err := os.ReadFile(dotGit)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(raw))
+	const prefix = "gitdir:"
+	if !strings.HasPrefix(line, prefix) {
+		return ""
+	}
+	gitDir := strings.TrimSpace(strings.TrimPrefix(line, prefix))
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(dir, gitDir)
+	}
+	gitDir = filepath.Clean(gitDir)
+	if filepath.Base(filepath.Dir(gitDir)) != "worktrees" {
+		return ""
+	}
+	commonGit := filepath.Dir(filepath.Dir(gitDir))
+	return filepath.Dir(commonGit)
 }

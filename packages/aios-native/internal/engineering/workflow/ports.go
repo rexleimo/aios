@@ -376,6 +376,7 @@ func Default(root, installation string) (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
+	installation = rex.ResolveRoot(installation, state.Root)
 	return New(HostConfig{Workspace: WorkspaceIdentity{Root: state.Root}, State: statePort{state}, Rex: externalRex{state.Root, installation, os.Getenv("AIOS_REX_RUNTIME")}, Providers: providerResolver{installation: installation}})
 }
 func decode(raw []byte) j.Value {

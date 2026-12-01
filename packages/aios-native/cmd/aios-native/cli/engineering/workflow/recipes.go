@@ -3,24 +3,18 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 	host "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 )
 
 func installationRoot(config Config) string {
-	if config.InstallationRoot != "" {
-		return config.InstallationRoot
-	}
-	if root := os.Getenv("AIOS_ROOT_DIR"); root != "" {
-		return root
-	}
-	return config.WorkspaceRoot
+	return rex.ResolveRoot(config.InstallationRoot, config.WorkspaceRoot)
 }
 func RunWorkflow(ctx context.Context, args []string, config Config) error {
 	if len(args) == 0 {

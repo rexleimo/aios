@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/workflow/transport"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 	host "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
@@ -69,13 +70,7 @@ func runParsed(ctx context.Context, sub string, options j.Value, config Config) 
 	if err != nil {
 		return fail(config.Error, err)
 	}
-	installation := config.InstallationRoot
-	if installation == "" {
-		installation = os.Getenv("AIOS_ROOT_DIR")
-	}
-	if installation == "" {
-		installation = root
-	}
+	installation := rex.ResolveRoot(config.InstallationRoot, root)
 	if sub == "hook-user-prompt" {
 		return hook(ctx, root, installation, options, config)
 	}

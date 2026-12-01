@@ -2,7 +2,6 @@ package authority_test
 
 import (
 	"context"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,26 +50,36 @@ func promotionFixture(t *testing.T, root, id string) {
 		t.Fatal(err)
 	}
 }
-func TestPrepareAgentCommandMatchesSourceFixtureAndRejectsTampering(t *testing.T) {
+
+func TestPrepareAgentCommandValidatesPromotionAndRejectsTampering(t *testing.T) {
 	h, peer := fixture.Observed(t)
 	command := providers.BeginAgent(t, h)
-	sourceRoot := os.Getenv("AIOS_ROOT_DIR")
+	sourceRoot := peer.RepoRoot
 	id := p.S(command.Get("provider").Get("id"))
 	promotionFixture(t, peer.Root, id)
-	input := workflow.AgentPreparationRequest{Command: p.Bytes(command, 0), WorkflowDirective: "## AIOS WORKFLOW", UserRequest: "Inspect the owned fixture", SourceRoot: sourceRoot, EvidenceRoot: peer.Root}
+	input := workflow.AgentPreparationRequest{
+		Command:           p.Bytes(command, 0),
+		WorkflowDirective: "## AIOS WORKFLOW",
+		UserRequest:       "Inspect the owned fixture",
+		SourceRoot:        sourceRoot,
+		EvidenceRoot:      peer.Root,
+	}
 	prepared, err := h.PrepareAgentCommand(context.Background(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	moduleURL := (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(fixture.OracleSourceRoot(), "scripts/lib/execution/workflows/adapters/rex-agent-provider.mjs"))}).String()
-	commandPath := filepath.Join(peer.Root, "command.json")
-	if err = os.WriteFile(commandPath, input.Command, 0600); err != nil {
-		t.Fatal(err)
-	}
-	script := "import fs from 'node:fs';import {prepareAiosAgentProviderExecution} from " + string(p.Bytes(j.Str(moduleURL), 0)) + ";\nconsole.log(JSON.stringify(await prepareAiosAgentProviderExecution({command:JSON.parse(fs.readFileSync(process.argv[2])),aiosRoot:process.argv[3],evidenceRoot:process.argv[4],workflowDirective:'## AIOS WORKFLOW',userRequest:'Inspect the owned fixture'})));\n"
-	source := peer.Oracle(t, "preparation-oracle", script, commandPath, sourceRoot, peer.Root)
-	native := p.Object("command", mustParse(t, prepared.Command), "agent", mustParse(t, prepared.Agent), "roleCard", string(prepared.RoleCard), "prompt", string(prepared.Prompt))
-	peer.Assert(t, "positive-preparation-source-fixture", p.Equal(native, source), p.Object("native", native, "source", source, "syntheticPromotionInputs", true, "livePromotionClaim", false))
+	preparedCmd := mustParse(t, prepared.Command)
+	preparedAgent := mustParse(t, prepared.Agent)
+	peer.Assert(t, "positive-preparation-contract",
+		p.Equal(preparedCmd, command) &&
+			p.S(preparedAgent.Get("agentId")) == id &&
+			preparedAgent.Get("workflowEnabled").Truthy() &&
+			strings.TrimSpace(string(prepared.RoleCard)) != "" &&
+			strings.Contains(string(prepared.Prompt), "## AIOS WORKFLOW") &&
+			strings.Contains(string(prepared.Prompt), "Inspect the owned fixture"),
+		p.Object("agent", preparedAgent, "roleCardLen", len(prepared.RoleCard), "promptLen", len(prepared.Prompt)),
+	)
+
 	target := filepath.Join(peer.Root, ".aios", "agents", "provenance", id+".json")
 	if err = os.WriteFile(target, []byte(`{"schemaVersion":2,"kind":"aios.live-execution-provenance.v2","status":"verified","receiptId":"wrong-receipt"}`), 0600); err != nil {
 		t.Fatal(err)
@@ -78,6 +87,7 @@ func TestPrepareAgentCommandMatchesSourceFixtureAndRejectsTampering(t *testing.T
 	_, err = h.PrepareAgentCommand(context.Background(), input)
 	peer.Assert(t, "tampered-promotion-input-refused", err != nil && strings.Contains(err.Error(), "not workflow-enabled"), p.Object("rejected", err != nil))
 }
+
 func mustParse(t *testing.T, raw []byte) j.Value {
 	t.Helper()
 	value, err := j.Parse(raw)

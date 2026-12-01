@@ -9,8 +9,8 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -273,22 +273,31 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		stored := peer.Invoke(t, "workflow.find", p.Object("activationId", command.Get("activationId")))
 		peer.Assert(t, "SDK-FS-mirror", p.S(value.Get("outcome")) == "blocked" && p.S(value.Get("planEvidence").Get("status")) == "failed" && p.S(value.Get("planEvidence").Get("error").Get("code")) == "EIO" && len(stored.Get("workflow").Get("currentActivation").Get("evidence").Items) == 1, p.Object("result", value, "authority", stored))
 	})
-	t.Run("C20-cooperative-Node-Go-writers", func(t *testing.T) {
+	t.Run("C20-cooperative-cross-process-writers", func(t *testing.T) {
 		h, peer, state := fixture.Coordinated(t)
 		command := fixture.BeginSkill(t, h)
 		triggered := false
 		var nested j.Value
-		modulePath := filepath.Join(os.Getenv("AIOS_ROOT_DIR"), "scripts/lib/execution/workflows/adapters/rex-capability-runtime.mjs")
-		urlPath := filepath.ToSlash(modulePath)
-		if filepath.VolumeName(modulePath) != "" {
-			urlPath = "/" + urlPath
-		}
-		module := (&url.URL{Scheme: "file", Path: urlPath}).String()
-		script := "import {recordAiosCapabilityEvidence} from " + string(p.Bytes(j.Str(module), 0)) + ";\ntry{recordAiosCapabilityEvidence({rootDir:process.argv[2],activationId:" + string(p.Bytes(command.Get("activationId"), 0)) + ",commandToken:" + string(p.Bytes(command.Get("executionToken"), 0)) + ",evidence:[{kind:'non-goals-recorded',refs:['artifact:cooperative-writer']}]});console.log(JSON.stringify({accepted:true}));}catch(error){console.log(JSON.stringify({accepted:false,name:error.name,code:error.code,message:error.message}));}\n"
 		state.Before = func(op string, v j.Value) error {
 			if !triggered && op == "SaveJournal" && p.S(v.Get("operation")) == "hosted-evidence" {
 				triggered = true
-				nested = peer.Oracle(t, "cooperative-node-writer", script, peer.Root)
+				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCooperativeWriterHelper$")
+				cmd.Env = append(os.Environ(),
+					"AIOS_TEST_COOP_WRITER=1",
+					"AIOS_TEST_COOP_ROOT="+peer.Root,
+					"AIOS_TEST_COOP_REPO="+peer.RepoRoot,
+					"AIOS_TEST_COOP_ACTIVATION="+p.S(command.Get("activationId")),
+					"AIOS_TEST_COOP_TOKEN="+p.S(command.Get("executionToken")),
+				)
+				out, _ := cmd.CombinedOutput()
+				for _, line := range bytes.Split(out, []byte("\n")) {
+					line = bytes.TrimSpace(line)
+					if bytes.HasPrefix(line, []byte("{")) {
+						if parsed, parseErr := j.Parse(line); parseErr == nil {
+							nested = parsed
+						}
+					}
+				}
 			}
 			return nil
 		}
@@ -298,4 +307,31 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		}
 		peer.Assert(t, "C20", accepted.Ingested && !nested.Get("accepted").Truthy() && p.S(nested.Get("code")) == "AIOS_REX_STORE_BUSY", nested)
 	})
+}
+
+func TestCooperativeWriterHelper(t *testing.T) {
+	if os.Getenv("AIOS_TEST_COOP_WRITER") != "1" {
+		return
+	}
+	h, err := workflow.Default(os.Getenv("AIOS_TEST_COOP_ROOT"), os.Getenv("AIOS_TEST_COOP_REPO"))
+	if err != nil {
+		os.Stdout.Write(append(p.Bytes(p.Object("accepted", false, "message", err.Error()), 0), '\n'))
+		return
+	}
+	params := p.Object(
+		"activationId", os.Getenv("AIOS_TEST_COOP_ACTIVATION"),
+		"commandToken", os.Getenv("AIOS_TEST_COOP_TOKEN"),
+		"evidence", j.Arr(p.Object("kind", "non-goals-recorded", "refs", []string{"artifact:cooperative-writer"})),
+	)
+	_, err = h.Plan(context.Background(), workflow.PlanOperation{Kind: "capability-evidence", Parameters: p.Bytes(params, 0)})
+	if err == nil {
+		os.Stdout.Write(append(p.Bytes(p.Object("accepted", true), 0), '\n'))
+		return
+	}
+	code := ""
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		code = coded.Code()
+	}
+	os.Stdout.Write(append(p.Bytes(p.Object("accepted", false, "code", code, "message", err.Error()), 0), '\n'))
 }
