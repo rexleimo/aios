@@ -71,3 +71,84 @@ func TestBrokenOutputCancelsAnActiveRequest(t *testing.T) {
 		t.Fatal("active command was not cancelled")
 	}
 }
+
+func TestMemoryProfileCancelledToolCallReturnsPromptly(t *testing.T) {
+	input, client := io.Pipe()
+	reader, output := io.Pipe()
+	defer client.Close()
+	defer reader.Close()
+	defer output.Close()
+
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- ServeService(context.Background(), input, output, Service{
+			Name: "aios-memory", Version: "1.0.0", Profile: MemoryProfile,
+			Call: func(ctx context.Context, _ string, _ json.RawMessage) (any, *RPCError) {
+				close(started)
+				<-ctx.Done()
+				return map[string]any{
+					"content": []map[string]any{{"type": "text", "text": "memory tool error: " + ctx.Err().Error()}},
+					"isError": true,
+				}, nil
+			},
+		})
+	}()
+
+	responses := make(chan map[string]any, 4)
+	go func() {
+		dec := json.NewDecoder(reader)
+		for {
+			var row map[string]any
+			if dec.Decode(&row) != nil {
+				return
+			}
+			responses <- row
+		}
+	}()
+
+	_, _ = io.WriteString(client, `{"jsonrpc":"2.0","id":"blocked-write","method":"tools/call","params":{"name":"memory_write","arguments":{"text":"wait"}}}`+"\n")
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("blocked memory tool call did not start")
+	}
+
+	_, _ = io.WriteString(client, `{"jsonrpc":"2.0","id":"control-ping","method":"ping"}`+"\n")
+	select {
+	case resp := <-responses:
+		if resp["id"] != "control-ping" {
+			t.Fatalf("expected ping response while tool blocked, got %v", resp)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("ping blocked behind memory tool call")
+	}
+
+	_, _ = io.WriteString(client, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"blocked-write"}}`+"\n")
+	select {
+	case resp := <-responses:
+		if resp["id"] != "blocked-write" {
+			t.Fatalf("unexpected cancelled response id: %v", resp)
+		}
+		result, _ := resp["result"].(map[string]any)
+		if result["isError"] != true {
+			t.Fatalf("expected isError=true on cancelled memory call, got %v", resp)
+		}
+		items, _ := result["content"].([]any)
+		if len(items) == 0 || !strings.Contains(strings.ToLower(items[0].(map[string]any)["text"].(string)), "cancel") {
+			t.Fatalf("expected cancellation message, got %v", resp)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("cancelled memory tool call did not return promptly")
+	}
+
+	_ = client.Close()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("memory server did not exit after EOF")
+	}
+}

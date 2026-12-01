@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
@@ -9,9 +10,11 @@ import (
 )
 
 // Memory retains the original memory-mcp-server.mjs protocol. Notifications for
-// known methods run normally; initialized is silent, and cancelled is unknown.
-// EOF drains active calls instead of cancelling them. Parent/transport teardown
-// still cancels the owner context and joins every operation.
+// known methods run normally; initialized is silent, and cancelled keeps the
+// original answer (unknown method when it carries an id) while still releasing
+// the call it names. EOF drains active calls instead of cancelling them.
+// Parent/transport teardown still cancels the owner context and joins every
+// operation.
 func (s *server) receiveMemory(line []byte) error {
 	message, err := jv.Parse(line)
 	if err != nil {
@@ -24,6 +27,11 @@ func (s *server) receiveMemory(line []byte) error {
 	id, method := message.Get("id"), message.Get("method")
 	if method.Kind == jv.String && method.Text == "notifications/initialized" {
 		return nil
+	}
+	// A cancellation must release the call it names even though this profile
+	// still answers an id-bearing cancellation as an unknown method below.
+	if method.Kind == jv.String && method.Text == "notifications/cancelled" {
+		s.cancelMemoryCall(message.Get("params").Get("requestId"))
 	}
 	// Only strings select methods, matching the original strict equality checks.
 	if method.Kind == jv.String {
@@ -74,15 +82,17 @@ func (s *server) receiveMemory(line []byte) error {
 			if err != nil {
 				return err
 			}
+			ctx, cleanup := s.registerMemoryCall(id)
 			s.wg.Add(1)
 			go func() {
 				defer s.wg.Done()
+				defer cleanup()
 				defer func() {
 					if recover() != nil {
 						s.sendMemory(id, nil, &RPCError{-32603, "Tool execution failed"})
 					}
 				}()
-				result, fault := s.service.Call(s.ctx, name.Text, json.RawMessage(raw))
+				result, fault := s.service.Call(ctx, name.Text, json.RawMessage(raw))
 				s.sendMemory(id, result, fault)
 			}()
 			return nil
@@ -92,6 +102,65 @@ func (s *server) receiveMemory(line []byte) error {
 		s.sendMemory(id, nil, &RPCError{-32601, "Unknown method: " + method.JSString()})
 	}
 	return nil
+}
+
+func memoryRequestKey(id jv.Value) (any, bool) {
+	if id.Kind == jv.Undefined {
+		return nil, false
+	}
+	rawID, err := jv.Stringify(id, 0)
+	if err != nil {
+		return nil, false
+	}
+	return requestKey(json.RawMessage(rawID)), true
+}
+
+func (s *server) registerMemoryCall(id jv.Value) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(s.ctx)
+	key, ok := memoryRequestKey(id)
+	if !ok {
+		return ctx, cancel
+	}
+	call := &pendingCall{cancel: cancel}
+	s.mu.Lock()
+	if s.memoryPending == nil {
+		s.memoryPending = map[any][]*pendingCall{}
+	}
+	s.memoryPending[key] = append(s.memoryPending[key], call)
+	s.mu.Unlock()
+	return ctx, func() {
+		cancel()
+		s.mu.Lock()
+		calls := s.memoryPending[key]
+		for i, existing := range calls {
+			if existing == call {
+				calls = append(calls[:i], calls[i+1:]...)
+				break
+			}
+		}
+		if len(calls) == 0 {
+			delete(s.memoryPending, key)
+		} else {
+			s.memoryPending[key] = calls
+		}
+		s.mu.Unlock()
+	}
+}
+
+func (s *server) cancelMemoryCall(requestID jv.Value) {
+	key, ok := memoryRequestKey(requestID)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	calls := append([]*pendingCall(nil), s.memoryPending[key]...)
+	for _, call := range calls {
+		call.cancelled = true
+	}
+	s.mu.Unlock()
+	for _, call := range calls {
+		call.cancel()
+	}
 }
 
 func (s *server) sendMemory(id jv.Value, result any, fault *RPCError) {

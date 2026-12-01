@@ -35,9 +35,10 @@ type server struct {
 	output   io.Writer
 	writeMu  sync.Mutex
 	writeErr error
-	mu       sync.Mutex
-	pending  map[any]*pendingCall
-	nextID   uint64
+	mu            sync.Mutex
+	pending       map[any]*pendingCall
+	memoryPending map[any][]*pendingCall
+	nextID        uint64
 	wg       sync.WaitGroup
 }
 

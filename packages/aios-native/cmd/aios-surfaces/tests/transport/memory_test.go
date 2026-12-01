@@ -126,7 +126,7 @@ func TestMemoryProfileOriginalWireAndEOFDrain(t *testing.T) {
 	}
 }
 
-func TestMemoryProfileCancellationNotificationDoesNotCancelOwner(t *testing.T) {
+func TestMemoryProfileCancellationNotificationCancelsOwner(t *testing.T) {
 	input, client := io.Pipe()
 	reader, output := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -164,7 +164,7 @@ func TestMemoryProfileCancellationNotificationDoesNotCancelOwner(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("tool did not start")
 	}
-	_, _ = io.WriteString(client, `{"method":"notifications/cancelled","params":{"requestId":1}}`+"\n"+`{"id":2,"method":"ping"}`+"\n")
+	_, _ = io.WriteString(client, `{"id":2,"method":"ping"}`+"\n")
 	select {
 	case response := <-responses:
 		if response["id"] != float64(2) {
@@ -173,17 +173,21 @@ func TestMemoryProfileCancellationNotificationDoesNotCancelOwner(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("ping blocked behind tool")
 	}
-	select {
-	case <-stopped:
-		t.Fatal("unknown cancellation notification cancelled Memory call")
-	default:
-	}
-	cancel()
+	_, _ = io.WriteString(client, `{"method":"notifications/cancelled","params":{"requestId":1}}`+"\n")
 	select {
 	case <-stopped:
 	case <-time.After(3 * time.Second):
-		t.Fatal("parent cancellation did not reach owner")
+		t.Fatal("cancellation notification did not reach Memory call")
 	}
+	select {
+	case response := <-responses:
+		if response["id"] != float64(1) {
+			t.Fatal(response)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("cancelled Memory call did not return response")
+	}
+	cancel()
 	select {
 	case err := <-done:
 		if err != nil {
