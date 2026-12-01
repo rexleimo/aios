@@ -86,9 +86,9 @@ func TestCredentialUsageAndPlatformBoundary(t *testing.T) {
 		err := auth.RunCLI(context.Background(), args, auth.Config{}, &out, &errout)
 		require(t, err != nil && out.Len() == 0 && strings.HasPrefix(errout.String(), "error: "), "usage must fail before credential access")
 	}
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 		return
-	} // Real Darwin belongs to its separate authorized platform job.
+	} // Supported platforms use real OS credential stores; unsupported platforms fail honestly.
 	for _, args := range [][]string{{"set", "jimeng", "default", "synthetic"}, {"get", "jimeng"}, {"list"}, {"delete", "jimeng"}, {"set-username", "jimeng", "u"}} {
 		var out, errout bytes.Buffer
 		err := auth.RunCLI(context.Background(), args, auth.DefaultConfig(), &out, &errout)
@@ -169,4 +169,39 @@ func TestGapSetUsernameMutationPreservesOtherEntries(t *testing.T) {
 		}
 	}
 	t.Log("set_username_child_process_cases=10 successful_denied_failed=true password_nondefault_preserved=true rollback_not_invented=true")
+}
+
+func TestFileStoreCLIEndToEnd(t *testing.T) {
+	store := credentials.NewFileStore(filepath.Join(t.TempDir(), "credentials.json"))
+	config := auth.Config{Credentials: store}
+	run := func(args ...string) (string, string, error) {
+		t.Helper()
+		var out, errout bytes.Buffer
+		err := auth.RunCLI(context.Background(), args, config, &out, &errout)
+		return out.String(), errout.String(), err
+	}
+	if out, _, err := run("get", "jimeng"); err == nil || out != "" {
+		t.Fatalf("missing get succeeded: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("set-username", "jimeng", "demo-user"); err != nil || out != "ok\n" {
+		t.Fatalf("set-username failed: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("set", "jimeng", "default", "first-secret"); err != nil || out != "ok\n" {
+		t.Fatalf("set failed: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("set", "jimeng", "default", "second-secret"); err != nil || out != "ok\n" {
+		t.Fatalf("overwrite failed: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("get", "jimeng"); err != nil || out != "second-secret\n" {
+		t.Fatalf("get after overwrite: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("list"); err != nil || !strings.Contains(out, `"site": "jimeng"`) || !strings.Contains(out, `"username": "demo-user"`) || !strings.Contains(out, `"has_password": true`) {
+		t.Fatalf("list output differs: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("delete", "jimeng"); err != nil || out != "deleted\n" {
+		t.Fatalf("delete failed: out=%q err=%v", out, err)
+	}
+	if out, _, err := run("get", "jimeng"); err == nil || out != "" {
+		t.Fatalf("get after delete succeeded: out=%q err=%v", out, err)
+	}
 }

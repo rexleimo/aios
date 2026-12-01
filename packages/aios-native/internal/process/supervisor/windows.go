@@ -222,6 +222,7 @@ func (job *Job) join() (*JobProof, error) {
 			proof.SignaledHeldHandles++
 		}
 	}
+	backoff := 2 * time.Millisecond
 	for {
 		final, queryErr := accounting(handle)
 		if queryErr != nil {
@@ -236,10 +237,20 @@ func (job *Job) join() (*JobProof, error) {
 			}
 			return proof, err
 		}
-		if time.Now().After(until) {
+		remaining := time.Until(until)
+		if remaining <= 0 {
 			return proof, errors.Join(err, errors.New("owned job still has active processes"))
 		}
-		time.Sleep(time.Millisecond)
+		if backoff > remaining {
+			backoff = remaining
+		}
+		time.Sleep(backoff)
+		if backoff < 25*time.Millisecond {
+			backoff *= 2
+			if backoff > 25*time.Millisecond {
+				backoff = 25 * time.Millisecond
+			}
+		}
 	}
 }
 
