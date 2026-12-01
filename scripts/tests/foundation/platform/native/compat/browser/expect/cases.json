@@ -1,0 +1,1377 @@
+[
+  {
+    "id": "BR-PUB-001",
+    "covers": [
+      "tool:browser_health",
+      "contract:transport-envelope",
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Fresh source build, empty Temp config; real initialize/list/health",
+    "expected": "Browser SDK version and identity exact; 12 advertised schemas; health ok true, ready false, profiles empty; actual Go version; no browser child or outbound connection",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-002",
+    "covers": [
+      "tool:browser_launch",
+      "contract:launch-configuration"
+    ],
+    "seam": "differential",
+    "setup": "Fresh local profile, explicit headless true with visible omitted; repeat connected launch with different URL",
+    "expected": "headless true/visible false; requested/effective profile exact; repeat reuses connection and does not navigate or relaunch",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-003",
+    "covers": [
+      "tool:browser_navigate",
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "differential",
+    "setup": "Cold navigation then warm reuse then newTab on local pages",
+    "expected": "Cold minimal output; warm title/url/pageId/auth/challenge/pacing; reuse keeps ID; newTab adds ordered ID and active page",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-004",
+    "covers": [
+      "tool:browser_click"
+    ],
+    "seam": "differential",
+    "setup": "Click Commit, then double-click Double",
+    "expected": "Fixture records one click and one dblclick; result action click/double-click exact; no extra committed action",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-005",
+    "covers": [
+      "tool:browser_type"
+    ],
+    "seam": "differential",
+    "setup": "Replace old with A😀B then empty string in input/contenteditable",
+    "expected": "DOM records replacement then empty, input/change behavior; UTF-16 textLength4 then0; result never includes text",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-006",
+    "covers": [
+      "tool:browser_set_input_files"
+    ],
+    "seam": "differential",
+    "setup": "Upload owned fixture note.txt, known bytes and mtime",
+    "expected": "Page observes basename/text/size/MIME/mtime; result fileCount1 and no contents/names; strict locator errors preserved",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-007",
+    "covers": [
+      "tool:browser_snapshot",
+      "contract:snapshot-hybrid"
+    ],
+    "seam": "differential",
+    "setup": "Fixed viewport/layout fixture, default hybrid",
+    "expected": "hybrid-v1, title, ordered regions/elements/textBlocks, nested layout equals flattened projection; handwritten heading/Commit/Below visibility expectations",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-008",
+    "covers": [
+      "tool:browser_auth_check",
+      "contract:auth-challenge"
+    ],
+    "seam": "differential",
+    "setup": "Local password/login page and benign CTA-only page",
+    "expected": "Requires manual login on hard selector; generic CTA alone not enough; exact auth/RL/challenge shape and hints",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-009",
+    "covers": [
+      "tool:browser_challenge_check"
+    ],
+    "seam": "differential",
+    "setup": "Local CAPTCHA, Cloudflare markers, Google-risk then mixed markers",
+    "expected": "Classification priority cloudflare > google-risk > captcha; manual/API/continue path exact; no challenge solving",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-010",
+    "covers": [
+      "tool:browser_screenshot",
+      "contract:capture-privacy"
+    ],
+    "seam": "differential",
+    "setup": "Viewport and tile PNG before/after default privacy overlay",
+    "expected": "JSON/base64 text only; tile120x80 crimson pixels; viewport1280x720; privacy applied/count/patterns and persistent DOM mutation verified",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-011",
+    "covers": [
+      "tool:browser_close",
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "public + owned observer",
+    "setup": "Close absent, local owned, then borrowed fixture profile",
+    "expected": "Absent success; local process tree joins; borrowed external browser and published tabs survive disconnect; local state removed",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PUB-012",
+    "covers": [
+      "tool:browser_list_tabs"
+    ],
+    "seam": "differential",
+    "setup": "External preexisting tab plus two managed pages; close managed page externally",
+    "expected": "Only runtime-managed IDs/order exposed, never external tab adoption; title failure/error contract preserved; absent state empty",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-001",
+    "covers": [
+      "contract:transport-envelope",
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Initialize each supported version and unknown version in independent peers",
+    "expected": "Supported echoed; unknown latest2025-11-25; exact tools-only capability and server identity",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-002",
+    "covers": [
+      "contract:transport-envelope",
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Before initialize, request ping/tools/list and unknown method",
+    "expected": "SDK behavior retained without invented initialized gate; ping {}, unknown -32601 Method not found",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-003",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Malformed JSON, schema-invalid line, then valid ping",
+    "expected": "Diagnostics for bad lines, no RPC replies to them; next ping succeeds",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-004",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Fragmented CRLF frame plus >64KiB valid request string",
+    "expected": "Fragments parse once; CR stripped; no Scanner64KiB limit; valid response shape",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-005",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "EOF with complete ping plus unterminated valid-looking tail",
+    "expected": "Complete frame may reply; final unnewline tail never executes; browser drain once",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-006",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Number/string/empty-string IDs, invalid null/fraction/nonfinite JSON forms",
+    "expected": "Exact SDK schema validation; canonical valid identity retains JS numeric behavior; no Auth idless/ping substitution",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-007",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Reuse an in-flight ID across event-controlled actions",
+    "expected": "No invented duplicate-ID rejection; old completion cannot erase/cancel new generation; source SDK trace parity",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-008",
+    "covers": [
+      "transport:stdio",
+      "contract:page-js-boundary"
+    ],
+    "seam": "public + page observer",
+    "setup": "Hold click action behind fixture cover, cancel notification then release",
+    "expected": "Canceled request emits no response; actual click event still commits; subsequent peer request sees usable profile",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-009",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Unknown tool, missing URL/selector/text/files, no active page",
+    "expected": "isError true with one text JSON error; exact stable strings; domain error not JSON-RPC error",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-010",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "differential",
+    "setup": "Unknown args, null/missing/profile truthiness, omitted visible plus explicit headless",
+    "expected": "No eager defaults/extra required fields; exact per-handler JS behavior and omission",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-011",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "EOF while HTTP has active session and a blocked action",
+    "expected": "Browser drain once; HTTP peer/listener remain; admitted action may reply; later HTTP launch possible",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-STD-012",
+    "covers": [
+      "transport:stdio"
+    ],
+    "seam": "public",
+    "setup": "Send response/notification/idless method/invalid params to real browser server",
+    "expected": "SDK-specific handling and errors, not Auth rules; unmatched replies do not satisfy another waiter",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-001",
+    "covers": [
+      "transport:http",
+      "contract:transport-envelope"
+    ],
+    "seam": "public HTTP",
+    "setup": "Enable with owned token/port; POST single initialize",
+    "expected": "SSE200, session UUID/header, server identity and browser protocol version; stdio still available",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-002",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Missing/wrong/trimmed/mixed-case Bearer token and UTF-8 same/different byte length",
+    "expected": "401/-32001 Unauthorized for wrong tokens; exact success scheme parsing; no token echoed",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-003",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Unknown SID; absent SID GET/DELETE/POST noninitialize",
+    "expected": "Outer404/-32004 and400/-32000 text exact, id null; outer check order retained",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-004",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Local bind Host missing/foreign/localhost/127/[::1]; wildcard-bind separately",
+    "expected": "Existing403 Host protection only for local binding; no invented wildcard Host restriction",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-005",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Foreign Origin on otherwise valid authenticated request",
+    "expected": "Current baseline accepts; no invented Origin/CORS allowlist",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-006",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Known-session POST Accept missing JSON or SSE; wrong Content-Type",
+    "expected": "Exact SDK406/415 errors and headers; no body-policy substitution",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-007",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Repeat initialize; batch initialize; malformed JSON-RPC",
+    "expected": "SDK400/-32600 or -32700 exact ordering/text; outer no-SID batch initialize remains400",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-008",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "public HTTP",
+    "setup": "Notifications/responses-only POST and mixed request batch",
+    "expected": "Empty202 for notification/response-only; request results on SSE200 until all responses complete",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-009",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "GET Accept invalid, two concurrent standalone SSE, DELETE",
+    "expected": "406 then409 conflict; DELETE200 empty and closes streams; later SID unknown",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-010",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Known-session PUT/PATCH; invalid/absent protocol version header; trimmed SID",
+    "expected": "405 Allow GET, POST, DELETE; unsupported header400, absent accepted; trim lookup then raw SDK header validation",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-011",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Valid POST SSE request, GET SSE, Last-Event-ID without event store",
+    "expected": "event: message data JSON, no priming/event IDs/replay; session/header/close behavior exact",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-012",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "public + page observer",
+    "setup": "Close POST/GET stream with action in progress, release action",
+    "expected": "Only stream mapping closes; action effect commits; profile and another peer remain usable",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-013",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "public + page observer",
+    "setup": "Cancel notification for held action over same HTTP session",
+    "expected": "Suppress that response only; no synthetic cancel result; real action still occurs",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-014",
+    "covers": [
+      "transport:http",
+      "contract:lifetime"
+    ],
+    "seam": "API clock + public HTTP",
+    "setup": "Exact sessionTTL equality and +1; refresh session with invalid SDK method",
+    "expected": "Equality retained, > expires; route lookup touches before SDK handling; browser unaffected",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-015",
+    "covers": [
+      "transport:http",
+      "contract:lifetime"
+    ],
+    "seam": "public",
+    "setup": "Two HTTP sessions and stdio share requested profile",
+    "expected": "Same managed tab IDs/state; deleting/expiring one HTTP session does not close profile",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-016",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "identity/gzip/deflate/br JSON bodies at102399/102400/102401 decoded bytes",
+    "expected": "Current100KiB post-decompression boundary exact; parser precedes Host/auth; compression not a new limit",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-017",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "differential HTTP",
+    "setup": "Truncated/compressed trailing members/unsupported encoding/charset/strict primitive JSON",
+    "expected": "Body-parser status/error/content-type behavior exact; no fabricated generic JSON-RPC errors",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-HTTP-018",
+    "covers": [
+      "transport:http"
+    ],
+    "seam": "public",
+    "setup": "Empty token, bad/default host/port/duration environment",
+    "expected": "Empty token startup error; parseInt/fallback semantics exact; no new defaults or public /health route",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-001",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "CSS, extended CSS/text, role, XPath, nth selectors",
+    "expected": "Correct independent fixture button event for each grammar; not querySelector-only parity",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-002",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Open shadow root and same-origin iframe control selectors",
+    "expected": "Correct shadow/frame event; utility-world frame context survives document replacement",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-003",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "public + CDP observer",
+    "setup": "Owned cross-site iframe with site-per-process; navigate child",
+    "expected": "Actual OOPIF session observed; child selector works before/after detach/recreate; foreign target not paused",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-004",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Hidden/disabled/moving/covered/detached-and-replaced target",
+    "expected": "No premature click; barrier release produces exactly one effect; retries stop before uncertain committed input",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-005",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Duplicate matches for page.click versus file locator and screenshot locator",
+    "expected": "Click first match; strict locators reject ambiguity; exact error envelopes",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-006",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Fill empty/Unicode/newline/contenteditable and numeric/date input cases",
+    "expected": "Replacement/event and validation semantics exact, UTF-16 length not rune/byte count",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-007",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Local owned file path with known bytes/mtime/MIME",
+    "expected": "Direct file behavior visible in DOM; no staging50MiB restriction imposed on local paths",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-008",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Borrowed CDP even loopback; total50MiB-1/50MiB/50MiB+1",
+    "expected": "First allowed with correct payload metadata; >= boundary exact non-collocated error; no DOM change on rejection",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-009",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "Single/multiple/directory file input, missing path and mixed invalid values",
+    "expected": "Input type/multiple/directory/stat/access errors and locator strictness preserved; no invented remote directory feature",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-010",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "MIME names js/svg/txt/no-extension/uppercase, known mtime",
+    "expected": "File.type follows pinned mime3 data/precedence; exact basename/bytes/lastModified; no OS MIME fallback",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-011",
+    "covers": [
+      "contract:pacing"
+    ],
+    "seam": "API RNG + public DOM",
+    "setup": "Pacing default, disabled, min/max0/reversed/invalid env",
+    "expected": "Warm navigate/click/type/upload/snapshot delayed within selected bounds; launch/check/screenshot/close/tabs not paced",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-012",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "public + HTTP barrier",
+    "setup": "Redirect, subframe request, failed request, delayed /barrier and same-document navigation",
+    "expected": "Networkidle after500ms zero relevant in-flight; no fixed-load shortcut; redirects/failure counters correct",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DOM-013",
+    "covers": [
+      "contract:page-js-boundary"
+    ],
+    "seam": "differential",
+    "setup": "WebSocket/long-lived network, about:blank, download and target crash",
+    "expected": "Source-specific idle/download/crash/timeout behavior; no hang or falsely successful navigation",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-001",
+    "covers": [
+      "contract:snapshot-ax-html"
+    ],
+    "seam": "differential",
+    "setup": "AX mode/maxLines0/fractional/negative/verbose and duplicate roles",
+    "expected": "AX-v1; exact clamping, b/n node labels, role/nth selectors, header/truncation/verbose shape",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-002",
+    "covers": [
+      "contract:snapshot-ax-html"
+    ],
+    "seam": "API secondary-session wire",
+    "setup": "AX attach error versus command error, then detach failure",
+    "expected": "Construction failure surfaces; command failure returned in axSnapshot; secondary detach attempted, primary still usable",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-003",
+    "covers": [
+      "contract:snapshot-hybrid"
+    ],
+    "seam": "API projection + public DOM",
+    "setup": "Empty/failed collector, canvas/modal/media and >40elements/>20blocks",
+    "expected": "Exact empty fallback and visualHints, ordered six regions/page types and limits; no silent lost title/content errors",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-004",
+    "covers": [
+      "contract:snapshot-ax-html"
+    ],
+    "seam": "differential",
+    "setup": "includeHtml false/true and htmlMaxChars0/1/fractional/Unicode surrogate boundary",
+    "expected": "htmlPreview UTF-16 substring; truthy html omitted when empty; no accidental null fields",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-005",
+    "covers": [
+      "contract:capture-privacy"
+    ],
+    "seam": "differential + PNG",
+    "setup": "Generic/gmail/wordpress-admin, unknown preset and redactPii false",
+    "expected": "Ordered patterns, counters/blur fields and off-path literal preset exact; overlay persists until reload",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-006",
+    "covers": [
+      "contract:capture-privacy"
+    ],
+    "seam": "public + PNG",
+    "setup": "Full-page and iframe/strict locator capture at known geometry",
+    "expected": "Dimensions/clip/device-scale/viewport restoration and fixed color pixels; no font-sensitive raw PNG hash comparison",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-007",
+    "covers": [
+      "contract:capture-privacy"
+    ],
+    "seam": "public filesystem",
+    "setup": "Absolute and cwd-relative image output, mkdir/write failure",
+    "expected": "savedTo omission/path bytes exact; existing external path allowance retained; filesystem error envelopes preserved",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CAP-008",
+    "covers": [
+      "contract:auth-challenge"
+    ],
+    "seam": "differential",
+    "setup": "URL/title/body thresholds5000/8000 UTF-16 with emoji and marker overlap",
+    "expected": "Exact signal priority/threshold and RL state; sampling errors tolerated individually",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-001",
+    "covers": [
+      "contract:launch-configuration"
+    ],
+    "seam": "API process seam + public",
+    "setup": "profile/env/OS/cache executable candidates, missing executable",
+    "expected": "Exact precedence and ordered candidates; no download; source install-guidance error class",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-002",
+    "covers": [
+      "contract:launch-configuration"
+    ],
+    "seam": "API argv + actual process",
+    "setup": "Local owned headless/visible combinations, assistant switches/init script",
+    "expected": "Exact frozen ordered args plus declared pipe→port0 substitution; no --enable-automation; viewport1280x720",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-003",
+    "covers": [
+      "contract:launch-fallback-recovery"
+    ],
+    "seam": "public + wire/process",
+    "setup": "Failed configured CDP for default/nondefault/requireCdp",
+    "expected": "Only default and !requireCdp falls back; requested default/effective local; no local child for forbidden fallback",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-004",
+    "covers": [
+      "contract:launch-fallback-recovery"
+    ],
+    "seam": "API process + fixture dirs",
+    "setup": "Lock patterns, isolate false/default true, second-attempt failure",
+    "expected": "Owned sibling isolation only; no deletion of base/foreign dirs; cleanup exact failed attempt",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-005",
+    "covers": [
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "API barriers + public",
+    "setup": "Concurrent cold launch with different options and close/relaunch generation",
+    "expected": "First attempt/options single-flight; stale attempt cannot publish; no leaked child; global page IDs monotonic",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-006",
+    "covers": [
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "API + page observer",
+    "setup": "Cold goto fail versus warm new-page goto fail",
+    "expected": "Cold no public page ID; warm published page/active ID retained; no committed effect rollback",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-007",
+    "covers": [
+      "contract:lifetime"
+    ],
+    "seam": "API clock + public",
+    "setup": "getState/health/list/reuse touches, exact idleTTL equality, active action",
+    "expected": "Browser expires at >=; no hidden active lease; attempted names returned despite close failure",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-008",
+    "covers": [
+      "contract:lifetime"
+    ],
+    "seam": "actual owned process",
+    "setup": "SIGINT/SIGTERM/EOF racing close with HTTP still active",
+    "expected": "One drain sequence, signals exit0; EOF alone preserves HTTP/listener and later launch; all owned children join",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-009",
+    "covers": [
+      "contract:cwd-and-process"
+    ],
+    "seam": "API + actual OS identity",
+    "setup": "Fixture install root, service/worker/Chromium long-lived processes",
+    "expected": "Every CWD outside install; Windows own-tree rename probe; no process-kill inference from profile/file handles",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-LIFE-010",
+    "covers": [
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "public + owned external CDP",
+    "setup": "Published managed and preexisting tabs; borrowed close",
+    "expected": "External browser/foreign tabs/published managed tabs survive; only this connection detached; local registry emptied",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-001",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Send two concurrent commands, interleave events and reverse replies",
+    "expected": "Both correlate by ID/session, events retain order; one reply cannot complete other request",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-002",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Reply with right ID/wrong session, then correct reply",
+    "expected": "Wrong-session frame ignored; correct reply completes; structured protocol error retained",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-003",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Cancel one Await after frame seen, reply late then issue next command",
+    "expected": "Local waiter canceled, socket survives; Pending retains exact late result and next command succeeds",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-004",
+    "covers": [
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "Service API + real wire",
+    "setup": "createTarget/createContext/attach late ack after closed attempt",
+    "expected": "Only positively acknowledged owned IDs cleaned; no lost acknowledgement/tombstone expiry or foreign cleanup",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-005",
+    "covers": [
+      "contract:ownership-and-managed-pages"
+    ],
+    "seam": "Service API + real wire",
+    "setup": "Wire dies before creation acknowledgement",
+    "expected": "Error/uncertainty, no guessed Target.closeTarget/Browser.close/process kill; no hidden replay",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-006",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Consume no events, exceed512 frames or8MiB event queue",
+    "expected": "Typed fault, all pending fail once, disconnected profile; never silent dropped lifecycle/network events",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-007",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Valid16MiB+ response, exact256MiB and oversize; malformed/binary frame",
+    "expected": "Browser limit256MiB; exact accepted, larger/malformed/binary faults; Auth16MiB unchanged",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-008",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API, real wire",
+    "setup": "Opening context expires after successful dial; cancel unrelated operation",
+    "expected": "Lifetime reader survives; no request ctx passed to socket read; no connection poisoning",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-009",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API + constrained socket",
+    "setup": "Stall writer; cancel queued request; fill1024 retained requests",
+    "expected": "Unwritten queued work can abort; admitted write has30s transport bound; in-flight admission backpressure, no replay",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-010",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "exported CDP API",
+    "setup": "Concurrent Close, wire error, pending completion and multiple Await",
+    "expected": "One terminal result/cause, feeds close once, all goroutines joined, no send-on-closed/panic",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-011",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "real HTTP/TLS/proxy",
+    "setup": "HTTP discovery announces different WS authority; direct WS/WSS",
+    "expected": "Shared authority honored, no host rewrite/safelist; browser errors never Auth login wording",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CDP-012",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "real scoped TLS/proxy",
+    "setup": "Untrusted TLS, injected trusted client, downgrade and proxy auth/NO_PROXY",
+    "expected": "Verification stays on; supplied client authority works; existing redirect/proxy behavior preserved without live outbound dial",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CFG-001",
+    "covers": [
+      "contract:config-profile-roots"
+    ],
+    "seam": "Service API + isolated files",
+    "setup": "Absolute/relative AIOS_BROWSER_PROFILE_ROOT, REXCIL_HOME and userDataDir",
+    "expected": "Absolute override wins; relative override ignored; legacy slash/backslash maps external root; other paths workspace-relative",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CFG-002",
+    "covers": [
+      "contract:workspace-selection"
+    ],
+    "seam": "Service API + isolated files",
+    "setup": "Config at each ordered candidate, explicit workspace and malformed/missing config",
+    "expected": "Exact cwd/parent/module/install order and fallback; merge-not-clear health reload; no real home/config reads",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CFG-003",
+    "covers": [
+      "contract:configuration-modes"
+    ],
+    "seam": "public maintenance",
+    "setup": "none/playwright/bsk and legacy missing mode",
+    "expected": "Exact exclusive tokens/default/migration retention; BSK external product not fake native tool success",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CFG-004",
+    "covers": [
+      "contract:configuration-ownership"
+    ],
+    "seam": "public maintenance + files",
+    "setup": "JSON/YAML/TOML/OpenCode formats with user-owned entries/environment",
+    "expected": "Per-format removal/namespace/scope behavior; atomic per-file writes and created/updated/unchanged/errors; no user entry overwrite",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-CFG-005",
+    "covers": [
+      "contract:profile-relocation"
+    ],
+    "seam": "public maintenance + owned dirs",
+    "setup": "no-legacy/target-exists/symlink/locked/probe-unavailable/dry-run",
+    "expected": "Exact refusal/busy/planned/migrated; one rename, never merge/delete real profiles; fake process probe scoped to fixture",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-BASE-001",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "existing Auth/cdp tests",
+    "setup": "Existing real Auth operation/connection regressions, unchanged files",
+    "expected": "Auth serial command behavior and five-second deadline retained; no async browser semantics substituted",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-BASE-002",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "existing Auth/cdp tests",
+    "setup": "Exact16MiB and oversize Auth response",
+    "expected": "Exact accepted, oversize safe failure; browser256MiB setting cannot leak into Auth",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-BASE-003",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "existing Auth public tests",
+    "setup": "Both site operations, scoped create cleanup, lost ack",
+    "expected": "Auth credential/site behavior unchanged; no unknown target kill or generic profile takeover",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-BASE-004",
+    "covers": [
+      "contract:shared-native-authority"
+    ],
+    "seam": "existing proxy/TLS tests",
+    "setup": "Reserved remote destination intercepted by fixture, SOCKS remote/localDNS, TLS trust",
+    "expected": "Shared proxy priority/bypass/redirect trust retained; no live external connection or Darwin claim",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DEP-001",
+    "covers": [
+      "contract:native-build-gate"
+    ],
+    "seam": "public resolver + owned artifacts",
+    "setup": "Missing/mismatched binary/service/command/selector/MIME/ICU manifest",
+    "expected": "Fail closed; source presence or health alone cannot admit native service; no Node fallback",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DEP-002",
+    "covers": [
+      "contract:native-build-gate"
+    ],
+    "seam": "public selection + isolated client files",
+    "setup": "Fully authenticated artifact versus partial browser, preserved mode/alias",
+    "expected": "Selection changes only full-service admission; mcp-browser-use/playwright tokens/env/CWD remain compatible",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-DEP-003",
+    "covers": [
+      "contract:native-build-gate"
+    ],
+    "seam": "build-owner proof + differential HTTP",
+    "setup": "Brotli normal checksum/license pin and valid/truncated/limit fixtures",
+    "expected": "Dependency admitted only by build owner; static local cache or this design cannot grant acceptance",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-001",
+    "covers": [
+      "maintenance:aios internal browser install"
+    ],
+    "seam": "public CLI",
+    "setup": "Owned install fixtures and dry-run/skip-playwright-install",
+    "expected": "Exact output fields/mode/Pi/config/relocation behavior, no real install",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-002",
+    "covers": [
+      "maintenance:aios internal browser doctor"
+    ],
+    "seam": "public CLI",
+    "setup": "fix/dry-run/verbose with injected owned command/status fixtures",
+    "expected": "warnings/effectiveWarnings/errors/autofix fields exact; Darwin heal only actual scoped host evidence",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-003",
+    "covers": [
+      "maintenance:aios internal browser mcp-migrate"
+    ],
+    "seam": "public CLI",
+    "setup": "Owned multi-format client configs, dry-run",
+    "expected": "created/updated/unchanged/errors/dryRun/changedPaths/skipped exact, user ownership retained",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-004",
+    "covers": [
+      "maintenance:aios internal browser switch"
+    ],
+    "seam": "public CLI",
+    "setup": "Switch modes including dry-run in fixture settings",
+    "expected": "Actual legacy settings-write behavior retained even dry-run; migration failure warns, exact result",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-005",
+    "covers": [
+      "maintenance:aios internal browser bsk-doctor"
+    ],
+    "seam": "public CLI",
+    "setup": "Missing/version-skew/ok external BSK fixture command",
+    "expected": "Exact adapter statuses, no extension install or false native capability",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-006",
+    "covers": [
+      "maintenance:aios internal browser cdp-start"
+    ],
+    "seam": "public CLI, Darwin actual only",
+    "setup": "Owned service label/plist and launchctl fixture/actual scoped host",
+    "expected": "Label/port/plist/launcher/pid/running exact; external CWD repair; no Apple acceptance from Windows",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-007",
+    "covers": [
+      "maintenance:aios internal browser cdp-stop"
+    ],
+    "seam": "public CLI, Darwin actual only",
+    "setup": "Scoped owned service stop/port observation",
+    "expected": "stopped/portClosed exact; no unrelated service/browser stop",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-008",
+    "covers": [
+      "maintenance:aios internal browser cdp-restart"
+    ],
+    "seam": "public CLI, Darwin actual only",
+    "setup": "Scoped stop then start",
+    "expected": "Same start output, ordered owned lifecycle",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-009",
+    "covers": [
+      "maintenance:aios internal browser cdp-reload"
+    ],
+    "seam": "public CLI, Darwin actual only",
+    "setup": "Scoped reload alias",
+    "expected": "Same restart behavior, no extra mutation",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-MAINT-010",
+    "covers": [
+      "maintenance:aios internal browser cdp-status"
+    ],
+    "seam": "public CLI, Darwin actual only",
+    "setup": "Owned launchctl status and port observation",
+    "expected": "loaded/state/pid/listening/plist/launcher exact, no live unrelated probe",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-001",
+    "covers": [
+      "wrapper:scripts/doctor-browser-mcp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Whitespace/empty/special argv, controlled child exit",
+    "expected": "Empty args filtered as baseline; exact remaining argv and LASTEXITCODE",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-002",
+    "covers": [
+      "wrapper:scripts/doctor-browser-mcp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv and AIOS_ROOT/AIOS_ROOT_DIR",
+    "expected": "exec preserves argv/exit and root precedence",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-003",
+    "covers": [
+      "wrapper:scripts/install-browser-mcp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Empty/special argv and exit",
+    "expected": "Exact filter/argv/LASTEXITCODE",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-004",
+    "covers": [
+      "wrapper:scripts/install-browser-mcp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv/root overrides and exit",
+    "expected": "Exact exec/argv/root/exit",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-005",
+    "covers": [
+      "wrapper:scripts/restart-browser-cdp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact forwarding, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-006",
+    "covers": [
+      "wrapper:scripts/restart-browser-cdp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact exec/exit, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-007",
+    "covers": [
+      "wrapper:scripts/start-browser-cdp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact forwarding, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-008",
+    "covers": [
+      "wrapper:scripts/start-browser-cdp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact exec/exit, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-009",
+    "covers": [
+      "wrapper:scripts/status-browser-cdp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact forwarding, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-010",
+    "covers": [
+      "wrapper:scripts/status-browser-cdp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact exec/exit, no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-011",
+    "covers": [
+      "wrapper:scripts/stop-browser-cdp.ps1"
+    ],
+    "seam": "actual PS1 fixture argv recorder",
+    "setup": "Empty/special argv/exit",
+    "expected": "Exact baseline wrapper file/argv/exit; no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-WRAP-012",
+    "covers": [
+      "wrapper:scripts/stop-browser-cdp.sh"
+    ],
+    "seam": "actual SH fixture argv recorder",
+    "setup": "Special argv/exit",
+    "expected": "Exact exec/argv/exit; no live service call",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-001",
+    "covers": [
+      "route:/api/actions/{id}"
+    ],
+    "seam": "public Go HTTP + owned command observer",
+    "setup": "Closed action IDs, confirm, client check, blocked status.refresh",
+    "expected": "Exact400/404/409/423 and SSE start/stdout/stderr/error/result; no interpolated shell",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-002",
+    "covers": [
+      "route:/api/clients"
+    ],
+    "seam": "public Go HTTP + isolated registry",
+    "setup": "GET; POST preview-update/update;4096-byte/JSON invalid",
+    "expected": "Exact data/status/bound/cancel behavior; no unauthorized mutation",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-003",
+    "covers": [
+      "route:/api/config/host-capabilities"
+    ],
+    "seam": "public Go HTTP + isolated files",
+    "setup": "GET/PUT expectedHash, invalid/read-only/write/verification fail",
+    "expected": "Exact409/422/423/500; backup/atomic commit/rollback and editable/hash projection",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-004",
+    "covers": [
+      "route:/api/config/model-routing"
+    ],
+    "seam": "public Go HTTP + isolated files",
+    "setup": "GET/PUT expectedHash/lock/invalid/verify failure",
+    "expected": "generationVerified false, exact400/409/422/423/500, verified commit/backup ownership",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-005",
+    "covers": [
+      "route:/api/manage"
+    ],
+    "seam": "public Go HTTP",
+    "setup": "GET default/unknown resource and POST malformed/object action",
+    "expected": "Exact defaultskills/data and400/service-owned statuses",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-006",
+    "covers": [
+      "route:/api/mcp/presets"
+    ],
+    "seam": "public Go HTTP",
+    "setup": "Available/missing built-in presets",
+    "expected": "Exact200/503/no-store projection",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-007",
+    "covers": [
+      "route:/api/mcp",
+      "contract:shell-mcp-api-consent"
+    ],
+    "seam": "public Go HTTP + isolated config",
+    "setup": "GET/POST/DELETE, confirm, preview replay/revision/5minTTL/256bound/error",
+    "expected": "mcp.list.v1/action.v1, single-use consumed before await, no force/adopt bypass, rollback/recovery/refreshRequired and400/409/502/no-store",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-008",
+    "covers": [
+      "route:/api/memory"
+    ],
+    "seam": "public Go HTTP + owned store",
+    "setup": "GET query/pinned limit10/max50; POST confirmed whitelist",
+    "expected": "Exact409/422/error and ownership; no frontend Node backend fallback",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-009",
+    "covers": [
+      "route:/api/model-routing/decisions"
+    ],
+    "seam": "public Go HTTP + fixture log",
+    "setup": "GET bounded/missing/unreadable",
+    "expected": "Exact summaries/counters/edges, exists false or423",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-010",
+    "covers": [
+      "route:/api/model-routing/gateway"
+    ],
+    "seam": "public Go HTTP + owned gateway",
+    "setup": "GET/POST closed confirmed target/client/port/revision/readiness",
+    "expected": "generationVerified false; exact400/409/502/in-band failure and no arbitrary process command",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-011",
+    "covers": [
+      "route:/api/model-routing/models"
+    ],
+    "seam": "public Go HTTP + owned metadata",
+    "setup": "GET/POST confirmed refresh, discovery/error",
+    "expected": "Exact400/409/502/ok false, no fabricated generationVerified",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-012",
+    "covers": [
+      "route:/api/sessions"
+    ],
+    "seam": "public Go HTTP + fixture sessions",
+    "setup": "GET q-filtered list",
+    "expected": "Exact list/total; no invented detail GET",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-013",
+    "covers": [
+      "route:/api/sessions/{id}/export"
+    ],
+    "seam": "public Go HTTP + fixture session",
+    "setup": "GET valid/error export",
+    "expected": "Attachment JSON filename/header and typed error status exact",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-SHELL-014",
+    "covers": [
+      "route:/api/sessions/{id}"
+    ],
+    "seam": "public Go HTTP + fixture session",
+    "setup": "POST trash/confirm/error",
+    "expected": "Recoverable rename, exact400/409/422/500; GET remains absent",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PLAT-001",
+    "covers": [
+      "platform:Windows-actual"
+    ],
+    "seam": "actual Windows owned process/browser",
+    "setup": "Run applicable complete public/API suites and argv/CWD/cleanup evidence",
+    "expected": "Actual platform/source/runtime hashes; no claim from crosscompile; owned PIDs/creation identities join",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PLAT-002",
+    "covers": [
+      "platform:Linux-actual"
+    ],
+    "seam": "actual Linux owned process/browser",
+    "setup": "Same applicable suite on Linux",
+    "expected": "Separate real Linux evidence; no PTY work or console owner changes",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  },
+  {
+    "id": "BR-PLAT-003",
+    "covers": [
+      "platform:Darwin-not-run"
+    ],
+    "seam": "source/crosscompile only until actual host",
+    "setup": "Record Darwin compile/status and missing actual host proof",
+    "expected": "NOT RUN for runtime/launchctl/proxy/browser; cannot promote actual-platform capability",
+    "executionEvidence": "tracked separately; this is the frozen acceptance specification"
+  }
+]

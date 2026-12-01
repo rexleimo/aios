@@ -1,0 +1,156 @@
+{
+  "kind": "aios.surfaces.original-memory-wire-oracle.v1",
+  "source": {
+    "path": "E:/coding/harness-cli/scripts/memory-mcp-server.mjs",
+    "sha256": "0073bd5e28f1f45f21f19a08f772d1e80aaafa7208dd035cefd1bb4509431f8e"
+  },
+  "tools": [
+    {
+      "name": "memory_recall",
+      "description": "Recall relevant AIOS project memory (memo events, contextdb, plans) for a task. Call this at session start, on resume phrases, and before planning.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Max results (default 5)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "memory_write",
+      "description": "Append a durable conclusion/fix/preference to AIOS memo. Call when the turn produced a confirmed fact worth remembering.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "One-line durable takeaway"
+          },
+          "agent": {
+            "type": "string",
+            "description": "Client/agent label (optional)"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "memory_checkpoint",
+      "description": "Append a pinned checkpoint memo visible in the session-start recall surface. Call before claiming a milestone complete.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Checkpoint summary"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  ],
+  "rows": [
+    {
+      "input": "{bad}",
+      "output": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}"
+    },
+    {
+      "input": "{\"method\":\"initialize\",\"id\":1}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"aios-memory\",\"version\":\"1.0.0\"}}}"
+    },
+    {
+      "input": "{\"method\":\"initialize\"}",
+      "output": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"aios-memory\",\"version\":\"1.0.0\"}}}"
+    },
+    {
+      "input": "{\"method\":\"tools/list\",\"id\":2}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"memory_recall\",\"description\":\"Recall relevant AIOS project memory (memo events, contextdb, plans) for a task. Call this at session start, on resume phrases, and before planning.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"Search text\"},\"limit\":{\"type\":\"number\",\"description\":\"Max results (default 5)\"}},\"required\":[\"query\"]}},{\"name\":\"memory_write\",\"description\":\"Append a durable conclusion/fix/preference to AIOS memo. Call when the turn produced a confirmed fact worth remembering.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"description\":\"One-line durable takeaway\"},\"agent\":{\"type\":\"string\",\"description\":\"Client/agent label (optional)\"}},\"required\":[\"text\"]}},{\"name\":\"memory_checkpoint\",\"description\":\"Append a pinned checkpoint memo visible in the session-start recall surface. Call before claiming a milestone complete.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"description\":\"Checkpoint summary\"}},\"required\":[\"text\"]}}]}}"
+    },
+    {
+      "input": "{\"method\":\"ping\"}",
+      "output": "{\"jsonrpc\":\"2.0\",\"result\":{}}"
+    },
+    {
+      "input": "{\"method\":\"ping\",\"id\":null}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":null,\"result\":{}}"
+    },
+    {
+      "input": "{\"method\":\"ping\",\"id\":true}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":true,\"result\":{}}"
+    },
+    {
+      "input": "{\"method\":\"ping\",\"id\":[1,\"x\"]}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":[1,\"x\"],\"result\":{}}"
+    },
+    {
+      "input": "{\"method\":\"ping\",\"id\":9007199254740993}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":9007199254740992,\"result\":{}}"
+    },
+    {
+      "input": "{\"jsonrpc\":\"bad\",\"method\":\"ping\",\"id\":\"\\ud800\"}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":\"\\ud800\",\"result\":{}}"
+    },
+    {
+      "input": "{\"method\":\"notifications/initialized\",\"id\":3}",
+      "output": ""
+    },
+    {
+      "input": "{\"method\":\"notifications/cancelled\",\"id\":4,\"params\":{\"requestId\":1}}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":4,\"error\":{\"code\":-32601,\"message\":\"Unknown method: notifications/cancelled\"}}"
+    },
+    {
+      "input": "{\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}",
+      "output": ""
+    },
+    {
+      "input": "{\"id\":5}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":-32601,\"message\":\"Unknown method: undefined\"}}"
+    },
+    {
+      "input": "17",
+      "output": ""
+    },
+    {
+      "input": "[]",
+      "output": ""
+    },
+    {
+      "input": "\"message\"",
+      "output": ""
+    },
+    {
+      "input": "{\"method\":3,\"id\":6}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":6,\"error\":{\"code\":-32601,\"message\":\"Unknown method: 3\"}}"
+    },
+    {
+      "input": "{\"method\":\"tools/call\",\"id\":7}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"Unknown tool: undefined\"}}"
+    },
+    {
+      "input": "{\"method\":\"tools/call\",\"id\":8,\"params\":{\"name\":7,\"arguments\":false}}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":8,\"error\":{\"code\":-32601,\"message\":\"Unknown tool: 7\"}}"
+    },
+    {
+      "input": "{\"method\":\"tools/call\",\"params\":{\"name\":\"unknown\"}}",
+      "output": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Unknown tool: unknown\"}}"
+    },
+    {
+      "input": "{\"method\":\"tools/call\",\"id\":9,\"params\":{\"name\":\"unknown\",\"arguments\":[1]}}",
+      "output": "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32601,\"message\":\"Unknown tool: unknown\"}}"
+    }
+  ],
+  "sideEffects": "Only metadata/ping/unknown tools; no Memory business tool or data mutation invoked."
+}

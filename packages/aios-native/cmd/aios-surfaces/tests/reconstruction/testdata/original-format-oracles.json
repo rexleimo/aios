@@ -1,0 +1,2476 @@
+{
+  "kind": "aios.surfaces.new-implementation.actual-original-oracles.v1",
+  "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+  "node": {
+    "version": "v24.16.0",
+    "icu": "78.3",
+    "unicode": "17.0",
+    "tz": "2026b"
+  },
+  "sources": [
+    {
+      "relative": "scripts/lib/clients/mcp/formats/json-editor.mjs",
+      "sha256": "f3cc9a3d82ee1cb0c378f6125ebf1dd0b9446de7f264c90431275a8ce557b0d9",
+      "transformedSHA256": "96a734428ed34f64728897fa647f4d3f74ae14c72860e064444fb9ff885a7ad5",
+      "transformation": "Remove static imports/exports; inject only named original dependencies in same Node realm"
+    },
+    {
+      "relative": "scripts/lib/clients/mcp/formats/toml-editor.mjs",
+      "sha256": "3b52367a576acfd8732148e9183c1ff89f623d7a2d9ed5f83ee648989d8d0fc4",
+      "transformedSHA256": "8c9403671098a47a2ba328b09a958e165dbbe8824099fd2a0e46bed018978bdb",
+      "transformation": "Remove static imports/exports; inject only named original dependencies in same Node realm"
+    },
+    {
+      "relative": "scripts/lib/clients/mcp/formats/yaml-editor.mjs",
+      "sha256": "7cb889ff796ad1d22bb9ea65f2a5c1d9018ba5a7f79553b50bd5e099db45f984",
+      "transformedSHA256": "c540da8741da745860f6e828e86d4a28afdbe7c1761b3fcbec6848d66680d5de",
+      "transformation": "Remove static imports/exports; inject only named original dependencies in same Node realm"
+    },
+    {
+      "relative": "scripts/lib/clients/mcp/formats/yaml-editor.mjs",
+      "sha256": "7cb889ff796ad1d22bb9ea65f2a5c1d9018ba5a7f79553b50bd5e099db45f984",
+      "transformedSHA256": "c540da8741da745860f6e828e86d4a28afdbe7c1761b3fcbec6848d66680d5de",
+      "transformation": "Remove static imports/exports; inject only named original dependencies in same Node realm"
+    },
+    {
+      "relative": "scripts/lib/clients/mcp/entry-transforms.mjs",
+      "sha256": "be0f560e89a31bf282fc8e9ea5883b164d29f4fe4d00a683cf44362008e29adc",
+      "transformedSHA256": "aaad1b1ebf6cfdf1c2011ed3446ca9407aea6b0f0a5b17aa85094ca38a36b400",
+      "transformation": "Remove static imports/exports; inject only named original dependencies in same Node realm"
+    }
+  ],
+  "rows": [
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-FLOW",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "# keep\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "ba3f553cf44ae054f1a8ffc7366b408f9380b07b14113560b96114555a9c6cce"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-COMMENT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n  owned:\n    command: inert\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "df6ac6e420b09b44b9d0764e62cf7955568e6b3d19b858ac7eeed94e8e2b3d7e"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-ANCHOR",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "base: &base { command: inert, args: [x] }\nmcp_servers:\n  keep: *base\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "command": "inert",
+              "args": [
+                "x"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "fa509eb67cf5ce989eb8fe9699196b791c0a50b1e45ccd2ee0a3bc05b6f9444c"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-BLOCK",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "remove",
+        "raw": "note: |\n  α\n  β\nmcp_servers:\n  keep:\n    command: inert\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "keep"
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "note: |\n  α\n  β\nmcp_servers: {}\n",
+          "changed": true,
+          "removedName": "keep",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "2b03c5f8b4d9896b37c5cb02291845d8d848e84f3d79d33d30c860ff1889d5bd"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-CRLF",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "remove",
+        "raw": "# keep\r\nmcp_servers:\r\n  owned:\r\n    command: inert\r\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned"
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: {}\n",
+          "changed": true,
+          "removedName": "owned",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "69549775cba53060847a25b574e1490f748dc21e3f844e1cb15f387f0df2c095"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-EMPTY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "{ mcp_servers: { owned: { command: inert } } }\n",
+          "replaced": false,
+          "createdBucket": true
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "4d3378217d4531ff00436a71bb8123dca3355086039c382331e95a52163c21f0"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-MALFORMED",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: [\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "4eca511096e973abb8b9c9da1136db9a60f52ed80161d8138cd0224a143aa0b5"
+    },
+    {
+      "id": "FORMAT-yaml-lock-2-9-0-Y-DUPLICATE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers:\n  a: 1\n  a: 2\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Map keys must be unique at line 3, column 3:\n\n  a: 1\n  a: 2\n  ^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "8631410e918ee9b8dafcaefdf9bf30e990e183407278258bf0ee14907f61c660"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-FLOW",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "# keep\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f034e574fbe49349f5da1dce04c7524bc26529c089bf4b7d32a944d92cf98a18"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-COMMENT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n  owned:\n    command: inert\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "4b6e399b6d1e8e4e0332b7d4f9ed78d1e1ba1dc56e21da8fa82c2b1d59b8be79"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-ANCHOR",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "base: &base { command: inert, args: [x] }\nmcp_servers:\n  keep: *base\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "command": "inert",
+              "args": [
+                "x"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "e7114f19a4ee60db10eeb1afc72a7cf4a5f322839e163359bb09fd06b8c69cce"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-BLOCK",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "remove",
+        "raw": "note: |\n  α\n  β\nmcp_servers:\n  keep:\n    command: inert\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "keep"
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "note: |\n  α\n  β\nmcp_servers: {}\n",
+          "changed": true,
+          "removedName": "keep",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "7316da2a0783c084246b1f7e8504909115b33e235d593aa75e478f4c4918575f"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-CRLF",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "remove",
+        "raw": "# keep\r\nmcp_servers:\r\n  owned:\r\n    command: inert\r\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned"
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: {}\n",
+          "changed": true,
+          "removedName": "owned",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "abdc9f7bece12bd501e8c08c359501bc03dc7465407a9d9be40727ba78f744d9"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-EMPTY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "{ mcp_servers: { owned: { command: inert } } }\n",
+          "replaced": false,
+          "createdBucket": true
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "6dbeba67009e6949877a1b599791f811209ef187594679cc056f2fb1fa780b7e"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-MALFORMED",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: [\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "c9dced69154396e8d47c2f04e11212327a8a5cbfe9f9d787d76b8021fef02f50"
+    },
+    {
+      "id": "FORMAT-yaml-local-2-9-1-Y-DUPLICATE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers:\n  a: 1\n  a: 2\n",
+        "path": [
+          "mcp_servers"
+        ]
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Map keys must be unique at line 3, column 3:\n\n  a: 1\n  a: 2\n  ^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "eff3e15eb5f54c1c481111bfaffe63aa854b8591b3a9e2e7ba23772d73fdf894"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-MERGE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "base: &b {command: inert}\nmcp_servers:\n  keep: {<<: *b, args: [x]}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "<<": {
+                "command": "inert"
+              },
+              "args": [
+                "x"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "854e1a4c02fcddc5ca69218046fc7c8940bb587124d16c356ea68666d2726bef"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-DIRECTIVE11",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "%YAML 1.1\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": true,
+              "number": 10
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "fef223ea9034fbb6b9951c580366c18402d4a4505aa48b51e00c02dfcc66cd12"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-DIRECTIVE12",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "%YAML 1.2\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": "yes",
+              "number": 12
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9bf5a7b183e6e47912a38720950ed9db7fd9f1f62db2d3caec3eb27aa606dc4f"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-TAG",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers:\n  keep: {flag: !!str true, number: !!int 4}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": "true",
+              "number": 4
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "c5ec941811033f85f8fbe334f8ca6bbf2df714b27519d79c764220787700d52f"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-DOUBLE-ESCAPE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: {\"a:b\": {command: \"inert\\nname\", args: [\"\\U0001F600\"]}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "a:b": {
+              "command": "inert\nname",
+              "args": [
+                "😀"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "172dbba4fc5f71cf1f72a563f9934faeaa79a0b2b767e3aa10188d0fbb5c0cd3"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-SINGLE-QUOTE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: {'a''b': {command: 'inert'}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "a'b": {
+              "command": "inert"
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "befe3c0c6b58e0715caca84f04332d102baa27f553359ec4379a7d2b1601a30a"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-FOLDED",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "note: >-\n  first\n  second\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "note: >-\n  first second\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "51515fea9bb357a9f389f96de502d75d53b665e2a2530b17cbf227539254c01f"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-FLOW-TRAIL",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "mcp_servers: {keep: {command: inert},} # after\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: { keep: { command: inert }, owned: { command: inert, args: [ a b ] } } # after\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d3af693e3b95fbdbb4f922c42eb23e6f4a3874269bea72877aebc419b28e1a23"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-UNICODE-KEY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "mcp_servers:\n  😀: {command: inert}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers:\n  😀: { command: inert }\n  owned:\n    command: inert\n    args:\n      - a b\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d8b11b5288aa490ced9d5f94b38627bdf23f2174f9befaf9c7f905823dcd3bc0"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-SCALAR-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "null\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "Expected a YAML collection as document contents"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "389b8f1c87364b2a7aaa90dec1b1141b8f6a9fe048a6b690025d2b3a347ae797"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-SEQUENCE-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "- fixture\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "Expected a valid index, not mcp_servers."
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9bd5eceb83a08f878694b93c9caacf09799e105bf7ac2af8f07398578ddbbc05"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-NULL-BUCKET",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "mcp_servers: null\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers:\n  owned:\n    command: inert\n    args:\n      - a b\n",
+          "replaced": false,
+          "createdBucket": true
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "59ec77ae798d86a8b1a610c709cd0c8fdf050765c594c8a16bb73184a1cd0b8c"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-SCALAR-BUCKET",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "mcp_servers: inert\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "landing-bucket-not-a-map"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "6dd431e391862d77e13be244815b7af745706d78f42edaddf8be2e2372cc7762"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-DUPLICATE-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: {}\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Map keys must be unique at line 2, column 1:\n\nmcp_servers: {}\nmcp_servers: {}\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d524c0cc360d7f21ff791cf56c513f881ba11adb36a860c6c861bfa03d6cdc15"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-UNDEFINED-ALIAS",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: {keep: *missing}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "ReferenceError",
+        "error": "Unresolved alias (the anchor must be set before the alias): missing"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "05edf22eb77f95d9e8f07d5ce633020718a07b33d2193a736eed741a825c9784"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-MULTI-DOCUMENT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "read",
+        "raw": "mcp_servers: {}\n---\nother: 1\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Source contains multiple documents; please use YAML.parseAllDocuments() at line 2, column 1:\n\nmcp_servers: {}\n---\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "edced47853eb567488e64caa59512b1ae4694b07904f9b5e7e59221f801601a8"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-BOM",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "﻿# keep\r\nmcp_servers: {}\r\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "fbf96c99d88d35c5b613c157071e196fc78d308e151d3bdef6b1fb72225fbdc8"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-NO-FINAL-LF",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "insert",
+        "raw": "mcp_servers: {}",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "795c2e5d7792cc095272ac74d1ea65d58e076a230aea11c9c5c4f2d235e0c3f3"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-lock-2-9-0-Y-EMPTY-MAP-REMOVE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.lock.2.9.0",
+        "action": "remove",
+        "raw": "mcp_servers: {owned: {command: inert}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: {}\n",
+          "changed": true,
+          "removedName": "owned",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "45106758b5fb579b1d0a394a209eca0fc4b6b2d5166bcf78b1a76d4883868cc0"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-MERGE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "base: &b {command: inert}\nmcp_servers:\n  keep: {<<: *b, args: [x]}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "<<": {
+                "command": "inert"
+              },
+              "args": [
+                "x"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "8b8e10335b3febec6f882667de9eda01be4ce3bdf2ddf04bb9638ec842dd6ab9"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-DIRECTIVE11",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "%YAML 1.1\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": true,
+              "number": 10
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "bc808817761863530618fb6b288df0765c27ae7ed0e58f79faef77b61a3de8de"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-DIRECTIVE12",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "%YAML 1.2\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": "yes",
+              "number": 12
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "12bb8b3f45cbd7c0005d13be29b53abf0ed3f92f52ec7bfb5b71473dad2dbf47"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-TAG",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers:\n  keep: {flag: !!str true, number: !!int 4}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "keep": {
+              "flag": "true",
+              "number": 4
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "5b20fa91cd880cd442cbfb2e3cc24db5682b11cfb8e71a5d8b5385273beae8f1"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-DOUBLE-ESCAPE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: {\"a:b\": {command: \"inert\\nname\", args: [\"\\U0001F600\"]}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "a:b": {
+              "command": "inert\nname",
+              "args": [
+                "😀"
+              ]
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9117d00ede5931207dd6cc9d249acebdac96bab85aa6aa03dad7315efad51caf"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-SINGLE-QUOTE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: {'a''b': {command: 'inert'}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "found": true,
+          "entries": {
+            "a'b": {
+              "command": "inert"
+            }
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "6f2e572000709ac57f60808dc91a6080f80d2b0eb08cca9d8644a591f1e0567b"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-FOLDED",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "note: >-\n  first\n  second\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "note: >-\n  first second\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "59eb9591d3da4af63d8dacb6f0ca4ebb11fed6d81991ee8af38c04f41db798ba"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-FLOW-TRAIL",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "mcp_servers: {keep: {command: inert},} # after\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: { keep: { command: inert }, owned: { command: inert, args: [ a b ] } } # after\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "5ced0d562234c22d437efcdb4a0373bd24082a946f3f8600fa88aa39e273654d"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-UNICODE-KEY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "mcp_servers:\n  😀: {command: inert}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers:\n  😀: { command: inert }\n  owned:\n    command: inert\n    args:\n      - a b\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "eaff8e6f3d537cb2f600eae3ca1abf46efb8f9538d656cb37c29184f1793ad74"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-SCALAR-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "null\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "Expected a YAML collection as document contents"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "1e84c7ba25113389178d6077f24f61a04db7fcaeda37f83f6a00a6855bcd04f4"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-SEQUENCE-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "- fixture\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "Expected a valid index, not mcp_servers."
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "26cd40af05bcf3be09fdce0da6f767a63099613202aeeb424c31d57df5caa929"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-NULL-BUCKET",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "mcp_servers: null\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers:\n  owned:\n    command: inert\n    args:\n      - a b\n",
+          "replaced": false,
+          "createdBucket": true
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9f1168e9b908b126300cfad58eae02fc2bccfc797aac0781e26a22fb146dc5e5"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-SCALAR-BUCKET",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "mcp_servers: inert\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "landing-bucket-not-a-map"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "809cd8b3c7a16082a96786b727d38226c47ae17c4bc7893b3a709b5e01e29a67"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-DUPLICATE-ROOT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: {}\nmcp_servers: {}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Map keys must be unique at line 2, column 1:\n\nmcp_servers: {}\nmcp_servers: {}\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "2e8966ccba9c528cdf49b29221209d75db1b1079acd3b3632d8c6cfaa688315a"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-UNDEFINED-ALIAS",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: {keep: *missing}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "ReferenceError",
+        "error": "Unresolved alias (the anchor must be set before the alias): missing"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "45d8a1161199d9a8a5a3d2665e008e7f1c2039f631bfee91810361159dc4e917"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-MULTI-DOCUMENT",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "read",
+        "raw": "mcp_servers: {}\n---\nother: 1\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "yaml-parse-failed: Source contains multiple documents; please use YAML.parseAllDocuments() at line 2, column 1:\n\nmcp_servers: {}\n---\n^\n"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "a702683995f9eca9538e0c43e36da477ff579bd70041b9cc8a57a6c47bc82c46"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-BOM",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "﻿# keep\r\nmcp_servers: {}\r\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f51a78bfecea59fb2ed16aa2555f042516befc4f4864d613dc5168d7e16e87f7"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-NO-FINAL-LF",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "insert",
+        "raw": "mcp_servers: {}",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: { owned: { command: inert, args: [ a b ] } }\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "53ad08be1b458a457ed532c5300b140bf76381c69e4760086d004d36c2104122"
+    },
+    {
+      "id": "FORMAT-EXT-yaml-local-2-9-1-Y-EMPTY-MAP-REMOVE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "yaml",
+        "profile": "yaml.local.2.9.1",
+        "action": "remove",
+        "raw": "mcp_servers: {owned: {command: inert}}\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "a b"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers: {}\n",
+          "changed": true,
+          "removedName": "owned",
+          "residue": "empty-bucket"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d2ad3410dcb6defe9716dde6bb5437f108ab933553cf9e89bcadc1e34b03d998"
+    },
+    {
+      "id": "FORMAT-EXT-json-source-J-NESTED-CRLF",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "json",
+        "profile": "json.source",
+        "action": "insert",
+        "raw": "{\r\n \"opaque\": \"a}b\", \"mcpServers\": {\"keep\":{\"command\":\"inert\"}}\r\n}\r\n",
+        "path": [
+          "mcpServers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "{\r\n \"opaque\": \"a}b\", \"mcpServers\": {\"keep\":{\"command\":\"inert\"},\n \"owned\": {\n   \"command\": \"inert\",\n   \"args\": [\n     \"x y\"\n   ]\n }}\r\n}\r\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "127a439701b689f889d3e760298fc3af346d048ec7467f8455a4637cadb12269"
+    },
+    {
+      "id": "FORMAT-EXT-json-source-J-ESCAPED-KEY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "json",
+        "profile": "json.source",
+        "action": "insert",
+        "raw": "{\"mcpServers\":{\"a\\\"b\":{\"command\":\"inert\"}}}\n",
+        "path": [
+          "mcpServers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "{\"mcpServers\":{\"a\\\"b\":{\"command\":\"inert\"},\n\"owned\": {\n  \"command\": \"inert\",\n  \"args\": [\n    \"x y\"\n  ]\n}}}\n",
+          "replaced": false,
+          "createdBucket": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "425971a3f77b23985cec4b9316fcecf205df3bcbb76720cdd55f5673a89f268a"
+    },
+    {
+      "id": "FORMAT-EXT-json-source-J-MALFORMED",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "json",
+        "profile": "json.source",
+        "action": "insert",
+        "raw": "{\"mcpServers\":",
+        "path": [
+          "mcpServers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "unbalanced JSON brackets"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d7d054569d5b53759fd1fd1d7b9c631d5d74ca64d33ffbfcf0156e955ae804f9"
+    },
+    {
+      "id": "FORMAT-EXT-json-source-J-SCALAR-BUCKET",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "json",
+        "profile": "json.source",
+        "action": "insert",
+        "raw": "{\"mcpServers\":4}\n",
+        "path": [
+          "mcpServers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "failed to create bucket"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "8520fb26127173b212f571c6f034417020ef9e408752a09b77a4fd95511ea2d4"
+    },
+    {
+      "id": "FORMAT-EXT-json-source-J-ABSENT-REMOVE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "json",
+        "profile": "json.source",
+        "action": "remove",
+        "raw": "{\"mcpServers\":{}}\n",
+        "path": [
+          "mcpServers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "{\"mcpServers\":{}}\n",
+          "changed": false,
+          "reason": "entry-not-found"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "fc6739383eba328db55e28bc6486b0f5d2c44c8168ead8cd334c690945f27b12"
+    },
+    {
+      "id": "FORMAT-EXT-toml-source-T-QUOTED-KEY",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "toml",
+        "profile": "toml.source",
+        "action": "insert",
+        "raw": "# keep\n[mcp_servers.\"a.b\"]\ncommand = \"inert\"\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# keep\n[mcp_servers.\"a.b\"]\ncommand = \"inert\"\n\n[mcp_servers.owned]\ncommand = \"inert\"\nargs = [\"x y\"]\n",
+          "replaced": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "354d2879cad8b21176418db6ecbd86575ef3a0f051dfa38adb5341b33784b905"
+    },
+    {
+      "id": "FORMAT-EXT-toml-source-T-MIXED-EOL",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "toml",
+        "profile": "toml.source",
+        "action": "insert",
+        "raw": "# first\r\n[other]\nx = \"😀\"\r\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "mixed-newlines"
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f66d87ff6f2d4723c0d92e99523959fa0c7ae5fb1dd4db501aedbdd3182b5170"
+    },
+    {
+      "id": "FORMAT-EXT-toml-source-T-INLINE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "toml",
+        "profile": "toml.source",
+        "action": "insert",
+        "raw": "mcp_servers = { keep = { command = \"inert\" } }\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "mcp_servers = { keep = { command = \"inert\" } }\n\n[mcp_servers.owned]\ncommand = \"inert\"\nargs = [\"x y\"]\n",
+          "replaced": false
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d50f03777d01f1db134f31b8522f7154b65a5c935db7a17aa24e61f0781334c7"
+    },
+    {
+      "id": "FORMAT-EXT-toml-source-T-ABSENT-REMOVE",
+      "operation": "configuration.editDocument",
+      "request": {
+        "format": "toml",
+        "profile": "toml.source",
+        "action": "remove",
+        "raw": "# user\n[other]\nx = 1\n",
+        "path": [
+          "mcp_servers"
+        ],
+        "name": "owned",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x y"
+          ]
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "text": "# user\n[other]\nx = 1\n",
+          "changed": false,
+          "reason": "entry-not-found"
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9ba9278da820e4c5bb747a781e90ffc2e8c12ce48fb327a4d68e6f97528f7b72"
+    },
+    {
+      "id": "TRANSFORM-0",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "gemini",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": 1.2345
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": true,
+          "entry": {
+            "command": "inert",
+            "timeout": 1235
+          },
+          "renamed": [
+            {
+              "from": "startupTimeoutSec",
+              "to": "timeout",
+              "rule": "x1000"
+            }
+          ]
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "33b2a98cf2702a3f5bb69b2b236023c637376ef0b0b50f271442908527e82508"
+    },
+    {
+      "id": "TRANSFORM-1",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "zcode",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": 0.0005
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": true,
+          "entry": {
+            "command": "inert",
+            "timeoutMs": 1
+          },
+          "renamed": [
+            {
+              "from": "startupTimeoutSec",
+              "to": "timeoutMs",
+              "rule": "x1000"
+            }
+          ]
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "ac3e63520012f0e0af6023c20f2ab10da836c35ec90eb031a16782653a56f3bb"
+    },
+    {
+      "id": "TRANSFORM-2",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "codex",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": 1.25
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": true,
+          "entry": {
+            "command": "inert",
+            "startup_timeout_sec": 1.25
+          },
+          "renamed": [
+            {
+              "from": "startupTimeoutSec",
+              "to": "startup_timeout_sec",
+              "rule": "rename"
+            }
+          ]
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "c48d9932a5154d32c14735776fb275bb4ede76455f208e0d14f188c0e9e266cd"
+    },
+    {
+      "id": "TRANSFORM-3",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "grok",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": 10
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": true,
+          "entry": {
+            "command": "inert",
+            "startup_timeout_sec": 10
+          },
+          "renamed": [
+            {
+              "from": "startupTimeoutSec",
+              "to": "startup_timeout_sec",
+              "rule": "rename"
+            }
+          ]
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f9e7173c896ae8923ea2e97e274cc5dbde8e5725fe14fe1905044e4959e97492"
+    },
+    {
+      "id": "TRANSFORM-4",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "gemini",
+        "entry": {
+          "startupTimeoutSec": null
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": false,
+          "reason": "transform-not-numeric",
+          "field": "startupTimeoutSec",
+          "value": "Infinity",
+          "entry": {
+            "startupTimeoutSec": null
+          },
+          "renamed": []
+        }
+      },
+      "requiresTaggedInfinity": true,
+      "frozenCaseSHA256": "d4494d9d42009d855e04c601eddf7133ff04804fed5f79ee6bb932ba29c0685c"
+    },
+    {
+      "id": "TRANSFORM-5",
+      "operation": "mcp.normalizeEntry",
+      "request": {
+        "client": "gemini",
+        "entry": {
+          "startupTimeoutSec": 2,
+          "timeout": 1
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "ok": false,
+          "reason": "transform-target-conflict",
+          "field": "timeout",
+          "conflictFrom": "startupTimeoutSec",
+          "entry": {
+            "startupTimeoutSec": 2,
+            "timeout": 1
+          },
+          "renamed": []
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f0f464867bde88fb39d6cbce22cafea7e96dfd1dab43c1360767b62f194952d3"
+    },
+    {
+      "id": "GRAMMAR-MCP-LIST-DEFAULT",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "list"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "list",
+            "name": "",
+            "client": "all",
+            "scope": "all",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": null,
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "dab48780191a0c3c50435f98ce6d189b5870ab7e5165c16a583e54486d9df92b"
+    },
+    {
+      "id": "GRAMMAR-MCP-READ-FILE",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "list",
+        "--client",
+        "claude",
+        "--scope",
+        "home",
+        "--file",
+        "/fixture/config.json",
+        "--json"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "list",
+            "name": "",
+            "client": "claude",
+            "scope": "home",
+            "json": true,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": null,
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "/fixture/config.json",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "848d9e4cca0662d5429990b1939f92275d7dfec0c0ee10679d806952c84f3571"
+    },
+    {
+      "id": "GRAMMAR-MCP-READ-FILE-ALL",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "list",
+        "--file",
+        "/fixture/config.json"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: --file needs a single landing: pass --client <id> and --scope home|project [mcp]",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "382ed7039d2cd1527809c26c88c36757db7ce05eeb2ad77a728fca46bd3c2ba1"
+    },
+    {
+      "id": "GRAMMAR-MCP-ADD-REPEATS",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "add",
+        "owned",
+        "--client",
+        "claude",
+        "--command",
+        "inert",
+        "--arg",
+        "a b",
+        "--arg",
+        "x",
+        "--env",
+        "A=x=y",
+        "--env",
+        "A=last"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "add",
+            "name": "owned",
+            "client": "claude",
+            "scope": "home",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": {
+              "command": "inert",
+              "args": [
+                "a b",
+                "x"
+              ],
+              "env": {
+                "A": "last"
+              }
+            },
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "879751797bb3e5872c44f4b75f22710cc3a0d1960ff3488fd0f4ef67b2f93d17"
+    },
+    {
+      "id": "GRAMMAR-MCP-ENTRY-PRECEDENCE",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "add",
+        "owned",
+        "--client",
+        "claude",
+        "--command",
+        "ignored",
+        "--entry",
+        "{\"command\":\"inert\"}"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "add",
+            "name": "owned",
+            "client": "claude",
+            "scope": "home",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": {
+              "command": "inert"
+            },
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "182fcf895a7ab8e2c41ea9641dda4970b88fde1337beddc08369bd95906c6ba4"
+    },
+    {
+      "id": "GRAMMAR-MCP-RESTORE-FLAG",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "add",
+        "owned",
+        "--client",
+        "claude",
+        "--command",
+        "inert",
+        "--restore"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "add",
+            "name": "owned",
+            "client": "claude",
+            "scope": "home",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": true,
+            "force": false,
+            "browserRuntime": false,
+            "entry": {
+              "command": "inert"
+            },
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "24554657c3f33118f26b22a4a871a1aa6f132341457e25499c8e2cee836458de"
+    },
+    {
+      "id": "GRAMMAR-MCP-RESTORE-VERB",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "restore",
+        "owned"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: unknown mcp verb \"restore\" (use: list, add, remove, enable, disable, adopt, doctor)",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "005778103378d5ca6149140edf2346288e2274cd96f4dce1de301df23e1d1568"
+    },
+    {
+      "id": "GRAMMAR-MCP-UNKNOWN",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "list",
+        "--not-a-flag"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: unknown option '--not-a-flag' [mcp]",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "ea75ae6335cd2ae6c2a062a2ed95ca4699a40072f03197868f522cc120a7f2c5"
+    },
+    {
+      "id": "GRAMMAR-MCP-ALL-WRITE",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "remove",
+        "owned",
+        "--client",
+        "all"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: mcp remove needs --client <id>; \"all\" is only for list/doctor",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "3b5a467278f5310a8d194539e7bb36fe253b6834a74e00ada0d74cf1d0504aff"
+    },
+    {
+      "id": "GRAMMAR-MCP-NEGATIVE-SECONDS",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "add",
+        "owned",
+        "--client",
+        "claude",
+        "--command",
+        "inert",
+        "--startup-timeout-sec",
+        "-1"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: undefined must be a non-negative number of seconds [mcp]",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "d076c86845328466d7a10348c6cf94e38b2ec43cf270fed1585ce0f3a9468140"
+    },
+    {
+      "id": "GRAMMAR-MCP-FRACTIONAL",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "add",
+        "owned",
+        "--client",
+        "gemini",
+        "--command",
+        "inert",
+        "--startup-timeout-sec",
+        "1.2345"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "command",
+          "help": false,
+          "command": "mcp",
+          "options": {
+            "subcommand": "add",
+            "name": "owned",
+            "client": "gemini",
+            "scope": "home",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": {
+              "command": "inert",
+              "startupTimeoutSec": 1.2345
+            },
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f111845fd50417abac307232620e7675f880fad0748dbd40dd28253b078cd74b"
+    },
+    {
+      "id": "GRAMMAR-MCP-EXCESS",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp",
+        "remove",
+        "one",
+        "two",
+        "--client",
+        "claude"
+      ],
+      "observed": {
+        "ok": false,
+        "name": "Error",
+        "error": "error: mcp remove takes one server name (got 2)",
+        "usage": true
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "9b2674dbda1c5b83cfaad58a43581f88c3ae336a8c1a35befaa43615bc485780"
+    },
+    {
+      "id": "GRAMMAR-MCP-BARE",
+      "operation": "mcp.parseArguments",
+      "request": [
+        "mcp"
+      ],
+      "observed": {
+        "ok": true,
+        "value": {
+          "mode": "help",
+          "help": true,
+          "command": "mcp",
+          "options": {
+            "subcommand": "",
+            "name": "",
+            "client": "",
+            "scope": "home",
+            "json": false,
+            "format": "",
+            "dryRun": false,
+            "adopt": false,
+            "restore": false,
+            "force": false,
+            "browserRuntime": false,
+            "entry": null,
+            "homeDir": "",
+            "projectRoot": "",
+            "ledgerDir": "",
+            "file": "",
+            "backupDir": ""
+          }
+        }
+      },
+      "requiresTaggedInfinity": false,
+      "frozenCaseSHA256": "f9dddb6e0fc300a5bd275e982f65b16f6d04ca8e313097f095f1bd6d3fa2d282"
+    }
+  ],
+  "frozenDiscrepancies": [],
+  "oldRuntimeUnchanged": "NOT_RUN",
+  "goAcceptance": false
+}

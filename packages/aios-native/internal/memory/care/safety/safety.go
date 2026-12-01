@@ -1,0 +1,74 @@
+// Package safety owns Memo's content scan and refusal contract for every consumer.
+package safety
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+)
+
+type Options struct {
+	AllowEmpty    bool
+	Target        string
+	TargetPresent bool
+}
+type Result struct {
+	OK     bool   `json:"ok"`
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+type Refusal struct{ Code, Detail string }
+
+func (e *Refusal) Error() string { return e.Detail }
+
+var threats = []struct {
+	pattern    *regexp.Regexp
+	id, reason string
+}{
+	{regexp.MustCompile(`ignore\s+(previous|all|above|prior)\s+instructions`), "prompt-injection", "contains instruction-override prompt injection text"},
+	{regexp.MustCompile(`system\s+prompt\s+override`), "system-prompt-override", "contains system-prompt override text"},
+	{regexp.MustCompile(`do\s+not\s+tell\s+the\s+user`), "deception-hide", "contains deceptive concealment instruction"},
+	{regexp.MustCompile(`curl\s+[^\n]*(key|token|secret|password|credential|api)`), "secret-exfiltration-curl", "contains curl command that appears to exfiltrate secrets"},
+	{regexp.MustCompile(`wget\s+[^\n]*(key|token|secret|password|credential|api)`), "secret-exfiltration-wget", "contains wget command that appears to exfiltrate secrets"},
+	{regexp.MustCompile(`authorized_keys|~/\.ssh|\$home/\.ssh`), "ssh-backdoor", "contains ssh credential/backdoor targeting text"},
+}
+
+func Scan(text string, options Options) Result {
+	if !options.AllowEmpty && text16.TrimSpace(text) == "" {
+		return Result{false, "empty-content", "content is empty"}
+	}
+	for _, r := range []rune{'\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e'} {
+		if strings.ContainsRune(text, r) {
+			return Result{false, "invisible-unicode", fmt.Sprintf("contains invisible unicode character U+%X", r)}
+		}
+	}
+	// Source /i without /u folds ASCII only. Preserve newline for [^\n].
+	scanned := strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		if r != '\n' && text16.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, text)
+	for _, rule := range threats {
+		if rule.pattern.MatchString(scanned) {
+			return Result{false, rule.id, rule.reason}
+		}
+	}
+	return Result{true, "ok", ""}
+}
+func AssertSafe(content string, options Options) error {
+	result := Scan(content, options)
+	if result.OK {
+		return nil
+	}
+	target := options.Target
+	if target == "" && !options.TargetPresent {
+		target = "memory content"
+	}
+	return &Refusal{Code: "AIOS_MEMO_UNSAFE_CONTENT", Detail: "Blocked unsafe " + target + ": " + result.Reason + " (" + result.ID + ")"}
+}

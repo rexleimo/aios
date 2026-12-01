@@ -1,0 +1,1130 @@
+{
+  "kind": "aios.configuration.source-declarations.v1",
+  "targets": {
+    "codex": {
+      "format": "toml",
+      "namespace": "mcp_servers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "config.toml",
+          "createIfMissing": true
+        },
+        {
+          "scope": "project",
+          "file": ".codex/config.toml"
+        }
+      ]
+    },
+    "claude": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "project",
+          "file": ".mcp.json"
+        },
+        {
+          "scope": "home",
+          "file": "../.claude.json",
+          "createIfMissing": true
+        }
+      ]
+    },
+    "gemini": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "project",
+          "file": ".gemini/settings.json",
+          "format": "gemini-json"
+        },
+        {
+          "scope": "home",
+          "file": "settings.json",
+          "format": "gemini-json",
+          "createIfMissing": true
+        }
+      ]
+    },
+    "opencode": {
+      "format": "opencode-json",
+      "namespace": "mcp",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "opencode.json",
+          "createIfMissing": true
+        }
+      ]
+    },
+    "hermes": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "project",
+          "file": ".mcp.json"
+        },
+        {
+          "scope": "home",
+          "file": "config.yaml",
+          "format": "yaml",
+          "namespace": "mcp_servers",
+          "createIfMissing": true
+        }
+      ]
+    },
+    "grok": {
+      "format": "toml",
+      "namespace": "mcp_servers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "config.toml",
+          "createIfMissing": true
+        },
+        {
+          "scope": "project",
+          "file": ".grok/config.toml"
+        }
+      ]
+    },
+    "workbuddy": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "mcp.json",
+          "createIfMissing": true
+        }
+      ]
+    },
+    "pi": {
+      "format": "none",
+      "namespace": "",
+      "scopes": []
+    },
+    "zcode": {
+      "format": "json",
+      "namespace": "mcp.servers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "cli/config.json",
+          "format": "zcode-json",
+          "namespace": "mcp.servers",
+          "createIfMissing": true
+        },
+        {
+          "scope": "project",
+          "file": ".zcode/config.json",
+          "format": "zcode-json",
+          "namespace": "mcp.servers"
+        }
+      ]
+    },
+    "qoder": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": "settings.json",
+          "createIfMissing": true
+        },
+        {
+          "scope": "project",
+          "file": ".qoder/settings.json"
+        }
+      ]
+    }
+  },
+  "overrides": {
+    "claude": {
+      "home": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      },
+      "project": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "codex": {
+      "home": {
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "startup_timeout_sec",
+          "cwd",
+          "url",
+          "enabled",
+          "approval_mode"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      },
+      "project": {
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "startup_timeout_sec",
+          "cwd",
+          "url",
+          "enabled",
+          "approval_mode"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "gemini": {
+      "home": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "timeout"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      },
+      "project": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "cwd"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject",
+        "unverifiedFields": [
+          "cwd"
+        ],
+        "note": "cwd 是实测放行、schema 未证：w7 必须用 gemini 真启动判一次，不得因「今天写着没崩」当已验。"
+      }
+    },
+    "opencode": {
+      "home": {
+        "entryPath": "mcp",
+        "allowedFields": [
+          "type",
+          "command",
+          "enabled",
+          "environment"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject",
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "note": "今天从未被写过：两个 opencode.json 实测无 `mcp` 键。形状与 claude 家族不同源。"
+      }
+    },
+    "hermes": {
+      "home": {
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command",
+          "args",
+          "env",
+          "cwd",
+          "enabled",
+          "tools"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject",
+        "unverifiedFields": [
+          "enabled",
+          "tools"
+        ],
+        "note": "实测真实结构就是 mcp_servers.<name>（无中间 mcp 层），与 codemap yaml 写入器一致。"
+      },
+      "project": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "grok": {
+      "home": {
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "startup_timeout_sec",
+          "cwd",
+          "url",
+          "enabled",
+          "env"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      },
+      "project": {
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "startup_timeout_sec",
+          "cwd",
+          "url",
+          "enabled",
+          "env"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "workbuddy": {
+      "home": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "qoder": {
+      "home": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      },
+      "project": {
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
+    "zcode": {
+      "home": {
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "type",
+          "command",
+          "args",
+          "cwd",
+          "env",
+          "url",
+          "headers",
+          "enabled",
+          "timeoutMs",
+          "protocolVersion",
+          "oauth"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "drop-entry",
+        "note": "实测：AIOS 写的条目是 type+timeoutMs（zcode 自己的 CLI 日志把 transport 记为 Unrecognized key）。"
+      },
+      "project": {
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "type",
+          "command",
+          "args",
+          "cwd",
+          "env",
+          "url",
+          "headers",
+          "enabled",
+          "timeoutMs",
+          "protocolVersion",
+          "oauth"
+        ],
+        "writable": true,
+        "unknownFieldPolicy": "drop-entry"
+      }
+    },
+    "pi": {
+      "home": {
+        "entryPath": "mcpServers",
+        "file": "mcp.json",
+        "allowedFields": [
+          "command",
+          "args",
+          "env",
+          "lifecycle"
+        ],
+        "requiredFields": [
+          "lifecycle"
+        ],
+        "createIfMissing": true,
+        "writable": true,
+        "unknownFieldPolicy": "reject",
+        "note": "条目必须与 pi 写入器逐字节一致（lifecycle:\"lazy\"），否则 pi doctor 的 JSON.stringify 比对永久报 kept-differs。"
+      },
+      "project": {
+        "entryPath": "mcpServers",
+        "file": ".mcp.json",
+        "allowedFields": [
+          "command",
+          "args",
+          "type",
+          "env",
+          "cwd",
+          "startupTimeoutSec"
+        ],
+        "writable": false,
+        "unknownFieldPolicy": "reject",
+        "note": "Pi 项目级由适配器直接读仓库自己的 .mcp.json，不作为本控制台的写入落点。"
+      }
+    }
+  },
+  "landings": [
+    {
+      "clientId": "claude",
+      "scope": "home",
+      "file": "../.claude.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "claude",
+      "scope": "project",
+      "file": ".mcp.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "codex",
+      "scope": "home",
+      "file": "config.toml",
+      "format": "toml",
+      "entryPath": "mcp_servers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "startup_timeout_sec",
+        "cwd",
+        "url",
+        "enabled",
+        "approval_mode"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "codex",
+      "scope": "project",
+      "file": ".codex/config.toml",
+      "format": "toml",
+      "entryPath": "mcp_servers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "startup_timeout_sec",
+        "cwd",
+        "url",
+        "enabled",
+        "approval_mode"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "gemini",
+      "scope": "home",
+      "file": "settings.json",
+      "format": "gemini-json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "timeout"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "gemini",
+      "scope": "project",
+      "file": ".gemini/settings.json",
+      "format": "gemini-json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "cwd"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [
+        "cwd"
+      ],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": "cwd 是实测放行、schema 未证：w7 必须用 gemini 真启动判一次，不得因「今天写着没崩」当已验。"
+    },
+    {
+      "clientId": "opencode",
+      "scope": "home",
+      "file": "opencode.json",
+      "format": "opencode-json",
+      "entryPath": "mcp",
+      "allowedFields": [
+        "type",
+        "command",
+        "enabled",
+        "environment"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [
+        {
+          "path": "experimental.mcp_timeout",
+          "createWith": 90000
+        }
+      ],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": "今天从未被写过：两个 opencode.json 实测无 `mcp` 键。形状与 claude 家族不同源。"
+    },
+    {
+      "clientId": "hermes",
+      "scope": "home",
+      "file": "config.yaml",
+      "format": "yaml",
+      "entryPath": "mcp_servers",
+      "allowedFields": [
+        "command",
+        "args",
+        "env",
+        "cwd",
+        "enabled",
+        "tools"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [
+        "enabled",
+        "tools"
+      ],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": "实测真实结构就是 mcp_servers.<name>（无中间 mcp 层），与 codemap yaml 写入器一致。"
+    },
+    {
+      "clientId": "hermes",
+      "scope": "project",
+      "file": ".mcp.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "grok",
+      "scope": "home",
+      "file": "config.toml",
+      "format": "toml",
+      "entryPath": "mcp_servers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "startup_timeout_sec",
+        "cwd",
+        "url",
+        "enabled",
+        "env"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "grok",
+      "scope": "project",
+      "file": ".grok/config.toml",
+      "format": "toml",
+      "entryPath": "mcp_servers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "startup_timeout_sec",
+        "cwd",
+        "url",
+        "enabled",
+        "env"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "workbuddy",
+      "scope": "home",
+      "file": "mcp.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "qoder",
+      "scope": "home",
+      "file": "settings.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "qoder",
+      "scope": "project",
+      "file": ".qoder/settings.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "zcode",
+      "scope": "home",
+      "file": "cli/config.json",
+      "format": "zcode-json",
+      "entryPath": "mcp.servers",
+      "allowedFields": [
+        "type",
+        "command",
+        "args",
+        "cwd",
+        "env",
+        "url",
+        "headers",
+        "enabled",
+        "timeoutMs",
+        "protocolVersion",
+        "oauth"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "drop-entry",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": "实测：AIOS 写的条目是 type+timeoutMs（zcode 自己的 CLI 日志把 transport 记为 Unrecognized key）。"
+    },
+    {
+      "clientId": "zcode",
+      "scope": "project",
+      "file": ".zcode/config.json",
+      "format": "zcode-json",
+      "entryPath": "mcp.servers",
+      "allowedFields": [
+        "type",
+        "command",
+        "args",
+        "cwd",
+        "env",
+        "url",
+        "headers",
+        "enabled",
+        "timeoutMs",
+        "protocolVersion",
+        "oauth"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "drop-entry",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
+    {
+      "clientId": "pi",
+      "scope": "home",
+      "file": "mcp.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "env",
+        "lifecycle"
+      ],
+      "requiredFields": [
+        "lifecycle"
+      ],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": false,
+      "createIfMissing": true,
+      "note": "条目必须与 pi 写入器逐字节一致（lifecycle:\"lazy\"），否则 pi doctor 的 JSON.stringify 比对永久报 kept-differs。"
+    },
+    {
+      "clientId": "pi",
+      "scope": "project",
+      "file": ".mcp.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": [
+        "command",
+        "args",
+        "type",
+        "env",
+        "cwd",
+        "startupTimeoutSec"
+      ],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": false,
+      "registered": false,
+      "createIfMissing": true,
+      "note": "Pi 项目级由适配器直接读仓库自己的 .mcp.json，不作为本控制台的写入落点。"
+    }
+  ],
+  "drift": [
+    {
+      "clientId": "pi",
+      "scope": "home",
+      "kind": "unregistered-in-declaration-table",
+      "declaredFormat": "none",
+      "overrideFile": "mcp.json"
+    },
+    {
+      "clientId": "pi",
+      "scope": "project",
+      "kind": "unregistered-in-declaration-table",
+      "declaredFormat": "none",
+      "overrideFile": ".mcp.json"
+    }
+  ],
+  "clients": {
+    "codex": {
+      "capabilities": [
+        "skills",
+        "agents",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "codex",
+      "modelRouting": "relay",
+      "modelProtocols": [
+        "openai-response"
+      ],
+      "runtimeClientId": "codex-cli",
+      "projectSkillRoot": ".codex/skills",
+      "skillFormat": "markdown-directory",
+      "agentTargetRoot": ".codex/agents",
+      "nativeMetadataRoot": ".codex",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "-m",
+      "unattendedArgs": [
+        "--dangerously-bypass-approvals-and-sandbox"
+      ],
+      "unattendedInsertAfterToken": "exec"
+    },
+    "claude": {
+      "capabilities": [
+        "skills",
+        "agents",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "claude",
+      "modelRouting": "relay",
+      "modelProtocols": [
+        "claude"
+      ],
+      "runtimeClientId": "claude-code",
+      "projectSkillRoot": ".claude/skills",
+      "skillFormat": "markdown-directory",
+      "agentTargetRoot": ".claude/agents",
+      "nativeMetadataRoot": ".claude",
+      "instructionFileName": "CLAUDE.md",
+      "nativeProjectSourceFile": "CLAUDE.md",
+      "modelArgFlag": "--model",
+      "unattendedArgs": [
+        "--dangerously-skip-permissions"
+      ]
+    },
+    "gemini": {
+      "capabilities": [
+        "skills",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "gemini",
+      "modelRouting": "own",
+      "modelProtocols": [],
+      "runtimeClientId": "gemini-cli",
+      "projectSkillRoot": ".gemini/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".gemini",
+      "instructionFileName": "GEMINI.md",
+      "nativeProjectSourceFile": "GEMINI.md",
+      "modelArgFlag": "-m",
+      "unattendedArgs": [
+        "--yolo"
+      ]
+    },
+    "opencode": {
+      "capabilities": [
+        "skills",
+        "native",
+        "harness",
+        "agents",
+        "team"
+      ],
+      "commandName": "opencode",
+      "modelRouting": "relay",
+      "modelProtocols": [
+        "openai-chat",
+        "openai-response",
+        "claude",
+        "gemini"
+      ],
+      "runtimeClientId": "opencode-cli",
+      "projectSkillRoot": ".opencode/skills",
+      "skillFormat": "markdown-directory",
+      "agentTargetRoot": ".opencode/agents",
+      "nativeMetadataRoot": ".opencode",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AIOS.md",
+      "modelArgFlag": "-m",
+      "unattendedArgs": [
+        "run",
+        "--dangerously-skip-permissions"
+      ]
+    },
+    "hermes": {
+      "capabilities": [
+        "skills",
+        "native",
+        "harness"
+      ],
+      "commandName": "hermes",
+      "modelRouting": "relay",
+      "modelProtocols": [
+        "claude",
+        "openai-chat"
+      ],
+      "runtimeClientId": "hermes-agent",
+      "projectSkillRoot": ".hermes/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".hermes",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "--model",
+      "unattendedArgs": []
+    },
+    "grok": {
+      "capabilities": [
+        "skills",
+        "agents",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "grok",
+      "modelRouting": "own",
+      "modelProtocols": [],
+      "runtimeClientId": "grok-build",
+      "projectSkillRoot": ".grok/skills",
+      "skillFormat": "markdown-directory",
+      "agentTargetRoot": ".grok/agents",
+      "nativeMetadataRoot": ".grok",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "-m",
+      "unattendedArgs": [
+        "--always-approve"
+      ]
+    },
+    "workbuddy": {
+      "capabilities": [
+        "skills",
+        "native",
+        "harness"
+      ],
+      "commandName": "codebuddy",
+      "modelRouting": "own",
+      "modelProtocols": [],
+      "runtimeClientId": "workbuddy-agent",
+      "projectSkillRoot": ".workbuddy/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".workbuddy",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "--model",
+      "unattendedArgs": [
+        "--dangerously-skip-permissions"
+      ]
+    },
+    "pi": {
+      "capabilities": [
+        "skills",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "pi",
+      "modelRouting": "relay",
+      "modelProtocols": [
+        "openai-chat",
+        "claude"
+      ],
+      "runtimeClientId": "pi-coding-agent",
+      "projectSkillRoot": ".agents/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".pi",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "--model",
+      "unattendedArgs": []
+    },
+    "zcode": {
+      "capabilities": [
+        "skills",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "zcode",
+      "modelRouting": "own",
+      "modelProtocols": [],
+      "runtimeClientId": "zcode-cli",
+      "projectSkillRoot": ".agents/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".zcode",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "",
+      "unattendedArgs": [
+        "--mode",
+        "yolo"
+      ]
+    },
+    "qoder": {
+      "capabilities": [
+        "skills",
+        "native",
+        "team",
+        "harness"
+      ],
+      "commandName": "qoder",
+      "commandAliases": [
+        "qodercli",
+        "qodercn",
+        "qoder-cn",
+        "qoderclicn"
+      ],
+      "modelRouting": "own",
+      "modelProtocols": [],
+      "runtimeClientId": "qoder-cli",
+      "projectSkillRoot": ".qoder/skills",
+      "skillFormat": "markdown-directory",
+      "nativeMetadataRoot": ".qoder",
+      "instructionFileName": "AGENTS.md",
+      "nativeProjectSourceFile": "AGENTS.md",
+      "modelArgFlag": "",
+      "unattendedArgs": [
+        "--yolo"
+      ]
+    }
+  }
+}

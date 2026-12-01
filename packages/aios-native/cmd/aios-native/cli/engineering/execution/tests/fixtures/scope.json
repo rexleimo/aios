@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "permanent-execution-test-scope",
+  "acceptedMappingRef": "artifact:.aios/planning/go-native/execution-native-test-mapping.json",
+  "oracles": 22,
+  "scenarioGroups": 66,
+  "status": "REQUIRED_NOT_RUN",
+  "actualEndpointCandidateIsServiceComplete": false,
+  "provider": "rex-test-design",
+  "stageId": "decide-testability",
+  "typedDecision": null,
+  "receiptRef": null,
+  "fixedReply": "SYNTHETIC_REPLY:EXEC_NATIVE_PUBLIC_SINGLE_V1",
+  "nativeExecutionThisTurn": false,
+  "goAPIImportTestAdmission": "deferred until owning package exists"
+}

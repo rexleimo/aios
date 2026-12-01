@@ -1,7 +1,8 @@
 /* 中文注释：codex 用户级 config.toml 同步（trust + MCP）行为测试。 */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -11,8 +12,11 @@ import {
   stripManagedTables,
   syncCodexHomeConfig,
 } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
+import { installSelectorArtifact, temporaryRoot } from '../platform/native/compat/auth/fixtures/artifact.mjs';
 
-const ROOT = path.resolve('E:/coding/harness-cli');
+const ROOT = mkdtempSync(path.join(temporaryRoot(), 'aios-codex-auth-precondition-'));
+installSelectorArtifact(ROOT);
+after(() => rmSync(ROOT, { recursive: true, force: true }));
 
 function memoryFs(initialFiles = {}) {
   const files = new Map(Object.entries(initialFiles));
@@ -148,6 +152,7 @@ test('syncCodexHomeConfig: 易失 rootDir 不得写持久 config.toml（B7 同�
 
 test('syncCodexHomeConfig: 沙箱到沙箱（两边都易失）照旧放行', async () => {
   const volatileRoot = await mkdtemp(path.join(os.tmpdir(), 'aios-bsk-switch-SANDBOX-'));
+  installSelectorArtifact(volatileRoot);
   const sandboxHome = await mkdtemp(path.join(os.tmpdir(), 'aios-codex-sandbox-'));
   const { impl, files } = memoryFs();
   const result = await syncCodexHomeConfig({ rootDir: volatileRoot, homeDir: sandboxHome, fsImpl: impl });
@@ -201,13 +206,15 @@ test('stripManagedTables: 解码键后剥离，不让同一路径以两种拼写
 
 test('syncCodexHomeConfig: 用户文件已有转义形式的同键表时不产生重复键', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'aios-codex-dup-'));
-  const root = path.resolve('C:/Users/Administrator/.rexcil/aios');
+  const root = path.join(ROOT, 'rexcil', 'aios\\fixture');
+  mkdirSync(root, { recursive: true });
+  installSelectorArtifact(root);
   const target = configPath(home);
   const { impl, files } = memoryFs({
     [target]: [
       'model = "gpt-5"',
       '',
-      String.raw`[projects."C:\\Users\\Administrator\\.rexcil\\aios"]`,
+      `[projects.${JSON.stringify(root)}]`,
       'trust_level = "trusted"',
       '',
     ].join('\n'),

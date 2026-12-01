@@ -1,5 +1,6 @@
 /* 中文注释：MCP proxy 配置构建只关心“如何包一层代理”，不读取能力矩阵。 */
 import path from 'node:path';
+import { resolveNativeRuntime } from '../../../../platform/native-runtime.mjs';
 
 /* 中文注释：检测 server block 是否已经指向 AIOS proxy，供迁移和 doctor 共用。 */
 export function isAiosMcpProxyEntry(entry, rootDir = '') {
@@ -8,6 +9,8 @@ export function isAiosMcpProxyEntry(entry, rootDir = '') {
   const joined = args.join('\n');
   if (joined.includes('aios-mcp-proxy.mjs')) return true;
   const command = String(entry.command || '');
+  const name = command.replaceAll('\\', '/').split('/').at(-1).toLowerCase();
+  if ((name === 'aios-native' || name === 'aios-native.exe') && args[0] === 'proxy') return true;
   return command.includes('aios-mcp-proxy.mjs') || (rootDir && joined.includes(path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs')));
 }
 
@@ -19,12 +22,13 @@ export function buildAiosMcpProxyServer({ rootDir, upstream, host = 'generic-mcp
   if (!upstreamCommand) throw new Error('upstream MCP server command is required');
   const upstreamArgs = Array.isArray(upstream.args) ? upstream.args.map(String) : [];
   const upstreamEnv = upstream && typeof upstream.env === 'object' && !Array.isArray(upstream.env) ? upstream.env : {};
+  const native = resolveNativeRuntime(rootDir, { service: 'proxy' });
 
   const server = {
     type: 'stdio',
-    command: process.execPath,
+    command: native || process.execPath,
     args: [
-      path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'),
+      native ? 'proxy' : path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'),
       '--workspace',
       workspaceRoot || rootDir,
       '--host',
@@ -50,26 +54,18 @@ export function buildAiosMcpProxyServer({ rootDir, upstream, host = 'generic-mcp
    卡死问题由 stdio-proxy 的并发主循环 + cancelled 通知转发修复，而不是去掉代理。 */
 export function buildAiosShellMcpServer({ rootDir, workspaceRoot = rootDir } = {}) {
   if (!rootDir) throw new Error('rootDir is required for AIOS shell MCP server config');
-  return {
-    type: 'stdio',
-    command: process.execPath,
-    args: [
-      path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'),
-      '--workspace',
-      workspaceRoot || rootDir,
-      '--host',
-      'aios-shell',
-      '--',
-      process.execPath,
-      path.join(rootDir, 'scripts', 'shell-mcp-server.mjs'),
-    ],
+  const native = resolveNativeRuntime(rootDir);
+  return buildAiosMcpProxyServer({
+    rootDir,
+    workspaceRoot,
+    host: 'aios-shell',
     startupTimeoutSec: 30,
-    env: {
-      AIOS_INTERCEPTION_METRICS: '1',
-      AIOS_MCP_PROXY: '1',
-      AIOS_MCP_UPSTREAM_HOST: 'aios-shell',
+    upstream: {
+      type: 'stdio',
+      command: native || process.execPath,
+      args: native ? ['shell'] : [path.join(rootDir, 'scripts', 'shell-mcp-server.mjs')],
     },
-  };
+  });
 }
 
 export function unwrapAiosMcpProxyEntry(entry) {

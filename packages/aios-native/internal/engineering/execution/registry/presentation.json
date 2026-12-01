@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "teamProviders": [
+    "codex",
+    "claude",
+    "gemini",
+    "opencode",
+    "grok",
+    "zcode",
+    "pi",
+    "qoder"
+  ],
+  "commands": {
+    "codex": {
+      "unattended": [
+        "--dangerously-bypass-approvals-and-sandbox"
+      ],
+      "insertAfter": "exec"
+    },
+    "claude": {
+      "unattended": [
+        "--dangerously-skip-permissions"
+      ],
+      "insertAfter": ""
+    },
+    "gemini": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    },
+    "opencode": {
+      "unattended": [
+        "run",
+        "--dangerously-skip-permissions"
+      ],
+      "insertAfter": ""
+    },
+    "hermes": {
+      "unattended": [],
+      "insertAfter": ""
+    },
+    "grok": {
+      "unattended": [
+        "--always-approve"
+      ],
+      "insertAfter": ""
+    },
+    "codebuddy": {
+      "unattended": [
+        "--dangerously-skip-permissions"
+      ],
+      "insertAfter": ""
+    },
+    "pi": {
+      "unattended": [],
+      "insertAfter": ""
+    },
+    "zcode": {
+      "unattended": [
+        "--mode",
+        "yolo"
+      ],
+      "insertAfter": ""
+    },
+    "qoder": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    },
+    "qodercli": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    },
+    "qodercn": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    },
+    "qoder-cn": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    },
+    "qoderclicn": {
+      "unattended": [
+        "--yolo"
+      ],
+      "insertAfter": ""
+    }
+  },
+  "skillRoots": [
+    ".codex/skills",
+    ".claude/skills",
+    ".gemini/skills",
+    ".opencode/skills",
+    ".hermes/skills",
+    ".grok/skills",
+    ".workbuddy/skills",
+    ".agents/skills",
+    ".qoder/skills"
+  ],
+  "projectMCPFiles": [
+    ".codex/config.toml",
+    ".mcp.json",
+    ".gemini/settings.json",
+    ".grok/config.toml",
+    ".zcode/config.json",
+    ".qoder/settings.json"
+  ]
+}

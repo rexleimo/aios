@@ -1,0 +1,43 @@
+// Standalone synthetic executable, compiled only into an owned test Temp.
+package main
+
+import (
+  "crypto/sha256"
+  "encoding/hex"
+  "encoding/json"
+  "fmt"
+  "io"
+  "os"
+  "os/exec"
+  "path/filepath"
+  "strconv"
+  "strings"
+  "time"
+)
+
+func main() {
+  if len(os.Args)>1&&os.Args[1]=="--leaf" { time.Sleep(40*time.Second);return }
+  for _,arg:=range os.Args[1:] { if arg=="--version" { fmt.Print("v2.0.32");return } }
+  input,_:=io.ReadAll(os.Stdin);sum:=sha256.Sum256(input)
+  row:=map[string]any{"args":os.Args[1:],"cwd":mustCWD(),"stdinBytes":len(input),"stdinSHA256":hex.EncodeToString(sum[:]),"pid":os.Getpid(),"marker":os.Getenv("EXEC_FIXTURE_MARKER")}
+  if len(input)<=16384 {row["stdin"]=string(input)}
+  if root:=os.Getenv("EXEC_FIXTURE_ROOT");root!="" {raw,_:=json.Marshal(row);file,_:=os.OpenFile(filepath.Join(root,"calls.jsonl"),os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600);if file!=nil{file.Write(append(raw,'\n'));file.Close()}}
+  switch os.Getenv("EXEC_FIXTURE_MODE") {
+  case "plain":fmt.Print(os.Getenv("EXEC_FIXTURE_STDOUT"))
+  case "empty":
+  case "large":fmt.Print(strings.Repeat("x",1150000))
+  case "wait":time.Sleep(40*time.Second)
+  case "grandchild":
+    exe,_:=os.Executable();child:=exec.Command(exe,"--leaf");if err:=child.Start();err!=nil{panic(err)}
+    if root:=os.Getenv("EXEC_FIXTURE_ROOT");root!=""{os.WriteFile(filepath.Join(root,"leaf.pid"),[]byte(strconv.Itoa(child.Process.Pid)),0600)}
+    fmt.Print("SYNTHETIC_DESCENDANT_READY")
+  case "pi":
+    fmt.Print("{\"type\":\"session\",\"id\":\"fixture-session\",\"version\":1}\r\n")
+    fmt.Print("{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"PI_REPLY\u2028\u2029\"}]}}\n")
+    fmt.Print("{\"type\":\"agent_settled\",\"aborted\":false}\npartial{")
+  default:raw,_:=json.Marshal(row);os.Stdout.Write(raw)
+  }
+  fmt.Fprint(os.Stderr,os.Getenv("EXEC_FIXTURE_STDERR"))
+  if raw:=os.Getenv("EXEC_FIXTURE_EXIT");raw!=""{code,_:=strconv.Atoi(raw);os.Exit(code)}
+}
+func mustCWD()string{value,_:=os.Getwd();return value}

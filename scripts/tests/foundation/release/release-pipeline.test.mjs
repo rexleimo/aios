@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdtemp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import { seedFixtureRepo } from './fixtures/package-release.mjs';
 
 // The tar first on PATH under Git Bash is GNU tar, which reads `C:\...` as a
 // `host:path` remote spec and fails with "Cannot connect to C: resolve failed".
@@ -75,107 +76,6 @@ function quotePowerShellSingle(value) {
 
 const windowsInstallerTest = process.platform === 'win32' ? test : test.skip;
 const bashInstallerTest = run('bash', ['--version']).status === 0 ? test : test.skip;
-
-async function seedFixtureRepo(rootDir, {
-  checkSkillsSyncScript = 'process.exit(0);\n',
-  checkNativeSyncScript = 'process.exit(0);\n',
-} = {}) {
-  const workspaceRoot = process.cwd();
-
-  await writeFixtureFile(rootDir, 'AGENTS.md', '# fixture\n');
-  await writeFixtureFile(rootDir, 'CHANGELOG.md', '## [1.2.3] - 2026-03-17\n');
-  await writeFixtureFile(rootDir, 'VERSION', '1.2.3\n');
-  await writeFixtureFile(rootDir, 'package.json', '{"name":"fixture-aios","type":"module","scripts":{"test:scripts":"node -e \\\"process.exit(0)\\\""}}\n');
-  await writeFixtureFile(rootDir, 'package-lock.json', '{"name":"fixture-aios","lockfileVersion":3,"packages":{}}\n');
-  await writeFixtureFile(rootDir, 'rex-harness/package.json', '{"name":"@rexleimo/rex-harness","version":"0.4.2"}\n');
-  await writeFixtureFile(rootDir, 'rex-harness/src/index.mjs', 'export const fixtureRex = true;\n');
-  await writeFixtureFile(rootDir, 'rex-harness/bin/rex-harness.mjs', '#!/usr/bin/env node\n');
-  await writeFixtureFile(rootDir, 'rex-harness/skill-sources/rex-workflow/SKILL.md', '# rex workflow fixture\n');
-  await writeFixtureFile(rootDir, 'README.md', '# README\n');
-  await writeFixtureFile(rootDir, 'README-zh.md', '# README-ZH\n');
-  await writeFixtureFile(rootDir, 'skills-lock.json', '{}\n');
-  await writeFixtureFile(rootDir, 'config/skills-sync-manifest.json', '{"schemaVersion":1,"generatedRoots":{"codex":".codex/skills","claude":".claude/skills"},"skills":[],"legacyUnmanaged":[],"legacyReplaceable":[]}\n');
-  await writeFixtureFile(rootDir, 'config/native-sync-manifest.json', '{"schemaVersion":1,"managedBy":"aios","markers":{"markdownBegin":"<!-- AIOS NATIVE BEGIN -->","markdownEnd":"<!-- AIOS NATIVE END -->"},"clients":{"codex":{"tier":"deep","metadataRoot":".codex","outputs":["AGENTS.md",".codex/agents",".codex/skills"]},"claude":{"tier":"deep","metadataRoot":".claude","outputs":["CLAUDE.md",".claude/settings.local.json",".claude/agents",".claude/skills"]},"gemini":{"tier":"compatibility","metadataRoot":".gemini","outputs":["GEMINI.md",".gemini/skills"]},"opencode":{"tier":"compatibility","metadataRoot":".opencode","outputs":["AGENTS.md",".opencode/skills"]}}}\n');
-  await writeFixtureFile(rootDir, 'mcp-server/package.json', '{"name":"fixture-mcp","scripts":{"typecheck":"node -e \\\"process.exit(0)\\\"","test":"node -e \\\"process.exit(0)\\\"","build":"node -e \\\"process.exit(0)\\\""}}\n');
-  await writeFixtureFile(rootDir, 'mcp-server/dist/generated.js', 'export const generated = true;\n');
-  await writeFixtureFile(rootDir, 'packages/debug-hub/package.json', '{"name":"fixture-debug-hub","version":"0.3.0","private":true,"scripts":{"build":"node -e \\\"process.exit(0)\\\""}}\n');
-  await writeFixtureFile(rootDir, 'packages/debug-hub/dist/cli.js', '#!/usr/bin/env node\n');
-  await writeFixtureFile(rootDir, 'packages/debug-hub/dist/server.js', 'export const server = true;\n');
-  await writeFixtureFile(rootDir, 'packages/debug-hub/dist/ui.html', '<!doctype html>\n');
-  // Console UI ships in the CLI archive so a downloaded install can build it.
-  await writeFixtureFile(rootDir, 'apps/shell/README.md', '# Console fixture\n');
-  await writeFixtureFile(rootDir, 'apps/shell/ui/package.json', '{"name":"fixture-shell-ui","private":true,"scripts":{"build":"node -e \\\"process.exit(0)\\\""}}\n');
-  await writeFixtureFile(rootDir, 'apps/shell/ui/package-lock.json', '{"name":"fixture-shell-ui","lockfileVersion":3,"packages":{}}\n');
-  await writeFixtureFile(rootDir, 'apps/shell/ui/src/app/page.tsx', 'export default function Page() { return null; }\n');
-  // Generated build output must never be shipped: installers build it on the user's machine.
-  await writeFixtureFile(rootDir, 'apps/shell/ui/.next/BUILD_ID', 'stale-fixture-build\n');
-  await writeFixtureFile(rootDir, 'apps/shell/ui/tsconfig.tsbuildinfo', '{}\n');
-  await writeFixtureFile(rootDir, 'skill-sources/sample-skill/SKILL.md', '# canonical\n');
-  await writeFixtureFile(rootDir, 'client-sources/native-base/gemini/project/AIOS.md', '# native gemini\n');
-  // A stale ignored directory must never leak an obsolete workflow into a release archive.
-  await writeFixtureFile(rootDir, 'scripts/lib/tooling/components/superpowers/legacy.mjs', 'export const legacy = true;\n');
-  await cp(path.join(workspaceRoot, 'agent-sources'), path.join(rootDir, 'agent-sources'), { recursive: true });
-  await writeFixtureFile(rootDir, '.codex/skills/sample-skill/SKILL.md', '# codex\n');
-  await writeFixtureFile(rootDir, '.codex/agents/rex.toml', '# codex agent\n');
-  await writeFixtureFile(rootDir, '.claude/skills/sample-skill/SKILL.md', '# claude\n');
-  await writeFixtureFile(rootDir, '.claude/agents/rex.md', '# claude agent\n');
-  await writeFixtureFile(rootDir, '.agents/skills/sample-skill/SKILL.md', '# agents\n');
-
-  await writeFixtureFile(rootDir, 'scripts/package-release.sh', await readFile(path.join(workspaceRoot, 'scripts', 'package-release.sh'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/package-release.ps1', await readFile(path.join(workspaceRoot, 'scripts', 'package-release.ps1'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/release-preflight.sh', await readFile(path.join(workspaceRoot, 'scripts', 'release-preflight.sh'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/release-preflight.ps1', await readFile(path.join(workspaceRoot, 'scripts', 'release-preflight.ps1'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/release-stable.sh', await readFile(path.join(workspaceRoot, 'scripts', 'release-stable.sh'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/release-stable.ps1', await readFile(path.join(workspaceRoot, 'scripts', 'release-stable.ps1'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/materialize-release-local-outputs.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'materialize-release-local-outputs.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/generate-orchestrator-agents.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'generate-orchestrator-agents.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/aios-install.sh', '#!/usr/bin/env bash\n');
-  await writeFixtureFile(rootDir, 'scripts/aios-install.ps1', "Write-Host 'fixture'\n");
-  await writeFixtureFile(rootDir, 'scripts/run-debug-hub.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'run-debug-hub.mjs'), 'utf8'));
-  await writeFixtureFile(
-    rootDir,
-    'scripts/reconcile-rex-workflow-surface.mjs',
-    await readFile(path.join(workspaceRoot, 'scripts', 'reconcile-rex-workflow-surface.mjs'), 'utf8'),
-  );
-  await writeFixtureFile(
-    rootDir,
-    'scripts/install-rex-client-projections.mjs',
-    await readFile(path.join(workspaceRoot, 'scripts', 'install-rex-client-projections.mjs'), 'utf8'),
-  );
-  await writeFixtureFile(rootDir, 'scripts/check-skills-sync.mjs', checkSkillsSyncScript);
-  await writeFixtureFile(rootDir, 'scripts/check-native-sync.mjs', checkNativeSyncScript);
-  await writeFixtureFile(rootDir, 'scripts/aios.mjs', `
-if (process.argv.slice(2).join(' ') !== 'skill verify-training --changed --base v1.2.2 --json') {
-  process.exit(2);
-}
-process.stdout.write('{"status":"verified"}\\n');
-`);
-  await writeFixtureFile(rootDir, 'scripts/sync-native.mjs', "console.log('[ok] native sync');\n");
-  await cp(path.join(workspaceRoot, 'scripts', 'lib', 'environment', 'fs'), path.join(rootDir, 'scripts', 'lib', 'environment', 'fs'), { recursive: true });
-  await writeFixtureFile(rootDir, 'scripts/lib/tooling/skills/frontmatter.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'tooling', 'skills', 'frontmatter.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/source-tree.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'source-tree.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/compat-export.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'compat-export.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/sync.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'sync.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/emitters/shared.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'emitters', 'shared.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/emitters/claude.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'emitters', 'claude.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/emitters/codex.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'emitters', 'codex.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/emitters/opencode.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'emitters', 'opencode.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/foundation/agents/emitters/grok.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'agents', 'emitters', 'grok.mjs'), 'utf8'));
-  await writeFixtureFile(rootDir, 'scripts/lib/execution/harness/team/orchestrator-agents.mjs', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'execution', 'harness', 'team', 'orchestrator-agents.mjs'), 'utf8'));
-  await cp(path.join(workspaceRoot, 'scripts', 'lib', 'foundation', 'clients'), path.join(rootDir, 'scripts', 'lib', 'foundation', 'clients'), { recursive: true });
-  await writeFixtureFile(rootDir, 'scripts/lib/tooling/specs/orchestrator/orchestrator-agents.json', await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'tooling', 'specs', 'orchestrator', 'orchestrator-agents.json'), 'utf8'));
-
-  // scripts/lib/foundation/agents/emitters/* 和 scripts/lib/foundation/ctx-agent-core/entry/args.mjs 依赖 src/shared/ 下的公共工具。
-  await cp(path.join(workspaceRoot, 'src', 'shared'), path.join(rootDir, 'src', 'shared'), { recursive: true });
-
-  assertOk(run('git', ['init'], { cwd: rootDir }), 'git init failed');
-  assertOk(run('git', ['config', 'user.email', 'fixture@example.com'], { cwd: rootDir }));
-  assertOk(run('git', ['config', 'user.name', 'Fixture'], { cwd: rootDir }));
-  assertOk(run('git', ['add', '-A'], { cwd: rootDir }));
-  assertOk(run('git', ['commit', '-m', 'fixture'], { cwd: rootDir }));
-  assertOk(run('git', ['commit', '--allow-empty', '-m', 'release base'], { cwd: rootDir }));
-  assertOk(run('git', ['tag', 'v1.2.2', 'HEAD^'], { cwd: rootDir }));
-}
 
 test('package-release emits stable assets including the rex-harness planning kernel', async () => {
   const rootDir = await makeTemp('rex-release-assets-fixture-');
@@ -373,7 +273,8 @@ test('release scripts and CI require a materialized rex-harness submodule', asyn
   const releaseWorkflow = await readFile(path.join(workspaceRoot, '.github', 'workflows', 'release.yml'), 'utf8');
 
   assert.match(shellScript, /rex-harness/u);
-  assert.match(shellScript, /rm -f "\$OUT_DIR\/aios\.zip"/u);
+  assert.doesNotMatch(shellScript, /rm -f "\$OUT_DIR\/aios\.zip"/u);
+  assert.match(shellScript, /write-release-archive\.mjs" --tree "\$tar_stage\/aios" --out "\$OUT_DIR\/aios\.zip"/u);
   assert.match(preflightShell, /describe --tags --abbrev=0 --match 'v\[0-9\]\*' HEAD\^/u);
   assert.match(powershellScript, /rex-harness/u);
   assert.match(initScript, /ensureAiosPlanningKernel/u);

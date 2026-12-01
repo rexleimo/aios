@@ -1,0 +1,10 @@
+{
+  "provenance": "Frozen successful Python3.12.10 Auth MCP process A-initialize-list-configure-no-credential-lookup, 2026-11-27. Source SHA256 e067385665af6c39774b91859b651a92bc1a347863090dcb26c732e35c9dd44f. Successful oracle, not new Go output.",
+  "initialize": {"protocolVersion":"2025-03-26","serverInfo":{"name":"aios-auth-tools","version":"0.1.0"},"capabilities":{"tools":{}}},
+  "tools": [
+    {"name":"browser_login","description":"Log into a supported site using credentials stored in macOS Keychain. Credentials are NEVER visible to the LLM — they are resolved and injected entirely server-side.","inputSchema":{"type":"object","properties":{"site":{"type":"string","enum":["xiaohongshu","jimeng"],"description":"Target site to log into"},"account":{"type":"string","description":"Account label. Uses 'default' if omitted."}},"required":["site"]}},
+    {"name":"browser_check_auth","description":"Check whether the browser has an active authenticated session for a site.","inputSchema":{"type":"object","properties":{"site":{"type":"string","enum":["xiaohongshu","jimeng"],"description":"Site to check auth state for"}},"required":["site"]}},
+    {"name":"browser_configure_credentials","description":"Guide for setting up credentials for a site. Opens the login page for manual authentication. After the user completes login manually, the session is preserved in the browser profile.","inputSchema":{"type":"object","properties":{"site":{"type":"string","enum":["xiaohongshu","jimeng"],"description":"Site to configure credentials for"},"account":{"type":"string","description":"Account label. Uses 'default' if omitted."}},"required":["site"]}}
+  ],
+  "configure": "{\"status\": \"human_action_required\", \"message\": \"To configure credentials for xiaohongshu/default:\\n1. Run: node scripts/aios-cred.mjs set-username xiaohongshu <your-username>\\n2. Run: node scripts/aios-cred.mjs set xiaohongshu default <your-password>\\n3. Or complete login manually at: https://www.xiaohongshu.com/login\", \"login_url\": \"https://www.xiaohongshu.com/login\", \"site\": \"xiaohongshu\", \"account\": \"default\"}"
+}

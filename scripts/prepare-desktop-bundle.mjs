@@ -6,7 +6,7 @@
 // currently live apart (see docs/adr/0007):
 //   1. the capability tree (scripts/, config/, rex-harness/, skill sources, ...)
 //   2. the built Console UI (apps/shell/ui/.next + its node_modules)
-//   3. a Node runtime (the very `process.execPath` building the bundle)
+//   3. a Node runtime and the verified native Go runtime/dependencies
 //
 // Everything lands in apps/shell/src-tauri/bundle/runtime/. tauri.conf.json declares
 // that directory as a bundle resource, and the Rust shell resolves its install root
@@ -19,13 +19,14 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveNativeRuntime } from './lib/foundation/platform/native-runtime.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_REL = path.join('apps', 'shell', 'src-tauri', 'bundle', 'runtime');
 const UI_REL = path.join('apps', 'shell', 'ui');
 
 // Mirror of the CLI release tree (scripts/package-release.sh release_paths) plus the
-// two additions a self-contained desktop needs: the built UI and a Node runtime.
+// additions a self-contained desktop needs: built UI, Node and native artifacts.
 const TREE = [
   'AGENTS.md', 'CHANGELOG.md', 'VERSION', '.nvmrc', '.node-version', '.npmrc',
   'MOTION.md', 'DESIGN.md',
@@ -34,6 +35,7 @@ const TREE = [
   'vendor', 'client-sources', 'agent-sources', 'skill-sources', 'rex-harness',
   'config', 'scripts', 'mcp-server', 'src', 'packages/debug-hub',
   'apps/shell/README.md', 'apps/shell/data', UI_REL,
+  'dist/native',
 ];
 
 function parseArgs(argv) {
@@ -64,6 +66,9 @@ export function buildUi(root, { node = process.execPath, runner = run } = {}) {
 
 /** Copy the release tree, excluding generated/ignored output we rebuild or never use. */
 export function stageTree(root, dest, { fsImpl = fs } = {}) {
+  if (!resolveNativeRuntime(root, { service: 'shell', command: 'cli', completeArtifact: true })) {
+    throw new Error('[bundle] native runtime artifacts are missing or invalid; run npm run build:native before staging');
+  }
   // Source trees carry stale .next / node_modules from the developer's machine.
   // We rebuild both at staging time (buildUi) and copy the fresh output explicitly
   // in stageBuiltUi, so they are excluded here to avoid shipping a stale build.
@@ -85,6 +90,9 @@ export function stageTree(root, dest, { fsImpl = fs } = {}) {
       fsImpl.copyFileSync(source, target);
       files += 1;
     }
+  }
+  if (!resolveNativeRuntime(dest, { service: 'shell', command: 'cli', completeArtifact: true })) {
+    throw new Error('[bundle] staged native runtime artifacts failed verification');
   }
   return files;
 }

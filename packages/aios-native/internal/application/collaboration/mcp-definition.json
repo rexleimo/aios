@@ -1,0 +1,16 @@
+{
+  "name": "aios_orchestrate",
+  "description": "Run the local dry-run orchestration lifecycle through AIOS, including active structured-plan execution-context assembly, shadow preflight, and reconciliation. Context source bodies are delivered only to the runtime channel and are not returned by this tool.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "task": {"type": "string", "description": "Task title for orchestration"},
+      "context_task": {"type": "string", "description": "Active structured plan task id to assemble"},
+      "context_budget": {"type": "number", "description": "Runtime context delivery budget units (default: 12000)"},
+      "sessionId": {"type": "string", "description": "Optional ContextDB session id"},
+      "plan_path": {"type": "string", "description": "Optional plan artifact path for existing readiness preflight"},
+      "preflight": {"type": "string", "enum": ["none", "auto"], "description": "Existing orchestrate readiness preflight mode (default: none)"},
+      "workspace": {"type": "string", "description": "Workspace root path (defaults to CWD)"}
+    }
+  }
+}

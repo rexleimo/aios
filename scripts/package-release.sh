@@ -63,20 +63,7 @@ require_cmd() {
 require_cmd git
 require_cmd gzip
 require_cmd npm
-if command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
-  ZIP_MODE="powershell"
-  ZIP_BIN=""
-elif [[ -x /usr/bin/zip ]]; then
-  ZIP_MODE="zip"
-  ZIP_BIN="/usr/bin/zip"
-else
-  ZIP_MODE="zip"
-  ZIP_BIN="$(command -v zip || true)"
-fi
-if [[ "$ZIP_MODE" == "zip" && -z "$ZIP_BIN" ]]; then
-  echo "Missing required command: zip" >&2
-  exit 1
-fi
+require_cmd node
 
 rex_harness_root="$ROOT_DIR/rex-harness"
 if [[ ! -f "$rex_harness_root/src/index.mjs" || ! -f "$rex_harness_root/bin/rex-harness.mjs" || ! -f "$rex_harness_root/skill-sources/rex-workflow/SKILL.md" ]]; then
@@ -143,7 +130,7 @@ cp "$install_ps1" "$OUT_DIR/aios-install.ps1"
 chmod +x "$OUT_DIR/aios-install.sh" || true
 
 echo "+ tar -> $OUT_DIR/aios.tar.gz"
-tar_stage="$(mktemp -d)"
+tar_stage="$(mktemp -d -p "${TMPDIR:-/tmp}" aios-release-XXXXXX)"
 trap 'rm -rf "$tar_stage"' EXIT
 mkdir -p "$tar_stage/aios"
 (
@@ -172,33 +159,20 @@ if [[ ! -f "$tar_stage/aios/rex-harness/src/index.mjs" ]]; then
   echo "Release archive did not materialize rex-harness/src/index.mjs" >&2
   exit 1
 fi
+echo "+ stage verified native distribution and Go sources"
+node "$ROOT_DIR/scripts/prepare-native-release.mjs" --stage "$tar_stage/aios"
 # A deleted legacy directory can remain ignored in a developer worktree. Do not
 # preserve its empty directory entry in either release archive.
 rmdir "$tar_stage/aios/scripts/lib/tooling/components/superpowers" 2>/dev/null || true
-(
-  cd "$tar_stage"
-  tar -czf "$OUT_DIR/aios.tar.gz" aios
-)
+node "$ROOT_DIR/scripts/write-release-archive.mjs" --tree "$tar_stage/aios" --out "$OUT_DIR/aios.tar.gz" --format tar.gz
 if [[ ! -s "$OUT_DIR/aios.tar.gz" ]]; then
   echo "tar archive was not created: $OUT_DIR/aios.tar.gz" >&2
   exit 1
 fi
 
 echo "+ zip -> $OUT_DIR/aios.zip"
-rm -f "$OUT_DIR/aios.zip"
-if [[ "$ZIP_MODE" == "powershell" ]]; then
-  zip_source_win="$(cygpath -w "$tar_stage/aios")"
-  zip_output_win="$(cygpath -w "$OUT_DIR/aios.zip")"
-  ps_command="\$source = '$zip_source_win'; \$destination = '$zip_output_win'; Compress-Archive -Path \$source -DestinationPath \$destination -Force"
-  powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ps_command"
-else
-  (
-    cd "$tar_stage"
-    "$ZIP_BIN" -r "$OUT_DIR/aios.zip" \
-      aios \
-      -x '*.pyc' -x '*/__pycache__/*' -x '*/node_modules/*' -x '*/mcp-server/.npm-cache/*' -x '*/scripts/lib/tooling/components/superpowers' -x '*/scripts/lib/tooling/components/superpowers/*' -x '*/mcp-server/dist' -x '*/mcp-server/dist/*' -x '*/.git/*' -x '*/rex-harness/.git/*' -x '*/.aios/*' -x '*/.mypy_cache/*' -x '*/.DS_Store' -x '*/apps/shell/ui/.next/*' -x '*/apps/shell/ui/tsconfig.tsbuildinfo'
-  )
-fi
+# 中文注释：ready 输出只能由 archive writer 在完整校验后原子替换；失败时旧包必须原样保留。
+node "$ROOT_DIR/scripts/write-release-archive.mjs" --tree "$tar_stage/aios" --out "$OUT_DIR/aios.zip" --format zip
 if [[ ! -s "$OUT_DIR/aios.zip" ]]; then
   echo "zip archive was not created: $OUT_DIR/aios.zip" >&2
   exit 1

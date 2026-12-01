@@ -22,6 +22,7 @@
 // gate, and auth stays niche.
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 
 import { planServerEdits } from '../../../../clients/mcp/server-writer.mjs';
 
@@ -121,8 +122,7 @@ export function buildAiosPiMcpServers({ aiosRoot = '', browserRuntime = false, h
   const root = String(aiosRoot || '').trim();
   if (root) {
     servers['aios-memory'] = {
-      command: 'node',
-      args: [path.join(root, 'scripts', 'memory-mcp-server.mjs')],
+      ...resolveMemoryRuntime(root),
       lifecycle: 'lazy',
     };
     servers['aios-bridge'] = {

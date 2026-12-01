@@ -1,12 +1,10 @@
 /* 中文注释：MCP server block 构建只负责生成配置对象，不读写磁盘。 */
-import path from 'node:path';
-
-import { buildAiosMcpProxyServer } from '../../../../foundation/interception/transport/mcp/proxy/proxy-config.mjs';
+import { buildAiosShellMcpServer } from '../../../../foundation/interception/transport/mcp/proxy/proxy-config.mjs';
+import { resolveAuthRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { AUTH_TOOLS_ALIAS, PRIMARY_BROWSER_ALIAS, SHELL_ALIAS } from '../constants.mjs';
 import {
   resolveDefaultCdpUrl,
   resolveLocalBrowserMcpScript,
-  resolvePythonCommand,
 } from '../runtime/runtime-paths.mjs';
 import { PROFILE_ROOT_ENV, resolveProfileRoot } from '../profile-root.mjs';
 
@@ -53,17 +51,17 @@ export function buildPreferredMcpServer(rootDir, existingAlias = {}, runtime = {
 
 /* 中文注释：auth-tools 仍保持直连，因为它是小型辅助服务，不承载大页面输出。 */
 export function buildAuthToolsMcpServer(rootDir, existingEntry = {}) {
-  const authScript = path.join(rootDir, 'scripts', 'auth-tools-server.py');
+  const runtime = resolveAuthRuntime(rootDir);
   const cdpUrl = resolveDefaultCdpUrl(rootDir);
+  const existingEnv = existingEntry && typeof existingEntry.env === 'object' ? existingEntry.env : {};
   const nextEnv = {
-    ...(existingEntry && typeof existingEntry.env === 'object' ? existingEntry.env : {}),
-    BROWSER_USE_CDP_URL: cdpUrl,
+    ...existingEnv,
+    BROWSER_USE_CDP_URL: existingEnv.BROWSER_USE_CDP_URL || cdpUrl,
   };
 
   return {
     type: 'stdio',
-    command: resolvePythonCommand(),
-    args: ['-u', authScript],
+    ...runtime,
     startupTimeoutSec: 30,
     env: nextEnv,
   };
@@ -72,15 +70,5 @@ export function buildAuthToolsMcpServer(rootDir, existingEntry = {}) {
 export { AUTH_TOOLS_ALIAS, PRIMARY_BROWSER_ALIAS, SHELL_ALIAS };
 
 export function buildShellMcpServer(rootDir) {
-  return buildAiosMcpProxyServer({
-    rootDir,
-    upstream: {
-      type: 'stdio',
-      command: process.execPath,
-      args: [path.join(rootDir, 'scripts', 'shell-mcp-server.mjs')],
-    },
-    host: SHELL_ALIAS,
-    workspaceRoot: rootDir,
-    startupTimeoutSec: 30,
-  });
+  return buildAiosShellMcpServer({ rootDir });
 }

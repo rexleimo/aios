@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "source": "scripts/lib/foundation/clients/selection/core/definitions.mjs",
+  "sourceSha256": "f14806a14498b3fd988341a8814e66fb973146c0814d38f16768f670e267b7ae",
+  "definitions": [
+    {
+      "id": "codex",
+      "command": "codex",
+      "aliases": []
+    },
+    {
+      "id": "claude",
+      "command": "claude",
+      "aliases": []
+    },
+    {
+      "id": "gemini",
+      "command": "gemini",
+      "aliases": []
+    },
+    {
+      "id": "opencode",
+      "command": "opencode",
+      "aliases": []
+    },
+    {
+      "id": "hermes",
+      "command": "hermes",
+      "aliases": []
+    },
+    {
+      "id": "grok",
+      "command": "grok",
+      "aliases": []
+    },
+    {
+      "id": "workbuddy",
+      "command": "codebuddy",
+      "aliases": []
+    },
+    {
+      "id": "pi",
+      "command": "pi",
+      "aliases": []
+    },
+    {
+      "id": "zcode",
+      "command": "zcode",
+      "aliases": []
+    },
+    {
+      "id": "qoder",
+      "command": "qoder",
+      "aliases": [
+        "qodercli",
+        "qodercn",
+        "qoder-cn",
+        "qoderclicn"
+      ]
+    }
+  ]
+}

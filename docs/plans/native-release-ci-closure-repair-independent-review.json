@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "kind": "rex.standards-spec-review.v1",
+  "status": "complete",
+  "activationId": "63370d11-832c-4935-ad0b-6ba81af464a7",
+  "fixedPoint": "git:977e55b47ff1145c858335c363eb97a945bf979e",
+  "diffRef": "git:977e55b47ff1145c858335c363eb97a945bf979e...af731e8d8b21a24ddb0576d3c3fe1579e6ef6078:1047paths",
+  "candidate": {
+    "commit": "af731e8d8b21a24ddb0576d3c3fe1579e6ef6078",
+    "parent": "977e55b47ff1145c858335c363eb97a945bf979e",
+    "tree": "8e2f4b6c32b800a28986ef3dd0777583c5dab92a",
+    "mergeBase": "977e55b47ff1145c858335c363eb97a945bf979e",
+    "date": "2026-11-29",
+    "subject": "fix(plan): preserve omitted work item identity",
+    "trackedFiles": 6597,
+    "diff": {
+      "changedPaths": 1047,
+      "statusCounts": { "A": 1038, "M": 8, "D": 1 },
+      "sortedNameStatusSha256": "87aca4320d7b64e124548110844357ce884a32091931af5f131f038decb349c5"
+    }
+  },
+  "freeze": {
+    "declaredFile": "native-release-ci-closure-repair-review-freeze.json",
+    "filePresentInRepoOrTemp": false,
+    "handling": "candidate hash supplied inline; exact commit, parent, tree, diff inventory and blob hashes resolved directly from git; declared freeze file not present in repo or targeted Temp/opencode search paths",
+    "exactWorktree": "C:/Users/Administrator/AppData/Local/Temp/opencode/native-release-ci-closure-review-63370d11/repo",
+    "exactWorktreeHead": "af731e8d8b21a24ddb0576d3c3fe1579e6ef6078",
+    "exactWorktreeStatus": "clean",
+    "rootHeadAfterReview": "977e55b47ff1145c858335c363eb97a945bf979e",
+    "rootIndexAfterReview": "unchanged; no staged entries",
+    "rootWorkingTreeAfterReview": "unchanged from review-start status",
+    "oldReportsMutated": false
+  },
+  "specStatus": "available",
+  "specSource": "file:docs/plans/2026-11-29-aios-native-release-readiness.md#G3 sha256:ba8bb0fffb39d36eb5828430172ef600bef48e426ec27f78fd23780b4164f5a9; user-supplied frozen candidate scope; prior report docs/plans/native-release-ci-independent-review.json sha256:c88b9597c4281044d3487a14b404860768950cb7c65524379d9f1d077c7b3fb4; prior report docs/plans/native-release-ci-repair-independent-review.json sha256:5b861dc095e58dcaccf783b4f82481b27d9eb772b9a617ec2705db9dc7a39a93",
+  "standardsAxis": {
+    "findings": [
+      {
+        "id": "STD-003",
+        "position": "candidate tree 8e2f4b6c32b800a28986ef3dd0777583c5dab92a: rex-harness gitlink replaced by regular tree; quantified by config/standards.json#budgets.fileLines.default=400 and budgets.directoryEntries=8",
+        "evidence": [
+          "raw:git:ls-tree:977e55b47ff1145c858335c363eb97a945bf979e rex-harness -> 160000 commit 6563c82789853ff4a17a921b18aaa6b7a60480de",
+          "raw:git:ls-tree:af731e8d8b21a24ddb0576d3c3fe1579e6ef6078 rex-harness -> 040000 tree 982ac0433554de4cf726cc0a47355b529ce5c2a6",
+          "raw:standards:fileLines:base stdout sha256:93dd88330cd4f620f9b7f26cf0aacdb536df01b545142db13e062b1379135dbd status=fail blocking=34 measured=1898",
+          "raw:standards:fileLines:candidate stdout sha256:5d38ba06b82b199a76c868ce4eede593774b4213d7c0bb18bd9aebb7ad34415d status=fail blocking=39 measured=2239; exact delta=6 new violations, all rex-harness",
+          "raw:fileLines-delta: rex-harness/src/clients/install.mjs=611>400; rex-harness/tests/application/software-workflow-runtime.test.mjs=458>400; rex-harness/tests/contract/client-install.test.mjs=605>400; rex-harness/tests/fixtures/ambiguity-corpus.mjs=404>400; rex-harness/tests/standalone/standalone-cli.test.mjs=402>400; rex-harness/website/src/i18n/providers.ts=616>400",
+          "raw:standards:directoryEntries:base stdout sha256:99c5196c0ac7a840d04848a2dab3eb01da324b85f9f0ea8e8087deac3f5182e9 status=fail blocking=2 measured=904",
+          "raw:standards:directoryEntries:candidate stdout sha256:e700811d767a6337e9d94cd5a0711594322b3b0dfd0ae011fa843094023566f7 status=fail blocking=13 measured=1188; exact delta=11 new violations, all rex-harness",
+          "raw:directoryEntries-delta: rex-harness=14>8; rex-harness/skill-sources=18>8; rex-harness/src/cli=13>8; rex-harness/src=14>8; rex-harness/src/domain=24>8; rex-harness/tests/domain=11>8; rex-harness/website/docs/research/components=11>8; rex-harness/website/public/fonts=22>8; rex-harness/website/src/components=20>8; rex-harness/src/capabilities=13>8; rex-harness/tests=10>8",
+          "raw:command:node scripts/aios-standards.mjs --root <exact-candidate-worktree> --rule fileLines|directoryEntries --json; exit=1 for both rules"
+        ],
+        "severity": "hard",
+        "recommendation": "Do not treat flattened rex-harness content as an unexamined source closure. Either restore the 160000 gitlink at 6563c82789853ff4a17a921b18aaa6b7a60480de and keep using the packagers' existing submodule materialization, or add explicit, reasoned baselines/exemptions for every reclassified rex-harness fileLines and directoryEntries path before this candidate is standards-green. Re-run both canonical standards checks afterward."
+      }
+    ],
+    "smellBaseline": {
+      "Mysterious Name": "未见",
+      "Duplicated Code": "未见",
+      "Feature Envy": "未见",
+      "Data Clumps": "未见",
+      "Primitive Obsession": "未见",
+      "Repeated Switches": "未见",
+      "Shotgun Surgery": "未见",
+      "Divergent Change": "未见",
+      "Speculative Generality": "未见",
+      "Message Chains": "未见",
+      "Middle Man": "未见",
+      "Refused Bequest": "未见"
+    },
+    "checks": [
+      "Standards axis used the canonical forwarder node scripts/aios-standards.mjs, not a second judgement implementation",
+      "Exact fixed-point and exact candidate standards runs compared by path, disposition, kind, count and limit",
+      "Pre-existing 34 fileLines and 2 directoryEntries violations kept separate from the 6 and 11 candidate-introduced violations",
+      "Release-closure files themselves added no new fileLines violation; scripts/tests/foundation/release/native-distribution.test.mjs remains 342 lines with blob 066ebd0a321f4d19b72e89034db8bd8fba233e53"
+    ]
+  },
+  "specAxis": {
+    "findings": [],
+    "closureVerification": {
+      "candidateTree": "8e2f4b6c32b800a28986ef3dd0777583c5dab92a",
+      "sortedCandidatePathListSha256": "d847076ea6fcf43674865666778784598b1d856a5e1c3c8a44865989f090056a",
+      "candidateFileCounts": {
+        "allTracked": 6597,
+        "packages/aios-native": 588,
+        "rex-harness": 306,
+        "nativeRuntimeSuiteFiles": 26
+      },
+      "nativeRuntimeSuiteFilesSha256": "7e4c98c245dbae985d1b60df80eb2c3de2b6ef72a3a4a95509db24aef9d2c590",
+      "missingSuiteFiles": [],
+      "scannedMjsModules": 146,
+      "relativeImportEdges": 292,
+      "unresolvedRelativeImports": [],
+      "requiredReleaseClosure": [
+        { "path": ".github/workflows/release.yml", "object": "26a7267f10da82bd29c969de64e9aaad7d17c2a0", "mode": "100644" },
+        { "path": "packages/aios-native/build.mjs", "object": "89aefa543dfd9964b3556e2bbcaa4e581ebf975f", "mode": "100644" },
+        { "path": "packages/aios-native/cmd/prepare-icu/prepare.mjs", "object": "3b0a3a776c681e2f75744765d1b87df1d17b9e57", "mode": "100644" },
+        { "path": "packages/aios-native/cmd/prepare-icu/archive.mjs", "object": "7af2a3467895cb57fa0e00a5c448a26b22f487a8", "mode": "100644" },
+        { "path": "packages/aios-native/cmd/prepare-icu/manifest.json", "object": "2b187b4bbed4d879eca5cd0e5fdc4b237f85bdad", "mode": "100644" },
+        { "path": "packages/aios-native/cmd/prepare-icu/NOTICE", "object": "a79d39a9003913738987c9f1e6a4c5fa811234c5", "mode": "100644" },
+        { "path": "packages/aios-native/cmd/aios-native/main.go", "object": "4968767a58566fb75fb08e6588ff08228024a612", "mode": "100644" },
+        { "path": "packages/aios-native/go.mod", "object": "4b8a83f610f5b47d1a08db42e87865903fb2a98b", "mode": "100644" },
+        { "path": "packages/aios-native/go.sum", "object": "8bdba8222b423707f24b0f7902b02fa6759cd34a", "mode": "100644" },
+        { "path": "scripts/assemble-native-release.mjs", "object": "4d54c5651a49aa55b9e11ae9831eb386b1ba18d3", "mode": "100644" },
+        { "path": "scripts/prepare-native-release.mjs", "object": "bcd24993c9a0eba5bf6eceb93ffb7e970a5e6f98", "mode": "100644" },
+        { "path": "scripts/write-release-archive.mjs", "object": "63859a076c423e876bddd5f476efcc6e9790a7e6", "mode": "100644" },
+        { "path": "scripts/lib/execution/lifecycle/release/release-archive.mjs", "object": "28e70f76647c9a51ade85661999421425d14c010", "mode": "100644" },
+        { "path": "scripts/lib/foundation/platform/native-runtime.mjs", "object": "a2ffd0abcba05aa70d242f38e9bcf4cf2bf1a984", "mode": "100644" },
+        { "path": "scripts/package-release.sh", "object": "d1eb476d52f838670b89a1047b51472e2de56c2c", "mode": "100755" },
+        { "path": "scripts/package-release.ps1", "object": "f2787506727539c10cf81f7e13a3991a1a6c1513", "mode": "100644" },
+        { "path": "scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs", "object": "777b1f865b1a67d905535a4ebff6d5b89e8f7455", "mode": "100644" },
+        { "path": "scripts/tests/foundation/release/fixtures/native-distribution.mjs", "object": "b17ef6fa3437e35f18d2a206bfa72259b8923bef", "mode": "100644" },
+        { "path": "scripts/tests/foundation/release/fixtures/package-release.mjs", "object": "350f889ad73b36bc6c08ab978b99a653eb03e9db", "mode": "100644" },
+        { "path": "scripts/tests/foundation/release/native-distribution.test.mjs", "object": "066ebd0a321f4d19b72e89034db8bd8fba233e53", "mode": "100644" },
+        { "path": "rex-harness/src/index.mjs", "object": "5aa436072fdaf31d2886fb43c0cf2dce12dc97e4", "mode": "100644" },
+        { "path": "rex-harness/bin/rex-harness.mjs", "object": "41e88bfd95b5d13093755a6d8e4617139ef73015", "mode": "100644" },
+        { "path": "rex-harness/skill-sources/rex-workflow/SKILL.md", "object": "c1d04a93075a361e0becc2d0fa966555e376f724", "mode": "100644" }
+      ],
+      "missingRequiredClosure": []
+    },
+    "checks": [
+      "SPEC-003-R1 closure defect resolved: build.mjs, prepare-icu tree, main.go, go.mod/go.sum, native suite files, fixture writer, archive writer and both packagers are present in the exact candidate tree",
+      "Exact candidate focused release fixture command passed 52/52 on Windows",
+      "Exact candidate build.mjs syntax check passed",
+      "Exact candidate native suite module graph resolved 292 relative import edges across 146 modules with zero unresolved imports",
+      "Exact candidate native suite execution produced tests=222 pass=52 fail=170 with moduleNotFoundCount=0; failures are runtime-dependent because no built native binary/ICU payload was present, not source-module resolution failures",
+      "No scope creep finding: no behavior outside G3 release closure was asserted as accepted",
+      "No claim of actual four-platform producer, runtime, installer or release readiness"
+    ]
+  },
+  "previousFindingVerification": [
+    {
+      "id": "STD-001",
+      "axis": "Standards",
+      "position": "scripts/tests/foundation/release/native-distribution.test.mjs",
+      "rawHash": "git:blob:066ebd0a321f4d19b72e89034db8bd8fba233e53:100644",
+      "freshEvidence": "exact candidate lineCount=342; standards fileLines candidate raw sha256:5d38ba06b82b199a76c868ce4eede593774b4213d7c0bb18bd9aebb7ad34415d contains no violation for this path",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "STD-002",
+      "axis": "Standards",
+      "position": "scripts/assemble-native-release.mjs",
+      "rawHash": "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+      "freshEvidence": "exact candidate imports lines 2-5 are fs, path, createHash, assembleNativeDistribution/resolveNativeRuntime; hasUnusedOsImport=false",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-001",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:26,30",
+      "rawHash": "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+      "freshEvidence": "runner darwin-x64=macos-15-intel; darwin-arm64=macos-15; focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records 'release workflow uses supported architecture-specific macOS runners' PASS",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-002",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:67,72,226",
+      "rawHash": "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+      "freshEvidence": "tar -czf at line 67; upload path native-$TARGET.tar.gz at line 72; tar -xzf at line 226; focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records mode/extract assertion PASS",
+      "freshDisposition": "closed-for-transport-source"
+    },
+    {
+      "id": "SPEC-003",
+      "axis": "Spec",
+      "position": "candidate tree closure",
+      "rawHash": "git:tree:8e2f4b6c32b800a28986ef3dd0777583c5dab92a",
+      "freshEvidence": "exact candidate contains native-runtime owner, build.mjs, prepare CLI, Go module and sources, native suites, fixtures and packagers; see closureVerification",
+      "freshDisposition": "closed",
+      "note": "SPEC-003-R1 was raised against the previous nine-file candidate and is separately closed below"
+    },
+    {
+      "id": "SPEC-004",
+      "axis": "Spec",
+      "position": "scripts/assemble-native-release.mjs:68-75",
+      "rawHash": "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+      "freshEvidence": "binary name derived from target key at line 74; sourceHashes computed before fs.renameSync(native, output); focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records four-target inventory and fail-closed tests PASS",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-005",
+      "axis": "Spec",
+      "position": "scripts/assemble-native-release.mjs:15-17",
+      "rawHash": "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+      "freshEvidence": "validateTree rejects entry.isSymbolicLink() at line 15 and !entry.isFile() at line 17; focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records nested descendant escape test PASS",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-006",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:238-244",
+      "rawHash": "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+      "freshEvidence": "prepare-native-release --target declaration at line 240 with four explicit targets before Release preflight/package; focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records declaration-order test PASS",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-007",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:65-66",
+      "rawHash": "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+      "freshEvidence": "separate anchored grep -Eq checks for GOOS and GOARCH at lines 65-66; focused log sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df records dual-field assertion PASS",
+      "freshDisposition": "closed"
+    },
+    {
+      "id": "SPEC-003-R1",
+      "axis": "Spec",
+      "position": "candidate af731e8d self-containment",
+      "rawHash": "git:tree:8e2f4b6c32b800a28986ef3dd0777583c5dab92a",
+      "freshEvidence": "missing paths from previous candidate all present; package/prepare-icu/main/go blobs listed in closureVerification; 26/26 suite files present; 292 relative imports resolved; focused 52/52; syntax PASS",
+      "freshDisposition": "closed",
+      "note": "This closes the open finding from docs/plans/native-release-ci-repair-independent-review.json without changing that report"
+    }
+  ],
+  "testEvidence": {
+    "exactCandidateFocused": {
+      "command": "node --test scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs scripts/tests/foundation/release/native-distribution.test.mjs",
+      "cwd": "exact detached worktree at af731e8d8b21a24ddb0576d3c3fe1579e6ef6078",
+      "exitCode": 0,
+      "summary": "tests=52 pass=52 fail=0 skipped=0",
+      "stdoutSha256": "d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "exactCandidateBuildSyntax": {
+      "command": "node --check packages/aios-native/build.mjs",
+      "cwd": "exact detached worktree at af731e8d8b21a24ddb0576d3c3fe1579e6ef6078",
+      "exitCode": 0,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "exactCandidateNativeSuite": {
+      "command": "node --test <24 native-runtime files from scripts/test-suites.json; release fixtures excluded and verified separately>",
+      "cwd": "exact detached worktree at af731e8d8b21a24ddb0576d3c3fe1579e6ef6078",
+      "manifestSha256": "487442ba4aa9acba8acab68fb3d173c4d56857220299876d9e48b67f9daff7ec",
+      "exitCode": 1,
+      "summary": "tests=222 pass=52 fail=170 skipped=0; moduleNotFoundCount=0",
+      "stdoutSha256": "b1028b8e3a5bd5a92e0153640925e3e9934404ad2f33a7e0aa0d0885e8f07a74",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "interpretation": "Runtime-dependent failures only: no built native executable or prepared ICU payload in the frozen worktree. Not MODULE_NOT_FOUND and not candidate-source resolution failure."
+    }
+  },
+  "standardsDelta": {
+    "rule": "fileLines",
+    "baseRawHash": "93dd88330cd4f620f9b7f26cf0aacdb536df01b545142db13e062b1379135dbd",
+    "candidateRawHash": "5d38ba06b82b199a76c868ce4eede593774b4213d7c0bb18bd9aebb7ad34415d",
+    "baseBlocking": 34,
+    "candidateBlocking": 39,
+    "candidateIntroduced": 6
+  },
+  "standardsDirectoryDelta": {
+    "rule": "directoryEntries",
+    "baseRawHash": "99c5196c0ac7a840d04848a2dab3eb01da324b85f9f0ea8e8087deac3f5182e9",
+    "candidateRawHash": "e700811d767a6337e9d94cd5a0711594322b3b0dfd0ae011fa843094023566f7",
+    "baseBlocking": 2,
+    "candidateBlocking": 13,
+    "candidateIntroduced": 11
+  },
+  "verdict": "changes-requested",
+  "verification": {
+    "FILES_REVIEWED": [
+      "exact candidate worktree at af731e8d8b21a24ddb0576d3c3fe1579e6ef6078: full packages/aios-native tree (588 tracked files), full rex-harness tree (306 tracked files), all 26 native-runtime suite files and helpers, release workflow, prepare/assemble/write packagers and release fixtures",
+      "config/standards.json: budgets, exemptions, baselines and layers",
+      "docs/plans/2026-11-29-aios-native-release-readiness.md#G3 and both prior independent review reports (read only)"
+    ],
+    "CHECKS": [
+      "fixed-point resolves and three-dot diff is non-empty: 1047 changed paths",
+      "exact candidate blob/mode closure verified for all required build, ICU, Go, suite, fixture, writer and packager paths",
+      "candidate focused release tests: PASS 52/52",
+      "candidate build.mjs syntax: PASS",
+      "candidate native suite: 222 tests resolved, 52 pass, 170 runtime-dependent fail, zero moduleNotFound",
+      "candidate standards fileLines: 6 new hard violations",
+      "candidate standards directoryEntries: 11 new hard violations",
+      "original nine findings: closed on this candidate; SPEC-003-R1: closed on this candidate",
+      "Standards axis: one finding; Spec axis: zero findings"
+    ],
+    "CODE": "> git ls-tree 977e55b rex-harness\n160000 commit 6563c82789853ff4a17a921b18aaa6b7a60480de\trex-harness\n> git ls-tree af731e8d rex-harness\n040000 tree 982ac0433554de4cf726cc0a47355b529ce5c2a6\trex-harness",
+    "VALIDATION": {
+      "result": "CHANGES_REQUESTED",
+      "reviewComplete": true,
+      "candidateAccepted": false,
+      "score": 0.91,
+      "blockingFinding": "STD-003: rex-harness flattening introduces 6 fileLines and 11 directoryEntries hard violations under the repository standards gate",
+      "next_actions": [
+        "Restore the rex-harness gitlink or explicitly disposition every reclassified rex-harness path, then rerun both canonical standards checks on the exact candidate",
+        "Do not claim actual four-platform producer/runtime/install or release readiness from this review"
+      ],
+      "retry_budget": 3,
+      "remaining": 3
+    }
+  },
+  "evidenceRefs": [
+    "activation:63370d11-832c-4935-ad0b-6ba81af464a7",
+    "freeze:declared-file-absent:candidate=af731e8d8b21a24ddb0576d3c3fe1579e6ef6078:tree=8e2f4b6c32b800a28986ef3dd0777583c5dab92a:1047paths",
+    "git:diff-name-status:sha256:87aca4320d7b64e124548110844357ce884a32091931af5f131f038decb349c5",
+    "git:path-list:sha256:d847076ea6fcf43674865666778784598b1d856a5e1c3c8a44865989f090056a",
+    "standards:filelines:sha256:5d38ba06b82b199a76c868ce4eede593774b4213d7c0bb18bd9aebb7ad34415d",
+    "standards:direntries:sha256:e700811d767a6337e9d94cd5a0711594322b3b0dfd0ae011fa843094023566f7",
+    "tests:focused:sha256:d261cccd266feffa56c2400db95bf2156a58fcc2de7e6c963e3d5fc9ad1da3df:52pass",
+    "tests:native-suite:sha256:b1028b8e3a5bd5a92e0153640925e3e9934404ad2f33a7e0aa0d0885e8f07a74:222tests:52pass:170runtime-fail:0moduleNotFound",
+    "syntax:build.mjs:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855:PASS",
+    "scope-limit: no actual four-platform producer, runtime, clean installer, tag, push or release was executed or approved",
+    "scope-limit: installed node_modules and mcp-server/node_modules were linked from ROOT into the temporary exact worktree for test execution; no source file was mutated",
+    "scope-limit: ROOT HEAD remained 977e55b47ff1145c858335c363eb97a945bf979e; index and prior reports unchanged; no advance/commit/push"
+  ]
+}

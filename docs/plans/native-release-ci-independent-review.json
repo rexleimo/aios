@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "kind": "rex.standards-spec-review.v1",
+  "status": "complete",
+  "fixedPoint": "git:977e55b47ff1145c858335c363eb97a945bf979e",
+  "diffRef": "git:977e55b47ff1145c858335c363eb97a945bf979e...50a228d286493e32d33e5377babeeb356e530738:4files",
+  "specStatus": "available",
+  "specSource": "file:docs/plans/2026-11-29-aios-native-release-readiness.md#G3 plus user-supplied frozen candidate scope",
+  "standardsFindings": [
+    {
+      "id": "STD-001",
+      "position": "scripts/tests/foundation/release/native-distribution.test.mjs:1-405",
+      "evidence": [
+        "raw:git:ed3968afd70c50f957e883af8e21e2527befeab5:100644",
+        "raw:aios standards check --root <frozen-candidate> --rule fileLines --json: test file count=405, disposition=violation, kind=new, limit=400",
+        "raw:config/standards.json#budgets.fileLines.default: 400"
+      ],
+      "severity": "hard",
+      "recommendation": "Split the new test file by responsibility (assembler transport, canonical owner/closure, archive writers/packagers) so no new file exceeds the 400-line budget, or obtain an explicit recorded exemption before claiming standards-green."
+    },
+    {
+      "id": "STD-002",
+      "position": "scripts/assemble-native-release.mjs:4",
+      "evidence": [
+        "raw:git:802e20a68aa1947bd6133402f02ed51aa7380f2c:100644",
+        "raw:line: import os from 'node:os';",
+        "raw:file-wide search: os is not referenced after line 4"
+      ],
+      "severity": "judgement",
+      "recommendation": "Remove the unused os import."
+    }
+  ],
+  "specFindings": [
+    {
+      "id": "SPEC-001",
+      "position": ".github/workflows/release.yml:25-32 (darwin-x64 runner: macos-13; darwin-arm64 runner: macos-14)",
+      "evidence": [
+        "raw:git:6ef5f2e7ac2b0a1ecaf433a28ed7072ae7541248:100644",
+        "raw:source: https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/ sha256:a6ceb8e6ba9d6bc8d80c9f64e2285307e916f4300291b4cd2512fc637e5ea54c : macos-13 retired 2025-12-04; use macos-15-intel for x64",
+        "raw:source: https://raw.githubusercontent.com/actions/runner-images/main/README.md sha256:602bdf1fe8f61569c2defb1546e5c59736990493983b920d88fdf08b21489d77 : macOS 14 retired 2026-11-02; available x64 labels macos-15-intel/macos-26-intel, arm64 labels macos-15/macos-26/macOS-latest",
+        "raw:current date: 2026-11-29"
+      ],
+      "severity": "hard",
+      "recommendation": "Pin darwin-x64 to macos-15-intel (or macos-26-intel) and darwin-arm64 to macos-15 (or macos-26); keep the existing effective/compiled GOOS/GOARCH assertions so runner architecture drift still fails closed."
+    },
+    {
+      "id": "SPEC-002",
+      "position": ".github/workflows/release.yml:64-69 and scripts/assemble-native-release.mjs:53-61",
+      "evidence": [
+        "raw:git:6ef5f2e7ac2b0a1ecaf433a28ed7072ae7541248 and git:802e20a68aa1947bd6133402f02ed51aa7380f2c",
+        "raw:source: https://raw.githubusercontent.com/actions/upload-artifact/ea165f8d65b6e75b540449e92b4886f43607fa02/README.md sha256:cf05549d2210a40836e71b2ff323ae9b8f2658513c41d2caffcfe54931c7ed33 : Permission Loss; zipped artifact files return 0644",
+        "raw:source: https://raw.githubusercontent.com/actions/download-artifact/d3f86a106a0bac45b974a628896c90dbdf5c8093/README.md sha256:c088294825e648f9f1baf71deefd0a401984d97f0fc43d5c5be9a4ed64211639 : same permission-loss limitation",
+        "raw:code: scripts/lib/foundation/platform/native-runtime.mjs requires accessSync(binary, X_OK) for Unix targets; assembler runs on ubuntu-24.04 and validates all downloaded Unix targets"
+      ],
+      "severity": "hard",
+      "recommendation": "Transport each target tar with archive:false (documented permission-preserving path) and extract it after download, or restore and verify target-approved executable modes before assembly; do not rely on Windows-only tests where X_OK is inert."
+    },
+    {
+      "id": "SPEC-003",
+      "position": "50a228d2 tree vs scripts/assemble-native-release.mjs:6 and .github/workflows/release.yml:62,215-223",
+      "evidence": [
+        "raw:git:cat-file -e 50a228d2:scripts/lib/foundation/platform/native-runtime.mjs exit=128: path exists on disk, but not in commit",
+        "raw:git:ls-tree -r --name-only 50a228d2 scripts/lib/foundation/platform : no native-runtime.mjs",
+        "raw:git:status: packages/aios-native/build.mjs, scripts/prepare-native-release.mjs and scripts/lib/foundation/platform/native-runtime.mjs were untracked in ROOT",
+        "raw:probe: candidate execution required overlaying admitted untracked sources; clean candidate tree cannot import its assembler owner or execute packages/aios-native/build.mjs"
+      ],
+      "severity": "hard",
+      "recommendation": "Bind the reviewed candidate ref to a complete tree containing the admitted native runtime, build script, prepare CLI and related sources; do not treat a four-file commit that cannot resolve its own imports as a releasable CI candidate."
+    },
+    {
+      "id": "SPEC-004",
+      "position": "scripts/assemble-native-release.mjs:65-67",
+      "evidence": [
+        "raw:git:802e20a68aa1947bd6133402f02ed51aa7380f2c:100644",
+        "raw:line 65-66: existence recheck then fs.renameSync(native, output)",
+        "raw:line 67: hash(fs.readFileSync(path.join(output, key, process.platform === 'win32' && key.startsWith('win32') ? 'aios-native.exe' : 'aios-native')))",
+        "raw:probe:sha256:4c2cf02cbda7897a19df4140c2395ac0337dd9d1ebb0c998fb5bf328b74ec4d3: native-ci-probes-3vP103/probe-results.json#post-publication-host-platform-read status=1 outputExists=true distributionExists=true win32ExeExists=true win32ExtensionlessExists=false stderr=ENOENT ... win32-x64/aios-native"
+      ],
+      "severity": "hard",
+      "recommendation": "Derive the binary filename from the target key/capability owner rather than host process.platform, compute every receipt hash from the staged tree, and make rename the final operation after all fallible work succeeds."
+    },
+    {
+      "id": "SPEC-005",
+      "position": "scripts/assemble-native-release.mjs:35-56",
+      "evidence": [
+        "raw:git:802e20a68aa1947bd6133402f02ed51aa7380f2c:100644",
+        "raw:line 55: fs.cpSync(source, destination, { recursive: true, dereference: false }) copies the whole target tree",
+        "raw:line 56: contained(native, destination) checks only the target root, not descendants",
+        "raw:probe:sha256:4c2cf02cbda7897a19df4140c2395ac0337dd9d1ebb0c998fb5bf328b74ec4d3: native-ci-probes-3vP103/probe-results.json#nested-unlisted-escape status=0 publishedEscapedPayloadExists=true publishedEscapedPayload=outside-sentinel"
+      ],
+      "severity": "hard",
+      "recommendation": "Reject every non-regular descendant or validate every realpath under the artifact root before staging; preferably stage only the canonical verified closure via the existing native-runtime owner instead of copying unvalidated target contents."
+    },
+    {
+      "id": "SPEC-006",
+      "position": ".github/workflows/release.yml:215-223",
+      "evidence": [
+        "raw:git:6ef5f2e7ac2b0a1ecaf433a28ed7072ae7541248:100644",
+        "raw:spec: docs/plans/2026-11-29-aios-native-release-readiness.md#G3 requires explicit prepare-native-release --target declaration",
+        "raw:workflow: candidate has four --target flags only on scripts/assemble-native-release.mjs; no prepare-native-release --target step before packaging"
+      ],
+      "severity": "hard",
+      "recommendation": "Add the explicit four-target prepare-native-release declaration after assembly and before release preflight/package, or amend the acceptance spec to state that the new assembler is the sole declaration owner."
+    },
+    {
+      "id": "SPEC-007",
+      "position": ".github/workflows/release.yml:63",
+      "evidence": [
+        "raw:git:6ef5f2e7ac2b0a1ecaf433a28ed7072ae7541248:100644",
+        "raw:line: go version -m ... | grep -E \"GOOS=$EXPECTED_GOOS|GOARCH=$EXPECTED_GOARCH\"",
+        "raw:mitigation: packages/aios-native/build.mjs:42-45 independently asserts both compiledTarget.GOOS and compiledTarget.GOARCH"
+      ],
+      "severity": "judgement",
+      "recommendation": "Make the workflow check require both values (two greps or a parsed exact comparison) so the CI layer does not depend on a single upstream script for compiled target identity."
+    }
+  ],
+  "verdict": "changes-requested",
+  "evidenceRefs": [
+    "activation:a6527ca8-3ab9-4aee-8c39-a3dd2008d081",
+    "freeze:native-release-ci-review-freeze.json:fixedPoint=977e55b,candidate=50a228d286493e32d33e5377babeeb356e530738,files=4",
+    "git:blob:.github/workflows/release.yml:6ef5f2e7ac2b0a1ecaf433a28ed7072ae7541248:100644",
+    "git:blob:scripts/assemble-native-release.mjs:802e20a68aa1947bd6133402f02ed51aa7380f2c:100644",
+    "git:blob:scripts/tests/foundation/release/fixtures/native-distribution.mjs:b17ef6fa3437e35f18d2a206bfa72259b8923bef:100644",
+    "git:blob:scripts/tests/foundation/release/native-distribution.test.mjs:ed3968afd70c50f957e883af8e21e2527befeab5:100644",
+    "test:sha256:4c45135d7370e59b084ed936b278c2682bfef9acf41c8a75d6bf1744e8665cc0: native-distribution 48 tests/48 pass/0 fail on exact frozen candidate",
+    "probe:sha256:4c2cf02cbda7897a19df4140c2395ac0337dd9d1ebb0c998fb5bf328b74ec4d3: 12 independent CLI probes including happy path, seven fail-closed cases, nested escape, host-platform read, existing output, staging cleanup",
+    "standards-smell-check: Mysterious Name=未见; Duplicated Code=未见; Feature Envy=未见; Data Clumps=未见; Primitive Obsession=未见; Repeated Switches=未见; Shotgun Surgery=未见; Divergent Change=未见; Speculative Generality=未见 except unused import STD-002; Message Chains=未见; Middle Man=未见; Refused Bequest=未见",
+    "standards:full-repo check red with pre-existing unexempted violations; candidate adds one new fileLines violation (STD-001)",
+    "scope-limit: actual four-platform producer/runtime/install not executed in this review and not claimed",
+    "scope-limit: frozen native-release-ci-review-freeze.json file was not present on disk; inline freeze values were verified against exact candidate blobs and modes"
+  ]
+}

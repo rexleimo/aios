@@ -1,0 +1,249 @@
+name: release-windows
+
+# Windows-only release channel. Qualified universal releases stay on the
+# regular `vX.Y.Z` tag (release.yml); this workflow uses the separate
+# `vX.Y.Z-win` tag and publishes a prerelease that is never marked latest.
+# It fails closed: one native target is built, declared and packaged, and the
+# published release is read back before the job reports success.
+on:
+  push:
+    tags:
+      - "v*-win"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v6.2.0-win"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  native-build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@3041bf56c941b39c61721a86cd11f3bb1338122a # v5.2.0
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install mcp-server dependencies
+        run: npm ci --prefix mcp-server
+      - name: Validate and build Windows native target
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(go env GOOS GOARCH | tr '\n' ' ')"
+          test "$actual" = "windows amd64 "
+          node packages/aios-native/build.mjs --check
+          binary="dist/native/win32-x64/aios-native.exe"
+          info="$(go version -m "$binary")"
+          echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOOS=windows\$"
+          echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=amd64\$"
+          tar -czf "native-win32-x64.tar.gz" -C dist/native win32-x64
+      - name: Upload Windows native target
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-win32-x64
+          path: native-win32-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: native-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            packages/debug-hub/package-lock.json
+
+      - name: Ensure packaging deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rsync zip ripgrep unzip
+
+      - name: Install root deps
+        run: npm ci
+
+      - name: Install mcp-server deps
+        run: npm ci --prefix mcp-server
+
+      - name: Install debug-hub deps
+        run: npm ci --prefix packages/debug-hub
+
+      - name: Install shell UI deps
+        run: npm ci --prefix apps/shell/ui
+
+      - name: Install test CLI shims
+        run: |
+          mkdir -p .ci-bin
+          for name in codex claude gemini opencode hermes grok; do
+            printf '#!/usr/bin/env bash\necho "ci shim"\n' > ".ci-bin/$name"
+            chmod +x ".ci-bin/$name"
+          done
+          echo "$PWD/.ci-bin" >> "$GITHUB_PATH"
+
+      - name: Verify changed Skill training evidence
+        run: |
+          training_base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || printf 'HEAD^')"
+          node scripts/aios.mjs skill verify-training --changed --base "$training_base" --json
+
+      - name: Run root release tests
+        run: |
+          set -o pipefail
+          set +e
+          npm run test:scripts 2>&1 | tee release-tests.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            emit_annotation() {
+              local escaped
+              escaped="$(printf '%s' "$3" | sed 's/%/%25/g' | tr '\r' ' ' | paste -sd'|' -)"
+              printf '::%s title=%s::%s\n' "$1" "$2" "${escaped:0:3500}"
+            }
+            matched="$(rg -n '✖|AssertionError|Expected values|not ok |Error:|fail [1-9]' release-tests.log | head -10 || true)"
+            if [ -n "$matched" ]; then
+              while IFS= read -r line; do emit_annotation error release-tests "$line"; done <<<"$matched"
+            else
+              emit_annotation error release-tests "no failure line matched the pattern; quoting the last 20 log lines below"
+              emit_annotation error "release-tests tail" "$(tail -20 release-tests.log)"
+            fi
+          fi
+          exit "$status"
+
+      - name: Run RL experiment suites
+        run: npm run test:rl
+
+      - name: Run unit suite
+        run: npm run test:unit
+
+      - name: Verify mcp-server
+        run: |
+          cd mcp-server
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Verify local browser MCP install path
+        run: |
+          node --check scripts/run-local-browser-mcp.mjs
+          node scripts/aios.mjs internal browser install --dry-run --skip-playwright-install
+          npm --prefix mcp-server exec -- playwright install chromium
+
+      - name: Verify debug-hub
+        run: |
+          npm --prefix packages/debug-hub run typecheck
+          npm --prefix packages/debug-hub test
+          npm --prefix packages/debug-hub run build
+
+      - name: Materialize ignored local release outputs
+        run: node scripts/materialize-release-local-outputs.mjs
+
+      - name: Sync skills + native configs
+        run: |
+          node scripts/sync-skills.mjs
+          node scripts/sync-native.mjs
+
+      - name: Download Windows native target
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: native-win32-x64
+          path: native-artifacts
+
+      - name: Extract Windows native target
+        run: |
+          set -euo pipefail
+          mkdir -p native-artifacts-extracted/native-win32-x64
+          tar -xzf native-artifacts/native-win32-x64.tar.gz -C native-artifacts-extracted/native-win32-x64
+          test -f native-artifacts-extracted/native-win32-x64/win32-x64/aios-native.exe
+
+      - name: Assemble Windows native release
+        run: |
+          node scripts/assemble-native-release.mjs \
+            --artifacts native-artifacts-extracted \
+            --output dist/native \
+            --target win32-x64
+
+      - name: Declare required native target
+        run: node scripts/prepare-native-release.mjs --target win32-x64
+
+      - name: Release preflight
+        run: |
+          # release-preflight pins the vX.Y.Z format and VERSION equality; the
+          # channel suffix selects this workflow, not a different product version.
+          bash scripts/release-preflight.sh --tag "${RELEASE_TAG%-win}"
+
+      - name: Package release assets
+        run: bash scripts/package-release.sh --out dist/release
+
+      - name: Replace a previous publication of this version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "replacing the existing release for $RELEASE_TAG:"
+            gh release view "$RELEASE_TAG" --json tagName,publishedAt,assets \
+              --jq '"published at \(.publishedAt)", (.assets[] | "  asset: \(.name) \(.size)")'
+            gh release delete "$RELEASE_TAG" --yes
+          fi
+
+      - name: Create Windows-only GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --title "${RELEASE_TAG} (Windows only)" \
+            --prerelease \
+            --latest=false \
+            --generate-notes \
+            --notes "Windows-only build: the native runtime payload in this release contains win32-x64 only. A four-target qualified release remains available through the regular vX.Y.Z channel." \
+            dist/release/aios.tar.gz \
+            dist/release/aios.zip \
+            dist/release/aios-install.sh \
+            dist/release/aios-install.ps1
+
+      - name: Read back published assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$RELEASE_TAG" --json isPrerelease,isLatest,assets,url > release-readback.json
+          node -e '
+            const fs = require("node:fs");
+            const view = JSON.parse(fs.readFileSync("release-readback.json", "utf8"));
+            const expected = ["aios.tar.gz", "aios.zip", "aios-install.sh", "aios-install.ps1"];
+            const names = new Set(view.assets.map(asset => asset.name));
+            const missing = expected.filter(name => !names.has(name));
+            const empty = view.assets.filter(asset => !(asset.size > 0)).map(asset => asset.name);
+            if (view.isPrerelease !== true) throw new Error("Windows-only release must be a prerelease");
+            if (view.isLatest !== false) throw new Error("Windows-only release must not be marked latest");
+            if (missing.length) throw new Error("missing release assets: " + missing.join(", "));
+            if (empty.length) throw new Error("empty release assets: " + empty.join(", "));
+            console.log(JSON.stringify({ event: "release-readback-ok", url: view.url, assets: view.assets.map(asset => ({ name: asset.name, size: asset.size })) }));
+          '

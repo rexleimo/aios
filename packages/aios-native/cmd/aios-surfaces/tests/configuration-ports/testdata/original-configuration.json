@@ -1,0 +1,4942 @@
+{
+  "kind": "immutable-original-configuration-projection-corpus.v1",
+  "oracle": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\browser-native-completion-ZsGj3x\\original-node\\scripts\\lib\\clients\\mcp\\server-writer.mjs",
+    "sha256": "c13b0a1bc333e38d4ba0d5cbd6c5ae523e761f327b7595b123bc634093ee0f23"
+  },
+  "rows": [
+    {
+      "id": "json/absent/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/absent/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/absent/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/absent/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "json/empty/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/empty/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/empty/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/empty/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "json/whitespace/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/whitespace/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/whitespace/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/whitespace/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "json/valid/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/valid/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/valid/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/valid/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "json/crlf/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/crlf/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/crlf/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/crlf/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "json/invalid/upsert-remove",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/invalid/insert-conflict",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/invalid/remove-only",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\"unclosed\":",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "json/invalid/unknown-field",
+      "clientId": "json",
+      "scope": "global",
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/absent/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/absent/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcpServers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/absent/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/absent/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/empty/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/empty/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/empty/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/empty/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/whitespace/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/whitespace/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/whitespace/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/whitespace/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/valid/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/valid/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/valid/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/valid/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcpServers\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/crlf/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/crlf/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/crlf/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/crlf/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcpServers\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "gemini-json/invalid/upsert-remove",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/invalid/insert-conflict",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/invalid/remove-only",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\"unclosed\":",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "gemini-json/invalid/unknown-field",
+      "clientId": "gemini-json",
+      "scope": "global",
+      "shape": {
+        "format": "gemini-json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/absent/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\"servers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\"servers\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }}}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/absent/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\"servers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\"servers\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  }}}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/absent/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/absent/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/empty/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/empty/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/empty/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/empty/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/whitespace/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/whitespace/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/whitespace/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/whitespace/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/valid/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"legacy\": {\n        \"command\": \"old\"\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"managed\": {\n        \"command\": \"owned\",\n        \"args\": [\n          \"a\",\n          \"Ω😀\"\n        ],\n        \"env\": {\n          \"KEEP\": \"value\"\n        }\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"managed\": {\n        \"command\": \"owned\",\n        \"args\": [\n          \"a\",\n          \"Ω😀\"\n        ],\n        \"env\": {\n          \"KEEP\": \"value\"\n        }\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/valid/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"legacy\": {\n        \"command\": \"old\"\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/valid/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"legacy\": {\n        \"command\": \"old\"\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/valid/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"servers\": {\n      \"user\": {\n        \"command\": \"user-owned\",\n        \"env\": {\n          \"KEEP\": \"Ω😀\"\n        }\n      },\n      \"legacy\": {\n        \"command\": \"old\"\n      },\n      \"managed\": {\n        \"command\": \"previous\"\n      }\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/crlf/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"legacy\": {\r\n        \"command\": \"old\"\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"managed\": {\n        \"command\": \"owned\",\n        \"args\": [\n          \"a\",\n          \"Ω😀\"\n        ],\n        \"env\": {\n          \"KEEP\": \"value\"\n        }\n      }\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"managed\": {\n        \"command\": \"owned\",\n        \"args\": [\n          \"a\",\n          \"Ω😀\"\n        ],\n        \"env\": {\n          \"KEEP\": \"value\"\n        }\n      }\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/crlf/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"legacy\": {\r\n        \"command\": \"old\"\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/crlf/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"legacy\": {\r\n        \"command\": \"old\"\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/crlf/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"servers\": {\r\n      \"user\": {\r\n        \"command\": \"user-owned\",\r\n        \"env\": {\r\n          \"KEEP\": \"Ω😀\"\r\n        }\r\n      },\r\n      \"legacy\": {\r\n        \"command\": \"old\"\r\n      },\r\n      \"managed\": {\r\n        \"command\": \"previous\"\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "zcode-json/invalid/upsert-remove",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/invalid/insert-conflict",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/invalid/remove-only",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\"unclosed\":",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "zcode-json/invalid/unknown-field",
+      "clientId": "zcode-json",
+      "scope": "global",
+      "shape": {
+        "format": "zcode-json",
+        "entryPath": "mcp.servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/absent/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  },\n  \"experimental\": {\n    \"mcp_timeout\": 90000\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  },\n  \"experimental\": {\n    \"mcp_timeout\": 90000\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/absent/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  },\n  \"experimental\": {\n    \"mcp_timeout\": 90000\n  }}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"mcp\": {\n    \"managed\": {\n      \"command\": \"different\"\n    }\n  },\n  \"experimental\": {\n    \"mcp_timeout\": 90000\n  }}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/absent/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/absent/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/empty/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/empty/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/empty/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/empty/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/whitespace/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/whitespace/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/whitespace/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/whitespace/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/valid/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/valid/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/valid/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/valid/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\n  \"untouched\": \"Ω😀\",\n  \"mcp\": {\n    \"user\": {\n      \"command\": \"user-owned\",\n      \"env\": {\n        \"KEEP\": \"Ω😀\"\n      }\n    },\n    \"legacy\": {\n      \"command\": \"old\"\n    },\n    \"managed\": {\n      \"command\": \"previous\"\n    }\n  }\n}\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/crlf/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\n      \"command\": \"owned\",\n      \"args\": [\n        \"a\",\n        \"Ω😀\"\n      ],\n      \"env\": {\n        \"KEEP\": \"value\"\n      }\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/crlf/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/crlf/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/crlf/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\r\n  \"untouched\": \"Ω😀\",\r\n  \"mcp\": {\r\n    \"user\": {\r\n      \"command\": \"user-owned\",\r\n      \"env\": {\r\n        \"KEEP\": \"Ω😀\"\r\n      }\r\n    },\r\n    \"legacy\": {\r\n      \"command\": \"old\"\r\n    },\r\n    \"managed\": {\r\n      \"command\": \"previous\"\r\n    }\r\n  }\r\n}\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "opencode-json/invalid/upsert-remove",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/invalid/insert-conflict",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: Unexpected end of JSON input",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/invalid/remove-only",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\"unclosed\":",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "opencode-json/invalid/unknown-field",
+      "clientId": "opencode-json",
+      "scope": "global",
+      "shape": {
+        "format": "opencode-json",
+        "entryPath": "mcp",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [
+          {
+            "path": "experimental.mcp_timeout",
+            "createWith": 90000
+          }
+        ],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "{\"unclosed\":",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/absent/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/absent/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/absent/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/absent/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/empty/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/empty/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/empty/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/empty/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/whitespace/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": " \n\n[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n\n[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/whitespace/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": " \n\n[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n\n[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/whitespace/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": " \n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/whitespace/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/valid/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.legacy]\ncommand = \"old\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/valid/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.legacy]\ncommand = \"old\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/valid/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.legacy]\ncommand = \"old\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/valid/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched = 7\n[mcp_servers.user]\ncommand = \"user-owned\"\n[mcp_servers.legacy]\ncommand = \"old\"\n[mcp_servers.managed]\ncommand = \"previous\"\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/crlf/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.legacy]\r\ncommand = \"old\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.managed]\r\ncommand = \"owned\"\r\nargs = [\"a\", \"Ω😀\"]\r\n\r\n[mcp_servers.managed.env]\r\nKEEP = \"value\"",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.managed]\r\ncommand = \"owned\"\r\nargs = [\"a\", \"Ω😀\"]\r\n\r\n[mcp_servers.managed.env]\r\nKEEP = \"value\"",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/crlf/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.legacy]\r\ncommand = \"old\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/crlf/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.legacy]\r\ncommand = \"old\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/crlf/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched = 7\r\n[mcp_servers.user]\r\ncommand = \"user-owned\"\r\n[mcp_servers.legacy]\r\ncommand = \"old\"\r\n[mcp_servers.managed]\r\ncommand = \"previous\"\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "toml/invalid/upsert-remove",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "[mcp_servers.legacy]\ncommand = \"old\"\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.managed]\ncommand = \"owned\"\nargs = [\"a\", \"Ω😀\"]\n\n[mcp_servers.managed.env]\nKEEP = \"value\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/invalid/insert-conflict",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "[mcp_servers.legacy]\ncommand = \"old\"\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "[mcp_servers.legacy]\ncommand = \"old\"\n\n[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "[mcp_servers.legacy]\ncommand = \"old\"\n\n[mcp_servers.managed]\ncommand = \"different\"\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/invalid/remove-only",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "[mcp_servers.legacy]\ncommand = \"old\"\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "toml/invalid/unknown-field",
+      "clientId": "toml",
+      "scope": "global",
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "[mcp_servers.legacy]\ncommand = \"old\"\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/absent/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/empty/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/whitespace/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-document-empty",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "mcp_servers:\n  managed:\n    command: different\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "mcp_servers:\n  managed:\n    command: different\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-document-empty",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/valid/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/crlf/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/invalid/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    }
+  ],
+  "scope": "Actual ORIGINAL planServerEdits bytes and errors across six declared format IDs. Does not replace missing migration target/home/normalizer/lock/delete authorities or retry interrupted CLI."
+}

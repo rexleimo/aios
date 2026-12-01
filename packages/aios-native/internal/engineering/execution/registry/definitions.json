@@ -1,0 +1,83 @@
+[
+  {
+    "runtimeID": "codex-cli",
+    "provider": "codex",
+    "commandName": "codex",
+    "modelRouting": "relay",
+    "modelProtocols": ["openai-response"],
+    "modelArgFlag": "-m"
+  },
+  {
+    "runtimeID": "claude-code",
+    "provider": "claude",
+    "commandName": "claude",
+    "modelRouting": "relay",
+    "modelProtocols": ["claude"],
+    "modelArgFlag": "--model"
+  },
+  {
+    "runtimeID": "gemini-cli",
+    "provider": "gemini",
+    "commandName": "gemini",
+    "modelRouting": "own",
+    "modelProtocols": [],
+    "modelArgFlag": "-m"
+  },
+  {
+    "runtimeID": "opencode-cli",
+    "provider": "opencode",
+    "commandName": "opencode",
+    "modelRouting": "relay",
+    "modelProtocols": ["openai-chat", "openai-response", "claude", "gemini"],
+    "modelArgFlag": "-m"
+  },
+  {
+    "runtimeID": "hermes-agent",
+    "provider": "hermes",
+    "commandName": "hermes",
+    "modelRouting": "relay",
+    "modelProtocols": ["claude", "openai-chat"],
+    "modelArgFlag": "--model"
+  },
+  {
+    "runtimeID": "grok-build",
+    "provider": "grok",
+    "commandName": "grok",
+    "modelRouting": "own",
+    "modelProtocols": [],
+    "modelArgFlag": "-m"
+  },
+  {
+    "runtimeID": "workbuddy-agent",
+    "provider": "workbuddy",
+    "commandName": "codebuddy",
+    "modelRouting": "own",
+    "modelProtocols": [],
+    "modelArgFlag": "--model"
+  },
+  {
+    "runtimeID": "pi-coding-agent",
+    "provider": "pi",
+    "commandName": "pi",
+    "modelRouting": "relay",
+    "modelProtocols": ["openai-chat", "claude"],
+    "modelArgFlag": "--model"
+  },
+  {
+    "runtimeID": "zcode-cli",
+    "provider": "zcode",
+    "commandName": "zcode",
+    "modelRouting": "own",
+    "modelProtocols": [],
+    "modelArgFlag": ""
+  },
+  {
+    "runtimeID": "qoder-cli",
+    "provider": "qoder",
+    "commandName": "qoder",
+    "commandAliases": ["qodercli", "qodercn", "qoder-cn", "qoderclicn"],
+    "modelRouting": "own",
+    "modelProtocols": [],
+    "modelArgFlag": ""
+  }
+]

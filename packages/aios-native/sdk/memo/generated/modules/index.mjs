@@ -1,0 +1,22 @@
+// Generated from exports.json; Go owns every operation and constant definition.
+import { memoNamespace } from "../../adapters/bindings.mjs";
+const projected = memoNamespace("index.mjs");
+export const buildPersonaOverlay = projected.buildPersonaOverlay;
+export const ensureWorkspaceMemorySession = projected.ensureWorkspaceMemorySession;
+export const normalizeWorkspaceMemorySpace = projected.normalizeWorkspaceMemorySpace;
+export const workspaceMemoryEventsPath = projected.workspaceMemoryEventsPath;
+export const workspaceMemoryMetaPath = projected.workspaceMemoryMetaPath;
+export const workspaceMemoryPinnedPath = projected.workspaceMemoryPinnedPath;
+export const workspaceMemorySessionDir = projected.workspaceMemorySessionDir;
+export const workspaceMemorySessionId = projected.workspaceMemorySessionId;
+export const appendMemoEvent = projected.appendMemoEvent;
+export const readJsonlEvents = projected.readJsonlEvents;
+export const collectEvents = projected.collectEvents;
+export const listMemoEvents = projected.listMemoEvents;
+export const searchMemoEvents = projected.searchMemoEvents;
+export const getActiveMemoStorage = projected.getActiveMemoStorage;
+export const normalizeMemoStorageName = projected.normalizeMemoStorageName;
+export const normalizeMemoScope = projected.normalizeMemoScope;
+export const atomicWriteText = projected.atomicWriteText;
+export const fileEventsPath = projected.fileEventsPath;
+export const readPinnedMemo = projected.readPinnedMemo;

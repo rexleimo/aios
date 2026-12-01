@@ -1,0 +1,1516 @@
+[
+  {
+    "id": "empty-sequential",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "one",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        },
+        {
+          "serverName": "two",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"one\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    },\\n    \\\"two\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"one\",\"status\":\"inserted\"},{\"action\":\"upsert\",\"serverName\":\"two\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "no-edits-no-parent",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": []
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"\",\"outcomes\":[],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "shape-missing",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": []
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-shape-missing\"}}"
+  },
+  {
+    "id": "shape-unknown-family",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "typo",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": []
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-format-not-wired:typo\"}}"
+  },
+  {
+    "id": "landing-unknown",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [],
+      "clientId": "unknown",
+      "scope": "home"
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unresolved: unknown MCP landing: unknown/home\"}}"
+  },
+  {
+    "id": "home-no-create",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ],
+      "clientId": "claude",
+      "scope": "home"
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "project-create",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ],
+      "clientId": "claude",
+      "scope": "project"
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "pi-supplement",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ],
+            "lifecycle": "lazy"
+          }
+        }
+      ],
+      "clientId": "pi",
+      "scope": "home"
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ],\\n      \\\"lifecycle\\\": \\\"lazy\\\"\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "invalid-json",
+    "raw": "{bad",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: Expected property name or '}' in JSON at position 1 (line 1 column 2)\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "unknown-fields",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "foreign": true
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"unknown-field\",\"unknownFields\":[\"foreign\"],\"outcomes\":[]}}"
+  },
+  {
+    "id": "explicit-empty-whitelist",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": []
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"unknown-field\",\"unknownFields\":[\"command\",\"args\"],\"outcomes\":[]}}"
+  },
+  {
+    "id": "unchanged-entry",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\",\"args\":[\"a b\"]}}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"mcpServers\\\":{\\\"owned\\\":{\\\"command\\\":\\\"inert\\\",\\\"args\\\":[\\\"a b\\\"]}}}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"unchanged\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "insert-conflict",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"foreign\"}}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          },
+          "mode": "insert"
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"entry-exists-differs\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"conflict\"}]}}"
+  },
+  {
+    "id": "replace-keeps-position",
+    "raw": "{ \"first\": 1, \"mcpServers\": {\"owned\": {\"command\":\"foreign\"},\"keep\":{\"command\":\"keep\"}}, \"tail\": \"😀\" }\r\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{ \\\"first\\\": 1, \\\"mcpServers\\\": {\\\"owned\\\": {\\n  \\\"command\\\": \\\"inert\\\",\\n  \\\"args\\\": [\\n    \\\"a b\\\"\\n  ]\\n},\\\"keep\\\":{\\\"command\\\":\\\"keep\\\"}}, \\\"tail\\\": \\\"😀\\\" }\\r\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"upserted\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "remove-absent",
+    "raw": "{\"keep\": true}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned"
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"keep\\\": true}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"not-found\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "remove-invalid",
+    "raw": "{bad",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned"
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{bad\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"not-found\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "json-insert",
+    "raw": "{ \"foreign\": \"😀\" }\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{ \\\"foreign\\\": \\\"😀\\\",\\n\\\"mcpServers\\\": {\\n  \\\"owned\\\": {\\n    \\\"command\\\": \\\"inert\\\",\\n    \\\"args\\\": [\\n      \\\"a b\\\"\\n    ]\\n  }\\n} }\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "json-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-missing\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "json-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"required\\\": 4\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"required\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"required\"],\"changed\":true}}"
+  },
+  {
+    "id": "toml-insert",
+    "raw": "# foreign\nkeep = \"x\"\n",
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"# foreign\\nkeep = \\\"x\\\"\\n\\n[mcp_servers.owned]\\ncommand = \\\"inert\\\"\\nargs = [\\\"a b\\\"]\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "toml-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:toml\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "toml-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:toml\",\"outcomes\":[]}}"
+  },
+  {
+    "id": "yaml-insert",
+    "raw": "# foreign\nkeep: \"x\"\n",
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"# foreign\\nkeep: \\\"x\\\"\\nmcp_servers:\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "yaml-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:yaml\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "yaml-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:yaml\",\"outcomes\":[]}}"
+  },
+  {
+    "id": "root-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"experimental\\\": {\\n    \\\"mcp_timeout\\\": 90000\\n  }\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"experimental.mcp_timeout\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"experimental.mcp_timeout\"],\"changed\":true}}"
+  },
+  {
+    "id": "root-null-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "nullable",
+              "createWith": null
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"nullable\\\": null\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"nullable\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"nullable\"],\"changed\":true}}"
+  },
+  {
+    "id": "root-missing-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required"
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-missing\",\"missingRootKeys\":[\"required\"],\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"unchanged\",\"filled\":[]}]}}"
+  },
+  {
+    "id": "root-foreign",
+    "raw": "{\"experimental\":{\"mcp_timeout\":17}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"experimental\\\":{\\\"mcp_timeout\\\":17}}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"unchanged\",\"filled\":[]}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "root-nonobject",
+    "raw": "{\"experimental\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"root-key-not-an-object: experimental\"}"
+  },
+  {
+    "id": "root-provenance-remove",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\"}},\"experimental\":{\"mcp_timeout\":90000},\"keep\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned",
+          "dropEmptyBucket": true,
+          "dropRootKeys": [
+            "experimental.mcp_timeout"
+          ],
+          "rootKeyValues": {
+            "experimental.mcp_timeout": 90000
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\\"keep\\\":1}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"removed\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "root-foreign-retained",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\"}},\"experimental\":{\"mcp_timeout\":17},\"keep\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned",
+          "dropEmptyBucket": true,
+          "dropRootKeys": [
+            "experimental.mcp_timeout"
+          ],
+          "rootKeyValues": {
+            "experimental.mcp_timeout": 90000
+          }
+        }
+      ]
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\\"experimental\\\":{\\\"mcp_timeout\\\":17},\\\"keep\\\":1}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"removed\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "opencode-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "type": "local",
+            "command": [
+              "inert"
+            ],
+            "enabled": true
+          }
+        }
+      ],
+      "clientId": "opencode",
+      "scope": "home"
+    },
+    "profile": "yaml.lock.2.9.0",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcp\\\": {\\n    \\\"owned\\\": {\\n      \\\"type\\\": \\\"local\\\",\\n      \\\"command\\\": [\\n        \\\"inert\\\"\\n      ],\\n      \\\"enabled\\\": true\\n    }\\n  },\\n  \\\"experimental\\\": {\\n    \\\"mcp_timeout\\\": 90000\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[\"experimental.mcp_timeout\"],\"changed\":true}}"
+  },
+  {
+    "id": "empty-sequential",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "one",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        },
+        {
+          "serverName": "two",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"one\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    },\\n    \\\"two\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"one\",\"status\":\"inserted\"},{\"action\":\"upsert\",\"serverName\":\"two\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "no-edits-no-parent",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": []
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"\",\"outcomes\":[],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "shape-missing",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": []
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-shape-missing\"}}"
+  },
+  {
+    "id": "shape-unknown-family",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "typo",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": []
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-format-not-wired:typo\"}}"
+  },
+  {
+    "id": "landing-unknown",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [],
+      "clientId": "unknown",
+      "scope": "home"
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unresolved: unknown MCP landing: unknown/home\"}}"
+  },
+  {
+    "id": "home-no-create",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ],
+      "clientId": "claude",
+      "scope": "home"
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "project-create",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ],
+      "clientId": "claude",
+      "scope": "project"
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ]\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "pi-supplement",
+    "raw": null,
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ],
+            "lifecycle": "lazy"
+          }
+        }
+      ],
+      "clientId": "pi",
+      "scope": "home"
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"owned\\\": {\\n      \\\"command\\\": \\\"inert\\\",\\n      \\\"args\\\": [\\n        \\\"a b\\\"\\n      ],\\n      \\\"lifecycle\\\": \\\"lazy\\\"\\n    }\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "invalid-json",
+    "raw": "{bad",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: Expected property name or '}' in JSON at position 1 (line 1 column 2)\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "unknown-fields",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": [
+          "command"
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "foreign": true
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"unknown-field\",\"unknownFields\":[\"foreign\"],\"outcomes\":[]}}"
+  },
+  {
+    "id": "explicit-empty-whitelist",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": []
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"unknown-field\",\"unknownFields\":[\"command\",\"args\"],\"outcomes\":[]}}"
+  },
+  {
+    "id": "unchanged-entry",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\",\"args\":[\"a b\"]}}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"mcpServers\\\":{\\\"owned\\\":{\\\"command\\\":\\\"inert\\\",\\\"args\\\":[\\\"a b\\\"]}}}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"unchanged\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "insert-conflict",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"foreign\"}}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          },
+          "mode": "insert"
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"entry-exists-differs\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"conflict\"}]}}"
+  },
+  {
+    "id": "replace-keeps-position",
+    "raw": "{ \"first\": 1, \"mcpServers\": {\"owned\": {\"command\":\"foreign\"},\"keep\":{\"command\":\"keep\"}}, \"tail\": \"😀\" }\r\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{ \\\"first\\\": 1, \\\"mcpServers\\\": {\\\"owned\\\": {\\n  \\\"command\\\": \\\"inert\\\",\\n  \\\"args\\\": [\\n    \\\"a b\\\"\\n  ]\\n},\\\"keep\\\":{\\\"command\\\":\\\"keep\\\"}}, \\\"tail\\\": \\\"😀\\\" }\\r\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"upserted\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "remove-absent",
+    "raw": "{\"keep\": true}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned"
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"keep\\\": true}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"not-found\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "remove-invalid",
+    "raw": "{bad",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned"
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{bad\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"not-found\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "json-insert",
+    "raw": "{ \"foreign\": \"😀\" }\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{ \\\"foreign\\\": \\\"😀\\\",\\n\\\"mcpServers\\\": {\\n  \\\"owned\\\": {\\n    \\\"command\\\": \\\"inert\\\",\\n    \\\"args\\\": [\\n      \\\"a b\\\"\\n    ]\\n  }\\n} }\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "json-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-missing\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "json-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"required\\\": 4\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"required\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"required\"],\"changed\":true}}"
+  },
+  {
+    "id": "toml-insert",
+    "raw": "# foreign\nkeep = \"x\"\n",
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"# foreign\\nkeep = \\\"x\\\"\\n\\n[mcp_servers.owned]\\ncommand = \\\"inert\\\"\\nargs = [\\\"a b\\\"]\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "toml-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:toml\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "toml-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "toml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:toml\",\"outcomes\":[]}}"
+  },
+  {
+    "id": "yaml-insert",
+    "raw": "# foreign\nkeep: \"x\"\n",
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"# foreign\\nkeep: \\\"x\\\"\\nmcp_servers:\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "yaml-missing-root-default",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [
+          {
+            "path": "required"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "command": "inert",
+            "args": [
+              "a b"
+            ]
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:yaml\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+  },
+  {
+    "id": "yaml-ensure-root-unsupported",
+    "raw": null,
+    "request": {
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required",
+              "createWith": 4
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-unsupported-family:yaml\",\"outcomes\":[]}}"
+  },
+  {
+    "id": "root-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"experimental\\\": {\\n    \\\"mcp_timeout\\\": 90000\\n  }\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"experimental.mcp_timeout\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"experimental.mcp_timeout\"],\"changed\":true}}"
+  },
+  {
+    "id": "root-null-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "nullable",
+              "createWith": null
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"nullable\\\": null\\n}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"inserted\",\"filled\":[\"nullable\"]}],\"createdBucket\":false,\"createdRootKeys\":[\"nullable\"],\"changed\":true}}"
+  },
+  {
+    "id": "root-missing-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "required"
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"root-keys-missing\",\"missingRootKeys\":[\"required\"],\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"unchanged\",\"filled\":[]}]}}"
+  },
+  {
+    "id": "root-foreign",
+    "raw": "{\"experimental\":{\"mcp_timeout\":17}}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"unchanged\",\"text\":\"{\\\"experimental\\\":{\\\"mcp_timeout\\\":17}}\\n\",\"outcomes\":[{\"action\":\"ensure-root-keys\",\"status\":\"unchanged\",\"filled\":[]}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":false}}"
+  },
+  {
+    "id": "root-nonobject",
+    "raw": "{\"experimental\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "ensure-root-keys",
+          "keys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"root-key-not-an-object: experimental\"}"
+  },
+  {
+    "id": "root-provenance-remove",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\"}},\"experimental\":{\"mcp_timeout\":90000},\"keep\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned",
+          "dropEmptyBucket": true,
+          "dropRootKeys": [
+            "experimental.mcp_timeout"
+          ],
+          "rootKeyValues": {
+            "experimental.mcp_timeout": 90000
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\\"keep\\\":1}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"removed\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "root-foreign-retained",
+    "raw": "{\"mcpServers\":{\"owned\":{\"command\":\"inert\"}},\"experimental\":{\"mcp_timeout\":17},\"keep\":1}\n",
+    "request": {
+      "shape": {
+        "format": "json",
+        "entryPath": "mcpServers",
+        "allowedFields": null
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "owned",
+          "dropEmptyBucket": true,
+          "dropRootKeys": [
+            "experimental.mcp_timeout"
+          ],
+          "rootKeyValues": {
+            "experimental.mcp_timeout": 90000
+          }
+        }
+      ]
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\\"experimental\\\":{\\\"mcp_timeout\\\":17},\\\"keep\\\":1}\\n\",\"outcomes\":[{\"action\":\"remove\",\"serverName\":\"owned\",\"status\":\"removed\"}],\"createdBucket\":false,\"createdRootKeys\":[],\"changed\":true}}"
+  },
+  {
+    "id": "opencode-default",
+    "raw": "{}\n",
+    "request": {
+      "shape": null,
+      "edits": [
+        {
+          "serverName": "owned",
+          "entry": {
+            "type": "local",
+            "command": [
+              "inert"
+            ],
+            "enabled": true
+          }
+        }
+      ],
+      "clientId": "opencode",
+      "scope": "home"
+    },
+    "profile": "yaml.local.2.9.1",
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"planned\",\"text\":\"{\\n  \\\"mcp\\\": {\\n    \\\"owned\\\": {\\n      \\\"type\\\": \\\"local\\\",\\n      \\\"command\\\": [\\n        \\\"inert\\\"\\n      ],\\n      \\\"enabled\\\": true\\n    }\\n  },\\n  \\\"experimental\\\": {\\n    \\\"mcp_timeout\\\": 90000\\n  }}\\n\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"inserted\"}],\"createdBucket\":true,\"createdRootKeys\":[\"experimental.mcp_timeout\"],\"changed\":true}}"
+  }
+]

@@ -1,0 +1,1 @@
+{"kind":"aios.native-planner.original-application-contracts.v1","nativeUninstallPreservesAgent":true,"uninstall":{"ok":true,"results":[{"client":"opencode","tier":"compatibility","installed":0,"updated":0,"reused":3,"skipped":0,"removed":0}]},"cleanUserOnlyDoctor":{"issues":[],"metadataPresent":false},"rootSourceFiles":129}

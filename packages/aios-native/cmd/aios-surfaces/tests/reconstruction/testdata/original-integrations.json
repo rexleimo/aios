@@ -1,0 +1,877 @@
+{
+  "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+  "sources": [
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\integrations\\registry.mjs",
+      "bytes": 8218,
+      "sha256": "e21b72dc9cbd93266e397473295e6790a0824552dc1957872d5500d69d945142"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\integrations\\ledger.mjs",
+      "bytes": 5028,
+      "sha256": "c176b2ea024565958a2b53bae2fb2f8d57d769a2b0aba70e863167caeea3565d"
+    }
+  ],
+  "node": {
+    "path": "D:\\Program Files\\nodejs\\node.exe",
+    "bytes": 92279112,
+    "sha256": "b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3"
+  },
+  "rows": [
+    {
+      "id": "INTEGRATION-PIN-HASH-REFUSAL",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bad",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.sha256 must be a sha256 hex digest (got bad)"
+      },
+      "frozenExpected": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.sha256 must be a sha256 hex digest (got bad)"
+      }
+    },
+    {
+      "id": "supplement-valid-entry",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "supplement-invalid-0",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": null,
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.displayName is required"
+      }
+    },
+    {
+      "id": "supplement-invalid-1",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "http://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.homepage must be https (got http://fixture.invalid)"
+      }
+    },
+    {
+      "id": "supplement-invalid-2",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.homepage must be an absolute URL (got invalid)"
+      }
+    },
+    {
+      "id": "supplement-invalid-3",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "BAD",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.commit must be a 40-char commit sha (got bad)"
+      }
+    },
+    {
+      "id": "supplement-invalid-4",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "sse",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.transport must be \"http\" (got sse)"
+      }
+    },
+    {
+      "id": "supplement-invalid-5",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [
+            {
+              "name": "bad-key"
+            }
+          ],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.env[0].name must be an env var name (got bad-key)"
+      }
+    },
+    {
+      "id": "supplement-invalid-6",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [
+            null
+          ],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.env[0] must be an object"
+      }
+    },
+    {
+      "id": "supplement-invalid-7",
+      "operation": "integrations.normalizeEntry",
+      "request": {
+        "id": "sample",
+        "entry": {
+          "id": "sample",
+          "displayName": "Fixture docs",
+          "vendor": "Fixture",
+          "homepage": "https://fixture.invalid",
+          "docsIndex": "",
+          "summary": "",
+          "env": [
+            {
+              "name": "TOKEN",
+              "required": "true",
+              "issueUrl": "http://fixture.invalid"
+            }
+          ],
+          "skill": {
+            "repo": "fixture/docs",
+            "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "skillPath": "skill",
+            "entryFile": "SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "installName": "fixture-docs",
+            "license": "ISC"
+          },
+          "mcp": {
+            "serverName": "sample",
+            "url": "https://fixture.invalid/mcp",
+            "transport": "http",
+            "tools": [],
+            "resources": [],
+            "purpose": ""
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.env[0].issueUrl must be https (got http://fixture.invalid)"
+      }
+    },
+    {
+      "id": "supplement-registry-0",
+      "operation": "integrations.normalizeRegistry",
+      "request": null,
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: root must be an object"
+      }
+    },
+    {
+      "id": "supplement-registry-1",
+      "operation": "integrations.normalizeRegistry",
+      "request": [],
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: root must be an object"
+      }
+    },
+    {
+      "id": "supplement-registry-2",
+      "operation": "integrations.normalizeRegistry",
+      "request": {},
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: unsupported schemaVersion undefined (expected 1)"
+      }
+    },
+    {
+      "id": "supplement-registry-3",
+      "operation": "integrations.normalizeRegistry",
+      "request": {
+        "schemaVersion": 2
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: unsupported schemaVersion 2 (expected 1)"
+      }
+    },
+    {
+      "id": "supplement-registry-4",
+      "operation": "integrations.normalizeRegistry",
+      "request": {
+        "schemaVersion": 1,
+        "integrations": []
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations must be an object"
+      }
+    },
+    {
+      "id": "supplement-registry-5",
+      "operation": "integrations.normalizeRegistry",
+      "request": {
+        "schemaVersion": 1,
+        "integrations": {}
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "schemaVersion": 1,
+          "integrations": {}
+        }
+      }
+    },
+    {
+      "id": "supplement-registry-6",
+      "operation": "integrations.normalizeRegistry",
+      "request": {
+        "schemaVersion": 1,
+        "integrations": {
+          "sample": {
+            "id": "sample",
+            "displayName": "Fixture docs",
+            "vendor": "Fixture",
+            "homepage": "https://fixture.invalid",
+            "docsIndex": "",
+            "summary": "",
+            "env": [],
+            "skill": {
+              "repo": "fixture/docs",
+              "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "skillPath": "skill",
+              "entryFile": "SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "installName": "fixture-docs",
+              "license": "ISC"
+            },
+            "mcp": {
+              "serverName": "sample",
+              "url": "https://fixture.invalid/mcp",
+              "transport": "http",
+              "tools": [],
+              "resources": [],
+              "purpose": ""
+            }
+          }
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "schemaVersion": 1,
+          "integrations": {
+            "sample": {
+              "id": "sample",
+              "displayName": "Fixture docs",
+              "vendor": "Fixture",
+              "homepage": "https://fixture.invalid",
+              "docsIndex": "",
+              "summary": "",
+              "env": [],
+              "skill": {
+                "repo": "fixture/docs",
+                "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "skillPath": "skill",
+                "entryFile": "SKILL.md",
+                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "installName": "fixture-docs",
+                "license": "ISC"
+              },
+              "mcp": {
+                "serverName": "sample",
+                "url": "https://fixture.invalid/mcp",
+                "transport": "http",
+                "tools": [],
+                "resources": [],
+                "purpose": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "supplement-registry-7",
+      "operation": "integrations.normalizeRegistry",
+      "request": {
+        "schemaVersion": 1,
+        "integrations": {
+          "first": {
+            "id": "sample",
+            "displayName": "Fixture docs",
+            "vendor": "Fixture",
+            "homepage": "https://fixture.invalid",
+            "docsIndex": "",
+            "summary": "",
+            "env": [],
+            "skill": {
+              "repo": "fixture/docs",
+              "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "skillPath": "skill",
+              "entryFile": "SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "installName": "fixture-docs",
+              "license": "ISC"
+            },
+            "mcp": {
+              "serverName": "sample",
+              "url": "https://fixture.invalid/mcp",
+              "transport": "http",
+              "tools": [],
+              "resources": [],
+              "purpose": ""
+            }
+          },
+          "second": {
+            "id": "sample",
+            "displayName": "Fixture docs",
+            "vendor": "Fixture",
+            "homepage": "https://fixture.invalid",
+            "docsIndex": "",
+            "summary": "",
+            "env": [],
+            "skill": {
+              "repo": "fixture/docs",
+              "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "skillPath": "skill",
+              "entryFile": "SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "installName": "fixture-docs",
+              "license": "ISC"
+            },
+            "mcp": {
+              "serverName": "sample",
+              "url": "https://fixture.invalid/mcp",
+              "transport": "http",
+              "tools": [],
+              "resources": [],
+              "purpose": ""
+            }
+          }
+        }
+      },
+      "observed": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: duplicate mcp.serverName sample"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-0",
+      "operation": "integrations.fingerprint",
+      "request": null,
+      "observed": {
+        "ok": true,
+        "value": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-1",
+      "operation": "integrations.fingerprint",
+      "request": false,
+      "observed": {
+        "ok": true,
+        "value": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-2",
+      "operation": "integrations.fingerprint",
+      "request": [],
+      "observed": {
+        "ok": true,
+        "value": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-3",
+      "operation": "integrations.fingerprint",
+      "request": {},
+      "observed": {
+        "ok": true,
+        "value": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-4",
+      "operation": "integrations.fingerprint",
+      "request": {
+        "url": " https://fixture.invalid ",
+        "timeout": 1
+      },
+      "observed": {
+        "ok": true,
+        "value": "9613d59d69548db7da7ea59c114ad62398b2d9cd13c4042b3374beb0bfa90321"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-5",
+      "operation": "integrations.fingerprint",
+      "request": {
+        "url": " https://fixture.invalid ",
+        "timeout": 999
+      },
+      "observed": {
+        "ok": true,
+        "value": "9613d59d69548db7da7ea59c114ad62398b2d9cd13c4042b3374beb0bfa90321"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-6",
+      "operation": "integrations.fingerprint",
+      "request": {
+        "url": "https://fixture.invalid",
+        "type": "http",
+        "command": " inert ",
+        "args": [
+          null,
+          0,
+          false,
+          [
+            "x"
+          ]
+        ],
+        "env": {
+          "Z": 1,
+          "a": false,
+          "A": null,
+          "ä": "value"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": "3de7b18c63cd19d4715b09972edef0305eb3a9028c60d64a9b91957785775fe2"
+      }
+    },
+    {
+      "id": "supplement-fingerprint-7",
+      "operation": "integrations.fingerprint",
+      "request": {
+        "url": 0,
+        "type": false,
+        "command": null
+      },
+      "observed": {
+        "ok": true,
+        "value": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "id": "INTEGRATION-ENDPOINT-HASH",
+      "operation": "integrations.classify",
+      "request": {
+        "actual": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 1
+        },
+        "desired": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 999
+        },
+        "ledgerEntry": null
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "status": "external",
+          "actualFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128",
+          "desiredFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128"
+        }
+      }
+    },
+    {
+      "id": "supplement-classify-0",
+      "operation": "integrations.classify",
+      "request": {
+        "actual": null,
+        "desired": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 999
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "status": "absent",
+          "actualFingerprint": "",
+          "desiredFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128"
+        }
+      }
+    },
+    {
+      "id": "supplement-classify-1",
+      "operation": "integrations.classify",
+      "request": {
+        "actual": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 1
+        },
+        "desired": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 999
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "status": "external",
+          "actualFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128",
+          "desiredFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128"
+        }
+      }
+    },
+    {
+      "id": "supplement-classify-2",
+      "operation": "integrations.classify",
+      "request": {
+        "actual": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 1
+        },
+        "desired": {
+          "url": "https://other.invalid"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "status": "conflict",
+          "actualFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128",
+          "desiredFingerprint": "9138e72112a00779fdd225ab686d747979654be84a8f88acaa339951ee6a3756"
+        }
+      }
+    },
+    {
+      "id": "supplement-classify-3",
+      "operation": "integrations.classify",
+      "request": {
+        "actual": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 1
+        },
+        "desired": {
+          "url": "https://fixture.invalid/docs",
+          "timeout": 999
+        },
+        "ledgerEntry": {
+          "fingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128"
+        }
+      },
+      "observed": {
+        "ok": true,
+        "value": {
+          "status": "owned",
+          "actualFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128",
+          "desiredFingerprint": "3c152fd54290d42a159b9221ef2e2a117627bc39cf2c5ebdbbcda934f755b128"
+        }
+      }
+    }
+  ],
+  "frozenDiscrepancies": [
+    {
+      "id": "INTEGRATION-PIN-HASH-REFUSAL",
+      "actual": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.sha256 must be a sha256 hex digest (got bad)"
+      },
+      "frozenExpected": {
+        "ok": false,
+        "name": "IntegrationRegistryError",
+        "error": "integration registry: integrations.sample.skill.sha256 must be a sha256 hex digest (got bad)"
+      },
+      "caseSHA256": "65aa88881cae87ac089bc8b5e50cade03b02b87dd990474a4618bd82e40ca9c5",
+      "resolution": "UNRESOLVED_NO_ASSERTION_CHANGED"
+    }
+  ],
+  "oldRuntime": "NOT_RUN_UNCHANGED",
+  "full322": false
+}

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { scenarios } from './catalog.mjs';
+const coverage=JSON.parse(fs.readFileSync(new URL('./coverage.json',import.meta.url)));
+assert.equal(process.argv.length,2);
+assert.equal(coverage.full500Runnable,true,'INFRA:500-ID ledger contains real missing API bindings/partial bodies. Resolve each record before full native execution; no omitted IDs or skip/todo.');
+assert(process.env.AIOS_GATEWAY_FACTORY_CONTEXT,'Actual source-built Go SDK context required');
+assert.equal(scenarios.length,500,'Full suite must have one actual scenario per frozen ID');
+for(const scenario of scenarios)test(scenario.id,{concurrency:false},scenario.execute);

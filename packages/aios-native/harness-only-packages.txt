@@ -1,0 +1,60 @@
+# Packages excluded from the hermetic `build.mjs --check` gate.
+#
+# Every entry needs external completion-harness fixtures, independent
+# interpreters, or host permission semantics that are not part of this
+# repository checkout. They are reported as `unexecuted` by the gate and are
+# executed only when those hosts are mounted and the gate runs with
+# AIOS_NATIVE_FULL_TIER=1. Do not add a package here to hide a failure that the
+# checkout can reproduce: the list is validated against `go list ./...` and the
+# gate fails if an entry no longer resolves.
+#
+# Required fixture families for the full tier:
+#   TEAM_COMPLETION_SANDBOX / TEAM_COMPLETION_INSTALLATION / TEAM_COHORT05_FIXTURES
+#   AIOS_REX_RUNTIME / AIOS_EXTERNAL_GUEST_NODE / EXECUTION_* fixture binaries
+#   AIOS_WORKFLOW_REX_* / AIOS_WORKFLOW_SOURCE_ORACLE / AIOS_WORKFLOW_*_VECTORS
+#
+# Frozen original-report oracles and source fixtures.
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/tests/public-sdk
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/initialization/compression/tests
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/initialization/tests
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/tests
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/rex-projection/tests
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/tests
+github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/adapters/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application/phase
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/watchdog
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/failures
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/io
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers/agent
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers/skill
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/sdk
+#
+# Owned external interpreter / process fixtures.
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/privacy
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/update
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/clients
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/composition
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/plugins
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/reconstruction
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/authority
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/compatibility
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/consumers
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/public
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/routing
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/shared
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/dashboard
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/readiness
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/lifecycle/govern/entropy/tests
+github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/authority
+#
+# Host permission semantics: the Windows deny-ACE permission cases cannot be
+# established reliably on every host token; they run on the dedicated
+# permission-test host, not in the ordinary hermetic gate.
+github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/tests/storage-repair

@@ -1,0 +1,1200 @@
+[
+  {
+    "id": "yaml.lock.2.9.0/Y-FLOW",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-FLOW",
+      "raw": "# keep\nmcp_servers: {}\n",
+      "action": "insert",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      },
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-COMMENT",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-COMMENT",
+      "raw": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n",
+      "action": "insert",
+      "entry": {
+        "command": "inert"
+      },
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# original\\nother: \\\"a:b\\\" # tail\\nmcp_servers:\\n  keep: { command: inert } # keep\\n  owned:\\n    command: inert\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-ANCHOR",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-ANCHOR",
+      "raw": "base: &base { command: inert, args: [x] }\nmcp_servers:\n  keep: *base\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"command\":\"inert\",\"args\":[\"x\"]}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-BLOCK",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-BLOCK",
+      "raw": "note: |\n  α\n  β\nmcp_servers:\n  keep:\n    command: inert\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "keep"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"note: |\\n  α\\n  β\\nmcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"keep\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-CRLF",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-CRLF",
+      "raw": "# keep\r\nmcp_servers:\r\n  owned:\r\n    command: inert\r\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"owned\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-EMPTY",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-EMPTY",
+      "raw": "",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert"
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"{ mcp_servers: { owned: { command: inert } } }\\n\",\"replaced\":false,\"createdBucket\":true}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-MALFORMED",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-MALFORMED",
+      "raw": "mcp_servers: [\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\\n\\nmcp_servers: [\\n\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-DUPLICATE",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "id": "Y-DUPLICATE",
+      "raw": "mcp_servers:\n  a: 1\n  a: 2\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Map keys must be unique at line 3, column 3:\\n\\n  a: 1\\n  a: 2\\n  ^\\n\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-FLOW",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-FLOW",
+      "raw": "# keep\nmcp_servers: {}\n",
+      "action": "insert",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      },
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-COMMENT",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-COMMENT",
+      "raw": "# original\nother: \"a:b\" # tail\nmcp_servers:\n  keep: { command: inert } # keep\n",
+      "action": "insert",
+      "entry": {
+        "command": "inert"
+      },
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# original\\nother: \\\"a:b\\\" # tail\\nmcp_servers:\\n  keep: { command: inert } # keep\\n  owned:\\n    command: inert\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-ANCHOR",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-ANCHOR",
+      "raw": "base: &base { command: inert, args: [x] }\nmcp_servers:\n  keep: *base\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"command\":\"inert\",\"args\":[\"x\"]}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-BLOCK",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-BLOCK",
+      "raw": "note: |\n  α\n  β\nmcp_servers:\n  keep:\n    command: inert\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "keep"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"note: |\\n  α\\n  β\\nmcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"keep\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-CRLF",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-CRLF",
+      "raw": "# keep\r\nmcp_servers:\r\n  owned:\r\n    command: inert\r\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned"
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"owned\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-EMPTY",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-EMPTY",
+      "raw": "",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert"
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"{ mcp_servers: { owned: { command: inert } } }\\n\",\"replaced\":false,\"createdBucket\":true}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-MALFORMED",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-MALFORMED",
+      "raw": "mcp_servers: [\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\\n\\nmcp_servers: [\\n\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-DUPLICATE",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "id": "Y-DUPLICATE",
+      "raw": "mcp_servers:\n  a: 1\n  a: 2\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ]
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Map keys must be unique at line 3, column 3:\\n\\n  a: 1\\n  a: 2\\n  ^\\n\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-MERGE",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "base: &b {command: inert}\nmcp_servers:\n  keep: {<<: *b, args: [x]}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"<<\":{\"command\":\"inert\"},\"args\":[\"x\"]}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-DIRECTIVE11",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "%YAML 1.1\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":true,\"number\":10}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-DIRECTIVE12",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "%YAML 1.2\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":\"yes\",\"number\":12}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-TAG",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers:\n  keep: {flag: !!str true, number: !!int 4}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":\"true\",\"number\":4}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-DOUBLE-ESCAPE",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {\"a:b\": {command: \"inert\\nname\", args: [\"\\U0001F600\"]}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"a:b\":{\"command\":\"inert\\nname\",\"args\":[\"😀\"]}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-SINGLE-QUOTE",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {'a''b': {command: 'inert'}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"a'b\":{\"command\":\"inert\"}}}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-FOLDED",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "note: >-\n  first\n  second\nmcp_servers: {}\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"note: >-\\n  first second\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-FLOW-TRAIL",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {keep: {command: inert},} # after\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: { keep: { command: inert }, owned: { command: inert, args: [ a b ] } } # after\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-UNICODE-KEY",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers:\n  😀: {command: inert}\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers:\\n  😀: { command: inert }\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-SCALAR-ROOT",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "null\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"Expected a YAML collection as document contents\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-SEQUENCE-ROOT",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "- fixture\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"Expected a valid index, not mcp_servers.\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-NULL-BUCKET",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: null\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers:\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"replaced\":false,\"createdBucket\":true}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-SCALAR-BUCKET",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: inert\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"landing-bucket-not-a-map\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-DUPLICATE-ROOT",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {}\nmcp_servers: {}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Map keys must be unique at line 2, column 1:\\n\\nmcp_servers: {}\\nmcp_servers: {}\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-UNDEFINED-ALIAS",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {keep: *missing}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"ReferenceError\",\"error\":\"Unresolved alias (the anchor must be set before the alias): missing\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-MULTI-DOCUMENT",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {}\n---\nother: 1\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Source contains multiple documents; please use YAML.parseAllDocuments() at line 2, column 1:\\n\\nmcp_servers: {}\\n---\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-BOM",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "﻿# keep\r\nmcp_servers: {}\r\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-NO-FINAL-LF",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {}",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.lock.2.9.0/Y-EMPTY-MAP-REMOVE",
+    "format": "yaml",
+    "profile": "yaml.lock.2.9.0",
+    "input": {
+      "raw": "mcp_servers: {owned: {command: inert}}\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"owned\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-MERGE",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "base: &b {command: inert}\nmcp_servers:\n  keep: {<<: *b, args: [x]}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"<<\":{\"command\":\"inert\"},\"args\":[\"x\"]}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-DIRECTIVE11",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "%YAML 1.1\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":true,\"number\":10}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-DIRECTIVE12",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "%YAML 1.2\n---\nmcp_servers: {keep: {flag: yes, number: 012}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":\"yes\",\"number\":12}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-TAG",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers:\n  keep: {flag: !!str true, number: !!int 4}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"keep\":{\"flag\":\"true\",\"number\":4}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-DOUBLE-ESCAPE",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {\"a:b\": {command: \"inert\\nname\", args: [\"\\U0001F600\"]}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"a:b\":{\"command\":\"inert\\nname\",\"args\":[\"😀\"]}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-SINGLE-QUOTE",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {'a''b': {command: 'inert'}}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"found\":true,\"entries\":{\"a'b\":{\"command\":\"inert\"}}}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-FOLDED",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "note: >-\n  first\n  second\nmcp_servers: {}\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"note: >-\\n  first second\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-FLOW-TRAIL",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {keep: {command: inert},} # after\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: { keep: { command: inert }, owned: { command: inert, args: [ a b ] } } # after\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-UNICODE-KEY",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers:\n  😀: {command: inert}\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers:\\n  😀: { command: inert }\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-SCALAR-ROOT",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "null\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"Expected a YAML collection as document contents\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-SEQUENCE-ROOT",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "- fixture\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"Expected a valid index, not mcp_servers.\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-NULL-BUCKET",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: null\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers:\\n  owned:\\n    command: inert\\n    args:\\n      - a b\\n\",\"replaced\":false,\"createdBucket\":true}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-SCALAR-BUCKET",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: inert\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"landing-bucket-not-a-map\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-DUPLICATE-ROOT",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {}\nmcp_servers: {}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Map keys must be unique at line 2, column 1:\\n\\nmcp_servers: {}\\nmcp_servers: {}\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-UNDEFINED-ALIAS",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {keep: *missing}\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"ReferenceError\",\"error\":\"Unresolved alias (the anchor must be set before the alias): missing\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-MULTI-DOCUMENT",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {}\n---\nother: 1\n",
+      "action": "read",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"yaml-parse-failed: Source contains multiple documents; please use YAML.parseAllDocuments() at line 2, column 1:\\n\\nmcp_servers: {}\\n---\\n^\\n\"}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-BOM",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "﻿# keep\r\nmcp_servers: {}\r\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\nmcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-NO-FINAL-LF",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {}",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: { owned: { command: inert, args: [ a b ] } }\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "yaml.local.2.9.1/Y-EMPTY-MAP-REMOVE",
+    "format": "yaml",
+    "profile": "yaml.local.2.9.1",
+    "input": {
+      "raw": "mcp_servers: {owned: {command: inert}}\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "a b"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers: {}\\n\",\"changed\":true,\"removedName\":\"owned\",\"residue\":\"empty-bucket\"}}"
+  },
+  {
+    "id": "json.source/J-NESTED-CRLF",
+    "format": "json",
+    "profile": "json.source",
+    "input": {
+      "raw": "{\r\n \"opaque\": \"a}b\", \"mcpServers\": {\"keep\":{\"command\":\"inert\"}}\r\n}\r\n",
+      "action": "insert",
+      "path": [
+        "mcpServers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"{\\r\\n \\\"opaque\\\": \\\"a}b\\\", \\\"mcpServers\\\": {\\\"keep\\\":{\\\"command\\\":\\\"inert\\\"},\\n \\\"owned\\\": {\\n   \\\"command\\\": \\\"inert\\\",\\n   \\\"args\\\": [\\n     \\\"x y\\\"\\n   ]\\n }}\\r\\n}\\r\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "json.source/J-ESCAPED-KEY",
+    "format": "json",
+    "profile": "json.source",
+    "input": {
+      "raw": "{\"mcpServers\":{\"a\\\"b\":{\"command\":\"inert\"}}}\n",
+      "action": "insert",
+      "path": [
+        "mcpServers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"{\\\"mcpServers\\\":{\\\"a\\\\\\\"b\\\":{\\\"command\\\":\\\"inert\\\"},\\n\\\"owned\\\": {\\n  \\\"command\\\": \\\"inert\\\",\\n  \\\"args\\\": [\\n    \\\"x y\\\"\\n  ]\\n}}}\\n\",\"replaced\":false,\"createdBucket\":false}}"
+  },
+  {
+    "id": "json.source/J-MALFORMED",
+    "format": "json",
+    "profile": "json.source",
+    "input": {
+      "raw": "{\"mcpServers\":",
+      "action": "insert",
+      "path": [
+        "mcpServers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"unbalanced JSON brackets\"}"
+  },
+  {
+    "id": "json.source/J-SCALAR-BUCKET",
+    "format": "json",
+    "profile": "json.source",
+    "input": {
+      "raw": "{\"mcpServers\":4}\n",
+      "action": "insert",
+      "path": [
+        "mcpServers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"failed to create bucket\"}"
+  },
+  {
+    "id": "json.source/J-ABSENT-REMOVE",
+    "format": "json",
+    "profile": "json.source",
+    "input": {
+      "raw": "{\"mcpServers\":{}}\n",
+      "action": "remove",
+      "path": [
+        "mcpServers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"{\\\"mcpServers\\\":{}}\\n\",\"changed\":false,\"reason\":\"entry-not-found\"}}"
+  },
+  {
+    "id": "toml.source/T-QUOTED-KEY",
+    "format": "toml",
+    "profile": "toml.source",
+    "input": {
+      "raw": "# keep\n[mcp_servers.\"a.b\"]\ncommand = \"inert\"\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# keep\\n[mcp_servers.\\\"a.b\\\"]\\ncommand = \\\"inert\\\"\\n\\n[mcp_servers.owned]\\ncommand = \\\"inert\\\"\\nargs = [\\\"x y\\\"]\\n\",\"replaced\":false}}"
+  },
+  {
+    "id": "toml.source/T-MIXED-EOL",
+    "format": "toml",
+    "profile": "toml.source",
+    "input": {
+      "raw": "# first\r\n[other]\nx = \"😀\"\r\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":false,\"name\":\"Error\",\"error\":\"mixed-newlines\"}"
+  },
+  {
+    "id": "toml.source/T-INLINE",
+    "format": "toml",
+    "profile": "toml.source",
+    "input": {
+      "raw": "mcp_servers = { keep = { command = \"inert\" } }\n",
+      "action": "insert",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"mcp_servers = { keep = { command = \\\"inert\\\" } }\\n\\n[mcp_servers.owned]\\ncommand = \\\"inert\\\"\\nargs = [\\\"x y\\\"]\\n\",\"replaced\":false}}"
+  },
+  {
+    "id": "toml.source/T-ABSENT-REMOVE",
+    "format": "toml",
+    "profile": "toml.source",
+    "input": {
+      "raw": "# user\n[other]\nx = 1\n",
+      "action": "remove",
+      "path": [
+        "mcp_servers"
+      ],
+      "name": "owned",
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x y"
+        ]
+      }
+    },
+    "expectedJSON": "{\"ok\":true,\"value\":{\"text\":\"# user\\n[other]\\nx = 1\\n\",\"changed\":false,\"reason\":\"entry-not-found\"}}"
+  }
+]

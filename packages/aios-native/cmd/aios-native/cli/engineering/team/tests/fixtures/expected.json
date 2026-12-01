@@ -1,0 +1,22 @@
+{
+  "schemaVersionPresent": false,
+  "taskTitle": "team-native-public-fixture",
+  "blueprint": "feature",
+  "mode": "dry-run",
+  "runtime": "local-dry-run",
+  "jobs": [
+    { "jobId": "phase.plan", "jobType": "phase", "dependsOn": [] },
+    { "jobId": "phase.implement", "jobType": "phase", "dependsOn": ["phase.plan"] },
+    { "jobId": "phase.review", "jobType": "phase", "dependsOn": ["phase.implement"] },
+    { "jobId": "phase.security", "jobType": "phase", "dependsOn": ["phase.implement"] },
+    { "jobId": "merge.final-checks", "jobType": "merge-gate", "dependsOn": ["phase.review", "phase.security"] }
+  ],
+  "results": [
+    { "jobId": "phase.plan", "status": "simulated", "outputType": "handoff" },
+    { "jobId": "phase.implement", "status": "simulated", "outputType": "handoff" },
+    { "jobId": "phase.review", "status": "simulated", "outputType": "handoff" },
+    { "jobId": "phase.security", "status": "simulated", "outputType": "handoff" },
+    { "jobId": "merge.final-checks", "status": "simulated", "outputType": "merged-handoff" }
+  ],
+  "ok": true
+}

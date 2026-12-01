@@ -11,6 +11,7 @@
   },
   "main": "./dist/server.js",
   "types": "./dist/server.d.ts",
+  "files": ["dist", "sdk"],
   "scripts": {
     "build": "node ../../scripts/build-debug-hub.mjs",
     "dev": "tsx src/cli.ts",

@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "kind": "rex.standards-spec-review.v1",
+  "status": "complete",
+  "activationId": "f0c557f7-cb93-48c5-acc9-ec722b3835d1",
+  "fixedPoint": "git:977e55b47ff1145c858335c363eb97a945bf979e",
+  "diffRef": "git:977e55b47ff1145c858335c363eb97a945bf979e...9258fb154dd59ab81cf17978c2540bf8a23926cc:9files",
+  "candidate": {
+    "commit": "9258fb154dd59ab81cf17978c2540bf8a23926cc",
+    "tree": "ecf4a22e9973bcdf24ac35552f5310984d58f581",
+    "parent": "977e55b47ff1145c858335c363eb97a945bf979e",
+    "subject": "ci(release): build and assemble four native targets",
+    "fileCount": 9
+  },
+  "freeze": {
+    "declaredFile": "native-release-ci-repair-review-freeze.json",
+    "filePresentInRepoOrTemp": false,
+    "handling": "candidate hash supplied by task owner; exact commit, parent, tree, nine blob hashes and modes resolved directly from git, no ROOT/index/HEAD mutation",
+    "headAfterReview": "977e55b47ff1145c858335c363eb97a945bf979e",
+    "indexAfterReview": "unchanged",
+    "rootAfterReview": "unchanged"
+  },
+  "specStatus": "available",
+  "specSource": "file:docs/plans/2026-11-29-aios-native-release-readiness.md#G3, user-supplied frozen candidate scope, and prior finding set in docs/plans/native-release-ci-independent-review.json",
+  "priorReport": {
+    "path": "docs/plans/native-release-ci-independent-review.json",
+    "userSuppliedPreviousId": "c88b9597",
+    "onDiskBlob": "10ade430fbca6e88521a10e0916696d9d0954dea",
+    "mutated": false
+  },
+  "standardsAxis": {
+    "findings": [],
+    "smellBaseline": {
+      "Mysterious Name": "未见",
+      "Duplicated Code": "未见",
+      "Feature Envy": "未见",
+      "Data Clumps": "未见",
+      "Primitive Obsession": "未见",
+      "Repeated Switches": "未见",
+      "Shotgun Surgery": "未见",
+      "Divergent Change": "未见",
+      "Speculative Generality": "未见",
+      "Message Chains": "未见",
+      "Middle Man": "未见",
+      "Refused Bequest": "未见"
+    },
+    "checks": [
+      "config/standards.json#budgets.fileLines.default=400",
+      "scripts/tests/foundation/release/native-distribution.test.mjs candidate blob 066ebd0a321f4d19b72e89034db8bd8fba233e53: 342 lines, no new fileLines violation",
+      "candidate fileLines disposition scan: zero candidate-path violations; repo-wide red from 33 pre-existing violations remains outside this diff",
+      "scripts/assemble-native-release.mjs candidate blob 4d54c5651a49aa55b9e11ae9831eb386b1ba18d3: imports fs, path, createHash, assembleNativeDistribution, resolveNativeRuntime; no node:os import"
+    ]
+  },
+  "specAxis": {
+    "findings": [
+      {
+        "id": "SPEC-003-R1",
+        "previousId": "SPEC-003",
+        "position": "commit 9258fb15 tree ecf4a22e; packages/aios-native/build.mjs:6; scripts/prepare-native-release.mjs:48; scripts/tests/foundation/release/native-distribution.test.mjs:9,220-222; scripts/test-suites.json:2-31",
+        "evidence": [
+          "raw:git:ls-tree -r 9258fb154dd59ab81cf17978c2540bf8a23926cc packages/aios-native -> only packages/aios-native/build.mjs; sha256:6bb60b17950abd6159b6060f7c0d40ad7ddc7a4bebee242a608ede921f609b39 (candidate-tree.txt)",
+          "raw:git:cat-file -e 9258fb15:packages/aios-native/cmd/prepare-icu/prepare.mjs -> exit 128, path exists on disk but not in candidate",
+          "raw:git:cat-file -e 9258fb15:packages/aios-native/cmd/aios-native/main.go -> exit 128",
+          "raw:git:cat-file -e 9258fb15:packages/aios-native/go.mod -> exit 128; go.sum -> exit 128",
+          "raw:git:cat-file -e 9258fb15:scripts/write-release-archive.mjs -> exit 128",
+          "raw:git:cat-file -e 9258fb15:scripts/lib/execution/lifecycle/release/release-archive.mjs -> exit 128",
+          "raw:git:cat-file -e 9258fb15:scripts/tests/foundation/release/fixtures/package-release.mjs -> exit 128",
+          "raw:probe:sha256:7cc5e022477d853300bed355c8cfa5f44467e79ce75402c6cf0a5d640aeafffd: exact candidate node packages/aios-native/build.mjs --check exit=1 ERR_MODULE_NOT_FOUND packages/aios-native/cmd/prepare-icu/prepare.mjs",
+          "raw:probe:sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate node --test native-release-ci.test.mjs native-distribution.test.mjs exit=1; tests=11 pass=10 fail=1; distribution suite module load fails with ERR_MODULE_NOT_FOUND .../fixtures/package-release.mjs",
+          "raw:probe:sha256:c5c840c092e606d2eb5f80cd02aadf2029addad0ba9cecd2f4620fb171028ce2: candidate scripts/test-suites.json native-runtime declares 26 files; 24 absent from candidate tree",
+          "raw:probe:sha256:228276886cab5580de15611fe65b7cfaf3abec452beaceadcbfb1e728b3cdfa0: ROOT overlay same command exit=0 tests=52 pass=52 fail=0; overlay includes untracked sources absent from candidate, therefore not candidate evidence",
+          "raw:probe:candidate scripts/package-release.sh and scripts/package-release.ps1 grep native|write-release-archive|prepare-native -> no matches; candidate packagers remain legacy"
+        ],
+        "severity": "hard",
+        "recommendation": "Reject this nine-file commit as the releasable CI candidate. Bind review/CI to a complete tree that includes the Go module and sources required by build.mjs, prepare-native-release.mjs, the native-runtime suite files declared in test-suites.json, package-release fixture, atomic archive writer/release-archive owner, and the modified packagers that stage the verified native closure. Then rerun the exact candidate tests and workflow checks; do not treat ROOT untracked overlays as candidate closure."
+      }
+    ]
+  },
+  "previousFindingVerification": [
+    {
+      "id": "STD-001",
+      "axis": "Standards",
+      "position": "scripts/tests/foundation/release/native-distribution.test.mjs:1-342",
+      "originalEvidence": "405 lines, new fileLines violation against budget 400",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Split the test file so no new file exceeds 400 lines, or record an explicit exemption.",
+      "freshEvidence": [
+        "git:blob:066ebd0a321f4d19b72e89034db8bd8fba233e53:100644",
+        "read:candidate file has 342 lines",
+        "sha256:ea4305aad5cb524b9901c31b9b7ce7013021071d8a714375e38d897b4f22932f: standards-filelines.json candidate-path violations=[]"
+      ],
+      "freshDisposition": "closed",
+      "hash": "066ebd0a321f4d19b72e89034db8bd8fba233e53"
+    },
+    {
+      "id": "STD-002",
+      "axis": "Standards",
+      "position": "scripts/assemble-native-release.mjs:1-85",
+      "originalEvidence": "line 4 import os from 'node:os'; file-wide search found no use",
+      "originalSeverity": "judgement",
+      "originalRecommendation": "Remove the unused os import.",
+      "freshEvidence": [
+        "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+        "read:candidate imports lines 2-5 contain no node:os; all remaining imports are used",
+        "sha256:34a225cc8e060649e9421a1523c67e32ca5df0400e8c76ce7f8a66781e5ef99f: root nine-file hashes equal candidate nine-file hashes"
+      ],
+      "freshDisposition": "closed",
+      "hash": "4d54c5651a49aa55b9e11ae9831eb386b1ba18d3"
+    },
+    {
+      "id": "SPEC-001",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:17-32; scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs:67-74",
+      "originalEvidence": "macos-13 darwin-x64 and macos-14 darwin-arm64 were retired runner images",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Pin architecture-specific supported macOS runners and retain effective/compiled GOOS/GOARCH assertions.",
+      "freshEvidence": [
+        "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+        "source:line 26 runner macos-15-intel; line 30 runner macos-15",
+        "source:lines 59-66 assert go env GOOS/GOARCH and anchored go version -m fields",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate test 'release workflow uses supported architecture-specific macOS runners' PASS"
+      ],
+      "freshDisposition": "closed",
+      "hash": "26a7267f10da82bd29c969de64e9aaad7d17c2a0"
+    },
+    {
+      "id": "SPEC-002",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:67-72,219-228; scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs:98-109",
+      "originalEvidence": "uploading executable files directly through artifact zip returns 0644; Unix X_OK validation fails",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Transport each target tar with archive:false or extract permission-preserving archives before assembly.",
+      "freshEvidence": [
+        "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+        "source:line 67 tar -czf native-$TARGET.tar.gz -C dist/native $TARGET",
+        "source:lines 69-72 upload only the .tar.gz; lines 223-226 tar -xzf each downloaded archive before assembly",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate mode/extract assertion test PASS",
+        "scope: actual GitHub artifact transport and Unix X_OK behavior were not executed on four platforms"
+      ],
+      "freshDisposition": "closed-for-transport-source",
+      "hash": "26a7267f10da82bd29c969de64e9aaad7d17c2a0"
+    },
+    {
+      "id": "SPEC-003",
+      "axis": "Spec",
+      "position": "commit 9258fb15 tree closure",
+      "originalEvidence": "four-file candidate omitted native-runtime.mjs, build.mjs and prepare CLI",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Bind review to a complete tree containing the admitted native runtime, build script, prepare CLI and related sources.",
+      "freshEvidence": [
+        "candidate now contains native-runtime.mjs a2ffd0abcba05aa70d242f38e9bcf4cf2bf1a984, build.mjs 89aefa543dfd9964b3556e2bbcaa4e581ebf975f, prepare-native-release.mjs bcd24993c9a0eba5bf6eceb93ffb7e970a5e6f98",
+        "see open finding SPEC-003-R1 for unresolved dependency, fixture, suite and packager closure"
+      ],
+      "freshDisposition": "open",
+      "hash": "ecf4a22e9973bcdf24ac35552f5310984d58f581"
+    },
+    {
+      "id": "SPEC-004",
+      "axis": "Spec",
+      "position": "scripts/assemble-native-release.mjs:67-75",
+      "originalEvidence": "binary name derived from host process.platform and hash read from host-path assumption; rename preceded hash computation",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Derive binary name from target key, hash staged tree, and make rename the final operation.",
+      "freshEvidence": [
+        "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+        "source:line 68 const [platform, arch] = key.split('-'); line 74 key.startsWith('win32') ? 'aios-native.exe' : 'aios-native'",
+        "source:line 74 reads path.join(native, key, ...); line 75 fs.renameSync(native, output)",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate four-target inventory and fail-closed tests PASS"
+      ],
+      "freshDisposition": "closed",
+      "hash": "4d54c5651a49aa55b9e11ae9831eb386b1ba18d3"
+    },
+    {
+      "id": "SPEC-005",
+      "axis": "Spec",
+      "position": "scripts/assemble-native-release.mjs:8-18,42-49,61-65",
+      "originalEvidence": "validateTree checked only target root; recursive symlink escaped artifact root",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Reject every non-regular descendant or validate every realpath before staging.",
+      "freshEvidence": [
+        "git:blob:4d54c5651a49aa55b9e11ae9831eb386b1ba18d3:100644",
+        "source:validateTree rejects entry.isSymbolicLink() and !entry.isFile(), recurses into directories at lines 12-18; source root/destination containment checks at lines 47-48 and 64",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate test 'release assembler rejects nested descendant escapes' PASS"
+      ],
+      "freshDisposition": "closed",
+      "hash": "4d54c5651a49aa55b9e11ae9831eb386b1ba18d3"
+    },
+    {
+      "id": "SPEC-006",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:229-244",
+      "originalEvidence": "four --target flags existed only on assembler, no canonical prepare-native-release declaration",
+      "originalSeverity": "hard",
+      "originalRecommendation": "Add explicit four-target prepare-native-release declaration before preflight/package.",
+      "freshEvidence": [
+        "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+        "source:lines 238-244 Declare required native targets with four --target flags, after assembly and before Release preflight/package",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate declaration-order test PASS"
+      ],
+      "freshDisposition": "closed",
+      "hash": "26a7267f10da82bd29c969de64e9aaad7d17c2a0"
+    },
+    {
+      "id": "SPEC-007",
+      "axis": "Spec",
+      "position": ".github/workflows/release.yml:63-66",
+      "originalEvidence": "single grep -E with alternation could pass when only one compiled field matched",
+      "originalSeverity": "judgement",
+      "originalRecommendation": "Require both GOOS and GOARCH with two greps or parsed exact comparison.",
+      "freshEvidence": [
+        "git:blob:26a7267f10da82bd29c969de64e9aaad7d17c2a0:100644",
+        "source:line 65 grep -Eq ^build GOOS=$EXPECTED_GOOS$; line 66 grep -Eq ^build GOARCH=$EXPECTED_GOARCH$; step uses set -euo pipefail",
+        "sha256:9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33: exact candidate dual-field assertion test PASS"
+      ],
+      "freshDisposition": "closed",
+      "hash": "26a7267f10da82bd29c969de64e9aaad7d17c2a0"
+    }
+  ],
+  "candidateBlobs": {
+    ".github/workflows/release.yml": "26a7267f10da82bd29c969de64e9aaad7d17c2a0",
+    "packages/aios-native/build.mjs": "89aefa543dfd9964b3556e2bbcaa4e581ebf975f",
+    "scripts/assemble-native-release.mjs": "4d54c5651a49aa55b9e11ae9831eb386b1ba18d3",
+    "scripts/lib/foundation/platform/native-runtime.mjs": "a2ffd0abcba05aa70d242f38e9bcf4cf2bf1a984",
+    "scripts/prepare-native-release.mjs": "bcd24993c9a0eba5bf6eceb93ffb7e970a5e6f98",
+    "scripts/test-suites.json": "4290653225aaedcf2071834caf68cbdcba9057f9",
+    "scripts/tests/foundation/release/fixtures/native-distribution.mjs": "b17ef6fa3437e35f18d2a206bfa72259b8923bef",
+    "scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs": "777b1f865b1a67d905535a4ebff6d5b89e8f7455",
+    "scripts/tests/foundation/release/native-distribution.test.mjs": "066ebd0a321f4d19b72e89034db8bd8fba233e53"
+  },
+  "testEvidence": {
+    "exactCandidate": {
+      "command": "node --test scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs scripts/tests/foundation/release/native-distribution.test.mjs",
+      "cwd": "temp snapshot of commit 9258fb15",
+      "exitCode": 1,
+      "summary": "tests=11 pass=10 fail=1; all ten CI tests pass; distribution suite fails at module load because scripts/tests/foundation/release/fixtures/package-release.mjs is absent from candidate",
+      "logSha256": "9c1877e590ae85f6458d2c01320d55bad19b68e31dca717067c485b989bedc33"
+    },
+    "rootOverlay": {
+      "command": "same command in ROOT working tree with untracked overlays",
+      "exitCode": 0,
+      "summary": "tests=52 pass=52 fail=0 on Windows (10 CI + 42 distribution); not the claimed 50/50 and not exact-candidate evidence",
+      "logSha256": "228276886cab5580de15611fe65b7cfaf3abec452beaceadcbfb1e728b3cdfa0"
+    },
+    "neighborsRootOverlay": {
+      "command": "node --test native-runtime.test.mjs native-targets.test.mjs native-rex-api.test.mjs native-shell-mcp.test.mjs release-pipeline.test.mjs",
+      "exitCode": 0,
+      "summary": "tests=67 pass=66 fail=0 skip=1",
+      "logSha256": "246a9cd466461f3f9a112dfd772aab5ff92914fde806ee2b0d2d171801c7f172"
+    },
+    "exactCandidateMissingNeighbors": {
+      "command": "node --test native-runtime.test.mjs native-targets.test.mjs native-rex-api.test.mjs native-shell-mcp.test.mjs",
+      "cwd": "temp snapshot of commit 9258fb15",
+      "exitCode": 1,
+      "summary": "all four test files absent from candidate tree; separate logs confirm 'Could not find <test file>'",
+      "logSha256s": [
+        "dc0202ccab74bfef3e9541a0eefc7030a4b4f2a917eb7a9f3c89a40d5d0741e4",
+        "5c9159cd89ecaa337dc631ff07c374967047a45c2a7ae2542d35a229c216d6b9",
+        "77d0efee4d8adad272a27d4e5beabd490ced49f9aa204a236b317925f76f63a5",
+        "013a99b9a52e316b69d5606de3e90f4f0ceb779c94f48c1ec27ad38637b1acf1"
+      ]
+    }
+  },
+  "verdict": "changes-requested",
+  "verification": {
+    "FILES_REVIEWED": [
+      "9 candidate files at 9258fb15: .github/workflows/release.yml:1-281; packages/aios-native/build.mjs:1-68; scripts/assemble-native-release.mjs:1-85; scripts/lib/foundation/platform/native-runtime.mjs:1-190; scripts/prepare-native-release.mjs:1-120; scripts/test-suites.json:1-517; fixture native-distribution.mjs:1-90; fixture native-release-ci.test.mjs:1-111; native-distribution.test.mjs:1-342",
+      "prior report docs/plans/native-release-ci-independent-review.json:1-132 (read only)",
+      "spec docs/plans/2026-11-29-aios-native-release-readiness.md#G3 (read only)"
+    ],
+    "CHECKS": [
+      "git diff 977e55b...9258fb15: PASS, non-empty, nine files",
+      "candidate blob identity vs ROOT nine files: PASS",
+      "Standards fileLines: PASS for candidate paths, zero new violations",
+      "exact candidate CI/distribution tests: FAIL, exit 1, 10 pass / 1 suite load failure",
+      "ROOT overlay CI/distribution tests: PASS, 52/52, not candidate evidence",
+      "ROOT overlay native/release neighbors: PASS, 66 pass / 1 skip",
+      "exact candidate build.mjs import: FAIL, missing prepare.mjs"
+    ],
+    "CODE": "> packages/aios-native/build.mjs:6 import { prepareICU, inspectICU } from './cmd/prepare-icu/prepare.mjs';\n> candidate tree packages/aios-native: build.mjs only\n> exact candidate: ERR_MODULE_NOT_FOUND packages/aios-native/cmd/prepare-icu/prepare.mjs",
+    "VALIDATION": {
+      "result": "REJECTED",
+      "score": 0.72,
+      "complete": false,
+      "missing": [
+        "SPEC-003-R1: exact candidate tree lacks required Go/build sources, native suite files, packager writer/fixture and modified packagers"
+      ],
+      "next_actions": [
+        "Re-freeze a complete candidate commit containing all declared and imported sources, then rerun exact-candidate focused tests plus native/release neighbors"
+      ],
+      "retry_budget": 3,
+      "remaining": 3
+    }
+  },
+  "evidenceRefs": [
+    "activation:f0c557f7-cb93-48c5-acc9-ec722b3835d1",
+    "freeze:declared-file-absent:candidate=9258fb154dd59ab81cf17978c2540bf8a23926cc:tree=ecf4a22e9973bcdf24ac35552f5310984d58f581:9files",
+    "git:blob-set:sha256:34a225cc8e060649e9421a1523c67e32ca5df0400e8c76ce7f8a66781e5ef99f: candidate nine hashes equal ROOT nine hashes",
+    "git:tree:sha256:6bb60b17950abd6159b6060f7c0d40ad7ddc7a4bebee242a608ede921f609b39: candidate packages/aios-native contains only build.mjs",
+    "standards:sha256:ea4305aad5cb524b9901c31b9b7ce7013021071d8a714375e38d897b4f22932f: repo-wide fileLines red with pre-existing 33 violations; zero candidate-path violations",
+    "scope-limit: frozen native-release-ci-repair-review-freeze.json not present on disk or temp; exact commit and blob hashes used instead",
+    "scope-limit: no actual four-platform producer/runtime/install executed; no release-ready claim",
+    "scope-limit: no ROOT/HEAD/index/product source/prior report mutation; no advance/commit/push"
+  ]
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "existing-directory-link-repair",
+    "args": ["storage", "repair-locks"],
+    "guardKind": "existing-directory-link",
+    "expectedExit": 0,
+    "expectedReason": "recovery_in_progress"
+  },
+  {
+    "id": "existing-directory-link-doctor",
+    "args": ["storage", "doctor", "--repair-stale-locks"],
+    "guardKind": "existing-directory-link",
+    "expectedExit": 0,
+    "expectedReason": "recovery_in_progress"
+  }
+]

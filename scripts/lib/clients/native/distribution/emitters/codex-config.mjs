@@ -13,6 +13,10 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { isVolatileAiosRoot } from '../../../../foundation/platform/aios-runtime-root.mjs';
+import { resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
+import { buildAiosShellMcpServer } from '../../../../foundation/interception/transport/mcp/proxy/proxy-config.mjs';
+import { buildAuthToolsMcpServer } from '../../../../tooling/components/browser/mcp/mcp-server-builders.mjs';
+import { readTomlEntries } from '../../../mcp/formats/toml-editor.mjs';
 
 const MANAGED_BEGIN = '# >>> aios-managed-begin (AIOS codex trust + MCP; do not edit inside) >>>';
 const MANAGED_END = '# <<< aios-managed-end <<<';
@@ -36,12 +40,14 @@ export function codexHomeDir(env = process.env, homeDir = '') {
   return path.join(homeDir || os.homedir(), '.codex');
 }
 
-export function buildManagedCodexConfig({ rootDir }) {
+export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
   /* 中文注意：这里的五大 MCP 清单与项目 .mcp.json / .gemini/settings.json /
    * ~/.workbuddy/mcp.json 是同一套服务的两份落点——新增第六个服务时两处都要改，
    * codex-config.test.mjs 锁定了 5 个表名防漏。 */
   const root = path.resolve(rootDir);
-  const node = process.execPath;
+  const shell = buildAiosShellMcpServer({ rootDir: root });
+  const memory = resolveMemoryRuntime(root);
+  const auth = buildAuthToolsMcpServer(root, existingAuth);
   const lines = [];
   lines.push('');
   lines.push(MANAGED_BEGIN);
@@ -66,23 +72,19 @@ export function buildManagedCodexConfig({ rootDir }) {
   lines.push('');
   lines.push('[mcp_servers.aios-auth-tools]');
   lines.push('type = "stdio"');
-  lines.push('command = "python"');
-  lines.push(`args = ${tomlBasicArray(['-u', path.join(root, 'scripts', 'auth-tools-server.py')])}`);
+  lines.push(`command = ${tomlBasic(auth.command)}`);
+  lines.push(`args = ${tomlBasicArray(auth.args)}`);
   lines.push('startup_timeout_sec = 30');
   lines.push('');
   lines.push('[mcp_servers.aios-auth-tools.env]');
-  lines.push('BROWSER_USE_CDP_URL = "http://127.0.0.1:9222"');
+  for (const [name, value] of Object.entries(auth.env)) {
+    lines.push(`${tomlBasic(name)} = ${tomlBasic(String(value))}`);
+  }
   lines.push('');
   lines.push('[mcp_servers.aios-shell]');
   lines.push('type = "stdio"');
-  lines.push(`command = ${tomlBasic(node)}`);
-  lines.push(`args = ${tomlBasicArray([
-    path.join(root, 'scripts', 'aios-mcp-proxy.mjs'),
-    '--workspace', root,
-    '--host', 'aios-shell',
-    '--', node,
-    path.join(root, 'scripts', 'shell-mcp-server.mjs'),
-  ])}`);
+  lines.push(`command = ${tomlBasic(shell.command)}`);
+  lines.push(`args = ${tomlBasicArray(shell.args)}`);
   lines.push('startup_timeout_sec = 30');
   lines.push('');
   lines.push('[mcp_servers.aios-shell.env]');
@@ -92,8 +94,8 @@ export function buildManagedCodexConfig({ rootDir }) {
   lines.push('');
   lines.push('[mcp_servers.aios-memory]');
   lines.push('type = "stdio"');
-  lines.push('command = "node"');
-  lines.push(`args = ${tomlBasicArray([path.join(root, 'scripts', 'memory-mcp-server.mjs')])}`);
+  lines.push(`command = ${tomlBasic(memory.command)}`);
+  lines.push(`args = ${tomlBasicArray(memory.args)}`);
   // 中文注释：不钉 cwd。memory-mcp-server 的工作区根由 AIOS_WORKSPACE_ROOT 决定（下一行已经显式给出），
   // `cwd` 对它的语义是冗余的；但在 Windows 上这个冗余代价是整次升级：安装器要把安装目录改名让位，
   // 而目录改名只被“某进程 CWD 在该子树内”拦住。实测同类钉法已在安装树里留下 9 个长驻进程。
@@ -198,8 +200,9 @@ export async function syncCodexHomeConfig({
     if (['ENOENT', 'ENOTDIR'].includes(error?.code)) return '';
     throw error;
   });
+  const existingAuth = readTomlEntries(previous, ['mcp_servers']).entries['aios-auth-tools'] || {};
   const stripped = stripManagedTables(previous, { rootDir });
-  const next = `${stripped ? `${stripped}\n` : ''}${buildManagedCodexConfig({ rootDir })}\n`;
+  const next = `${stripped ? `${stripped}\n` : ''}${buildManagedCodexConfig({ rootDir, existingAuth })}\n`;
   if (next === previous) return { status: 'reused', path: targetPath };
   await fsImpl.mkdir(path.dirname(targetPath), { recursive: true });
   const tmp = `${targetPath}.tmp.${process.pid}`;

@@ -1,0 +1,402 @@
+{
+  "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+  "source": {
+    "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\apps\\shell\\ui\\src\\lib\\data\\snapshot-cache.mjs",
+    "bytes": 4771,
+    "sha256": "e7c505f3ad612b59f656505d1f76b0582fd5f3def6ba22d51c3f0330c22a21f5"
+  },
+  "originalCases": {
+    "path": "E:\\coding\\harness-cli\\.aios\\planning\\go-native\\surfaces-native-test-cases.json",
+    "bytes": 724671,
+    "sha256": "94214d2e15ee1ea8618c4bee6a59b22daefca497bad53072998af5b02d0c1ccb"
+  },
+  "originalNode": {
+    "path": "D:\\Program Files\\nodejs\\node.exe",
+    "bytes": 92279112,
+    "sha256": "b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3"
+  },
+  "rows": [
+    {
+      "id": "CACHE-AGE--1",
+      "caseSHA256": "6acfedf0c643b4970fda28baa9c5459d7f5b878f72df3532009a35647e192b4b",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 10000001,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": null,
+        "cached": false,
+        "ageMs": 0,
+        "stale": true
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 40,
+        "sha256": "d8d4fb502e9e22a9a8111192614fbeebad597a1d063cd2a0d17ecc0d47f2e8cb"
+      }
+    },
+    {
+      "id": "CACHE-AGE-0",
+      "caseSHA256": "4959ed291a5732ce76dee37652d2ab4426cd1d28de39c0ba1094c328587a2bbb",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 10000000,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": {
+          "sentinel": 1
+        },
+        "cached": true,
+        "ageMs": 0,
+        "stale": false
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 40,
+        "sha256": "0566a2653b523a6b9d23be3e33ca42e5b68b036f1bce0e256a9b7e3bf5dfb811"
+      }
+    },
+    {
+      "id": "CACHE-AGE-30000",
+      "caseSHA256": "1439608076743b89418452b468d596d901ca48c334bd0ac7e3f2715c12fe960d",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 9970000,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": {
+          "sentinel": 1
+        },
+        "cached": true,
+        "ageMs": 30000,
+        "stale": false
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 39,
+        "sha256": "f4e639f59d3fd4e6dfc8e6000d2484ed2ba9d3d288a961edbd698f2cd2c6ab35"
+      }
+    },
+    {
+      "id": "CACHE-AGE-30001",
+      "caseSHA256": "dc3860999325b6f738ad69af707e9c781016b06d48891aeeb4b41eeec57f1079",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 9969999,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": {
+          "sentinel": 1
+        },
+        "cached": true,
+        "ageMs": 30001,
+        "stale": true
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 39,
+        "sha256": "8d8b686ecc22669a81973a621618debf577329b6922f20154e0f72a02a14c8ee"
+      }
+    },
+    {
+      "id": "CACHE-AGE-3600000",
+      "caseSHA256": "b03ae5485464854fdd037fe283309556db1de813d448a4ff65505e2799d53fcd",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 6400000,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": {
+          "sentinel": 1
+        },
+        "cached": true,
+        "ageMs": 3600000,
+        "stale": true
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 39,
+        "sha256": "ce9d3e675b0d0f27277b0a1ae5ee2912d8bfe3959b09b819ff41f3013cef110b"
+      }
+    },
+    {
+      "id": "CACHE-AGE-3600001",
+      "caseSHA256": "588f3664b8ec68d4d8e836b6a0310a8b15df8ef171ff601f0bbb951ce6210546",
+      "arrange": {
+        "key": "root|status --json",
+        "at": 6399999,
+        "now": 10000000,
+        "payload": {
+          "sentinel": 1
+        }
+      },
+      "actual": {
+        "payload": null,
+        "cached": false,
+        "ageMs": 0,
+        "stale": true
+      },
+      "loads": 0,
+      "snapshotBytesUnchanged": true,
+      "cacheFile": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-console-cache-Lg6aRF\\aios-shell-cache\\5ed185cc1713b2ce0f95ab3efbb9ce8e.json",
+        "bytes": 39,
+        "sha256": "db40fd4aad478a45acc857b0373cf64080a8dfec7270c233afe66812bfa33e70"
+      }
+    },
+    {
+      "id": "CACHE-CONCURRENT-REFRESH",
+      "tabs": 25,
+      "actual": {
+        "allPayloads": [
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "from": "canonical-owner",
+            "rows": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "sharedPromise": true,
+        "cacheFailureNonfatal": true,
+        "followupAfterSettlementStartsNewCollection": true,
+        "noDanglingInflight": true,
+        "loadCalls": 2
+      },
+      "realIOFailure": "EEXIST: cache directory is an owned regular file",
+      "fixturePayload": {
+        "from": "canonical-owner",
+        "rows": [
+          1,
+          2,
+          3
+        ]
+      }
+    }
+  ],
+  "rootProductWrites": false,
+  "whole322": false
+}

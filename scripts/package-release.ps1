@@ -43,6 +43,7 @@ Require-Command git
 $TarCommand = Resolve-Tar
 Require-Command $TarCommand
 Require-Command npm
+Require-Command node
 
 $rexHarnessRoot = Join-Path $RootDir "rex-harness"
 foreach ($required in @(
@@ -65,6 +66,9 @@ try {
     "AGENTS.md",
     "CHANGELOG.md",
     "VERSION",
+    "MOTION.md",
+    "DESIGN.md",
+    "vendor",
     ".nvmrc",
     ".node-version",
     ".npmrc",
@@ -150,6 +154,9 @@ try {
     throw "Release archive did not materialize rex-harness/src/index.mjs"
   }
 
+  Write-Host "+ stage verified native distribution and Go sources"
+  Invoke-Checked -Command "node" -Arguments @((Join-Path $RootDir "scripts/prepare-native-release.mjs"), "--stage", (Join-Path $extractDir "aios"))
+
   # mcp-server/dist is generated output and must not be shipped in releases.
   $mcpDistArchive = Join-Path $extractDir "aios/mcp-server/dist"
   if (Test-Path -LiteralPath $mcpDistArchive) {
@@ -188,20 +195,11 @@ try {
   }
 
   Write-Host "+ tar.gz -> $tarGz"
-  Invoke-Checked -Command $TarCommand -Arguments @("-czf", $tarGz, "-C", $extractDir, "aios")
+  Invoke-Checked -Command "node" -Arguments @((Join-Path $RootDir "scripts/write-release-archive.mjs"), "--tree", (Join-Path $extractDir "aios"), "--out", $tarGz, "--format", "tar.gz")
 
   Write-Host "+ zip -> $zip"
-  # 中文注释：Windows 自带 bsdtar 不保证支持 ZIP 输出，使用 .NET 从物化目录打包，保留隐藏客户端目录。
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  if (Test-Path -LiteralPath $zip) {
-    Remove-Item -LiteralPath $zip -Force
-  }
-  [System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $extractDir,
-    $zip,
-    [System.IO.Compression.CompressionLevel]::Optimal,
-    $false
-  )
+  # 中文注释：ready 输出只能由 archive writer 在完整校验后原子替换；失败时旧包必须原样保留。
+  Invoke-Checked -Command "node" -Arguments @((Join-Path $RootDir "scripts/write-release-archive.mjs"), "--tree", (Join-Path $extractDir "aios"), "--out", $zip, "--format", "zip")
 
   $zipExtract = Join-Path $tmp "zip-check"
   Expand-Archive -LiteralPath $zip -DestinationPath $zipExtract -Force

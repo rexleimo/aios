@@ -1,0 +1,2294 @@
+{
+  "kind": "aios.surfaces.actual-source-release-health-oracle.v1",
+  "source": {
+    "path": "E:/coding/harness-cli/scripts/lib/execution/lifecycle/release/release-status/run.mjs",
+    "sha256": "477cda0397014a1ea85e9e84808e4cb1be0b1eee8e6833c401b9b2f45a0731c5"
+  },
+  "cases": [
+    {
+      "name": "missing",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{}",
+      "missing": true,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": false,
+        "exitCode": 1,
+        "error": "state file not found: .aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "recent": 10,
+        "strict": true,
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14
+      }
+    },
+    {
+      "name": "healthy",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 0,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 8,
+          "policyApplied": 8,
+          "policyFallback": 0,
+          "success": 8,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 8,
+              "policyApplied": 8,
+              "policyFallback": 0,
+              "success": 8,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 8,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "healthy",
+          "gatePassed": true,
+          "reasons": [],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 8,
+            "failureRate": 0,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": false,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "legacy",
+      "statePath": "experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 0,
+        "format": "json",
+        "statePath": "experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 8,
+          "policyApplied": 8,
+          "policyFallback": 0,
+          "success": 8,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 8,
+              "policyApplied": 8,
+              "policyFallback": 0,
+              "success": 8,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 8,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "healthy",
+          "gatePassed": true,
+          "reasons": [],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 8,
+            "failureRate": 0,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": false,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "failure",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 10,
+          "policyApplied": 10,
+          "policyFallback": 0,
+          "success": 6,
+          "failed": 4,
+          "successRate": 0.6,
+          "failureRate": 0.4,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "F",
+            "F",
+            "F",
+            "F",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 10,
+              "policyApplied": 10,
+              "policyFallback": 0,
+              "success": 6,
+              "failed": 4,
+              "successRate": 0.6,
+              "failureRate": 0.4,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": true,
+          "alerts": [
+            "latest_failure_rate_exceeded(0.4000>0.2000)"
+          ],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 10,
+            "latestFailureRate": 0.4,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "critical",
+          "gatePassed": false,
+          "reasons": [
+            "failure_rate_exceeded(0.4000>0.2000)"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 10,
+            "failureRate": 0.4,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": true
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": true
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": true
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": true
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "fallback",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":true},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":true},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":true},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 10,
+          "policyApplied": 10,
+          "policyFallback": 3,
+          "success": 10,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0.3,
+          "policyApplyRate": 1,
+          "trend": [
+            "PF",
+            "PF",
+            "PF",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 10,
+              "policyApplied": 10,
+              "policyFallback": 3,
+              "success": 10,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0.3,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": true,
+          "alerts": [
+            "latest_fallback_rate_exceeded(0.3000>0.1000)"
+          ],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 10,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0.3,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "critical",
+          "gatePassed": false,
+          "reasons": [
+            "fallback_rate_exceeded(0.3000>0.1000)"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 10,
+            "failureRate": 0,
+            "fallbackRate": 0.3
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": true,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": true,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": true,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "insufficient",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 2,
+          "policyApplied": 2,
+          "policyFallback": 0,
+          "success": 2,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 2,
+              "policyApplied": 2,
+              "policyFallback": 0,
+              "success": 2,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 2,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "warning",
+          "gatePassed": false,
+          "reasons": [
+            "insufficient_samples(2/8)"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 2,
+            "failureRate": 0,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "corrupt",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{corrupt",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 0,
+          "policyApplied": 0,
+          "policyFallback": 0,
+          "success": 0,
+          "failed": 0,
+          "successRate": null,
+          "failureRate": null,
+          "fallbackRate": null,
+          "policyApplyRate": null,
+          "trend": [],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 0,
+          "entries": []
+        },
+        "historySignals": {
+          "latestDate": null,
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": null,
+            "latestFailureRate": null,
+            "latestFallbackRate": null,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "warning",
+          "gatePassed": false,
+          "reasons": [
+            "insufficient_samples(0/8)",
+            "failure_rate_unavailable",
+            "fallback_rate_unavailable"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 0,
+            "failureRate": null,
+            "fallbackRate": null
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "array-state",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "[]",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 0,
+          "policyApplied": 0,
+          "policyFallback": 0,
+          "success": 0,
+          "failed": 0,
+          "successRate": null,
+          "failureRate": null,
+          "fallbackRate": null,
+          "policyApplyRate": null,
+          "trend": [],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 0,
+          "entries": []
+        },
+        "historySignals": {
+          "latestDate": null,
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": null,
+            "latestFailureRate": null,
+            "latestFallbackRate": null,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "warning",
+          "gatePassed": false,
+          "reasons": [
+            "insufficient_samples(0/8)",
+            "failure_rate_unavailable",
+            "fallback_rate_unavailable"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 0,
+            "failureRate": null,
+            "fallbackRate": null
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "filter-invalid-rows",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[null,[],17,{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 0,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 8,
+          "policyApplied": 8,
+          "policyFallback": 0,
+          "success": 8,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 8,
+              "policyApplied": 8,
+              "policyFallback": 0,
+              "success": 8,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 8,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "healthy",
+          "gatePassed": true,
+          "reasons": [],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 8,
+            "failureRate": 0,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": false,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "max-window24",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 100,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 0,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 24,
+          "policyApplied": 24,
+          "policyFallback": 0,
+          "success": 24,
+          "failed": 0,
+          "successRate": 1,
+          "failureRate": 0,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 100
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 24,
+              "policyApplied": 24,
+              "policyFallback": 0,
+              "success": 24,
+              "failed": 0,
+              "successRate": 1,
+              "failureRate": 0,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 24,
+            "latestFailureRate": 0,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "healthy",
+          "gatePassed": true,
+          "reasons": [],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 24,
+            "failureRate": 0,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": false,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "to-fixed-halfway",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":false,\"failed\":true,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false},{\"timestamp\":\"2026-11-30T00:00:00.000Z\",\"policy_applied\":true,\"success\":true,\"failed\":false,\"policy_fallback\":false}]}",
+      "missing": false,
+      "options": {
+        "recent": 24,
+        "minSamples": 8,
+        "maxFailureRate": 0.03125,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 16,
+          "policyApplied": 16,
+          "policyFallback": 0,
+          "success": 15,
+          "failed": 1,
+          "successRate": 0.9375,
+          "failureRate": 0.0625,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "F",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "limit": 24
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 16,
+              "policyApplied": 16,
+              "policyFallback": 0,
+              "success": 15,
+              "failed": 1,
+              "successRate": 0.9375,
+              "failureRate": 0.0625,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": true,
+          "alerts": [
+            "latest_failure_rate_exceeded(0.0625>0.0313)"
+          ],
+          "thresholds": {
+            "maxFailureRate": 0.03125,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 16,
+            "latestFailureRate": 0.0625,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "critical",
+          "gatePassed": false,
+          "reasons": [
+            "failure_rate_exceeded(0.0625>0.0313)"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.03125,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 16,
+            "failureRate": 0.0625,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": true
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            },
+            {
+              "timestamp": "2026-11-30T00:00:00.000Z",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": true,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    },
+    {
+      "name": "no-outcomes",
+      "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+      "raw": "{\"recent\":[{\"timestamp\":\"2026-11-30\",\"policy_applied\":true}]}",
+      "missing": false,
+      "options": {
+        "recent": 10,
+        "minSamples": 8,
+        "maxFailureRate": 0.2,
+        "maxFallbackRate": 0.1,
+        "strict": true,
+        "format": "json"
+      },
+      "expected": {
+        "ok": true,
+        "exitCode": 1,
+        "format": "json",
+        "statePath": ".aios/experiments/rl-mixed-v1/release/orchestrator-policy-release.state.json",
+        "outputPath": "",
+        "historyOutputPath": "",
+        "historyFormat": "csv",
+        "historyDays": 14,
+        "strict": true,
+        "updatedAt": null,
+        "effectiveMode": "canary",
+        "effectiveRolloutRate": 0.1,
+        "counters": {
+          "total": 0,
+          "policy_applied": 0,
+          "baseline_routed": 0,
+          "policy_fallback": 0,
+          "policy_success": 0,
+          "policy_failure": 0,
+          "consecutive_policy_failures": 0,
+          "consecutive_policy_success": 0,
+          "downgrades": 0,
+          "promotions": 0
+        },
+        "lastDowngradeReason": null,
+        "lastPromotionReason": null,
+        "recentWindow": {
+          "total": 1,
+          "policyApplied": 1,
+          "policyFallback": 0,
+          "success": 0,
+          "failed": 0,
+          "successRate": null,
+          "failureRate": null,
+          "fallbackRate": 0,
+          "policyApplyRate": 1,
+          "trend": [
+            "P"
+          ],
+          "limit": 10
+        },
+        "historyDaily": {
+          "daysRequested": 14,
+          "totalDays": 1,
+          "entries": [
+            {
+              "date": "2026-11-30",
+              "samples": 1,
+              "policyApplied": 1,
+              "policyFallback": 0,
+              "success": 0,
+              "failed": 0,
+              "successRate": null,
+              "failureRate": null,
+              "fallbackRate": 0,
+              "policyApplyRate": 1,
+              "wowSamplesDelta": null,
+              "wowFailureRateDelta": null,
+              "wowFallbackRateDelta": null
+            }
+          ]
+        },
+        "historySignals": {
+          "latestDate": "2026-11-30",
+          "previousWeekDate": null,
+          "hasAlert": false,
+          "alerts": [],
+          "thresholds": {
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1,
+            "wowFailureRateDeltaWarn": 0.05,
+            "wowFallbackRateDeltaWarn": 0.03
+          },
+          "metrics": {
+            "latestSamples": 1,
+            "latestFailureRate": null,
+            "latestFallbackRate": 0,
+            "wowSamplesDelta": null,
+            "wowFailureRateDelta": null,
+            "wowFallbackRateDelta": null
+          }
+        },
+        "health": {
+          "status": "warning",
+          "gatePassed": false,
+          "reasons": [
+            "insufficient_samples(1/8)",
+            "failure_rate_unavailable"
+          ],
+          "thresholds": {
+            "minSamples": 8,
+            "maxFailureRate": 0.2,
+            "maxFallbackRate": 0.1
+          },
+          "metrics": {
+            "samples": 1,
+            "failureRate": null,
+            "fallbackRate": 0
+          }
+        },
+        "strictFailed": true,
+        "state": {
+          "schema_version": 1,
+          "updated_at": null,
+          "effective_mode": "canary",
+          "effective_rollout_rate": 0.1,
+          "counters": {
+            "total": 0,
+            "policy_applied": 0,
+            "baseline_routed": 0,
+            "policy_fallback": 0,
+            "policy_success": 0,
+            "policy_failure": 0,
+            "consecutive_policy_failures": 0,
+            "consecutive_policy_success": 0,
+            "downgrades": 0,
+            "promotions": 0
+          },
+          "recent": [
+            {
+              "timestamp": "2026-11-30",
+              "policy_applied": true,
+              "policy_requested": false,
+              "policy_fallback": false,
+              "success": false,
+              "failed": false
+            }
+          ],
+          "last_downgrade_reason": null,
+          "last_promotion_reason": null
+        }
+      }
+    }
+  ],
+  "scope": "Local callable preflight release health; original complete CLI report retained only as comparison input. No release state or publication performed."
+}

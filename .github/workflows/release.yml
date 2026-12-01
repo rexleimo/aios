@@ -9,7 +9,78 @@ permissions:
   contents: write
 
 jobs:
+  native-build:
+    # The `-win` suffix selects release-windows.yml; this workflow is the
+    # four-target qualified channel only.
+    if: ${{ !endsWith(github.ref_name, '-win') }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: win32-x64
+            runner: windows-2022
+            goos: windows
+            goarch: amd64
+          - target: linux-x64
+            runner: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+          - target: darwin-x64
+            runner: macos-15-intel
+            goos: darwin
+            goarch: amd64
+          - target: darwin-arm64
+            runner: macos-15
+            goos: darwin
+            goarch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@3041bf56c941b39c61721a86cd11f3bb1338122a # v5.2.0
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci
+      # ContextDB SQLite/Unicode differential tests run the TypeScript oracle
+      # through mcp-server's pinned tsx; without these deps the native gate fails.
+      - name: Install mcp-server dependencies
+        run: npm ci --prefix mcp-server
+      - name: Validate and build native target
+        env:
+          EXPECTED_GOOS: ${{ matrix.goos }}
+          EXPECTED_GOARCH: ${{ matrix.goarch }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(go env GOOS GOARCH | tr '\n' ' ')"
+          test "$actual" = "$EXPECTED_GOOS $EXPECTED_GOARCH "
+          node packages/aios-native/build.mjs --check
+          binary="dist/native/$TARGET/$(case "$EXPECTED_GOOS" in windows) echo aios-native.exe ;; *) echo aios-native ;; esac)"
+          info="$(go version -m "$binary")"
+          echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOOS=$EXPECTED_GOOS\$"
+          echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=$EXPECTED_GOARCH\$"
+          tar -czf "native-$TARGET.tar.gz" -C dist/native "$TARGET"
+      - name: Upload native target
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-${{ matrix.target }}
+          path: native-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: native-build
     # 中文注释：必须钉住 Playwright 支持的 Ubuntu 版本。GitHub `ubuntu-latest` 已移到
     # 26.04，而 Playwright 1.58 的 chromium 支持表只到 ubuntu24.04-x64，于是
     # “Verify local browser MCP install path” 硬失败：
@@ -146,6 +217,38 @@ jobs:
           node scripts/sync-skills.mjs
           node scripts/sync-native.mjs
 
+      - name: Download native target artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: native-*
+          path: native-artifacts
+          merge-multiple: false
+      - name: Extract native target archives
+        run: |
+          set -euo pipefail
+          mkdir -p native-artifacts-extracted
+          for archive in native-artifacts/native-*/*.tar.gz; do
+            name="$(basename "$(dirname "$archive")")"
+            mkdir -p "native-artifacts-extracted/$name"
+            tar -xzf "$archive" -C "native-artifacts-extracted/$name"
+          done
+          test "$(find native-artifacts-extracted -mindepth 2 -maxdepth 2 -type d | wc -l)" -eq 4
+      - name: Assemble native release targets
+        run: |
+          node scripts/assemble-native-release.mjs \
+            --artifacts native-artifacts-extracted \
+            --output dist/native \
+            --target darwin-arm64 \
+            --target darwin-x64 \
+            --target linux-x64 \
+            --target win32-x64
+      - name: Declare required native targets
+        run: |
+          node scripts/prepare-native-release.mjs \
+            --target darwin-arm64 \
+            --target darwin-x64 \
+            --target linux-x64 \
+            --target win32-x64
       - name: Release preflight
         run: |
           bash scripts/release-preflight.sh --tag "${GITHUB_REF_NAME}"

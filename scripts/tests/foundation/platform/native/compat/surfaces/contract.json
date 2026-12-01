@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aios.surfaces.public-parent-admission.v1",
+  "title": "Parent admission of immutable inputs for fixed MCP public positive checker",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "status", "inputSeal", "historySeal", "buildProof", "compiledClosure", "sdkInventory", "node"],
+  "properties": {
+    "kind": {"const": "aios.surfaces.public-parent-admission.v1"},
+    "status": {"const": "ADMITTED"},
+    "inputSeal": {"$ref": "#/$defs/binding"},
+    "historySeal": {"$ref": "#/$defs/binding"},
+    "buildProof": {"$ref": "#/$defs/binding"},
+    "compiledClosure": {"$ref": "#/$defs/binding"},
+    "sdkInventory": {"$ref": "#/$defs/binding"},
+    "node": {"$ref": "#/$defs/binding"}
+  },
+  "$defs": {
+    "binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "x-public-command": "node scripts/tests/foundation/platform/native/compat/surfaces/run.mjs",
+  "x-public-case": "MCP-LIST-PRIVACY",
+  "x-exit-contract": {"0": "correct fixed positive behavior", "1": "actual completed public behavior mismatch", "2": "identity, build, fixture, transport, timeout, stability or cleanup infrastructure failure"},
+  "x-forbidden-overrides": ["phase", "expected", "binary", "previousGreenReceipt", "command", "argv"],
+  "x-parent-authority": "Each source/build cohort requires explicit input admission; never previous GREEN. Parent captures actual receipt/typed decision separately.",
+  "x-historical-checker": "surfaces-native-test-production-checker.mjs is immutable historical prerelease assurance, not this testability checker",
+  "x-registry-compiled-closures": "Parent compiledClosure document optionally has artifacts keyed exactly as current build proof manifest.artifacts. Each record contains actual packageList, before, after and binaryMetadata captures; same-module ./cmd/<executable basename> follows fixed core Go-list argument shape. Main-module inputs union must equal parent build proof inputs excluding authenticated module/build metadata. No registry artifact means no companion requirement."
+}

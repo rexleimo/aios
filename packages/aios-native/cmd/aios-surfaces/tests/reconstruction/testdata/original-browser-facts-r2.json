@@ -1,0 +1,1267 @@
+{
+  "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+  "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ",
+  "sources": [
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\foundation\\platform\\paths.mjs",
+      "bytes": 4120,
+      "sha256": "f6d7ad79bca20ebc18e75b93a13be23afa9765e0c5a13d748611730e5b11f430"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\foundation\\platform\\aios-runtime-root.mjs",
+      "bytes": 9927,
+      "sha256": "c58e472fa2ba0a0bf3ae35d3e3cd87efda84e84a6221451667e3f95dd71ad472"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\browser\\mcp\\mcp-targets.mjs",
+      "bytes": 3018,
+      "sha256": "352308608de7673644cf5eba29ec786a7d84ea4e195284abca395a10371aeddf"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\browser\\mcp\\formats\\mcp-gemini.mjs",
+      "bytes": 1775,
+      "sha256": "9395de1c9b6ad6e6a3ef2524e0c1272062172168198ee3ebf7c042f63daa501f"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\foundation\\clients\\integration\\mcp\\zcode-schema.mjs",
+      "bytes": 2473,
+      "sha256": "022d2b05efba0584e95a26277042b37e0ca2fc6420fb7e5f6d07a8a3533946de"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\mcp\\landing-schema.mjs",
+      "bytes": 16577,
+      "sha256": "1d55ed26fa87f7fa55010e5c9eaad9fe44bf562700bef688012c0ce462461ee1"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\model-router\\entry\\registry.mjs",
+      "bytes": 6416,
+      "sha256": "8e2ee99bf995bcd029d1877651eeec8c5b62e5eec0c953abc6822d06940b360c"
+    }
+  ],
+  "selections": [
+    {
+      "id": "default",
+      "input": {
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "projectRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "homeDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default",
+        "env": {},
+        "clientHomeOverrides": {}
+      },
+      "targets": [
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\mcp-server\\.mcp.json",
+          "clientId": "mcp-server",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.mcp.json",
+          "clientId": "claude",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.claude.json",
+          "clientId": "claude",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "project",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "home",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.config\\opencode\\opencode.json",
+          "clientId": "opencode",
+          "scope": "home",
+          "format": "opencode-json",
+          "entryPath": "mcp",
+          "createIfMissing": true,
+          "requiresRootKeys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.hermes\\config.yaml",
+          "clientId": "hermes",
+          "scope": "home",
+          "format": "yaml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.workbuddy\\mcp.json",
+          "clientId": "workbuddy",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.zcode\\cli\\config.json",
+          "clientId": "zcode",
+          "scope": "home",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.zcode\\config.json",
+          "clientId": "zcode",
+          "scope": "project",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\default\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        }
+      ],
+      "skipped": []
+    },
+    {
+      "id": "env",
+      "input": {
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "projectRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "homeDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env",
+        "env": {
+          "CODEX_HOME": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\custom-codex",
+          "XDG_CONFIG_HOME": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\xdg",
+          "QODER_HOME": "relative-invalid"
+        },
+        "clientHomeOverrides": {}
+      },
+      "targets": [
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\mcp-server\\.mcp.json",
+          "clientId": "mcp-server",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\custom-codex\\config.toml",
+          "clientId": "codex",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.mcp.json",
+          "clientId": "claude",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.claude.json",
+          "clientId": "claude",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "project",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "home",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\xdg\\opencode\\opencode.json",
+          "clientId": "opencode",
+          "scope": "home",
+          "format": "opencode-json",
+          "entryPath": "mcp",
+          "createIfMissing": true,
+          "requiresRootKeys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.hermes\\config.yaml",
+          "clientId": "hermes",
+          "scope": "home",
+          "format": "yaml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.workbuddy\\mcp.json",
+          "clientId": "workbuddy",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.zcode\\cli\\config.json",
+          "clientId": "zcode",
+          "scope": "home",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.zcode\\config.json",
+          "clientId": "zcode",
+          "scope": "project",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\env\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        }
+      ],
+      "skipped": []
+    },
+    {
+      "id": "overrides",
+      "input": {
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "projectRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "homeDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides",
+        "env": {},
+        "clientHomeOverrides": {
+          "hermes": "",
+          "codex": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\same",
+          "grok": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\same"
+        }
+      },
+      "targets": [
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\mcp-server\\.mcp.json",
+          "clientId": "mcp-server",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\same\\config.toml",
+          "clientId": "codex",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.mcp.json",
+          "clientId": "claude",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.claude.json",
+          "clientId": "claude",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "project",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "home",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.config\\opencode\\opencode.json",
+          "clientId": "opencode",
+          "scope": "home",
+          "format": "opencode-json",
+          "entryPath": "mcp",
+          "createIfMissing": true,
+          "requiresRootKeys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.workbuddy\\mcp.json",
+          "clientId": "workbuddy",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.zcode\\cli\\config.json",
+          "clientId": "zcode",
+          "scope": "home",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.zcode\\config.json",
+          "clientId": "zcode",
+          "scope": "project",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\overrides\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        }
+      ],
+      "skipped": []
+    },
+    {
+      "id": "qoder-cn",
+      "input": {
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "projectRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "homeDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn",
+        "env": {},
+        "clientHomeOverrides": {}
+      },
+      "targets": [
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\mcp-server\\.mcp.json",
+          "clientId": "mcp-server",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.codex\\config.toml",
+          "clientId": "codex",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.mcp.json",
+          "clientId": "claude",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.claude.json",
+          "clientId": "claude",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "project",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.gemini\\settings.json",
+          "clientId": "gemini",
+          "scope": "home",
+          "format": "gemini-json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.config\\opencode\\opencode.json",
+          "clientId": "opencode",
+          "scope": "home",
+          "format": "opencode-json",
+          "entryPath": "mcp",
+          "createIfMissing": true,
+          "requiresRootKeys": [
+            {
+              "path": "experimental.mcp_timeout",
+              "createWith": 90000
+            }
+          ]
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.hermes\\config.yaml",
+          "clientId": "hermes",
+          "scope": "home",
+          "format": "yaml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "home",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.grok\\config.toml",
+          "clientId": "grok",
+          "scope": "project",
+          "format": "toml",
+          "entryPath": "mcp_servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.workbuddy\\mcp.json",
+          "clientId": "workbuddy",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.zcode\\cli\\config.json",
+          "clientId": "zcode",
+          "scope": "home",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.zcode\\config.json",
+          "clientId": "zcode",
+          "scope": "project",
+          "format": "zcode-json",
+          "entryPath": "mcp.servers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\homes\\qoder-cn\\.qoder-cn\\settings.json",
+          "clientId": "qoder",
+          "scope": "home",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        },
+        {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project\\.qoder\\settings.json",
+          "clientId": "qoder",
+          "scope": "project",
+          "format": "json",
+          "entryPath": "mcpServers",
+          "createIfMissing": true,
+          "requiresRootKeys": []
+        }
+      ],
+      "skipped": []
+    }
+  ],
+  "volatile": [
+    {
+      "id": "under",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp\\child",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "env": {}
+      },
+      "volatile": true
+    },
+    {
+      "id": "equal",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "env": {}
+      },
+      "volatile": false
+    },
+    {
+      "id": "sibling",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp-sibling",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "env": {}
+      },
+      "volatile": false
+    },
+    {
+      "id": "custom-ignores-env",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\environment-temp\\child",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "env": {
+          "TEMP": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\environment-temp"
+        }
+      },
+      "volatile": false
+    },
+    {
+      "id": "default-env",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\environment-temp\\child",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+        "env": {
+          "TEMP": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\environment-temp"
+        }
+      },
+      "volatile": true
+    },
+    {
+      "id": "persistent",
+      "input": {
+        "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "rootDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\project",
+        "tmpDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-browser-facts-7UCgFJ\\explicit-temp",
+        "env": {}
+      },
+      "volatile": false
+    }
+  ],
+  "normalized": [
+    {
+      "id": "gemini-0",
+      "input": {
+        "clientId": "gemini",
+        "entry": null
+      },
+      "entry": null
+    },
+    {
+      "id": "gemini-1",
+      "input": {
+        "clientId": "gemini",
+        "entry": false
+      },
+      "entry": false
+    },
+    {
+      "id": "gemini-2",
+      "input": {
+        "clientId": "gemini",
+        "entry": 0
+      },
+      "entry": 0
+    },
+    {
+      "id": "gemini-3",
+      "input": {
+        "clientId": "gemini",
+        "entry": ""
+      },
+      "entry": ""
+    },
+    {
+      "id": "gemini-4",
+      "input": {
+        "clientId": "gemini",
+        "entry": [
+          1,
+          2
+        ]
+      },
+      "entry": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "gemini-5",
+      "input": {
+        "clientId": "gemini",
+        "entry": {}
+      },
+      "entry": {}
+    },
+    {
+      "id": "gemini-6",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x"
+          ],
+          "env": {
+            "A": "x"
+          },
+          "type": "stdio",
+          "startupTimeoutSec": "1.2345",
+          "unsupported": "discard",
+          "oauth": {
+            "enabled": true
+          },
+          "enabled": false,
+          "url": "https://invalid.example"
+        }
+      },
+      "entry": {
+        "type": "stdio",
+        "command": "inert",
+        "args": [
+          "x"
+        ],
+        "env": {
+          "A": "x"
+        },
+        "url": "https://invalid.example",
+        "timeout": 1235
+      }
+    },
+    {
+      "id": "gemini-7",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": true,
+          "timeout": null,
+          "timeoutMs": 0
+        }
+      },
+      "entry": {
+        "command": "inert",
+        "timeout": null
+      }
+    },
+    {
+      "id": "gemini-8",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "startupTimeoutSec": [
+            2
+          ]
+        }
+      },
+      "entry": {
+        "timeout": 2000
+      }
+    },
+    {
+      "id": "gemini-9",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "startupTimeoutSec": "Infinity"
+        }
+      },
+      "entry": {}
+    },
+    {
+      "id": "gemini-10",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "startupTimeoutSec": "0x10"
+        }
+      },
+      "entry": {
+        "timeout": 16000
+      }
+    },
+    {
+      "id": "gemini-11",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "startupTimeoutSec": -1
+        }
+      },
+      "entry": {}
+    },
+    {
+      "id": "gemini-12",
+      "input": {
+        "clientId": "gemini",
+        "entry": {
+          "startupTimeoutSec": 0.0001
+        }
+      },
+      "entry": {
+        "timeout": 0
+      }
+    },
+    {
+      "id": "zcode-0",
+      "input": {
+        "clientId": "zcode",
+        "entry": null
+      },
+      "entry": null
+    },
+    {
+      "id": "zcode-1",
+      "input": {
+        "clientId": "zcode",
+        "entry": false
+      },
+      "entry": false
+    },
+    {
+      "id": "zcode-2",
+      "input": {
+        "clientId": "zcode",
+        "entry": 0
+      },
+      "entry": 0
+    },
+    {
+      "id": "zcode-3",
+      "input": {
+        "clientId": "zcode",
+        "entry": ""
+      },
+      "entry": ""
+    },
+    {
+      "id": "zcode-4",
+      "input": {
+        "clientId": "zcode",
+        "entry": [
+          1,
+          2
+        ]
+      },
+      "entry": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "zcode-5",
+      "input": {
+        "clientId": "zcode",
+        "entry": {}
+      },
+      "entry": {}
+    },
+    {
+      "id": "zcode-6",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x"
+          ],
+          "env": {
+            "A": "x"
+          },
+          "type": "stdio",
+          "startupTimeoutSec": "1.2345",
+          "unsupported": "discard",
+          "oauth": {
+            "enabled": true
+          },
+          "enabled": false,
+          "url": "https://invalid.example"
+        }
+      },
+      "entry": {
+        "type": "stdio",
+        "command": "inert",
+        "args": [
+          "x"
+        ],
+        "env": {
+          "A": "x"
+        },
+        "url": "https://invalid.example",
+        "enabled": false,
+        "oauth": {
+          "enabled": true
+        },
+        "timeoutMs": 1235
+      }
+    },
+    {
+      "id": "zcode-7",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": true,
+          "timeout": null,
+          "timeoutMs": 0
+        }
+      },
+      "entry": {
+        "command": "inert",
+        "timeoutMs": 0
+      }
+    },
+    {
+      "id": "zcode-8",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "startupTimeoutSec": [
+            2
+          ]
+        }
+      },
+      "entry": {
+        "timeoutMs": 2000
+      }
+    },
+    {
+      "id": "zcode-9",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "startupTimeoutSec": "Infinity"
+        }
+      },
+      "entry": {}
+    },
+    {
+      "id": "zcode-10",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "startupTimeoutSec": "0x10"
+        }
+      },
+      "entry": {
+        "timeoutMs": 16000
+      }
+    },
+    {
+      "id": "zcode-11",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "startupTimeoutSec": -1
+        }
+      },
+      "entry": {}
+    },
+    {
+      "id": "zcode-12",
+      "input": {
+        "clientId": "zcode",
+        "entry": {
+          "startupTimeoutSec": 0.0001
+        }
+      },
+      "entry": {
+        "timeoutMs": 0
+      }
+    },
+    {
+      "id": "claude-0",
+      "input": {
+        "clientId": "claude",
+        "entry": null
+      },
+      "entry": null
+    },
+    {
+      "id": "claude-1",
+      "input": {
+        "clientId": "claude",
+        "entry": false
+      },
+      "entry": false
+    },
+    {
+      "id": "claude-2",
+      "input": {
+        "clientId": "claude",
+        "entry": 0
+      },
+      "entry": 0
+    },
+    {
+      "id": "claude-3",
+      "input": {
+        "clientId": "claude",
+        "entry": ""
+      },
+      "entry": ""
+    },
+    {
+      "id": "claude-4",
+      "input": {
+        "clientId": "claude",
+        "entry": [
+          1,
+          2
+        ]
+      },
+      "entry": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "claude-5",
+      "input": {
+        "clientId": "claude",
+        "entry": {}
+      },
+      "entry": {}
+    },
+    {
+      "id": "claude-6",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "command": "inert",
+          "args": [
+            "x"
+          ],
+          "env": {
+            "A": "x"
+          },
+          "type": "stdio",
+          "startupTimeoutSec": "1.2345",
+          "unsupported": "discard",
+          "oauth": {
+            "enabled": true
+          },
+          "enabled": false,
+          "url": "https://invalid.example"
+        }
+      },
+      "entry": {
+        "command": "inert",
+        "args": [
+          "x"
+        ],
+        "env": {
+          "A": "x"
+        },
+        "type": "stdio",
+        "startupTimeoutSec": "1.2345",
+        "unsupported": "discard",
+        "oauth": {
+          "enabled": true
+        },
+        "enabled": false,
+        "url": "https://invalid.example"
+      }
+    },
+    {
+      "id": "claude-7",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "command": "inert",
+          "startupTimeoutSec": true,
+          "timeout": null,
+          "timeoutMs": 0
+        }
+      },
+      "entry": {
+        "command": "inert",
+        "startupTimeoutSec": true,
+        "timeout": null,
+        "timeoutMs": 0
+      }
+    },
+    {
+      "id": "claude-8",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "startupTimeoutSec": [
+            2
+          ]
+        }
+      },
+      "entry": {
+        "startupTimeoutSec": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "claude-9",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "startupTimeoutSec": "Infinity"
+        }
+      },
+      "entry": {
+        "startupTimeoutSec": "Infinity"
+      }
+    },
+    {
+      "id": "claude-10",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "startupTimeoutSec": "0x10"
+        }
+      },
+      "entry": {
+        "startupTimeoutSec": "0x10"
+      }
+    },
+    {
+      "id": "claude-11",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "startupTimeoutSec": -1
+        }
+      },
+      "entry": {
+        "startupTimeoutSec": -1
+      }
+    },
+    {
+      "id": "claude-12",
+      "input": {
+        "clientId": "claude",
+        "entry": {
+          "startupTimeoutSec": 0.0001
+        }
+      },
+      "entry": {
+        "startupTimeoutSec": 0.0001
+      }
+    }
+  ],
+  "originalRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation",
+  "node": {
+    "path": "D:\\Program Files\\nodejs\\node.exe",
+    "bytes": 92279112,
+    "sha256": "b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3"
+  },
+  "identity": {
+    "version": "v24.16.0",
+    "icu": "78.3",
+    "unicode": "17.0",
+    "tz": "2026b"
+  }
+}

@@ -53,6 +53,19 @@ jobs:
         shell: bash
         run: node scripts/desktop-release-version.mjs "${GITHUB_REF_NAME}"
 
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.25.0"
+          cache-dependency-path: packages/aios-native/go.sum
+
+      - name: Build native runtime and declared dependencies
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOTOOLCHAIN: local
+        run: node packages/aios-native/build.mjs
+
       - name: Install Console UI dependencies
         shell: bash
         run: npm ci --prefix apps/shell/ui

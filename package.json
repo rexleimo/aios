@@ -22,6 +22,8 @@
   },
   "scripts": {
     "aios": "node scripts/aios.mjs",
+    "build:native": "node packages/aios-native/build.mjs",
+    "test:native": "node packages/aios-native/build.mjs --check && node scripts/run-test-suite.mjs native-runtime",
     "check:site-sync": "node scripts/check-site-sync.mjs",
     "check:motion": "node scripts/check-motion-contract.mjs && node scripts/check-motion-kit.mjs",
     "test:motion-contract": "node --test scripts/tests/foundation/standards/motion-contract.test.mjs",

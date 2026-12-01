@@ -1,0 +1,250 @@
+// Package memo implements the authored-core Memo CLI without a Node runtime.
+package memo
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
+	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+)
+
+type Config struct {
+	WorkspaceRoot   string
+	Output          io.Writer
+	Error           io.Writer
+	RuntimeIdentity map[string]any
+}
+
+// Error retains Memo's stable domain code and frontend exit contract.
+type Error struct{ Code, Message string }
+
+func (e *Error) Error() string { return e.Message }
+func (e *Error) ExitCode() int { return 1 }
+func usage(message string) error {
+	return &Error{"AIOS_MEMO_USAGE", message + "\n\nRun: aios memo --help"}
+}
+
+type command struct {
+	ctx                 context.Context
+	config              Config
+	s                   *store.Store
+	space               string
+	entryMax, pinnedMax int
+}
+
+// Run accepts raw tokens following the memo family. Environment selects only
+// paths, namespaces and limits; runtime authority comes exclusively from Config.
+func Run(ctx context.Context, args []string, config Config) (err error) {
+	var s *store.Store
+	defer func() {
+		if err == nil {
+			return
+		}
+		if _, ok := err.(interface{ ExitCode() int }); ok {
+			return
+		}
+		code := ""
+		if e, ok := err.(*store.Error); ok {
+			code = e.Code
+		}
+		err = &Error{code, diagnosticMessage(err, s)}
+	}()
+	if config.Output == nil {
+		config.Output = os.Stdout
+	}
+	if config.Error == nil {
+		config.Error = os.Stderr
+	}
+	argv, workspace, help := parseArgs(args)
+	if help {
+		_, err = io.WriteString(config.Output, helpText(argv))
+		return err
+	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	if workspace != "" {
+		config.WorkspaceRoot = workspace
+	}
+	s, err = store.Open(store.Config{Workspace: config.WorkspaceRoot})
+	if err != nil {
+		return err
+	}
+	space, err := activeSpace(s)
+	if err != nil {
+		return err
+	}
+	c := &command{ctx: ctx, config: config, s: s, space: space,
+		entryMax:  bounded(os.Getenv("WORKSPACE_MEMORY_MEMO_ENTRY_MAX_CHARS"), 1400, 256, 12000),
+		pinnedMax: bounded(os.Getenv("WORKSPACE_MEMORY_PINNED_MAX_CHARS"), 5000, 512, 20000)}
+	if len(argv) == 0 {
+		_, err = fmt.Fprintln(config.Output, helpText(nil))
+		return err
+	}
+	switch argv[0] {
+	case "use":
+		space := store.NormalizeSpace(strings.Join(argv[1:], " "))
+		if err := writeJSON(filepath.Join(s.StateRoot, "context-db", ".workspace-memory.json"), map[string]any{"activeSpace": space}); err != nil {
+			return err
+		}
+		c.log("Active space: " + space)
+		c.log("Workspace: " + s.WorkspaceRoot)
+		return nil
+	case "add":
+		return c.add(argv)
+	case "list":
+		return c.list(argv)
+	case "space":
+		return c.spaces(argv)
+	case "pin":
+		return c.pin(argv)
+	case "checkpoint":
+		return c.checkpoint(argv)
+	case "storage":
+		return c.storageCommand(argv)
+	case "gui", "persona", "user", "useful", "recall", "search", "supersede", "candidate", "hygiene", "report":
+		return &Error{"AIOS_MEMO_NATIVE_UNSUPPORTED", "Native memo implementation unsupported: " + argv[0]}
+	default:
+		return usage("Unknown memo subcommand: " + argv[0])
+	}
+}
+
+// Store decides validation, authority and mutation. CLI only projects its
+// structured failures into the existing Node-facing diagnostic grammar. For a
+// JSON error, re-read just the identified source and only format when it still
+// exhibits the same parser failure; never replace an error with a new verdict.
+func diagnosticMessage(err error, s *store.Store) string {
+	var pathError *os.PathError
+	if errors.As(err, &pathError) && errors.Is(pathError.Err, syscall.ENOTDIR) {
+		return fmt.Sprintf("ENOTDIR: not a directory, %s '%s'", pathError.Op, pathError.Path)
+	}
+	message := err.Error()
+	var failure *store.Error
+	if errors.As(err, &failure) {
+		if failure.Code == "extraction:bad-confidence" {
+			prefix, quoted, ok := strings.Cut(message, " (got ")
+			if ok && strings.HasSuffix(quoted, ")") {
+				if text, e := strconv.Unquote(strings.TrimSuffix(quoted, ")")); e == nil {
+					if jsonText, e := text16.Quote(text); e == nil {
+						return prefix + " (got " + string(jsonText) + ")"
+					}
+				}
+			}
+		}
+		if failure.Code == "AIOS_MEMO_STORAGE_JSONL_PARSE" || failure.Code == "AIOS_MEMO_STORAGE_JSON_PARSE" {
+			raw, e := readText(failure.Path)
+			if e != nil {
+				return message
+			}
+			if failure.Code == "AIOS_MEMO_STORAGE_JSONL_PARSE" {
+				lines := strings.Split(raw, "\n")
+				if failure.Line < 1 || failure.Line > len(lines) {
+					return message
+				}
+				raw = strings.TrimSuffix(lines[failure.Line-1], "\r")
+			}
+			return jsonDiagnostic(message, raw)
+		}
+	}
+	if s != nil {
+		file := filepath.Join(s.MemoRoot, "config.json")
+		var syntax *json.SyntaxError
+		if strings.HasPrefix(message, "Invalid memo storage config at "+file+": ") && errors.As(err, &syntax) {
+			if raw, e := readText(file); e == nil {
+				return jsonDiagnostic(message, raw)
+			}
+		}
+	}
+	return message
+}
+
+func jsonDiagnostic(message, raw string) string {
+	var parsed any
+	parseError := text16.Unmarshal([]byte(raw), &parsed)
+	if parseError == nil || !strings.HasSuffix(message, parseError.Error()) {
+		return message
+	}
+	return strings.TrimSuffix(message, parseError.Error()) + value.JSONError([]byte(raw), parseError)
+}
+
+func (c *command) log(text string) { fmt.Fprintln(c.config.Output, text16.UTF8(text)) }
+
+func activeSpace(s *store.Store) (string, error) {
+	if v := trim(os.Getenv("WORKSPACE_MEMORY_SPACE")); v != "" {
+		return store.NormalizeSpace(v), nil
+	}
+	state, err := readObject(filepath.Join(s.StateRoot, "context-db", ".workspace-memory.json"))
+	if err != nil {
+		return "", err
+	}
+	if v, ok := state["activeSpace"].(string); ok && trim(v) != "" {
+		return store.NormalizeSpace(v), nil
+	}
+	return "default", nil
+}
+
+func (c *command) storage() (string, error) {
+	// Canonical status owns tolerant config selection and normalization/counts
+	// of both stores. ActiveStorage remains strict for checkpoint and MCP.
+	return c.s.StorageSelection(c.ctx)
+}
+
+func (c *command) spaces(argv []string) error {
+	if len(argv) < 2 || text16.RootLower(argv[1]) != "list" {
+		return usage("Usage: memo space list")
+	}
+	root := c.contextRoot(true)
+	entries, err := os.ReadDir(filepath.Join(root, "sessions"))
+	if os.IsNotExist(err) {
+		c.log("(none)")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	spaces := []string{}
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), sessionPrefix) {
+			spaces = append(spaces, strings.TrimPrefix(entry.Name(), sessionPrefix))
+		}
+	}
+	if len(spaces) == 0 {
+		c.log("(none)")
+		return nil
+	}
+	u, err := icu.NewWithDirectory(c.s.LookupEnv("AIOS_ICU_LIBRARY_DIR"))
+	if err != nil {
+		return err
+	}
+	defer u.Close()
+	sort.SliceStable(spaces, func(i, j int) bool { return u.Compare(spaces[i], spaces[j]) < 0 })
+	for _, space := range spaces {
+		marker := " "
+		if space == store.SanitizeSpace(c.space) {
+			marker = "*"
+		}
+		c.log(marker + " " + space)
+	}
+	return u.Err()
+}
+
+func (c *command) contextRoot(preferLegacy bool) string {
+	root := filepath.Join(c.s.StateRoot, "context-db")
+	legacy := filepath.Join(c.s.WorkspaceRoot, "memory", "context-db")
+	if preferLegacy && exists(legacy) && !exists(root) {
+		return legacy
+	}
+	return root
+}

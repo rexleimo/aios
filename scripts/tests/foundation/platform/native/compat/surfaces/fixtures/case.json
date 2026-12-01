@@ -1,0 +1,25 @@
+{
+  "kind": "aios.surfaces.public-fixture.v1",
+  "id": "MCP-LIST-PRIVACY",
+  "files": [
+    {"path": "config.json", "state": {"kind": "file", "base64": "eyJtY3BTZXJ2ZXJzIjp7Im93bmVkIjp7ImNvbW1hbmQiOiJpbmVydCIsImFyZ3MiOlsieCJdfX19Cg==", "sha256": "139a807cdc8a6bf743bd29940da0c00fca361f540e68f5d31e4f17c7119295a9"}},
+    {"path": "ledger/claude.json", "state": {"kind": "file", "base64": "eyJzY2hlbWFWZXJzaW9uIjoxLCJjbGllbnRJZCI6ImNsYXVkZSIsImVudHJpZXMiOnsiaG9tZS9vd25lZCI6eyJmaW5nZXJwcmludCI6ImFhMTQ4NzUwMjRmOWRlOTRhZDVmZWJkN2FjZDhiNjVlNGU1Mjc0ZjFlNmNiMGMzZDVkZDRiOGM5OGRlZjliZDMiLCJvcmlnaW4iOiJhaW9zIiwic2NvcGUiOiJob21lIiwic2VydmVyTmFtZSI6Im93bmVkIn19fQo=", "sha256": "95a3de8fe427c55436f6bc57439657c2eb54169060e9972ddca8227ed2f57d2a"}}
+  ],
+  "expected": {
+    "schema": "mcp.list.v1", "command": "list",
+    "landings": [{
+      "clientId": "claude", "scope": "home", "file": "@CONFIG@", "format": "json", "entryPath": "mcpServers",
+      "writable": true, "registered": true, "unverifiedFields": [], "note": "", "status": "ok", "ledgerCorrupt": "",
+      "servers": [{"name": "owned", "fields": ["args", "command"], "envKeys": [], "fingerprint": "aa14875024f9de94ad5febd7acd8b65e4e5274f1e6cb0c3d5dd4b8c98def9bd3",
+        "ownership": "owned", "origin": "aios", "reason": "", "bucketCreated": false, "lastVerifiedAt": null}]
+    }],
+    "counts": {"landings": 1, "errors": 0, "owned": 1, "external": 0, "keptDiffers": 0, "adopted": 0, "conflict": 0, "servers": 1},
+    "drift": [
+      {"clientId": "pi", "scope": "home", "kind": "unregistered-in-declaration-table", "declaredFormat": "none", "overrideFile": "mcp.json"},
+      {"clientId": "pi", "scope": "project", "kind": "unregistered-in-declaration-table", "declaredFormat": "none", "overrideFile": ".mcp.json"}
+    ],
+    "exitCode": 0
+  },
+  "substitution": {"only": "expected.landings[0].file", "value": "absolute owned workspace/config.json"},
+  "provenance": "Exact original322 fixture bytes; independent Node24.16/ICU78.3/Unicode17 source oracle; original module bytes retained except exact unused OpenCode timeout-constant export extraction with recorded reverse; lock YAML2.9.0"
+}

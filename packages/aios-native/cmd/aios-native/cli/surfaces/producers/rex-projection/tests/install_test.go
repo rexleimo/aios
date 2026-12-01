@@ -1,0 +1,139 @@
+package rexprojection_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	r "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/rex-projection"
+	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
+)
+
+func TestActualPublicRexTenClientsAgainstOriginalLifecycle(t *testing.T) {
+	for _, id := range []string{"codex", "claude", "gemini", "opencode", "hermes", "grok", "workbuddy", "pi", "zcode", "qoder"} {
+		t.Run(id, func(t *testing.T) {
+			service, roots := fixture(t)
+			o := l.Options{Client: id, Scope: "project"}
+			got, err := service.InstallSelected(context.Background(), o, []string{id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != "installed" || len(got.Installed) == 0 {
+				t.Fatal("no actual projection installed", got)
+			}
+			target := filepath.Join(service.Workspace, roots[id])
+			before := snapshot(t, target)
+			if err = os.RemoveAll(target); err != nil {
+				t.Fatal(err)
+			}
+			want := oracle(t, service, id, "project")
+			equalReports(t, got, want)
+			if !reflect.DeepEqual(before, snapshot(t, target)) {
+				t.Fatal("actual installed bytes differ from original lifecycle")
+			}
+			again, err := service.InstallSelected(context.Background(), o, []string{id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again.Status != "unchanged" {
+				t.Fatal(again)
+			}
+			equalReports(t, again, oracle(t, service, id, "project"))
+			skill := filepath.Join(target, "rex-workflow/SKILL.md")
+			put(t, skill, []byte("# User-managed workflow\n"))
+			edited := snapshot(t, target)
+			conflict, err := service.InstallSelected(context.Background(), o, []string{id})
+			var incomplete *r.Incomplete
+			if !errors.As(err, &incomplete) || conflict.Status != "conflicts" || len(conflict.Conflicts) == 0 {
+				t.Fatalf("transport success hid actual conflict: %+v %v", conflict, err)
+			}
+			equalReports(t, conflict, oracle(t, service, id, "project"))
+			if !reflect.DeepEqual(edited, snapshot(t, target)) {
+				t.Fatal("canonical conflict overwrote user bytes")
+			}
+		})
+	}
+}
+func TestActualPublicRexGlobalSelectionAndInterruptedBackupRecovery(t *testing.T) {
+	service, _ := fixture(t)
+	o := l.Options{Scope: "global"}
+	selected := []string{" codex ", "claude", "codex"}
+	installed, err := service.InstallSelected(context.Background(), o, selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(installed.Clients, []string{"codex", "claude"}) {
+		t.Fatal(installed.Clients)
+	}
+	target := filepath.Join(service.Homes["codex"], "skills")
+	skill := filepath.Join(target, "rex-workflow")
+	before := snapshot(t, skill)
+	backup := filepath.Join(target, ".rex-backup-rex-workflow-interrupted-test")
+	if err = os.Rename(skill, backup); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := service.InstallSelected(context.Background(), l.Options{Scope: "global"}, []string{"codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered.Recoveries) != 1 || recovered.Recoveries[0]["kind"] != "restored-interrupted-backup" {
+		t.Fatal("canonical recovery lost", recovered)
+	}
+	if !reflect.DeepEqual(before, snapshot(t, skill)) {
+		t.Fatal("restored backup bytes changed")
+	}
+	if _, err = os.Stat(backup); !os.IsNotExist(err) {
+		t.Fatal("backup was not restored", err)
+	}
+	equalReports(t, func() r.Report {
+		v, e := service.InstallSelected(context.Background(), o, selected)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return v
+	}(), oracle(t, service, selected, "global"))
+}
+func TestRuntimeAuthenticationAndPreviewHaveNoProjectionSideEffects(t *testing.T) {
+	for _, mode := range []string{"executable-pin", "package-file", "unmanifested-file", "manifest-pin", "precancel", "preview"} {
+		t.Run(mode, func(t *testing.T) {
+			service, _ := fixture(t)
+			o := l.Options{Client: "codex", Scope: "project"}
+			before := snapshot(t, service.Workspace)
+			ctx := context.Background()
+			switch mode {
+			case "executable-pin":
+				service.Runtime.ExecutableSHA256 = string(make([]byte, 64))
+			case "package-file":
+				put(t, filepath.Join(service.Runtime.PackageRoot, "src/index.mjs"), []byte("throw Error('must not execute');"))
+			case "unmanifested-file":
+				put(t, filepath.Join(service.Runtime.PackageRoot, "src/unmanifested.mjs"), []byte("throw Error('must not execute');"))
+			case "manifest-pin":
+				service.Runtime.ManifestSHA256 = string(make([]byte, 64))
+			case "precancel":
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			case "preview":
+				service.Runtime = r.Runtime{}
+				o.DryRun = true
+			}
+			report, err := service.InstallSelected(ctx, o, []string{"codex"})
+			if mode == "preview" {
+				if err != nil || report.Status != "would-install" {
+					t.Fatal(report, err)
+				}
+			} else if err == nil {
+				t.Fatal("invalid runtime/cancel accepted")
+			}
+			if mode == "precancel" && !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, snapshot(t, service.Workspace)) {
+				t.Fatal("authentication/preview/cancellation wrote projection")
+			}
+		})
+	}
+}

@@ -1,0 +1,72 @@
+{
+  "rows": [
+    {
+      "id": "b1",
+      "timestamp": 20,
+      "level": "info",
+      "message": "b-first",
+      "trace": {
+        "traceId": "tree",
+        "spanId": "b",
+        "parentSpanId": "root"
+      },
+      "tags": {
+        "later": "b"
+      }
+    },
+    {
+      "id": "root",
+      "timestamp": 10,
+      "level": "info",
+      "message": "root-first",
+      "trace": {
+        "traceId": "tree",
+        "spanId": "root"
+      },
+      "tags": {
+        "raw": "kept"
+      }
+    },
+    {
+      "id": "a",
+      "timestamp": 20,
+      "level": "warn",
+      "message": "a-first",
+      "trace": {
+        "traceId": "tree",
+        "spanId": "a",
+        "parentSpanId": "root"
+      }
+    },
+    {
+      "id": "b2",
+      "timestamp": 30,
+      "level": "error",
+      "message": "b-later",
+      "trace": {
+        "traceId": "tree",
+        "spanId": "b",
+        "parentSpanId": "changed"
+      },
+      "tags": {
+        "later": "last"
+      }
+    },
+    {
+      "id": "root2",
+      "timestamp": 40,
+      "level": "fatal",
+      "message": "root-later",
+      "trace": {
+        "traceId": "tree",
+        "spanId": "root"
+      }
+    }
+  ],
+  "expected": "{\n  \"traceId\": \"tree\",\n  \"startTime\": 10,\n  \"endTime\": 40,\n  \"duration\": 30,\n  \"spanCount\": 3,\n  \"errorCount\": 2,\n  \"rootSpan\": {\n    \"spanId\": \"root\",\n    \"message\": \"root-first\",\n    \"level\": \"fatal\",\n    \"duration\": 30,\n    \"children\": [\n      {\n        \"spanId\": \"b\",\n        \"message\": \"b-first\",\n        \"level\": \"error\",\n        \"duration\": 10\n      },\n      {\n        \"spanId\": \"a\",\n        \"message\": \"a-first\",\n        \"level\": \"warn\"\n      }\n    ]\n  },\n  \"tags\": {\n    \"raw\": \"kept\",\n    \"later\": \"last\"\n  }\n}",
+  "sourceArchive": {
+    "path": "debug-native-implementation-completion-original-node.tar.gz",
+    "sha256": "caf52b24a62e069d9fd4d4d47b8d90d8fcee061f564e3c0b04c586c346ffae5c"
+  },
+  "sourceHash": "8e5976cc54e3fd656dcf34ba6680cd7f431898d11980f1bb1a2b1ecc0ef7d831"
+}

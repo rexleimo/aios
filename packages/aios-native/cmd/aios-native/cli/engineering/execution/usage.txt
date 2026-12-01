@@ -1,0 +1,51 @@
+Usage: ctx-agent [options] [args...]
+
+Context agent: run one-shot or interactive agent sessions with contextdb
+
+Options:
+  --agent <name>                Agent name: codex-cli | claude-code | gemini-cli
+                                | opencode-cli | hermes-agent | grok-build |
+                                workbuddy-agent | pi-coding-agent | zcode-cli |
+                                qoder-cli
+  --workspace <path>            Workspace root to store context-db (default:
+                                current git root, else current dir)
+  --project <name>              Project name (default: current directory name)
+  --goal <text>                 Session goal (used when creating a new session)
+  --session <id>                Reuse a specific session id
+  --prompt <text>               Run one-shot mode and auto log
+                                request/response/checkpoint
+  --status <state>              Checkpoint status on success:
+                                running|blocked|done (default: running)
+  --route <mode>                One-shot routing mode:
+                                auto|single|team|subagent|harness (default:
+                                auto)
+  --route-execute <mode>        Routed execution mode: dry-run|live (default:
+                                live)
+  --team-provider <name>        Team provider:
+                                auto|codex|claude|gemini|opencode|grok|zcode|qoder
+                                (default: auto)
+  --team-workers <n>            Team workers count (default: 3)
+  --harness-provider <name>     Harness provider:
+                                codex|claude|gemini|opencode|hermes|grok|workbuddy|pi|zcode|qoder
+                                (default: inferred)
+  --harness-max-iterations <n>  Harness iteration budget (default: 8)
+  --blueprint <name>            Orchestrate blueprint:
+                                feature|bugfix|refactor|security (default:
+                                feature)
+  --save-guard                  Write a Stop-hook checkpoint only; never launch
+                                an agent subprocess
+  --no-bootstrap                Disable automatic first-task bootstrap
+  --no-checkpoint               Disable automatic checkpoint write in one-shot
+                                mode
+  --continuity-summary          Write compact continuity artifacts after
+                                one-shot checkpoint (default)
+  --no-continuity-summary       Skip continuity artifacts
+  --dry-run                     Skip remote model call, write synthetic response
+                                for pipeline testing
+  --max-log-chars <n>           Max characters stored in event logs (default:
+                                8000)
+  --checkpoint-status <state>   Checkpoint status with save-guard:
+                                running|blocked|done
+
+Environment:
+  CTXDB_CODEX_DISABLE_MCP 1/true/yes/on to launch Codex without MCP startup (-c mcp_servers={} -c features.rmcp_client=false)

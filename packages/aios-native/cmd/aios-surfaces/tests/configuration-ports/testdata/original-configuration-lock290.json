@@ -1,0 +1,817 @@
+{
+  "kind": "immutable-original-pinned-yaml-configuration-corpus.v1",
+  "profile": "yaml.lock.2.9.0",
+  "oracleRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\browser-native-completion-v2-UgZS8N\\configuration-original-0363FY",
+  "rows": [
+    {
+      "id": "yaml/absent/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/absent/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": null,
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/empty/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{\n  mcp_servers: { managed: { command: owned, args: [ a, Ω😀 ], env: { KEEP: value } } }\n}\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "{ mcp_servers: { managed: { command: different } } }\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/empty/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/whitespace/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-document-empty",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "mcp_servers:\n  managed:\n    command: different\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "mcp_servers:\n  managed:\n    command: different\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-document-empty",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/whitespace/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": " \n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/valid/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/valid/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\nuntouched: &owned {x: 7}\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  legacy:\n    command: old\n  managed:\n    command: previous\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/crlf/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: owned\n    args:\n      - a\n      - Ω😀\n    env:\n      KEEP: value\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "entry-exists-differs",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "planned",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      },
+      "expectedAfter": {
+        "status": "unchanged",
+        "reason": "",
+        "text": "# owned Ω😀\nuntouched: &owned { x: 7 }\nkeepAlias: *owned\nmcp_servers:\n  user:\n    command: user-owned\n  managed:\n    command: previous\n",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/crlf/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "# owned Ω😀\r\nuntouched: &owned {x: 7}\r\nkeepAlias: *owned\r\nmcp_servers:\r\n  user:\r\n    command: user-owned\r\n  legacy:\r\n    command: old\r\n  managed:\r\n    command: previous\r\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    },
+    {
+      "id": "yaml/invalid/upsert-remove",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        },
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "args": [
+              "a",
+              "Ω😀"
+            ],
+            "env": {
+              "KEEP": "value"
+            }
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/insert-conflict",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "mode": "insert",
+          "entry": {
+            "command": "different"
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "landing-unparsable: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/remove-only",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": null,
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "remove",
+          "serverName": "legacy"
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "remove-failed: yaml-parse-failed: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:\n\nmcp_servers: [\n\n^\n",
+        "text": "",
+        "unknownFields": null
+      }
+    },
+    {
+      "id": "yaml/invalid/unknown-field",
+      "clientId": "yaml",
+      "scope": "global",
+      "shape": {
+        "format": "yaml",
+        "entryPath": "mcp_servers",
+        "allowedFields": [
+          "command"
+        ],
+        "requiresRootKeys": [],
+        "createIfMissing": true
+      },
+      "edits": [
+        {
+          "action": "upsert",
+          "serverName": "managed",
+          "entry": {
+            "command": "owned",
+            "extra": true
+          }
+        }
+      ],
+      "original": "mcp_servers: [\n",
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown-field",
+        "text": "",
+        "unknownFields": [
+          "extra"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "fixed-judgment-public-scenario-description-not-payload-override",
+  "steps": [
+    ["status", "--json"],
+    ["disable", "typesafe", "--json"],
+    ["status", "--json"],
+    ["ask", "--state", "@state.txt", "--questions", "@questions.json", "--json"]
+  ],
+  "expectedExits": [0, 0, 0, 3],
+  "callerConfigOverride": "./config/judgment.json",
+  "assertionAuthority": "Immutable contract.mjs literals; this JSON never chooses expected runtime payloads",
+  "fullScope": "192_SCENARIOS_641_EXPORT_DECLARATIONS_REQUIRED_NOT_RUN"
+}

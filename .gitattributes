@@ -24,6 +24,8 @@ agent-sources/**/*.json text eol=lf
 # （实测 0.0.3 Windows job：macOS/Linux 成功、Windows 产物留着旧版本号）。
 apps/shell/src-tauri/Cargo.lock text eol=lf
 scripts/lib/tooling/specs/*.json text eol=lf
+# The same packaging entry runs from Windows working copies in Linux verification.
+scripts/package-release.sh text eol=lf
 docs-site/llms.txt text eol=lf
 # Skill 训练认证产物是跟 Git blob 做内容哈希比对的字节约定（baseline-skill.md 等），
 # 所以它和上面几条一样必须钉 LF：否则 Windows 检出把证据刷成 CRLF，
@@ -38,3 +40,7 @@ docs/reports/*client-capability-scorecard.md text eol=lf
 /AGENTS.md text eol=lf
 /CLAUDE.md text eol=lf
 /GEMINI.md text eol=lf
+# gofmt checks source bytes; Windows checkouts must not rewrite the native module to CRLF.
+packages/aios-native/** text=auto eol=lf
+# Authenticated upstream and generated Date assets preserve their exact pinned bytes.
+packages/aios-native/internal/memory/store/dates/zonerules/data/* -text

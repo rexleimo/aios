@@ -1,0 +1,119 @@
+{
+  "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
+  "sources": [
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\native\\synchronize\\sync\\apply.mjs",
+      "bytes": 3019,
+      "sha256": "9ae760eb1b69d82a08ed5189cc996f9ae4f4441001a79198627e1cb0f6f634fe"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\native\\synchronize\\sync\\operations.mjs",
+      "bytes": 9567,
+      "sha256": "73a761bae4d1c30548125f2b0bc443863b0c360edadfe3ccc5d10ed84d24d910"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\native\\synchronize\\sync\\fs-ops.mjs",
+      "bytes": 2572,
+      "sha256": "bad28f107f40cdc51457caf0ee940bdf19658bf6775057990e7e0c1802d8c3fc"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\clients\\native\\distribution\\emitters\\shared.mjs",
+      "bytes": 7360,
+      "sha256": "c5ecd88539648d6f4dfac2e4fecc72f3d8b7da15ea8101ad8181b8d3eb39d28a"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\src\\shared\\normalize.mjs",
+      "bytes": 1192,
+      "sha256": "0ae213bf2c872d6674e3f52e9338627acf2196372227b93690a71f41c1afbf08"
+    }
+  ],
+  "rows": [
+    {
+      "id": "PROJECTION-MARKDOWN-BLOCK",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-MARKDOWN-BLOCK-al44b1",
+      "beforeBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "forwardBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4KIyBBSU9TCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "finalBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    },
+    {
+      "id": "PROJECTION-MANAGED-FILE",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-MANAGED-FILE-CMBSSW",
+      "beforeBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "forwardBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4KIyBBSU9TCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "finalBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    },
+    {
+      "id": "PROJECTION-MANAGED-EXACT-FILE",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-MANAGED-EXACT-FILE-q9LOLt",
+      "beforeBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "forwardBase64": "IyBBSU9TCg==",
+      "finalBase64": "PCEtLSBBSU9TIE5BVElWRSBCRUdJTiAtLT4Kb2xkCjwhLS0gQUlPUyBOQVRJVkUgRU5EIC0tPgo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    },
+    {
+      "id": "PROJECTION-JSON-MERGE",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-JSON-MERGE-5tVOl7",
+      "beforeBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "forwardBase64": "ewogICJzdGF0dXNMaW5lIjogInVzZXIiLAogICJuZXN0ZWQiOiB7CiAgICAia2VlcCI6IDEKICB9LAogICJsaXN0IjogWwogICAgMQogIF0sCiAgImFpb3NOYXRpdmUiOiB7CiAgICAic3RhdHVzTGluZSI6ICJBSU9TIiwKICAgICJuZXN0ZWQiOiB7CiAgICAgICJvd25lZCI6IDIKICAgIH0sCiAgICAibGlzdCI6IFsKICAgICAgMSwKICAgICAgMgogICAgXQogIH0KfQo=",
+      "finalBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    },
+    {
+      "id": "PROJECTION-JSON-TOP-LEVEL-MERGE",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-JSON-TOP-LEVEL-MERGE-g3CTGt",
+      "beforeBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "forwardBase64": "ewogICJzdGF0dXNMaW5lIjogIkFJT1MiLAogICJuZXN0ZWQiOiB7CiAgICAia2VlcCI6IDEsCiAgICAib3duZWQiOiAyCiAgfSwKICAibGlzdCI6IFsKICAgIDEsCiAgICAyCiAgXQp9Cg==",
+      "finalBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    },
+    {
+      "id": "PROJECTION-JSON-DEFAULT-MERGE",
+      "box": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\implementation-af466cbb-4059-473a-84ae-19e1fb8f6d5c\\original-PROJECTION-JSON-DEFAULT-MERGE-EpmwxL",
+      "beforeBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "forwardBase64": "ewogICJzdGF0dXNMaW5lIjogInVzZXIiLAogICJuZXN0ZWQiOiB7CiAgICAia2VlcCI6IDEsCiAgICAib3duZWQiOiAyCiAgfSwKICAibGlzdCI6IFsKICAgIDEKICBdCn0K",
+      "finalBase64": "eyJzdGF0dXNMaW5lIjoidXNlciIsIm5lc3RlZCI6eyJrZWVwIjoxfSwibGlzdCI6WzFdfQo=",
+      "metadataAbsent": true,
+      "error": {
+        "name": "Error",
+        "message": "fixture metadata failure"
+      }
+    }
+  ],
+  "originalNode": {
+    "path": "D:\\Program Files\\nodejs\\node.exe",
+    "bytes": 92279112,
+    "sha256": "b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3"
+  },
+  "originalCases": [
+    "PROJECTION-MARKDOWN-BLOCK",
+    "PROJECTION-MANAGED-FILE",
+    "PROJECTION-MANAGED-EXACT-FILE",
+    "PROJECTION-JSON-MERGE",
+    "PROJECTION-JSON-TOP-LEVEL-MERGE",
+    "PROJECTION-JSON-DEFAULT-MERGE"
+  ],
+  "oldRuntime": "NOT_RUN_UNCHANGED",
+  "full322": false
+}
