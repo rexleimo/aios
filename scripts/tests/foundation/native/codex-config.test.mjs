@@ -44,6 +44,9 @@ test('buildManagedCodexConfig: trust 段 + 五大 MCP 表 + 管理区标记', ()
   for (const name of ['code-review-graph', 'mcp-browser-use', 'aios-auth-tools', 'aios-shell', 'aios-memory']) {
     assert.match(config, new RegExp(`\\[mcp_servers\\.${name}\\]`));
   }
+  const shellSection = config.slice(config.indexOf('[mcp_servers.aios-shell]'), config.indexOf('[mcp_servers.aios-memory]'));
+  assert.match(shellSection, /args = \["shell"\]/u, 'native aios-shell wires directly to aios-native shell');
+  assert.doesNotMatch(shellSection, /AIOS_MCP_PROXY/u, 'native aios-shell does not wrap deprecated proxy');
   assert.match(config, /# >>> aios-managed-begin/);
   assert.match(config, /# <<< aios-managed-end/);
 });

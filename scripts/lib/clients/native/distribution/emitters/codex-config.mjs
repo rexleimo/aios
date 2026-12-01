@@ -87,11 +87,14 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
   lines.push(`args = ${tomlBasicArray(shell.args)}`);
   lines.push('startup_timeout_sec = 30');
   lines.push('');
-  lines.push('[mcp_servers.aios-shell.env]');
-  lines.push('AIOS_INTERCEPTION_METRICS = "1"');
-  lines.push('AIOS_MCP_PROXY = "1"');
-  lines.push('AIOS_MCP_UPSTREAM_HOST = "aios-shell"');
-  lines.push('');
+  const shellEnv = shell.env && typeof shell.env === 'object' ? Object.entries(shell.env) : [];
+  if (shellEnv.length > 0) {
+    lines.push('[mcp_servers.aios-shell.env]');
+    for (const [name, value] of shellEnv) {
+      lines.push(`${name} = ${tomlBasic(String(value))}`);
+    }
+    lines.push('');
+  }
   lines.push('[mcp_servers.aios-memory]');
   lines.push('type = "stdio"');
   lines.push(`command = ${tomlBasic(memory.command)}`);

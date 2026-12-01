@@ -25,8 +25,8 @@ test('root artifact declares complete Auth and credential routes alongside exist
   const capabilities = JSON.parse(result.stdout);
   assert.equal(capabilities.schemaVersion, 1);
   assert.equal(capabilities.runtime, 'aios-native');
-  for (const service of ['auth', 'memory', 'proxy', 'shell']) assert.ok(capabilities.services.includes(service));
-  for (const command of ['auth', 'cred', 'contextdb', 'cli', 'interception', 'rex-api']) assert.ok(capabilities.commands.includes(command));
+  for (const service of ['auth', 'memory', 'shell']) assert.ok(capabilities.services.includes(service));
+  for (const command of ['auth', 'cred', 'contextdb', 'cli', 'rex-api']) assert.ok(capabilities.commands.includes(command));
 });
 
 test('root Auth process preserves exact frozen protocol, tools and configure without other runtimes', async t => {

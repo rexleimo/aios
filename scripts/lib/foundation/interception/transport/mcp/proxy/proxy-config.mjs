@@ -22,13 +22,12 @@ export function buildAiosMcpProxyServer({ rootDir, upstream, host = 'generic-mcp
   if (!upstreamCommand) throw new Error('upstream MCP server command is required');
   const upstreamArgs = Array.isArray(upstream.args) ? upstream.args.map(String) : [];
   const upstreamEnv = upstream && typeof upstream.env === 'object' && !Array.isArray(upstream.env) ? upstream.env : {};
-  const native = resolveNativeRuntime(rootDir, { service: 'proxy' });
 
   const server = {
     type: 'stdio',
-    command: native || process.execPath,
+    command: process.execPath,
     args: [
-      native ? 'proxy' : path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'),
+      path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'),
       '--workspace',
       workspaceRoot || rootDir,
       '--host',
@@ -50,11 +49,19 @@ export function buildAiosMcpProxyServer({ rootDir, upstream, host = 'generic-mcp
   return server;
 }
 
-/* 中文注释：aios-shell 仍走 interception proxy（输出压缩/观测在代理层做）。
-   卡死问题由 stdio-proxy 的并发主循环 + cancelled 通知转发修复，而不是去掉代理。 */
+/* 中文注释：原生 aios-native 可用时直连 `aios-native shell`，不再经已废弃的 Go interception/proxy 包装；
+   未构建原生二进制的旧安装回退到 Node shell + JS proxy 兼容路径。 */
 export function buildAiosShellMcpServer({ rootDir, workspaceRoot = rootDir } = {}) {
   if (!rootDir) throw new Error('rootDir is required for AIOS shell MCP server config');
   const native = resolveNativeRuntime(rootDir);
+  if (native) {
+    return {
+      type: 'stdio',
+      command: native,
+      args: ['shell'],
+      startupTimeoutSec: 30,
+    };
+  }
   return buildAiosMcpProxyServer({
     rootDir,
     workspaceRoot,
@@ -62,8 +69,8 @@ export function buildAiosShellMcpServer({ rootDir, workspaceRoot = rootDir } = {
     startupTimeoutSec: 30,
     upstream: {
       type: 'stdio',
-      command: native || process.execPath,
-      args: native ? ['shell'] : [path.join(rootDir, 'scripts', 'shell-mcp-server.mjs')],
+      command: process.execPath,
+      args: [path.join(rootDir, 'scripts', 'shell-mcp-server.mjs')],
     },
   });
 }

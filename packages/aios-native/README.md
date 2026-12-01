@@ -1,7 +1,7 @@
 # AIOS native runtime
 
-The AIOS Go runtime provides Shell/memory/Auth MCP, credential commands, ContextDB, public Rex transport,
-and interception/proxy entrypoints. Existing wire and stored-data contracts remain
+The AIOS Go runtime provides Shell/memory/Auth MCP, credential commands, ContextDB, and public Rex transport
+entrypoints. Existing wire and stored-data contracts remain
 the acceptance boundary. These are incremental parts of the entire-backend
 migration; remaining domains are listed at the end.
 
@@ -185,27 +185,6 @@ loopback CDP servers and injected constructor dependencies. They do not establis
 real Darwin Keychain or deployed Chrome/remote proxy acceptance; those platform
 checks remain open.
 
-## Interception and MCP proxy
-
-`aios-native interception <tool-result|tools-list|observe-tool-call|shrink|mcp-response>` consumes one
-JSON input on stdin and emits the corresponding JSON result. `--workspace PATH`
-selects storage context. These operations retain raw refs, metadata, metrics,
-UTF-16 clipping and the existing compact-packet contract.
-
-`aios-native proxy [--workspace PATH] [--session ID] [--host HOST] -- COMMAND ARGS`
-relays newline JSON-RPC and attaches interception evidence to supported MCP
-results. Complete original tool schemas and multimodal payloads remain on the
-wire; observation refs omit binary bodies. Workspace selection does not change
-upstream cwd. External upstreams use native process ownership; the same binary's
-built-in Shell runs in the proxy process to avoid another resident worker/server.
-
-The relay preserves concurrent requests and forwards cancellation, notifications,
-server requests and unmatched responses. Duplicate pending client IDs fail
-explicitly. EOF allows a bounded grace period; broken pipes and upstream death
-close pending work. Configuration selects this proxy only when its capability is
-declared by the binary-bound manifest. Existing installations retain their prior
-proxy until normal configuration regeneration.
-
 ## Go host for the external Rex product
 
 The native host can invoke Rex's public JSON API without copying its workflow
@@ -227,5 +206,5 @@ Rex alone evaluates requests, validates evidence and advances workflows. See
 `rex-harness/docs/public-json-api.md` for available operations and state semantics.
 
 Overall migration scope is the entire AIOS-owned backend (ADR 0015). The current
-Shell, memory, Auth/credentials, ContextDB, interception/proxy, and Rex transport are incremental results; the remaining
+Shell, memory, Auth/credentials, ContextDB, and Rex transport are incremental results; the remaining
 backend domains are not yet implemented in Go.

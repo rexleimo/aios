@@ -15,7 +15,7 @@ import { resolveMemoryRuntime } from '../../../lib/foundation/platform/native-ru
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
-test('shell configuration selects the installed Go runtime behind the existing compression proxy', () => {
+test('shell configuration selects the installed Go runtime directly without the deprecated proxy', () => {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-config-'));
   try {
     const binary = path.join(rootDir, 'dist', 'native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
@@ -23,21 +23,23 @@ test('shell configuration selects the installed Go runtime behind the existing c
     writeFileSync(binary, '', { mode: 0o755 });
     authenticateArtifact(rootDir, { services: ['shell', 'auth'], commands: ['cred'] });
     const entry = buildAiosShellMcpServer({ rootDir });
-    const upstream = unwrapAiosMcpProxyEntry(entry);
-    assert.equal(upstream.command, binary);
-    assert.deepEqual(upstream.args, ['shell']);
-    assert.equal(entry.env.AIOS_MCP_PROXY, '1');
+    assert.equal(entry.command, binary);
+    assert.deepEqual(entry.args, ['shell']);
+    assert.equal(entry.env, undefined);
+    assert.equal(isAiosMcpProxyEntry(entry, rootDir), false);
     assert.deepEqual(buildShellMcpServer(rootDir), entry);
     const codex = buildManagedCodexConfig({ rootDir });
-    assert.ok(codex.includes(JSON.stringify(binary)));
-    assert.ok(codex.includes('"shell"'));
+    const codexShell = codex.slice(codex.indexOf('[mcp_servers.aios-shell]'), codex.indexOf('[mcp_servers.aios-memory]'));
+    assert.ok(codexShell.includes(`command = ${JSON.stringify(binary)}`));
+    assert.match(codexShell, /args = \["shell"\]/u);
+    assert.doesNotMatch(codexShell, /AIOS_MCP_PROXY/u);
     const opencode = JSON.parse(migrateOneMcpOpencodeJson(path.join(rootDir, 'opencode.json'), rootDir).nextRaw);
-    assert.deepEqual(opencode.mcp['aios-shell'].command.slice(-2), [binary, 'shell']);
-    assert.equal(opencode.mcp['aios-shell'].environment.AIOS_MCP_PROXY, '1');
+    assert.deepEqual(opencode.mcp['aios-shell'].command, [binary, 'shell']);
+    assert.equal(opencode.mcp['aios-shell'].environment.AIOS_MCP_PROXY, undefined);
     const toml = migrateOneMcpToml(path.join(rootDir, 'config.toml'), rootDir).nextRaw;
     const section = toml.slice(toml.indexOf('[mcp_servers.aios-shell]'));
-    const args = JSON.parse(/^args = (.+)$/mu.exec(section)[1]);
-    assert.deepEqual(args.slice(-2), [binary, 'shell']);
+    assert.ok(section.includes(`command = ${JSON.stringify(binary)}`));
+    assert.deepEqual(JSON.parse(/^args = (.+)$/mu.exec(section)[1]), ['shell']);
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }
@@ -95,7 +97,7 @@ test('memory configuration selects only a binary that declares the service with 
   }
 });
 
-test('proxy configuration requires its own bound capability and preserves upstream argv and environment', () => {
+test('proxy configuration uses JS proxy fallback and still recognizes legacy native proxy entries', () => {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-proxy-config-'));
   try {
     const binary = path.join(rootDir, 'dist', 'native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
@@ -103,18 +105,14 @@ test('proxy configuration requires its own bound capability and preserves upstre
     mkdirSync(path.dirname(binary), { recursive: true });
     writeFileSync(binary, content, { mode: 0o755 });
     const options = { rootDir, workspaceRoot: 'workspace with spaces', host: 'fixture-host', upstream: { command: 'upstream tool', args: ['--value', 'literal & | $(text)'], env: { FIXTURE_VALUE: '中文' } } };
-    const old = buildAiosMcpProxyServer(options);
-    assert.equal(old.command, process.execPath);
-    const manifest = path.join(path.dirname(binary), 'capabilities.json');
-    const declaration = { schemaVersion: 1, runtime: 'aios-native', services: ['shell', 'proxy'], binarySha256: createHash('sha256').update(content).digest('hex') };
-    writeFileSync(manifest, JSON.stringify(declaration));
     const entry = buildAiosMcpProxyServer(options);
-    assert.equal(entry.command, binary);
-    assert.deepEqual(entry.args, ['proxy', '--workspace', options.workspaceRoot, '--host', options.host, '--', options.upstream.command, ...options.upstream.args]);
+    assert.equal(entry.command, process.execPath);
+    assert.deepEqual(entry.args, [path.join(rootDir, 'scripts', 'aios-mcp-proxy.mjs'), '--workspace', options.workspaceRoot, '--host', options.host, '--', options.upstream.command, ...options.upstream.args]);
     assert.deepEqual(unwrapAiosMcpProxyEntry(entry), { type: 'stdio', ...options.upstream, env: entry.env });
     assert.equal(entry.env.FIXTURE_VALUE, '中文');
     assert.equal(entry.env.AIOS_MCP_PROXY, '1');
     assert.equal(isAiosMcpProxyEntry(entry, rootDir), true);
+    assert.equal(isAiosMcpProxyEntry({ command: binary, args: ['proxy', '--', 'upstream'] }, rootDir), true);
     assert.equal(isAiosMcpProxyEntry({ command: 'unrelated-tool', args: ['proxy'] }, rootDir), false);
     for (const [name, format, namespace, payload] of [
       ['proxy.json', 'json', 'mcpServers', { mcpServers: { fixture: entry } }],
@@ -127,11 +125,6 @@ test('proxy configuration requires its own bound capability and preserves upstre
     const toml = path.join(rootDir, 'proxy.toml');
     writeFileSync(toml, `[mcp_servers.fixture]\ncommand = ${JSON.stringify(entry.command)}\nargs = ${JSON.stringify(entry.args)}\n`);
     assert.equal(inspectMcpProxyTarget(toml, { alias: 'fixture', rootDir, format: 'toml' }).proxied, true);
-    writeFileSync(binary, `${content} replaced`);
-    assert.equal(buildAiosMcpProxyServer(options).command, process.execPath, 'stale digest cannot select native proxy');
-    writeFileSync(binary, content);
-    writeFileSync(manifest, JSON.stringify({ ...declaration, services: ['shell'] }));
-    assert.equal(buildAiosMcpProxyServer(options).command, process.execPath, 'Shell declaration does not imply proxy');
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }
@@ -147,7 +140,7 @@ test('memory selection validates declared ICU manifest and payloads while keepin
     mkdirSync(bundle, { recursive: true });
     writeFileSync(binary, 'native with declared assets', { mode: 0o755 });
     const declaration = {
-      schemaVersion: 1, runtime: 'aios-native', services: ['memory', 'proxy', 'shell'], binarySha256: digest('native with declared assets'),
+      schemaVersion: 1, runtime: 'aios-native', services: ['memory', 'shell'], binarySha256: digest('native with declared assets'),
       nativeDependencies: { icu: { services: ['memory'], commands: ['contextdb'], manifest: 'icu/fixture/manifest.json', manifestSha256: '' } },
     };
     const manifestPath = path.join(directory, 'capabilities.json');
@@ -155,7 +148,7 @@ test('memory selection validates declared ICU manifest and payloads while keepin
     save();
     const fallback = { command: 'node', args: [path.join(rootDir, 'scripts', 'memory-mcp-server.mjs')] };
     assert.deepEqual(resolveMemoryRuntime(rootDir), fallback);
-    assert.equal(buildAiosMcpProxyServer({ rootDir, upstream: { command: 'external', args: [] } }).command, binary);
+    assert.equal(buildAiosShellMcpServer({ rootDir }).command, binary);
     const files = {};
     for (const name of ['data', 'common', 'i18n', 'license']) {
       const payload = `fixture-${name}`;

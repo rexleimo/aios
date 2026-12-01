@@ -109,7 +109,7 @@ func TestStandaloneDeclaredMCPServiceInventory(t *testing.T) {
 		}
 	}
 	sort.Strings(services)
-	if !reflect.DeepEqual(services, []string{"auth", "debug-hub", "memory", "proxy", "shell"}) {
+	if !reflect.DeepEqual(services, []string{"auth", "debug-hub", "memory", "shell"}) {
 		t.Fatal("explicit service inventory changed", services)
 	}
 	if boundaryFDCount() != before {
@@ -148,12 +148,9 @@ func TestStandaloneNonServicesDelegateSelectedClosure(t *testing.T) {
 }
 
 func TestStandaloneUsageAndNoReadServices(t *testing.T) {
-	for _, name := range []string{"auth", "shell", "memory", "proxy"} {
+	for _, name := range []string{"auth", "shell", "memory"} {
 		t.Run(name, func(t *testing.T) {
 			args := []string{name, "--bad"}
-			if name == "proxy" {
-				args = append(args, "value")
-			}
 			code, stdout, stderr := childEntry(t, "boundary", args...)
 			if code != 2 || stdout != "" {
 				t.Fatal("original usage result changed", code, stdout, stderr)
@@ -185,7 +182,6 @@ func TestStandaloneMainEntryStatus(t *testing.T) {
 		{"unknown", []string{"unknown-transport-command"}, 2, "Usage: aios-native <"},
 		{"service-usage", []string{"shell", "--bad"}, 2, "Usage: aios-native shell"},
 		{"capabilities", []string{"capabilities"}, 0, "\"runtime\":\"aios-native\""},
-		{"interception-usage", []string{"interception"}, 2, "Usage: aios-native interception"},
 		{"cli-help", []string{"cli", "--help"}, 0, "Usage: aios-native cli memo"},
 		{"rex-api-error", []string{"rex-api"}, 1, "usage: aios-native rex-api"},
 	}

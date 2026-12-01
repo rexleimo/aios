@@ -37,7 +37,7 @@ func (e *cliCommandError) Unwrap() error { return e.cause }
 func commandRegistry(input io.ReadCloser, output io.Writer) map[string]command {
 	commands := map[string]command{
 		"debug-hub": {service: true, run: func(ctx context.Context, args []string) error {
-			return debugcli.Run(context.Background(), args, input, output, os.Stderr)
+			return debugcli.Run(ctx, args, input, output, os.Stderr)
 		}},
 		"debug-hub-api": {run: func(ctx context.Context, args []string) error { return embedding.Run(ctx, args, input, output) }},
 		"auth": {service: true, run: func(ctx context.Context, args []string) error {
@@ -84,12 +84,6 @@ func commandRegistry(input io.ReadCloser, output io.Writer) map[string]command {
 		}},
 		"rex-api": {run: func(ctx context.Context, args []string) error {
 			return runRexAPI(ctx, args, input, output)
-		}},
-		"interception": {run: func(ctx context.Context, args []string) error {
-			return runInterception(ctx, args, input, output)
-		}},
-		"proxy": {service: true, run: func(ctx context.Context, args []string) error {
-			return runProxy(ctx, args, input, output)
 		}},
 	}
 	commands["capabilities"] = command{run: func(_ context.Context, args []string) error {

@@ -278,7 +278,8 @@ test('public Node Shell fallback keeps its TOML chain; Auth-ready migration adds
   // 代理 env 保留（压缩/观测依赖这些变量）
   assert.match(shellLines, /AIOS_MCP_PROXY/, 'proxy env var retained');
   const nativeShell = readTomlEntries(result.nextRaw, ['mcp_servers']).entries[SHELL_ALIAS];
-  assert.deepEqual(nativeShell.args.slice(-2), [path.join(rootDir, 'dist', 'native', nativeName), 'shell']);
+  assert.equal(nativeShell.command, path.join(rootDir, 'dist', 'native', nativeName));
+  assert.deepEqual(nativeShell.args, ['shell']);
   // 每个受管 server 都有 startup_timeout_sec 兜底
   for (const alias of [PRIMARY_BROWSER_ALIAS, AUTH_TOOLS_ALIAS, SHELL_ALIAS]) {
     const lines = splitLines(result.nextRaw);
