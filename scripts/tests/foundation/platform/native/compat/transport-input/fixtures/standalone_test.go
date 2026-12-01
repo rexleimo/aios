@@ -109,7 +109,7 @@ func TestStandaloneDeclaredMCPServiceInventory(t *testing.T) {
 		}
 	}
 	sort.Strings(services)
-	if !reflect.DeepEqual(services, []string{"auth", "debug-hub", "memory", "shell"}) {
+	if !reflect.DeepEqual(services, []string{"auth", "browser", "debug-hub", "memory", "shell"}) {
 		t.Fatal("explicit service inventory changed", services)
 	}
 	if boundaryFDCount() != before {
