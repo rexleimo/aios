@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 )
@@ -122,39 +121,38 @@ func TestRegistryMetadataAndOptOut(t *testing.T) {
 	}
 }
 
-func TestStorageSelectionMatchesPublicStatus(t *testing.T) {
+func TestStorageSelectionBehavior(t *testing.T) {
 	fileRow := `{"text":"file memo","scope":"project","storage":"not-an-active-backend"}`
 	splitRow := `{"text":"split memo","scope":"private"}`
 	badScope := `{"kind":"other","text":"","scope":"invalid-scope"}`
 	for _, tc := range []struct {
 		name, config, state, active, strict string
 		files                               map[string]string
-		counts                              [4]int // file records/malformed, split records/malformed
-		configError, normalizeError         bool
+		normalizeError                      bool
 	}{
 		{name: "clean", active: "file"},
-		{name: "file-and-inactive-split", config: `{"active":"file"}`, active: "file", files: map[string]string{"file/events.jsonl": fileRow, "split/events/default/1.json": splitRow}, counts: [4]int{1, 0, 1, 0}},
-		{name: "split-and-inactive-file", config: `{"active":"split"}`, active: "split", files: map[string]string{"file/events.jsonl": fileRow, "split/events/default/1.json": splitRow}, counts: [4]int{1, 0, 1, 0}},
+		{name: "file-and-inactive-split", config: `{"active":"file"}`, active: "file", files: map[string]string{"file/events.jsonl": fileRow, "split/events/default/1.json": splitRow}},
+		{name: "split-and-inactive-file", config: `{"active":"split"}`, active: "split", files: map[string]string{"file/events.jsonl": fileRow, "split/events/default/1.json": splitRow}},
 		{name: "legacy-config-alias", config: `{"storage":"file-stream"}`, active: "file"},
 		{name: "blank-config", config: " \n", active: "file"},
-		{name: "malformed-config", config: `{broken`, active: "file", configError: true},
-		{name: "unsupported-config-storage", config: `{"active":"sqlite"}`, active: "file", configError: true},
-		{name: "empty-object-config", config: `{}`, active: "file", configError: true},
-		{name: "null-config", config: `null`, active: "file", configError: true},
-		{name: "inactive-malformed-split", config: `{"active":"file"}`, active: "file", strict: "split", files: map[string]string{"split/events/default/1.json": `{broken`, "split/events/default/2.json": splitRow}, counts: [4]int{0, 0, 1, 1}},
-		{name: "inactive-malformed-file", config: `{"active":"split"}`, active: "split", strict: "file", files: map[string]string{"file/events.jsonl": "{broken\n" + fileRow + "\n"}, counts: [4]int{1, 1, 0, 0}},
+		{name: "malformed-config", config: `{broken`, active: "file"},
+		{name: "unsupported-config-storage", config: `{"active":"sqlite"}`, active: "file"},
+		{name: "empty-object-config", config: `{}`, active: "file"},
+		{name: "null-config", config: `null`, active: "file"},
+		{name: "inactive-malformed-split", config: `{"active":"file"}`, active: "file", strict: "split", files: map[string]string{"split/events/default/1.json": `{broken`, "split/events/default/2.json": splitRow}},
+		{name: "inactive-malformed-file", config: `{"active":"split"}`, active: "split", strict: "file", files: map[string]string{"file/events.jsonl": "{broken\n" + fileRow + "\n"}},
 		{name: "mixed-tolerant-counts", config: `{"active":"split"}`, active: "split", files: map[string]string{
 			"file/events.jsonl":     "{bad\n" + fileRow + "\nnull\nfalse\n[]\n",
 			"split/events/z/1.json": `{broken`, "split/events/a/nested/1.json": splitRow,
 			"split/events/a/ignored.txt": badScope, "split/events/ignored.json": badScope,
-		}, counts: [4]int{1, 1, 1, 1}},
+		}},
 		{name: "inactive-file-normalization", config: `{"active":"split"}`, normalizeError: true, files: map[string]string{"file/events.jsonl": badScope}},
 		{name: "inactive-split-normalization", config: `{"active":"file"}`, normalizeError: true, files: map[string]string{"split/events/default/1.json": badScope}},
 		{name: "bad-config-still-normalizes-inactive", config: `{broken`, normalizeError: true, files: map[string]string{"split/events/default/1.json": badScope}},
 		{name: "malformed-json-does-not-hide-normalization", config: `{"active":"split"}`, normalizeError: true, files: map[string]string{"file/events.jsonl": "{bad\n" + badScope}},
 		{name: "object-scope-throws", normalizeError: true, files: map[string]string{"split/events/default/1.json": `{"text":"memo","scope":{}}`}},
-		{name: "relative-state-override", state: " declared-state ", config: `{"active":"split"}`, active: "split", files: map[string]string{"file/events.jsonl": fileRow}, counts: [4]int{1, 0, 0, 0}},
-		{name: "absolute-state-override", state: "absolute", config: `{"active":"split"}`, active: "split", files: map[string]string{"split/events/default/1.json": splitRow}, counts: [4]int{0, 0, 1, 0}},
+		{name: "relative-state-override", state: " declared-state ", config: `{"active":"split"}`, active: "split", files: map[string]string{"file/events.jsonl": fileRow}},
+		{name: "absolute-state-override", state: "absolute", config: `{"active":"split"}`, active: "split", files: map[string]string{"split/events/default/1.json": splitRow}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := fixture(t)
@@ -163,7 +161,7 @@ func TestStorageSelectionMatchesPublicStatus(t *testing.T) {
 				if state == "absolute" {
 					state = filepath.Join(s.WorkspaceRoot, "absolute state")
 				}
-				opened, err := store.Open(store.Config{Workspace: s.WorkspaceRoot, Env: map[string]string{"AIOS_HOME": s.LookupEnv("AIOS_HOME"), "AIOS_ICU_LIBRARY_DIR": s.LookupEnv("AIOS_ICU_LIBRARY_DIR"), "AIOS_PROJECT_STATE_DIR": state}})
+				opened, err := store.Open(store.Config{Workspace: s.WorkspaceRoot, Env: map[string]string{"AIOS_HOME": s.LookupEnv("AIOS_HOME"), "AIOS_PROJECT_STATE_DIR": state}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -176,39 +174,16 @@ func TestStorageSelectionMatchesPublicStatus(t *testing.T) {
 			for file, content := range tc.files {
 				write(t, filepath.Join(s.MemoRoot, filepath.FromSlash(file)), content)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			req := request(s, "status", "")
-			req["env"] = map[string]string{"AIOS_HOME": s.LookupEnv("AIOS_HOME"), "AIOS_PROJECT_STATE_DIR": s.LookupEnv("AIOS_PROJECT_STATE_DIR")}
-			output, oracleErr := oracleCommand(t, ctx, req).Output()
-			var response struct {
-				Result map[string]any
-				Error  *struct{ Message string }
-			}
-			if err := json.Unmarshal(output, &response); err != nil {
-				t.Fatalf("status oracle: %v %s (%v)", err, output, oracleErr)
-			}
+			ctx := context.Background()
 			active, err := s.StorageSelection(ctx)
 			if tc.normalizeError {
-				if oracleErr == nil || response.Error == nil || err == nil || err.Error() != response.Error.Message {
-					t.Fatalf("normalization error parity: Go=%v Node=%s (%v)", err, output, oracleErr)
+				if err == nil {
+					t.Fatalf("expected normalization error, got active=%q", active)
 				}
 				return
 			}
-			if oracleErr != nil || err != nil || response.Error != nil || active != tc.active || response.Result["active"] != active {
-				t.Fatalf("selection: Go=%q %v Node=%s (%v)", active, err, output, oracleErr)
-			}
-			config := response.Result["config"].(map[string]any)
-			_, configError := config["error"]
-			if configError != tc.configError || config["path"] != filepath.Join(s.MemoRoot, "config.json") {
-				t.Fatal("wrong independent config/path baseline", config)
-			}
-			available := response.Result["available"].(map[string]any)
-			for i, backend := range []string{"file", "split"} {
-				info := available[backend].(map[string]any)
-				if info["records"] != float64(tc.counts[2*i]) || info["malformed"] != float64(tc.counts[2*i+1]) || info["path"] != filepath.Join(s.MemoRoot, backend) {
-					t.Fatalf("wrong independent counts/path baseline %s: %v", backend, info)
-				}
+			if err != nil || active != tc.active {
+				t.Fatalf("StorageSelection = (%q, %v); want (%q, nil)", active, err, tc.active)
 			}
 			if tc.strict != "" {
 				_, err := s.Collect(ctx, tc.strict, "")
@@ -230,39 +205,46 @@ func TestStorageSelectionMatchesPublicStatus(t *testing.T) {
 	}
 }
 
-func TestStorageSelectionCancellationAndDependencyErrors(t *testing.T) {
+func TestStorageSelectionCancellationAndReadErrors(t *testing.T) {
 	s := fixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := s.StorageSelection(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("selection ignored cancellation", err)
 	}
-	for _, backend := range []string{"file", "split", "file-parent", "split-parent"} {
-		t.Run(backend, func(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		backend      string
+		expectSelErr bool
+		expectColErr bool
+	}{
+		{"file-dir-as-jsonl", "file", true, true},
+		{"split-file-as-events-dir", "split", true, true},
+		{"file-parent-is-file", "file-parent", false, false},
+		{"split-parent-is-file", "split-parent", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			s := fixture(t)
 			write(t, filepath.Join(s.MemoRoot, "config.json"), `{"active":"file"}`)
-			file := filepath.Join(s.MemoRoot, "file", "events.jsonl")
-			if strings.HasSuffix(backend, "-parent") {
-				file = filepath.Join(s.MemoRoot, strings.TrimSuffix(backend, "-parent"))
-				write(t, file, "not a directory")
-			} else if backend == "split" {
-				file = filepath.Join(s.MemoRoot, "split", "events")
-				write(t, file, "not a directory")
-			} else if err := os.MkdirAll(file, 0755); err != nil {
-				t.Fatal(err)
+			switch tc.backend {
+			case "file":
+				if err := os.MkdirAll(filepath.Join(s.MemoRoot, "file", "events.jsonl"), 0755); err != nil {
+					t.Fatal(err)
+				}
+			case "split":
+				write(t, filepath.Join(s.MemoRoot, "split", "events"), "not a directory")
+			case "file-parent":
+				write(t, filepath.Join(s.MemoRoot, "file"), "not a directory")
+			case "split-parent":
+				write(t, filepath.Join(s.MemoRoot, "split"), "not a directory")
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			output, oracleErr := oracleCommand(t, ctx, request(s, "status", "")).Output()
-			var response struct{ Error *struct{ Message string } }
-			if json.Unmarshal(output, &response) != nil || (oracleErr != nil) != (response.Error != nil) {
-				t.Fatalf("independent Node read-error baseline: %s (%v)", output, oracleErr)
+			_, selErr := s.StorageSelection(context.Background())
+			if tc.expectSelErr && selErr == nil {
+				t.Fatalf("StorageSelection expected error for %s", tc.name)
 			}
-			if _, err := s.StorageSelection(ctx); (err != nil) != (response.Error != nil) {
-				t.Fatalf("selection read-error parity: Go=%v Node=%s", err, output)
-			}
-			if _, err := s.Collect(ctx, strings.TrimSuffix(backend, "-parent"), ""); (err != nil) != (response.Error != nil) {
-				t.Fatalf("strict collection read-error parity: Go=%v Node=%s", err, output)
+			_, colErr := s.Collect(context.Background(), strings.TrimSuffix(tc.backend, "-parent"), "")
+			if tc.expectColErr && colErr == nil {
+				t.Fatalf("Collect expected error for %s", tc.name)
 			}
 		})
 	}

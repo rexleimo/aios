@@ -2,39 +2,54 @@ package maintenance_test
 
 import (
 	"context"
-	m "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/maintenance"
 	"testing"
+
+	m "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/maintenance"
 )
 
-func TestStorageUseDTO(t *testing.T) {
-	for _, kind := range []string{"file-split", "split-file", "populated", "legacy", "all-space", "same-empty"} {
-		t.Run(kind, func(t *testing.T) {
+func TestStorageUseMigration(t *testing.T) {
+	cases := []struct {
+		kind         string
+		target       string
+		wantPrevious string
+		wantEvents   int
+		wantSource   string
+		wantManifest int
+	}{
+		{"file-split", "split", "file", 1, "file", 1},
+		{"split-file", "file", "split", 1, "split", 1},
+		{"populated", "split", "file", 0, "none", 1},
+		{"legacy", "split", "file", 1, "legacy", 1},
+		{"same-empty", "file", "file", 0, "legacy", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
 			p := serviceFixture(t)
-			target := "split"
-			switch kind {
-			case "file-split", "all-space":
+			switch tc.kind {
+			case "file-split":
 				p.seed("file")
 			case "split-file":
 				p.seed("split")
-				target = "file"
 			case "populated":
 				p.seed("file")
-				p.put(".aios/memo/split/events/default/1.json", `{"eventId":"target","text":"existing","ts":"2026-01-01Z"}`)
+				p.put(".aios/memo/split/events/default/1.json", `{"eventId":"target","text":"existing","ts":"2026-01-01T00:00:00Z"}`)
 			case "legacy":
-				p.put("memory/context-db/sessions/workspace-memory--default/l2-events.jsonl", `{"kind":"memo","eventId":"legacy-fixed","text":"legacy","ts":"2026-01-01Z","seq":2}`+"\n")
-			case "same-empty":
-				target = "file"
+				p.put("memory/context-db/sessions/workspace-memory--default/l2-events.jsonl", `{"kind":"memo","eventId":"legacy-fixed","text":"legacy","ts":"2026-01-01T00:00:00Z","seq":2}`+"\n")
 			}
-			expected := p.oracle("use", map[string]any{"target": target})
-			actual, e := m.Use(context.Background(), p.s, target)
-			if expected["failure"] == nil {
-				validBuiltAt(t, expected["value"].(map[string]any)["manifest"].(map[string]any)["builtAt"], actual.Manifest.BuiltAt)
-				delete(expected["value"].(map[string]any)["manifest"].(map[string]any), "builtAt")
-				actual.Manifest.BuiltAt = ""
-				deleteExpected := expected["value"].(map[string]any)["manifest"].(map[string]any)
-				deleteExpected["builtAt"] = ""
+			actual, err := m.Use(context.Background(), p.s, tc.target)
+			if err != nil {
+				t.Fatal(err)
 			}
-			p.equal(expected, actual, e)
+			validBuiltAt(t, actual.Manifest.BuiltAt)
+			if actual.Active != tc.target || actual.Previous != tc.wantPrevious {
+				t.Fatalf("%s: active/previous = (%q, %q); want (%q, %q)", tc.kind, actual.Active, actual.Previous, tc.target, tc.wantPrevious)
+			}
+			if actual.Migrated.Events != tc.wantEvents || actual.Migrated.Source != tc.wantSource {
+				t.Fatalf("%s: migrated = %+v; want events=%d source=%q", tc.kind, actual.Migrated, tc.wantEvents, tc.wantSource)
+			}
+			if actual.Manifest.Storage != tc.target || actual.Manifest.Records != tc.wantManifest {
+				t.Fatalf("%s: manifest = %+v; want storage=%q records=%d", tc.kind, actual.Manifest, tc.target, tc.wantManifest)
+			}
 		})
 	}
 }

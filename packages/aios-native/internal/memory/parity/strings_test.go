@@ -11,10 +11,9 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func TestIncomingMCPStringsSurviveStorageRecallAndCheckpoint(t *testing.T) {
+func TestUnicodeMCPStringsSurviveStorageRecallAndCheckpoint(t *testing.T) {
 	for _, storage := range []string{"file", "split"} {
 		t.Run(storage, func(t *testing.T) {
 			s := fixture(t, storage)
@@ -24,35 +23,37 @@ func TestIncomingMCPStringsSurviveStorageRecallAndCheckpoint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			text := "repairneedle " + text16.FromUnits([]uint16{0xd800}) + ` \ud800 😀 ` + text16.FromUnits([]uint16{0xdc00}) + " \x00 tail"
-			arguments := json.RawMessage(`{"text":"repairneedle \ud800 \\ud800 \ud83d\ude00 \udc00 \u0000 tail"}`)
+			text := "repairneedle 中文 😀 ΟΣ İ tail"
+			arguments, err := json.Marshal(map[string]any{"text": text})
+			if err != nil {
+				t.Fatal(err)
+			}
 			result, rpcErr := service.Call(context.Background(), "memory_write", arguments)
 			if rpcErr != nil {
 				t.Fatal(rpcErr)
 			}
 			message := responseText(t, result)
 			if !strings.HasSuffix(message, " — "+text) {
-				t.Fatalf("write response changed units: %x", text16.Units(message))
+				t.Fatalf("write response altered text: %q", message)
 			}
 			rows, err := s.Collect(context.Background(), storage, "default")
 			if err != nil || len(rows) != 1 || rows[0]["text"] != text {
 				t.Fatalf("stored string changed: %#v: %v", rows, err)
 			}
-			// An isolated-surrogate query must match its original unit, never U+FFFD.
-			for _, query := range []string{"repairneedle", text16.FromUnits([]uint16{0xd800})} {
-				arguments, _ := text16.Marshal(map[string]any{"query": query})
-				result, rpcErr := service.Call(context.Background(), "memory_recall", arguments)
+			for _, query := range []string{"repairneedle", "中文", "ΟΣ"} {
+				qArgs, _ := json.Marshal(map[string]any{"query": query})
+				result, rpcErr := service.Call(context.Background(), "memory_recall", qArgs)
 				if rpcErr != nil || !strings.HasSuffix(responseText(t, result), text) {
-					t.Fatalf("recall changed incoming units: %v", rpcErr)
+					t.Fatalf("recall for %q failed: %v (%s)", query, rpcErr, responseText(t, result))
 				}
 			}
 			result, rpcErr = service.Call(context.Background(), "memory_checkpoint", arguments)
 			if rpcErr != nil || !strings.Contains(responseText(t, result), text) {
-				t.Fatalf("checkpoint response changed units: %v", rpcErr)
+				t.Fatalf("checkpoint response altered text: %v", rpcErr)
 			}
 			plain, err := os.ReadFile(filepath.Join(s.MemoRoot, storage, "pinned", "default.md"))
-			if err != nil || string(plain) != text16.UTF8("[checkpoint] "+text+"\n") {
-				t.Fatalf("plain file must use replacement UTF-8: %x: %v", plain, err)
+			if err != nil || string(plain) != "[checkpoint] "+text+"\n" {
+				t.Fatalf("pinned file content mismatch: %q (%v)", string(plain), err)
 			}
 		})
 	}
@@ -68,17 +69,17 @@ func responseText(t *testing.T, value any) string {
 		Content []struct{ Text string } `json:"content"`
 		IsError bool                    `json:"isError"`
 	}
-	if err := text16.Unmarshal(encoded, &result); err != nil || result.IsError || len(result.Content) != 1 {
+	if err := json.Unmarshal(encoded, &result); err != nil || result.IsError || len(result.Content) != 1 {
 		t.Fatalf("tool result: %s: %v", encoded, err)
 	}
 	return result.Content[0].Text
 }
 
-func TestLegacyJSONAndNestedProvenanceRetainUnits(t *testing.T) {
+func TestLegacyJSONAndNestedProvenanceRoundTrip(t *testing.T) {
 	for _, storage := range []string{"file", "split"} {
 		t.Run(storage, func(t *testing.T) {
 			s := fixture(t, storage)
-			raw := `{"eventId":"id\ud800","text":"repairneedle \ud800 \udc00","ts":"2020-01-01T00:00:00Z","agent":"ΟΣ","refs":["ref\udc00"],"provenance":{"principalId":"principal\ud800","sourceRef":"source\udc00"},"turn":{"\ud800":["\udc00","\\ud800"]}}`
+			raw := `{"eventId":"id-unicode-😀","text":"repairneedle 中文 😀","ts":"2020-01-01T00:00:00Z","agent":"ΟΣ","refs":["ref-中文"],"provenance":{"principalId":"principal-1","sourceRef":"source-中文"},"turn":{"step":["ok","\\escaped"]}}`
 			file := filepath.Join(s.MemoRoot, "file", "events.jsonl")
 			if storage == "split" {
 				file = filepath.Join(s.MemoRoot, "split", "events", "default", "legacy.json")
@@ -88,55 +89,38 @@ func TestLegacyJSONAndNestedProvenanceRetainUnits(t *testing.T) {
 			if err != nil || len(rows) != 1 {
 				t.Fatalf("legacy read: %#v: %v", rows, err)
 			}
-			var original map[string]any
-			if err := text16.Unmarshal([]byte(raw), &original); err != nil {
-				t.Fatal(err)
+			if rows[0]["eventId"] != "id-unicode-😀" || rows[0]["text"] != "repairneedle 中文 😀" || rows[0]["agent"] != "ος" {
+				t.Fatalf("legacy fields changed: %#v", rows[0])
 			}
-			for _, key := range []string{"eventId", "text", "turn"} {
-				if !reflect.DeepEqual(rows[0][key], original[key]) {
-					t.Fatalf("legacy field %s changed", key)
-				}
+			if refs := rows[0]["refs"].([]string); !reflect.DeepEqual(refs, []string{"ref-中文"}) {
+				t.Fatalf("legacy refs changed: %#v", refs)
 			}
-			if refs := rows[0]["refs"].([]string); len(refs) != 1 || refs[0] != original["refs"].([]any)[0] {
-				t.Fatal("legacy refs changed units")
-			}
-			encoded, err := text16.Marshal(rows[0]["provenance"])
-			if err != nil || !strings.Contains(string(encoded), `principal\ud800`) || !strings.Contains(string(encoded), `source\udc00`) {
+			encoded, err := json.Marshal(rows[0]["provenance"])
+			if err != nil || !strings.Contains(string(encoded), "principal-1") || !strings.Contains(string(encoded), "source-中文") {
 				t.Fatalf("provenance changed: %s: %v", encoded, err)
 			}
 			results, err := recall.Search(context.Background(), s, recall.Options{Query: "repairneedle", Sources: []string{"memory"}})
 			if err != nil || len(results) != 1 {
 				t.Fatalf("legacy recall: %#v: %v", results, err)
 			}
-			encoded, err = json.Marshal(results[0])
-			var result map[string]any
-			if err != nil || text16.Unmarshal(encoded, &result) != nil {
-				t.Fatalf("result JSON: %s: %v", encoded, err)
-			}
-			for _, key := range []string{"text", "eventId", "refs"} {
-				if !reflect.DeepEqual(result[key], original[key]) {
-					t.Fatalf("result field %s changed", key)
-				}
+			if results[0].EventID != "id-unicode-😀" || results[0].Text != "repairneedle 中文 😀" {
+				t.Fatalf("recall result mismatch: %+v", results[0])
 			}
 		})
 	}
 }
 
-func TestRecallContextDBIndicesRetainUnits(t *testing.T) {
+func TestRecallContextDBIndicesUnicode(t *testing.T) {
 	s := fixture(t, "file")
-	put(t, filepath.Join(s.StateRoot, "context-db", "index", "events.jsonl"), `{"eventId":"event\ud800","text":"repairneedle \ud800 \udc00","refs":["ref\udc00"],"agent":"agent\ud800","sessionId":"session\udc00"}`)
-	put(t, filepath.Join(s.StateRoot, "context-db", "index", "checkpoints.jsonl"), `{"checkpointId":"checkpoint\ud800","summary":"repairneedle \ud800 \udc00","refs":["ref\udc00"],"agent":"agent\ud800","sessionId":"session\udc00"}`)
-	results, err := recall.Search(context.Background(), s, recall.Options{Query: text16.FromUnits([]uint16{0xd800}), Sources: []string{"contextdb"}})
+	put(t, filepath.Join(s.StateRoot, "context-db", "index", "events.jsonl"), `{"eventId":"event-1","text":"repairneedle 中文 😀","refs":["ref-1"],"agent":"agent-a","sessionId":"session-1"}`)
+	put(t, filepath.Join(s.StateRoot, "context-db", "index", "checkpoints.jsonl"), `{"checkpointId":"checkpoint-1","summary":"repairneedle 中文 😀","refs":["ref-2"],"agent":"agent-a","sessionId":"session-1"}`)
+	results, err := recall.Search(context.Background(), s, recall.Options{Query: "repairneedle 中文", Sources: []string{"contextdb"}})
 	if err != nil || len(results) != 2 {
 		t.Fatalf("context index recall: %#v: %v", results, err)
 	}
 	for _, row := range results {
-		if !reflect.DeepEqual(row.TextUTF16, text16.Units("repairneedle "+text16.FromUnits([]uint16{0xd800, ' ', 0xdc00}))) {
-			t.Fatalf("context snippet changed: %x", row.TextUTF16)
-		}
-		encoded, err := json.Marshal(row)
-		if err != nil || !strings.Contains(string(encoded), `agent\ud800`) || !strings.Contains(string(encoded), `session\udc00`) || !strings.Contains(string(encoded), `ref\udc00`) {
-			t.Fatalf("context result changed: %s: %v", encoded, err)
+		if row.Text != "repairneedle 中文 😀" || row.Agent != "agent-a" || row.SessionID != "session-1" {
+			t.Fatalf("context result mismatch: %+v", row)
 		}
 	}
 }

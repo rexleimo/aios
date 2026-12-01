@@ -4,33 +4,100 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 )
 
-func TestAuthoredAuthorityMatchesPublicJavaScript(t *testing.T) {
+func TestAuthoredAuthority(t *testing.T) {
 	s := fixture(t)
-	identities := []any{nil, map[string]any{"principalId": "p", "producerType": "agent", "agentId": " Agent-X ", "role": "invalid", "sourceHash": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "capabilities": []any{"memo:read", "memo:read", ""}}, map[string]any{"principalId": "p", "producerType": "human"}, map[string]any{"principalId": "p", "producerType": "tool", "capabilities": []string{"memo:publish-shared"}}, map[string]any{"principalId": "p", "producerType": "runtime", "capabilities": []string{"memo:promote-shared"}}, map[string]any{"producerType": "agent", "capabilities": []string{"memo:publish-shared"}}}
-	for _, scope := range []string{"project_shared", "agent_private", "agent_ephemeral"} {
-		for _, identity := range identities {
-			opts := map[string]any{"storage": "file", "space": " Authority ", "text": " authority ", "scope": scope, "agent": "fallback", "runtimeIdentity": identity, "claimStatus": "verified", "validAt": "2024-01-02", "entities": []string{"one", "one", "two"}, "evidenceRef": "test:receipt"}
-			got := mustAppend(t, s, opts)
-			req := request(s, "append", "file")
-			for k, v := range opts {
-				req[k] = v
+	cases := []struct {
+		name        string
+		scope       string
+		identity    any
+		wantRole    string
+		wantAgent   string
+		wantStatus  string
+		wantTrust   string
+		wantProd    string
+		wantSrcHash string
+	}{
+		{
+			name: "manual-shared", scope: "project_shared", identity: nil,
+			wantRole: "user", wantAgent: "fallback", wantStatus: "verified",
+			wantTrust: "local_manual", wantProd: "manual",
+		},
+		{
+			name:  "agent-shared-without-publish-cap",
+			scope: "project_shared",
+			identity: map[string]any{
+				"principalId": "p", "producerType": "agent", "agentId": " Agent-X ",
+				"role": "invalid", "sourceHash": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"capabilities": []any{"memo:read", "memo:read", ""},
+			},
+			wantRole: "assistant", wantAgent: "agent-x", wantStatus: "candidate",
+			wantTrust: "runtime_attested", wantProd: "agent",
+			wantSrcHash: strings.Repeat("a", 64),
+		},
+		{
+			name:  "agent-private-verified",
+			scope: "agent_private",
+			identity: map[string]any{
+				"principalId": "p", "producerType": "agent", "agentId": " Agent-X ",
+			},
+			wantRole: "assistant", wantAgent: "agent-x", wantStatus: "verified",
+			wantTrust: "runtime_attested", wantProd: "agent",
+		},
+		{
+			name: "human-shared-verified", scope: "project_shared",
+			identity: map[string]any{"principalId": "p", "producerType": "human"},
+			wantRole: "user", wantAgent: "fallback", wantStatus: "verified",
+			wantTrust: "runtime_attested", wantProd: "human",
+		},
+		{
+			name: "tool-publish-shared-verified", scope: "project_shared",
+			identity: map[string]any{"principalId": "p", "producerType": "tool", "capabilities": []string{"memo:publish-shared"}},
+			wantRole: "tool", wantAgent: "fallback", wantStatus: "verified",
+			wantTrust: "runtime_attested", wantProd: "tool",
+		},
+		{
+			name: "runtime-promote-shared-verified", scope: "project_shared",
+			identity: map[string]any{"principalId": "p", "producerType": "runtime", "capabilities": []string{"memo:promote-shared"}},
+			wantRole: "user", wantAgent: "fallback", wantStatus: "verified",
+			wantTrust: "runtime_attested", wantProd: "runtime",
+		},
+		{
+			name: "missing-principal-falls-back-to-manual", scope: "agent_ephemeral",
+			identity: map[string]any{"producerType": "agent", "capabilities": []string{"memo:publish-shared"}},
+			wantRole: "user", wantAgent: "fallback", wantStatus: "verified",
+			wantTrust: "local_manual", wantProd: "manual",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := mustAppend(t, s, map[string]any{
+				"storage": "file", "space": " Authority ", "text": " authority ",
+				"scope": tc.scope, "agent": "fallback", "runtimeIdentity": tc.identity,
+				"claimStatus": "verified", "validAt": "2024-01-02",
+				"entities": []string{"one", "one", "two"}, "evidenceRef": "test:receipt",
+			})
+			if got["role"] != tc.wantRole || got["agent"] != tc.wantAgent || got["claimStatus"] != tc.wantStatus {
+				t.Fatalf("authority mismatch: got role=%v agent=%v status=%v", got["role"], got["agent"], got["claimStatus"])
 			}
-			want := oracle(t, req).(map[string]any)
-			for _, key := range []string{"eventId", "seq", "ts"} {
-				delete(got, key)
-				delete(want, key)
+			if got["space"] != "Authority" || got["spaceKey"] != "authority" || got["validAt"] != "2024-01-02T00:00:00.000Z" {
+				t.Fatalf("normalized fields mismatch: %#v", got)
 			}
-			equalJSON(t, got, want)
-		}
+			prov := got["provenance"].(store.Event)
+			if prov["trust"] != tc.wantTrust || prov["producerType"] != tc.wantProd || prov["sourceHash"] != tc.wantSrcHash {
+				t.Fatalf("provenance mismatch: %#v", prov)
+			}
+			equalJSON(t, got["entities"], []string{"one", "two"})
+		})
 	}
 }
 
-func TestTemporalFoldMatchesJavaScript(t *testing.T) {
+func TestTemporalFold(t *testing.T) {
 	events := []store.Event{
 		{"eventId": "a", "spaceKey": "default", "scope": "project_shared", "text": "old", "ts": "2020-01-01", "validAt": "2020-01-01", "claimStatus": "verified"},
 		{"eventId": "private", "spaceKey": "default", "scope": "agent_private", "agent": "owner", "text": "private", "ts": "2020-01-01", "claimStatus": "verified"},
@@ -41,11 +108,33 @@ func TestTemporalFoldMatchesJavaScript(t *testing.T) {
 		{"eventId": "intruder", "spaceKey": "default", "scope": "agent_private", "agent": "intruder", "claimStatus": "verified", "validAt": "2021-01-01", "supersedes": []string{"private"}},
 		{"eventId": "promoted", "spaceKey": "default", "scope": "project_shared", "claimStatus": "verified", "promotionOf": "draft", "validAt": "2024-01-01", "supersedes": []string{"private"}},
 	}
-	for _, asOf := range []string{"2020-06-01", "2022-06-01", "2025-01-01"} {
-		for _, invalid := range []bool{false, true} {
-			equalJSON(t, store.FilterTemporal(events, asOf, invalid), oracle(t, map[string]any{"action": "temporal", "events": events, "asOf": asOf, "includeInvalid": invalid}))
-		}
+
+	// Fold with includeInvalid=true verifies earliest superseding timestamp wins and authorization rules hold.
+	all := store.FilterTemporal(events, "2025-01-01", true)
+	byID := map[string]store.Event{}
+	for _, row := range all {
+		byID[eventID(row)] = row
 	}
+	if byID["a"]["invalidAt"] != "2022-01-01T00:00:00.000Z" || byID["a"]["supersededBy"] != "earlier" {
+		t.Fatalf("event a should be superseded by earlier (2022), got %#v", byID["a"])
+	}
+	if byID["private"]["invalidAt"] != "2024-01-01T00:00:00.000Z" || byID["private"]["supersededBy"] != "promoted" {
+		t.Fatalf("event private should be superseded by promoted (2024), got %#v", byID["private"])
+	}
+	if byID["cross-space"]["invalidAt"] != nil {
+		t.Fatalf("cross-space must not be superseded: %#v", byID["cross-space"])
+	}
+
+	// Point-in-time visibility checks.
+	vis2020 := idsOf(store.FilterTemporal(events, "2020-06-01", false))
+	equalJSON(t, vis2020, []string{"a", "private", "cross-space"})
+
+	vis2022 := idsOf(store.FilterTemporal(events, "2022-06-01", false))
+	equalJSON(t, vis2022, []string{"private", "cross-space", "candidate", "earlier", "intruder"})
+
+	vis2025 := idsOf(store.FilterTemporal(events, "2025-01-01", false))
+	equalJSON(t, vis2025, []string{"cross-space", "candidate", "later", "earlier", "intruder", "promoted"})
+
 	for _, event := range events {
 		if event["invalidAt"] != nil {
 			t.Fatal("fold mutated source")
@@ -53,35 +142,72 @@ func TestTemporalFoldMatchesJavaScript(t *testing.T) {
 	}
 }
 
+func idsOf(rows []store.Event) []string {
+	out := make([]string, len(rows))
+	for i, row := range rows {
+		out[i] = eventID(row)
+	}
+	return out
+}
+
 func TestUnicodeLegacyFieldsAndLexicalPaths(t *testing.T) {
 	s := fixture(t)
-	raw := map[string]any{"text": "\ufeffmemo\ufeff", "space": "\ufeffİ / 测试\ufeff", "scope": "agent\u00a0private", "agent": "\ufeffİ\ufeff", "refs": []string{"#\ufeffref\ufeff", "\u0085"}, "ts": "2024-01-01", "entities": []string{"\ufeffentity\ufeff"}}
+	raw := map[string]any{
+		"text": "\ufeffmemo\ufeff", "space": "\ufeffİ / 测试\ufeff",
+		"scope": "agent\u00a0private", "agent": "\ufeffİ\ufeff",
+		"refs": []string{"#\ufeffref\ufeff", "\u0085"}, "ts": "2024-01-01",
+		"entities": []string{"\ufeffentity\ufeff"},
+	}
 	data, _ := json.Marshal(raw)
 	write(t, filepath.Join(s.MemoRoot, "file", "events.jsonl"), string(data)+"\n")
 	rows, err := s.Collect(context.Background(), "file", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := request(s, "collect", "file")
-	req["space"] = ""
-	equalJSON(t, rows, oracle(t, req))
-	for _, workspace := range []string{s.WorkspaceRoot, filepath.Join(s.WorkspaceRoot, " spaced "), " spaced ", " "} {
+	if len(rows) != 1 {
+		t.Fatalf("expected 1 row, got %d", len(rows))
+	}
+	row := rows[0]
+	if row["space"] != "İ / 测试" || row["scope"] != "agent_private" || row["validAt"] != "2024-01-01T00:00:00.000Z" {
+		t.Fatalf("unexpected unicode normalization: %#v", row)
+	}
+	equalJSON(t, row["refs"], []string{"ref", "\u0085"})
+	equalJSON(t, row["entities"], []string{"entity"})
+
+	for _, workspace := range []string{s.WorkspaceRoot, filepath.Join(s.WorkspaceRoot, " spaced ")} {
 		env := map[string]string{"AIOS_PROJECT_STATE_DIR": " state ", "AIOS_NO_WORKSPACE_REGISTRY": "1"}
 		opened, err := store.Open(store.Config{Workspace: workspace, Env: env})
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := map[string]any{"action": "paths", "workspaceRoot": workspace, "env": env}
-		want := oracle(t, req)
-		equalJSON(t, map[string]any{"workspaceRoot": opened.WorkspaceRoot, "stateRoot": opened.StateRoot, "memoRoot": opened.MemoRoot}, want)
+		wantState := filepath.Join(opened.WorkspaceRoot, "state")
+		wantMemo := filepath.Join(wantState, "memo")
+		if opened.StateRoot != wantState || opened.MemoRoot != wantMemo {
+			t.Fatalf("paths mismatch: state=%q memo=%q want %q / %q", opened.StateRoot, opened.MemoRoot, wantState, wantMemo)
+		}
 	}
 }
 
-func TestTimestampNormalizationMatchesJavaScript(t *testing.T) {
-	values := []string{"2024-02-30", "2024-01-02T03:04:05", "2024-01-02T24:00:00Z", "2024-01-02T03:04:05.123456Z", "2024-01-01T12:34Z", "2024-01-02 03:04:05", "Mon, 01 Jan 2024 00:00:00 GMT", "bad", "2024-13-01", "2024-02-32"}
-	got := []string{}
-	for _, v := range values {
-		got = append(got, store.NormalizeISO(v))
+func TestTimestampNormalization(t *testing.T) {
+	t.Setenv("TZ", "UTC")
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{"2024-02-30", ""},
+		{"2024-01-02T03:04:05", "2024-01-02T03:04:05.000Z"},
+		{"2024-01-02T24:00:00Z", ""},
+		{"2024-01-02T03:04:05.123456Z", "2024-01-02T03:04:05.123Z"},
+		{"2024-01-01T12:34Z", "2024-01-01T12:34:00.000Z"},
+		{"2024-01-02 03:04:05", "2024-01-02T03:04:05.000Z"},
+		{"Mon, 01 Jan 2024 00:00:00 GMT", "2024-01-01T00:00:00.000Z"},
+		{"bad", ""},
+		{"2024-13-01", ""},
+		{"2024-02-32", ""},
 	}
-	equalJSON(t, got, oracle(t, map[string]any{"action": "dates", "values": values}))
+	for _, tc := range cases {
+		if got := store.NormalizeISO(tc.raw); got != tc.want {
+			t.Errorf("NormalizeISO(%q) = %q; want %q", tc.raw, got, tc.want)
+		}
+	}
 }

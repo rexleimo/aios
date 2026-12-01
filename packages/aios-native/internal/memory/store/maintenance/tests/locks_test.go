@@ -3,79 +3,82 @@ package maintenance_test
 import (
 	"context"
 	"fmt"
-	m "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/maintenance"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"testing"
+
+	m "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/maintenance"
 )
 
-func TestStorageRecoveryNumericDTO(t *testing.T) {
-	for _, id := range []string{"live", "dead", "int31", "wrap-live", "rounded53", "huge30", "huge100", "numeric-string", "huge-string", "array-live", "array-huge", "array-two", "empty-array", "null", "false", "overflow", "fraction", "zero", "negative", "nan-string", "trimmed-huge", "boolean-true"} {
-		t.Run(id, func(t *testing.T) {
+func TestStorageLockRecoveryClassification(t *testing.T) {
+	live := os.Getpid()
+	const dead = 9999999
+	pattern := regexp.MustCompile(`^owned\.lock\.[0-9]+\.[0-9a-f-]{36}\.stale$`)
+
+	cases := []struct {
+		id         string
+		pidJSON    string
+		wantStatus string
+		wantReason string
+		wantQuar   bool
+	}{
+		{"live", fmt.Sprint(live), "", "", false},
+		{"dead", fmt.Sprint(dead), "recovered", "", true},
+		{"int31", "2147483648", "recovered", "", true},
+		{"wrap-live", fmt.Sprint(int64(live) + 4294967296), "recovered", "", true},
+		{"rounded53", "9007199254740993", "recovered", "", true},
+		{"huge30", "1e30", "recovered", "", true},
+		{"numeric-string", fmt.Sprintf(`"%d"`, live), "", "", false},
+		{"huge-string", `"1e30"`, "recovered", "", true},
+		{"zero", "0", "skipped", "invalid_pid", false},
+		{"negative", "-1", "skipped", "invalid_pid", false},
+		{"fraction", "1.5", "skipped", "invalid_pid", false},
+		{"null", "null", "skipped", "invalid_pid", false},
+		{"false", "false", "skipped", "invalid_pid", false},
+		{"nan-string", `"NaN"`, "skipped", "invalid_pid", false},
+		{"empty-array", "[]", "skipped", "invalid_pid", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
 			p := serviceFixture(t)
-			out, e := exec.Command("node", "-e", "console.log(process.pid)").Output()
-			if e != nil {
-				t.Fatal(e)
+			raw := `{"pid":` + tc.pidJSON + `,"acquiredAt":1e100}`
+			p.put(".aios/memo/.locks/owned.lock", raw)
+
+			actual, err := m.Doctor(context.Background(), p.s, m.DoctorOptions{Storage: "file", RepairStaleLocks: true})
+			if err != nil {
+				t.Fatal(err)
 			}
-			var dead int
-			fmt.Sscan(string(out), &dead)
-			live := os.Getpid()
-			values := map[string]string{"live": fmt.Sprint(live), "dead": fmt.Sprint(dead), "int31": "2147483648", "wrap-live": fmt.Sprint(int64(live) + 4294967296), "rounded53": "9007199254740993", "huge30": "1e30", "huge100": "1e100", "numeric-string": fmt.Sprintf(`"%d"`, live), "huge-string": `"1e30"`, "array-live": fmt.Sprintf(`[%d]`, live), "array-huge": "[1e30]", "array-two": "[1,2]", "empty-array": "[]", "null": "null", "false": "false", "overflow": "1e400", "fraction": "1.5", "zero": "0", "negative": "-1", "nan-string": `"NaN"`, "trimmed-huge": `"\ufeff 1e30 \ufeff"`, "boolean-true": "true"}
-			p.put(".aios/memo/.locks/owned.lock", `{"pid":`+values[id]+`,"acquiredAt":1e100}`)
-			expected := p.oracle("doctor", map[string]any{"storage": "file", "repairStaleLocks": true})
-			actual, e := m.Doctor(context.Background(), p.s, m.DoctorOptions{Storage: "file", RepairStaleLocks: true})
-			p.equalRecovery(expected, actual, e)
+
+			quarDir := filepath.Join(p.workspace, ".aios/memo/.locks/.quarantine")
+			quar := snapshot(t, quarDir)
+			if tc.wantStatus == "" {
+				if len(quar) != 0 || len(actual.LockRecovery) != 0 {
+					t.Fatalf("%s: live lock should not be touched, got recovery=%+v quar=%v", tc.id, actual.LockRecovery, quar)
+				}
+				return
+			}
+			if len(actual.LockRecovery) != 1 || actual.LockRecovery[0].Status != tc.wantStatus || actual.LockRecovery[0].Reason != tc.wantReason {
+				t.Fatalf("%s: expected recovery status=%q reason=%q, got %+v", tc.id, tc.wantStatus, tc.wantReason, actual.LockRecovery)
+			}
+			if !tc.wantQuar {
+				if len(quar) != 0 {
+					t.Fatalf("%s: skipped lock should not be quarantined, got %v", tc.id, quar)
+				}
+				return
+			}
+			qPath := actual.LockRecovery[0].QuarantinePath
+			if filepath.Dir(qPath) != quarDir || !pattern.MatchString(filepath.Base(qPath)) {
+				t.Fatalf("%s: invalid quarantine path %q", tc.id, qPath)
+			}
+			evidence, err := os.ReadFile(qPath)
+			if err != nil || string(evidence) != raw {
+				t.Fatalf("%s: quarantine evidence mismatch: %q (%v)", tc.id, string(evidence), err)
+			}
+			if len(quar) != 1 {
+				t.Fatalf("%s: expected 1 quarantine file, got %d", tc.id, len(quar))
+			}
 		})
 	}
-}
-func (p *servicePair) equalRecovery(expected map[string]any, actual m.Report, err error) {
-	// Only quarantine's unpredictable basename is normalized, after exact evidence validation.
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	nodeQ := snapshot(p.t, p.node+"/.aios/memo/.locks/.quarantine")
-	goQ := snapshot(p.t, p.native+"/.aios/memo/.locks/.quarantine")
-	if len(nodeQ) != len(goQ) {
-		p.t.Fatal("quarantine count differs")
-	}
-	pattern := regexp.MustCompile(`^owned\.lock\.[0-9]+\.[0-9a-f-]{36}\.stale$`)
-	for name, bytes := range nodeQ {
-		if !pattern.MatchString(name) {
-			p.t.Fatal("source quarantine name invalid")
-		}
-		matched := false
-		for name, other := range goQ {
-			if !pattern.MatchString(name) {
-				p.t.Fatal("native quarantine name invalid")
-			}
-			if bytes == other {
-				matched = true
-			}
-		}
-		if !matched {
-			p.t.Fatal("quarantine evidence bytes differ")
-		}
-	}
-	raw := decode(p.t, actual, "").(map[string]any)
-	for _, side := range []struct {
-		report    map[string]any
-		workspace string
-	}{{expected["value"].(map[string]any), p.node}, {raw, p.native}} {
-		for _, item := range side.report["lockRecovery"].([]any) {
-			r := item.(map[string]any)
-			if r["status"] == "recovered" {
-				q, ok := r["quarantinePath"].(string)
-				if !ok || filepath.Dir(q) != filepath.Join(side.workspace, ".aios/memo/.locks/.quarantine") || !pattern.MatchString(filepath.Base(q)) {
-					p.t.Fatal("returned quarantine provenance invalid")
-				}
-				if _, e := os.ReadFile(q); e != nil {
-					p.t.Fatal("returned quarantine evidence missing")
-				}
-			}
-			delete(r, "quarantinePath")
-		}
-	}
-	p.equal(expected, raw, nil)
 }

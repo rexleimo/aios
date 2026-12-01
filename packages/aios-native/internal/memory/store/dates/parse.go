@@ -1,258 +1,175 @@
-// Copyright 2011 the V8 project authors. All rights reserved.
-// Adapted from V8 dateparser; BSD license and attribution in zonerules/data/LICENSE.
-
-// Package dates parses persisted JavaScript timestamps without a Node runtime.
+// Package dates parses persisted timestamps using the Go standard library.
 package dates
 
 import (
+	"os"
 	"strings"
 	"time"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-// Parse implements V8's ISO and legacy Date.parse grammar. Calendar days up to
-// 31 overflow into the following month, as in JavaScript's MakeDay operation.
+const (
+	minUnixMilli = -8640000000000000
+	maxUnixMilli = 8640000000000000
+)
+
+var zonedLayouts = []string{
+	time.RFC3339Nano,
+	time.RFC3339,
+	"2006-01-02T15:04:05.999999999Z0700",
+	"2006-01-02T15:04:05Z0700",
+	"2006-01-02T15:04Z07:00",
+	"2006-01-02T15:04Z0700",
+	"2006-01-02 15:04:05.999999999Z07:00",
+	"2006-01-02 15:04:05.999999999Z0700",
+	"2006-01-02 15:04:05Z07:00",
+	"2006-01-02 15:04:05Z0700",
+	"2006-01-02 15:04Z07:00",
+	"2006-01-02 15:04Z0700",
+	time.RFC1123Z,
+	time.RFC1123,
+	time.RFC822Z,
+	time.RFC822,
+	time.RFC850,
+	time.RubyDate,
+	"Mon Jan 02 2006 15:04:05 GMT-0700",
+	"Mon Jan 2 2006 15:04:05 GMT-0700",
+	time.UnixDate,
+	time.ANSIC,
+}
+
+var utcDateLayouts = []string{
+	"2006-01-02",
+	"2006-01",
+}
+
+var localLayouts = []string{
+	"2006-01-02T15:04:05.999999999",
+	"2006-01-02T15:04:05",
+	"2006-01-02T15:04",
+	"2006-01-02 15:04:05.999999999",
+	"2006-01-02 15:04:05",
+	"2006-01-02 15:04",
+}
+
+// Parse parses standard ISO-8601, RFC3339, RFC1123, and date-only timestamp
+// strings into a UTC time.Time. Invalid calendar dates fail cleanly.
 func Parse(raw string) (time.Time, bool) {
-	s := newScanner(raw)
-	d, t, z := dayComposer{}, timeComposer{}, newZone()
-	next := isoPrefix(s, &d, &t, &z)
-	if next.kind == '!' {
+	s := strings.TrimSpace(raw)
+	if s == "" {
 		return time.Time{}, false
 	}
-	readNumber := len(d.values) != 0
-	for token := next; token.kind != 0; token = s.next() {
-		switch token.kind {
-		case '0':
-			readNumber = true
-			n := token.n
-			if s.skip(':') {
-				if s.skip(':') {
-					if len(t.values) != 0 {
-						return time.Time{}, false
-					}
-					t.add(n)
-					t.add(0)
-				} else {
-					if !t.add(n) {
-						return time.Time{}, false
-					}
-					s.skip('.')
-				}
-			} else if s.skip('.') && t.expecting(n) {
-				t.add(n)
-				if s.peek.kind != '0' {
-					return time.Time{}, false
-				}
-				t.final(milliseconds(s.next()))
-			} else if z.expecting(n) {
-				z.minute = n
-			} else if t.expecting(n) {
-				t.final(n)
-				if p := s.peek; p.kind != 0 && p.kind != ' ' && !p.z() && !p.sign() {
-					return time.Time{}, false
-				}
-			} else {
-				if !d.add(n) {
-					return time.Time{}, false
-				}
-				s.skip('-')
-			}
-		case 'm', 'a', 'z', 't', 'w':
-			if token.kind == 'a' && len(t.values) != 0 {
-				t.ampm, t.hourOffset = true, token.n
-			} else if token.kind == 'm' {
-				d.month = token.n
-				s.skip('-')
-			} else if token.kind == 'z' && readNumber {
-				z.set(token.n)
-			} else if readNumber || s.peek.kind == '0' {
-				return time.Time{}, false
-			}
-		case '+', '-':
-			if z.utc() || len(t.values) != 0 {
-				z.sign = 1
-				if token.kind == '-' {
-					z.sign = -1
-				}
-				n, length := 0, 0
-				if s.peek.kind == '0' {
-					v := s.next()
-					n, length = v.n, v.length
-				}
-				readNumber = true
-				if s.peek.symbol(':') {
-					z.hour, z.minute = n, -1
-				} else if length == 1 || length == 2 {
-					z.hour, z.minute = n, 0
-				} else if length == 3 || length == 4 {
-					z.hour, z.minute = n/100, n%100
-				} else {
-					return time.Time{}, false
-				}
-			} else if readNumber {
-				return time.Time{}, false
-			}
-		case ')':
-			if readNumber {
-				return time.Time{}, false
-			}
+
+	normalized := normalizeISOMarkers(s)
+	if t, ok := parseZoned(normalized); ok {
+		return clampUTC(t)
+	}
+	if stripped, changed := stripTrailingComment(s); changed {
+		if t, ok := parseZoned(stripped); ok {
+			return clampUTC(t)
 		}
 	}
-	year, month, day, ok := d.write()
-	if !ok {
+	for _, layout := range utcDateLayouts {
+		if t, err := time.Parse(layout, normalized); err == nil {
+			return clampUTC(t)
+		}
+	}
+	loc := localLocation()
+	for _, layout := range localLayouts {
+		if t, err := time.ParseInLocation(layout, normalized, loc); err == nil {
+			return clampUTC(t)
+		}
+	}
+	return time.Time{}, false
+}
+
+func parseZoned(s string) (time.Time, bool) {
+	if !validZoneOffset(s) {
 		return time.Time{}, false
 	}
-	hour, minute, second, ms, ok := t.write()
-	if !ok {
+	for _, layout := range zonedLayouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// validZoneOffset rejects out-of-range trailing numeric offsets (+24:00, +01:60)
+// that Go's time.Parse otherwise normalizes silently.
+func validZoneOffset(s string) bool {
+	n := len(s)
+	// ±HH:MM
+	if n >= 6 && (s[n-6] == '+' || s[n-6] == '-') && s[n-3] == ':' &&
+		isDigits(s[n-5:n-3]) && isDigits(s[n-2:n]) {
+		h := twoDigits(s[n-5], s[n-4])
+		m := twoDigits(s[n-2], s[n-1])
+		return h <= 23 && m <= 59
+	}
+	// ±HHMM
+	if n >= 5 && (s[n-5] == '+' || s[n-5] == '-') && isDigits(s[n-4:n]) {
+		h := twoDigits(s[n-4], s[n-3])
+		m := twoDigits(s[n-2], s[n-1])
+		return h <= 23 && m <= 59
+	}
+	return true
+}
+
+func isDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
+func twoDigits(a, b byte) int {
+	return int(a-'0')*10 + int(b-'0')
+}
+
+func normalizeISOMarkers(s string) string {
+	if len(s) < 11 || s[4] != '-' || s[7] != '-' {
+		return s
+	}
+	if s[10] != 't' && s[len(s)-1] != 'z' {
+		return s
+	}
+	b := []byte(s)
+	if b[10] == 't' {
+		b[10] = 'T'
+	}
+	if b[len(b)-1] == 'z' {
+		b[len(b)-1] = 'Z'
+	}
+	return string(b)
+}
+
+func stripTrailingComment(s string) (string, bool) {
+	if !strings.HasSuffix(s, ")") {
+		return s, false
+	}
+	idx := strings.LastIndex(s, " (")
+	if idx <= 0 {
+		return s, false
+	}
+	return strings.TrimSpace(s[:idx]), true
+}
+
+func localLocation() *time.Location {
+	if tz, set := os.LookupEnv("TZ"); set {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			return loc
+		}
+		return time.UTC
+	}
+	return time.Local
+}
+
+func clampUTC(t time.Time) (time.Time, bool) {
+	utc := t.UTC()
+	ms := utc.UnixMilli()
+	if ms < minUnixMilli || ms > maxUnixMilli {
 		return time.Time{}, false
 	}
-	offset, local, ok := z.offset()
-	if !ok {
-		return time.Time{}, false
-	}
-	wall := time.Date(year, time.Month(month), day, hour, minute, second, ms*int(time.Millisecond), time.UTC)
-	if local {
-		wall = localUTC(wall)
-	} else {
-		wall = wall.Add(-time.Duration(offset) * time.Second)
-	}
-	if wall.Before(time.UnixMilli(-8640000000000000)) || wall.After(time.UnixMilli(8640000000000000)) {
-		return time.Time{}, false
-	}
-	return wall, true
-}
-
-type token struct {
-	kind      byte
-	n, length int
-}
-
-func (t token) symbol(c byte) bool { return t.kind == c }
-func (t token) fixed(n int) bool   { return t.kind == '0' && t.length == n }
-func (t token) sign() bool         { return t.kind == '+' || t.kind == '-' }
-func (t token) z() bool            { return t.kind == 'z' && t.length == 1 && t.n == 0 }
-
-type scanner struct {
-	raw  []rune
-	pos  int
-	peek token
-}
-
-func newScanner(raw string) *scanner {
-	s := &scanner{raw: []rune(raw)}
-	s.peek = s.scan()
-	return s
-}
-
-func (s *scanner) next() token {
-	t := s.peek
-	s.peek = s.scan()
-	return t
-}
-
-func (s *scanner) skip(c byte) bool {
-	if s.peek.symbol(c) {
-		s.next()
-		return true
-	}
-	return false
-}
-
-func whitespace(c rune) bool {
-	return text16.IsSpace(c)
-}
-
-func digit(c rune) bool { return c >= '0' && c <= '9' }
-
-func wordSpace(c rune) bool { return whitespace(c) && c != 0x2028 && c != 0x2029 }
-
-func (s *scanner) scan() token {
-	if s.pos >= len(s.raw) || s.raw[s.pos] == 0 {
-		return token{}
-	}
-	start := s.pos
-	c := s.raw[s.pos]
-	if digit(c) {
-		for s.pos < len(s.raw) && s.raw[s.pos] == '0' {
-			s.pos++
-		}
-		n, significant := 0, 0
-		for s.pos < len(s.raw) && digit(s.raw[s.pos]) {
-			if significant < 9 {
-				n = n*10 + int(s.raw[s.pos]-'0')
-			}
-			significant++
-			s.pos++
-		}
-		return token{'0', n, s.pos - start}
-	}
-	if strings.ContainsRune(":-+.)", c) {
-		s.pos++
-		return token{byte(c), 0, 1}
-	}
-	if c >= 'A' && !wordSpace(c) {
-		for s.pos < len(s.raw) && s.raw[s.pos] >= 'A' && !wordSpace(s.raw[s.pos]) {
-			s.pos++
-		}
-		word := s.raw[start:s.pos]
-		prefix := make([]rune, min(3, len(word)))
-		for i := range prefix {
-			prefix[i] = word[i]
-			if prefix[i] >= 'A' && prefix[i] <= 'Z' {
-				prefix[i] += 'a' - 'A'
-			}
-		}
-		p := string(prefix)
-		for i, month := range []string{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"} {
-			if p == month {
-				return token{'m', i + 1, len(word)}
-			}
-		}
-		if len(word) <= 3 {
-			switch p {
-			case "am":
-				return token{'a', 0, len(word)}
-			case "pm":
-				return token{'a', 12, len(word)}
-			case "t":
-				return token{'t', 0, 1}
-			}
-			if offset, ok := map[string]int{"ut": 0, "utc": 0, "z": 0, "gmt": 0, "cdt": -5, "cst": -6, "edt": -4, "est": -5, "mdt": -6, "mst": -7, "pdt": -7, "pst": -8}[p]; ok {
-				return token{'z', offset, len(word)}
-			}
-		}
-		return token{'w', 0, len(word)}
-	}
-	s.pos++
-	if whitespace(c) {
-		return token{' ', 0, 1}
-	}
-	if c == '(' {
-		balance := 1
-		for s.pos < len(s.raw) && s.raw[s.pos] != 0 && balance > 0 {
-			switch s.raw[s.pos] {
-			case '(':
-				balance++
-			case ')':
-				balance--
-			}
-			s.pos++
-		}
-	}
-	return token{'?', 0, 1}
-}
-
-func milliseconds(t token) int {
-	n, length := t.n, t.length
-	if length < 3 {
-		for ; length < 3; length++ {
-			n *= 10
-		}
-	} else {
-		for length = min(length, 9); length > 3; length-- {
-			n /= 10
-		}
-	}
-	return n
+	return utc, true
 }

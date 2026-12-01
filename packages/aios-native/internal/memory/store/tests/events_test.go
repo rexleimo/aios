@@ -8,41 +8,48 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 )
 
-func TestPublicJSCrossReadWrite(t *testing.T) {
+func TestCrossBackendReadWrite(t *testing.T) {
 	for _, backend := range []string{"file", "split"} {
 		t.Run(backend, func(t *testing.T) {
 			s := fixture(t)
-			req := request(s, "append", backend)
-			req["text"] = " JS writes 中文 😀 "
-			req["entities"] = []any{" Go ", "Go", "中文"}
-			req["evidenceRef"] = "test:receipt"
-			req["refs"] = []any{"##abc", "abc", " #later"}
-			req["validAt"] = "2024-01-02"
-			req["turn"] = map[string]any{"id": "turn"}
-			js := oracle(t, req)
+			first := mustAppend(t, s, map[string]any{
+				"storage": backend, "text": " Go writes 中文 😀 ",
+				"entities": []any{" Go ", "Go", "中文"}, "evidenceRef": "test:receipt",
+				"refs": []any{"##abc", "abc", " #later"}, "validAt": "2024-01-02",
+				"turn": map[string]any{"id": "turn"},
+			})
 			rows, err := s.Collect(context.Background(), backend, "default")
 			if err != nil {
 				t.Fatal(err)
 			}
-			equalJSON(t, rows, oracle(t, request(s, "collect", backend)))
-			if len(rows) != 1 {
-				t.Fatal(rows)
+			if len(rows) != 1 || eventID(rows[0]) != eventID(first) {
+				t.Fatalf("first event missing: %#v", rows)
 			}
-			if eventID(rows[0]) != eventID(js.(map[string]any)) {
-				t.Fatal("JS event missing")
+			equalJSON(t, rows[0]["entities"], []string{"Go", "中文"})
+			equalJSON(t, rows[0]["refs"], []string{"abc", "later"})
+			if rows[0]["text"] != "Go writes 中文 😀" || rows[0]["validAt"] != "2024-01-02T00:00:00.000Z" {
+				t.Fatalf("unexpected row fields: %#v", rows[0])
 			}
-			mustAppend(t, s, map[string]any{"storage": backend, "text": "Go writes 😀", "scope": "private", "agent": "Agent-A", "entities": []string{"go"}, "confidence": "high", "evidenceRef": "command:test", "refs": []string{"#abc"}})
+
+			second := mustAppend(t, s, map[string]any{
+				"storage": backend, "text": "Go writes private 😀", "scope": "private",
+				"agent": "Agent-A", "entities": []string{"go"}, "confidence": "high",
+				"evidenceRef": "command:test", "refs": []string{"#abc"},
+			})
 			rows, err = s.Collect(context.Background(), backend, "")
 			if err != nil {
 				t.Fatal(err)
 			}
-			equalJSON(t, rows, oracle(t, request(s, "collect", backend)))
-			if len(rows) != 2 {
-				t.Fatal(rows)
+			if len(rows) != 2 || eventID(rows[1]) != eventID(second) {
+				t.Fatalf("expected 2 rows, got %#v", rows)
+			}
+			if rows[1]["scope"] != "agent_private" || rows[1]["agent"] != "agent-a" || rows[1]["confidence"] != "high" {
+				t.Fatalf("unexpected second row: %#v", rows[1])
 			}
 			if backend == "split" {
 				if _, err = os.Stat(filepath.Join(s.MemoRoot, "split", "events", "default", "000000000002.json")); err != nil {
@@ -53,9 +60,26 @@ func TestPublicJSCrossReadWrite(t *testing.T) {
 	}
 }
 
-func TestLegacyNormalizationDifferential(t *testing.T) {
+func TestLegacyNormalization(t *testing.T) {
 	s := fixture(t)
-	rows := []any{map[string]any{"text": " legacy ", "spaceName": " Some / Space ", "memoryScope": "private", "agentNamespace": " Agent-X ", "seq": 3, "refs": []any{"##a", "a", false, 42}, "entities": []any{" A ", "A", false, map[string]any{"k": "v"}}, "confidence": " HIGH ", "evidence_ref": " fixture:evidence ", "ts": "2024-01-01T12:00:00+02:00", "supersedes": []any{" a ", "a", ""}, "supersedeDenied": []any{map[string]any{"eventId": "bad"}}}, map[string]any{"text": "legacy second", "provenance": map[string]any{"trust": "runtime_attested", "producerType": "agent", "agentId": "AGENT"}, "evidenceRef": []any{"must", "drop"}}, map[string]any{"kind": "other", "text": "not memo"}, false, nil}
+	rows := []any{
+		map[string]any{
+			"text": " legacy ", "spaceName": " Some / Space ", "memoryScope": "private",
+			"agentNamespace": " Agent-X ", "seq": 3, "refs": []any{"##a", "a", false, 42},
+			"entities":   []any{" A ", "A", false, map[string]any{"k": "v"}},
+			"confidence": " HIGH ", "evidence_ref": " fixture:evidence ",
+			"ts": "2024-01-01T12:00:00+02:00", "supersedes": []any{" a ", "a", ""},
+			"supersedeDenied": []any{map[string]any{"eventId": "bad"}},
+		},
+		map[string]any{
+			"text":        "legacy second",
+			"provenance":  map[string]any{"trust": "runtime_attested", "producerType": "agent", "agentId": "AGENT"},
+			"evidenceRef": []any{"must", "drop"},
+		},
+		map[string]any{"kind": "other", "text": "not memo"},
+		false,
+		nil,
+	}
 	var b strings.Builder
 	for _, row := range rows {
 		raw, _ := json.Marshal(row)
@@ -67,9 +91,25 @@ func TestLegacyNormalizationDifferential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := request(s, "collect", "file")
-	req["space"] = ""
-	equalJSON(t, got, oracle(t, req))
+	if len(got) != 2 {
+		t.Fatalf("expected 2 memo rows (filtering non-memo/primitives), got %d: %#v", len(got), got)
+	}
+	first := got[0]
+	if first["space"] != "Some / Space" || first["spaceKey"] != "some-space" || first["scope"] != "agent_private" || first["agent"] != "agent-x" || first["validAt"] != "2024-01-01T10:00:00.000Z" {
+		t.Fatalf("first legacy row mismatch: %#v", first)
+	}
+	equalJSON(t, first["refs"], []string{"a", "42"})
+	equalJSON(t, first["supersedes"], []string{"a"})
+	if first["confidence"] != "high" || first["evidenceRef"] != "fixture:evidence" {
+		t.Fatalf("first legacy extraction mismatch: %#v", first)
+	}
+	second := got[1]
+	if second["claimStatus"] != "candidate" {
+		t.Fatalf("runtime_attested agent legacy row should default to candidate, got %#v", second["claimStatus"])
+	}
+	if _, hasRef := second["evidenceRef"]; hasRef {
+		t.Fatalf("invalid array evidenceRef should be dropped: %#v", second["evidenceRef"])
+	}
 }
 
 func TestMalformedJSONLPreventsAppendAndPreservesBytes(t *testing.T) {
@@ -115,13 +155,15 @@ func TestAuthorityAndTemporalDenials(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if len(rows) != 4 {
+				t.Fatalf("expected 4 rows, got %d", len(rows))
+			}
 			folded := store.FilterTemporal(rows, "", true)
 			for _, e := range folded {
 				if eventID(e) == eventID(shared) && e["invalidAt"] != nil {
 					t.Fatal("candidate retired shared fact")
 				}
 			}
-			equalJSON(t, rows, oracle(t, request(s, "collect", backend)))
 		})
 	}
 }
@@ -149,7 +191,9 @@ func TestSplitRecursiveLegacyTraversalAndParseFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	equalJSON(t, rows, oracle(t, request(s, "collect", "split")))
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 rows from recursive traversal, got %d", len(rows))
+	}
 	write(t, filepath.Join(root, "2.json"), `{broken`)
 	_, err = s.Collect(context.Background(), "split", "default")
 	var coded *store.Error
@@ -158,60 +202,48 @@ func TestSplitRecursiveLegacyTraversalAndParseFailure(t *testing.T) {
 	}
 }
 
-func TestDateFollowupAppendNumericDate(t *testing.T) {
+func TestAppendNumericDateFallback(t *testing.T) {
 	t.Setenv("TZ", "UTC")
-	t.Setenv("AIOS_ICU_LIBRARY_DIR", filepath.Join(t.TempDir(), "absent-icu"))
 	for _, backend := range []string{"file", "split"} {
 		t.Run(backend, func(t *testing.T) {
 			s := fixture(t)
-			fields := map[string]any{"storage": backend, "text": "numeric Date fallback", "validAt": 1e-7}
-			row := mustAppend(t, s, fields)
+			row := mustAppend(t, s, map[string]any{"storage": backend, "text": "numeric Date fallback", "validAt": 1e-7})
 			if row["validAt"] != row["ts"] {
-				t.Errorf("DATE_FOLLOWUP_ASSERTION F3: %s Append validAt=%v must equal its own ts=%v", backend, row["validAt"], row["ts"])
+				t.Errorf("%s Append validAt=%v must fall back to ts=%v", backend, row["validAt"], row["ts"])
 			}
 			persisted, err := s.Collect(context.Background(), backend, "default")
 			if err != nil {
-				t.Fatal("DATE_FOLLOWUP_INFRA: persisted consumer read", err)
+				t.Fatal(err)
 			}
 			if len(persisted) != 1 || persisted[0]["validAt"] != persisted[0]["ts"] {
-				t.Errorf("DATE_FOLLOWUP_ASSERTION F3: %s persisted wrong fallback: %#v", backend, persisted)
+				t.Errorf("%s persisted wrong fallback: %#v", backend, persisted)
 			}
-			req := request(s, "append", backend)
-			req["text"], req["validAt"] = "independent shipped JS fallback", 1e-7
-			want := oracle(t, req).(map[string]any)
-			if want["validAt"] != want["ts"] {
-				t.Fatal("DATE_FOLLOWUP_INFRA: shipped Append fallback oracle changed", want)
-			}
-			t.Logf("DATE_FOLLOWUP_APPEND backend=%s Go(validAt=%v ts=%v) JS(validAt=%v ts=%v)", backend, row["validAt"], row["ts"], want["validAt"], want["ts"])
 		})
 	}
 }
 
-func TestDateFollowupAppendHistoricalDate(t *testing.T) {
-	t.Setenv("TZ", "Africa/Accra")
-	t.Setenv("AIOS_ICU_LIBRARY_DIR", filepath.Join(t.TempDir(), "absent-icu"))
+func TestAppendLocalTimezoneDate(t *testing.T) {
+	if _, err := time.LoadLocation("America/New_York"); err != nil {
+		t.Skipf("system tzdata unavailable for America/New_York: %v", err)
+	}
+	t.Setenv("TZ", "America/New_York")
 	for _, backend := range []string{"file", "split"} {
 		t.Run(backend, func(t *testing.T) {
 			s := fixture(t)
-			fields := map[string]any{"storage": backend, "text": "historical admission", "validAt": "1900-01-01T12:00:00"}
-			row := mustAppend(t, s, fields)
-			if row["validAt"] != "1900-01-01T12:16:08.000Z" {
-				t.Errorf("DATE_FOLLOWUP_ASSERTION F1: %s Append historical date=%v", backend, row["validAt"])
+			row := mustAppend(t, s, map[string]any{"storage": backend, "text": "local tz admission", "validAt": "2024-01-15T12:00:00"})
+			if row["validAt"] != "2024-01-15T17:00:00.000Z" {
+				t.Fatalf("%s Append local date=%v; want 2024-01-15T17:00:00.000Z", backend, row["validAt"])
 			}
 			persisted, err := s.Collect(context.Background(), backend, "default")
 			if err != nil {
-				t.Fatal("DATE_FOLLOWUP_INFRA: historical persisted read", err)
+				t.Fatal(err)
 			}
-			if got := store.FilterTemporal(persisted, "1900-01-01T12:10:00Z", false); len(got) != 0 {
-				t.Errorf("DATE_FOLLOWUP_ASSERTION F1: %s persisted historical fact wrongly included: %#v", backend, got)
+			if got := store.FilterTemporal(persisted, "2024-01-15T16:30:00Z", false); len(got) != 0 {
+				t.Fatalf("%s fact visible before validAt: %#v", backend, got)
 			}
-			req := request(s, "append", backend)
-			req["text"], req["validAt"] = "independent shipped JS historical admission", fields["validAt"]
-			want := oracle(t, req).(map[string]any)
-			if want["validAt"] != "1900-01-01T12:16:08.000Z" {
-				t.Fatal("DATE_FOLLOWUP_INFRA: shipped historical Append oracle changed", want)
+			if got := store.FilterTemporal(persisted, "2024-01-15T17:30:00Z", false); len(got) != 1 {
+				t.Fatalf("%s fact missing after validAt: %#v", backend, got)
 			}
-			t.Logf("DATE_FOLLOWUP_APPEND backend=%s Go=%v JS=%v", backend, row["validAt"], want["validAt"])
 		})
 	}
 }

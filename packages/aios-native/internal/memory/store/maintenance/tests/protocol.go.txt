@@ -5,14 +5,10 @@ package maintenance
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"reflect"
-	"runtime"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
@@ -52,13 +48,7 @@ func protocolJSON(t *testing.T, v any) map[string]any {
 }
 func protocolDead(t *testing.T) int {
 	t.Helper()
-	out, e := exec.Command("node", "-e", "console.log(process.pid)").Output()
-	if e != nil {
-		t.Fatal(e)
-	}
-	var n int
-	fmt.Sscan(string(out), &n)
-	return n
+	return 9999999
 }
 func TestStorageRepairProtocol(t *testing.T) {
 	for _, id := range []string{"missing", "malformed-after-inspection", "invalid-after-inspection", "live-after-stale", "guarded", "quarantine-original", "rename-changed", "rename-error"} {
@@ -159,49 +149,52 @@ func TestStorageRepairProtocol(t *testing.T) {
 		})
 	}
 }
-func sourceInspection(t *testing.T, s *store.Store) map[string]any {
-	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Dir(file)
-	for {
-		if _, e := os.Stat(filepath.Join(root, "scripts/lib/memory/memo/storage/base/lock.mjs")); e == nil {
-			break
-		}
-		up := filepath.Dir(root)
-		if up == root {
-			t.Fatal("INFRA: oracle source root")
-		}
-		root = up
-	}
-	input, _ := json.Marshal(map[string]any{"root": root, "workspace": s.WorkspaceRoot})
-	script := `import fs from 'node:fs';import path from 'node:path';import{pathToFileURL}from'node:url';const q=JSON.parse(fs.readFileSync(0,'utf8'));const{inspectMemoRootLocks}=await import(pathToFileURL(path.join(q.root,'scripts/lib/memory/memo/storage/base/lock.mjs')));console.log(JSON.stringify(await inspectMemoRootLocks(q.workspace)));`
-	cmd := exec.Command("node", "--input-type=module", "-e", script)
-	cmd.Stdin = bytes.NewReader(input)
-	out, e := cmd.CombinedOutput()
-	if e != nil {
-		t.Fatalf("INFRA: source inspector %v %s", e, out)
-	}
-	var value map[string]any
-	if e = text16.Unmarshal(out, &value); e != nil {
-		t.Fatal(e)
-	}
-	return value
-}
 func TestStorageInspectionNumericDTO(t *testing.T) {
-	for _, id := range []string{"live", "dead", "int31", "wrap-live", "rounded53", "huge30", "huge100", "numeric-string", "huge-string", "array-live", "array-huge", "array-two", "empty-array", "null", "false", "overflow", "fraction", "zero", "negative", "nan-string", "trimmed-huge", "boolean-true"} {
-		t.Run(id, func(t *testing.T) {
+	live, dead := os.Getpid(), protocolDead(t)
+	cases := []struct {
+		id         string
+		pidJSON    string
+		timeJSON   string
+		wantActive bool
+		wantStale  bool
+	}{
+		{"live", fmt.Sprint(live), `"1900-01-01"`, true, false},
+		{"dead", fmt.Sprint(dead), "1e-7", false, true},
+		{"int31", "2147483648", "1e30", false, true},
+		{"wrap-live", fmt.Sprint(int64(live) + 4294967296), "1e100", false, true},
+		{"rounded53", "9007199254740993", "9007199254740993", false, true},
+		{"huge30", "1e30", "1e30", false, true},
+		{"huge100", "1e100", "1e100", false, true},
+		{"numeric-string", fmt.Sprintf(`"%d"`, live), `"  text  "`, true, false},
+		{"huge-string", `"1e30"`, "false", false, true},
+		{"array-live", fmt.Sprintf(`[%d]`, live), "[1,2]", true, false},
+		{"array-huge", "[1e30]", "{}", false, true},
+		{"array-two", "[1,2]", "null", false, true},
+		{"empty-array", "[]", "[]", false, true},
+		{"null", "null", "true", false, true},
+		{"false", "false", "0", false, true},
+		{"overflow", "1e400", "1e400", false, true},
+		{"fraction", "1.5", "-0", false, true},
+		{"zero", "0", `"\u0085\ufeff"`, false, true},
+		{"negative", "-1", `"old"`, false, true},
+		{"nan-string", `"NaN"`, `"NaN"`, false, true},
+		{"trimmed-huge", `"\ufeff 1e30 \ufeff"`, `"\ufeff \u0085"`, false, true},
+		{"boolean-true", "true", "true", false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
 			s := protocolStore(t)
-			live, dead := os.Getpid(), protocolDead(t)
-			values := map[string]string{"live": fmt.Sprint(live), "dead": fmt.Sprint(dead), "int31": "2147483648", "wrap-live": fmt.Sprint(int64(live) + 4294967296), "rounded53": "9007199254740993", "huge30": "1e30", "huge100": "1e100", "numeric-string": fmt.Sprintf(`"%d"`, live), "huge-string": `"1e30"`, "array-live": fmt.Sprintf(`[%d]`, live), "array-huge": "[1e30]", "array-two": "[1,2]", "empty-array": "[]", "null": "null", "false": "false", "overflow": "1e400", "fraction": "1.5", "zero": "0", "negative": "-1", "nan-string": `"NaN"`, "trimmed-huge": `"\ufeff 1e30 \ufeff"`, "boolean-true": "true"}
-			times := map[string]string{"live": `"1900-01-01"`, "dead": "1e-7", "int31": "1e30", "wrap-live": "1e100", "rounded53": "9007199254740993", "huge30": "1e30", "huge100": "1e100", "numeric-string": `"  text  "`, "huge-string": "false", "array-live": "[1,2]", "array-huge": "{}", "array-two": "null", "empty-array": "[]", "null": "true", "false": "0", "overflow": "1e400", "fraction": "-0", "zero": `"\u0085\ufeff"`, "negative": `"old"`, "nan-string": `"NaN"`, "trimmed-huge": `"\ufeff \u0085"`, "boolean-true": "true"}
-			protocolWrite(t, filepath.Join(s.MemoRoot, ".locks/owned.lock"), `{"pid":`+values[id]+`,"acquiredAt":`+times[id]+`}`)
-			expected := sourceInspection(t, s)
+			protocolWrite(t, filepath.Join(s.MemoRoot, ".locks/owned.lock"), `{"pid":`+tc.pidJSON+`,"acquiredAt":`+tc.timeJSON+`}`)
 			actual, e := inspectLocks(context.Background(), s)
 			if e != nil {
 				t.Fatal(e)
 			}
-			if !reflect.DeepEqual(expected, protocolJSON(t, actual)) {
-				t.Fatalf("full numeric/acquiredAt inspection mismatch Node=%#v Go=%#v", expected, actual)
+			if len(actual.Locks) != 1 {
+				t.Fatalf("expected 1 lock, got %+v", actual)
+			}
+			lock := actual.Locks[0]
+			if lock.Malformed || lock.Active == nil || *lock.Active != tc.wantActive || lock.Stale != tc.wantStale {
+				t.Fatalf("%s: lock=%+v want active=%v stale=%v", tc.id, lock, tc.wantActive, tc.wantStale)
 			}
 		})
 	}
