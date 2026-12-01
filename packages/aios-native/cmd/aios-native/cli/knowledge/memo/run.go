@@ -14,8 +14,9 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
@@ -52,6 +53,11 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 		if err == nil {
 			return
 		}
+		var subErr *subcmd.Error
+		if errors.As(err, &subErr) {
+			err = &Error{Code: subErr.Code, Message: subErr.Message}
+			return
+		}
 		if _, ok := err.(interface{ ExitCode() int }); ok {
 			return
 		}
@@ -86,9 +92,14 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 	if err != nil {
 		return err
 	}
-	c := &command{ctx: ctx, config: config, s: s, space: space,
+	c := &command{
+		ctx:       ctx,
+		config:    config,
+		s:         s,
+		space:     space,
 		entryMax:  bounded(os.Getenv("WORKSPACE_MEMORY_MEMO_ENTRY_MAX_CHARS"), 1400, 256, 12000),
-		pinnedMax: bounded(os.Getenv("WORKSPACE_MEMORY_PINNED_MAX_CHARS"), 5000, 512, 20000)}
+		pinnedMax: bounded(os.Getenv("WORKSPACE_MEMORY_PINNED_MAX_CHARS"), 5000, 512, 20000),
+	}
 	if len(argv) == 0 {
 		_, err = fmt.Fprintln(config.Output, helpText(nil))
 		return err
@@ -114,17 +125,64 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 		return c.checkpoint(argv)
 	case "storage":
 		return c.storageCommand(argv)
-	case "gui", "persona", "user", "useful", "recall", "search", "supersede", "candidate", "hygiene", "report":
-		return &Error{"AIOS_MEMO_NATIVE_UNSUPPORTED", "Native memo implementation unsupported: " + argv[0]}
+	case "recall":
+		return subcmd.Recall(c.subContext(), argv)
+	case "search":
+		return c.search(argv)
+	case "useful":
+		return subcmd.Useful(c.subContext(), argv)
+	case "supersede":
+		return subcmd.Supersede(c.subContext(), argv)
+	case "candidate":
+		return subcmd.Candidate(c.subContext(), argv)
+	case "hygiene":
+		return hygiene.Run(c.subContext(), argv)
+	case "report":
+		return subcmd.Report(c.subContext(), argv)
+	case "persona", "user":
+		return subcmd.Persona(c.subContext(), argv)
+	case "gui":
+		return subcmd.GUI(c.subContext(), argv)
 	default:
 		return usage("Unknown memo subcommand: " + argv[0])
 	}
 }
 
-// Store decides validation, authority and mutation. CLI only projects its
-// structured failures into the existing Node-facing diagnostic grammar. For a
-// JSON error, re-read just the identified source and only format when it still
-// exhibits the same parser failure; never replace an error with a new verdict.
+func (c *command) subContext() *subcmd.Context {
+	return &subcmd.Context{
+		Ctx:             c.ctx,
+		Store:           c.s,
+		Space:           c.space,
+		Output:          c.config.Output,
+		Error:           c.config.Error,
+		RuntimeIdentity: c.config.RuntimeIdentity,
+		Storage:         c.storage,
+		LegacyRows:      c.legacyRowsMatching,
+	}
+}
+
+func (c *command) search(argv []string) error {
+	positionals, f, err := c.splitFlags(argv)
+	if err != nil {
+		return err
+	}
+	if len(positionals) == 0 || positionals[0] != "search" {
+		return usage("Usage: memo search <query> [--limit N] [--semantic] [--level summary|full]")
+	}
+	return subcmd.Search(c.subContext(), subcmd.SearchOptions{
+		Query:          trim(strings.Join(positionals[1:], " ")),
+		Limit:          f.limit,
+		LegacyLimit:    f.legacyLimit,
+		Scope:          f.scope,
+		Agent:          f.agent,
+		AsOf:           f.asOf,
+		Level:          f.level,
+		Semantic:       f.semantic,
+		IncludeInvalid: f.includeInvalid,
+		JSON:           f.json,
+	})
+}
+
 func diagnosticMessage(err error, s *store.Store) string {
 	var pathError *os.PathError
 	if errors.As(err, &pathError) && errors.Is(pathError.Err, syscall.ENOTDIR) {
@@ -196,8 +254,6 @@ func activeSpace(s *store.Store) (string, error) {
 }
 
 func (c *command) storage() (string, error) {
-	// Canonical status owns tolerant config selection and normalization/counts
-	// of both stores. ActiveStorage remains strict for checkpoint and MCP.
 	return c.s.StorageSelection(c.ctx)
 }
 
@@ -224,12 +280,7 @@ func (c *command) spaces(argv []string) error {
 		c.log("(none)")
 		return nil
 	}
-	u, err := icu.NewWithDirectory(c.s.LookupEnv("AIOS_ICU_LIBRARY_DIR"))
-	if err != nil {
-		return err
-	}
-	defer u.Close()
-	sort.SliceStable(spaces, func(i, j int) bool { return u.Compare(spaces[i], spaces[j]) < 0 })
+	sort.Strings(spaces)
 	for _, space := range spaces {
 		marker := " "
 		if space == store.SanitizeSpace(c.space) {
@@ -237,7 +288,7 @@ func (c *command) spaces(argv []string) error {
 		}
 		c.log(marker + " " + space)
 	}
-	return u.Err()
+	return nil
 }
 
 func (c *command) contextRoot(preferLegacy bool) string {

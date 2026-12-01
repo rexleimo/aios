@@ -100,16 +100,25 @@ func (c *command) legacyEvents(space string) ([]map[string]any, error) {
 	return rows, nil
 }
 func (c *command) legacyRows(limit int) ([]store.Event, error) {
+	return c.legacyRowsMatching("", limit)
+}
+
+func (c *command) legacyRowsMatching(query string, limit int) ([]store.Event, error) {
 	rows, err := c.legacyEvents(c.space)
 	if err != nil {
 		return nil, err
 	}
+	needle := text16.RootLower(trim(query))
 	out := []store.Event{}
 	for i := len(rows) - 1; i >= 0 && len(out) < limit; i-- {
 		row := rows[i]
-		if row["kind"] == "memo" && (!value.Truth(row["role"]) || value.String(row["role"]) == "user") {
-			out = append(out, store.Event(row))
+		if row["kind"] != "memo" || (value.Truth(row["role"]) && value.String(row["role"]) != "user") {
+			continue
 		}
+		if needle != "" && !strings.Contains(text16.RootLower(value.String(value.Or(row["text"], ""))), needle) {
+			continue
+		}
+		out = append(out, store.Event(row))
 	}
 	// Source fallback intentionally ignores scope, agent, TTL and as-of filters.
 	return out, nil

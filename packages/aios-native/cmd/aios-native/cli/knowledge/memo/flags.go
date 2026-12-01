@@ -63,23 +63,24 @@ func parseArgs(args []string) ([]string, string, bool) {
 type flags struct {
 	limit, legacyLimit                                                   int
 	scope, agent, validAt, asOf, entities, date, evidenceRef, confidence string
-	supersedes                                                           []string
-	includeInvalid, supersedeHint                                        bool
+	level, kind, title, body, source                                     string
+	supersedes, tags                                                     []string
+	includeInvalid, supersedeHint, semantic, json                        bool
 }
 
-var valueFlags = map[string]bool{"limit": true, "scope": true, "agent": true, "valid-at": true, "supersedes": true, "as-of": true, "level": true, "entities": true, "date": true, "evidence-ref": true, "confidence": true}
+var valueFlags = map[string]bool{
+	"limit": true, "scope": true, "agent": true, "valid-at": true,
+	"supersedes": true, "as-of": true, "level": true, "entities": true,
+	"date": true, "evidence-ref": true, "confidence": true,
+	"kind": true, "title": true, "body": true, "tags": true, "tag": true, "source": true,
+}
 
 func (c *command) splitFlags(argv []string) ([]string, flags, error) {
 	f := flags{limit: 20, legacyLimit: 20, supersedeHint: true}
 	values := map[string]string{}
+	tagsRaw := []string{}
 	positionals := []string{}
 	delimiter := -1
-	for i, arg := range argv {
-		if arg == "--" {
-			delimiter = i
-			break
-		}
-	}
 	for i := 0; i < len(argv); i++ {
 		arg := argv[i]
 		if arg == "--" {
@@ -96,17 +97,25 @@ func (c *command) splitFlags(argv []string) ([]string, flags, error) {
 				i++
 				value = argv[i]
 			}
-			values[name] = value
+			if name == "tags" || name == "tag" {
+				tagsRaw = append(tagsRaw, value)
+			} else {
+				values[name] = value
+			}
 			continue
 		}
 		switch arg {
 		case "--semantic":
+			f.semantic = true
 			continue
 		case "--include-invalid":
 			f.includeInvalid = true
 			continue
 		case "--no-supersede-hint":
 			f.supersedeHint = false
+			continue
+		case "--json":
+			f.json = true
 			continue
 		}
 		positionals = append(positionals, arg)
@@ -120,14 +129,23 @@ func (c *command) splitFlags(argv []string) ([]string, flags, error) {
 			return nil, f, usage("--limit must be a positive integer")
 		}
 		f.legacyLimit = sliceLimit(n)
-		// Node passes a Number into canonical normalizeLimit, which stringifies
-		// it and parses again (1e21 becomes "1e+21", hence a one-row limit).
-		// Legacy slice receives the original Number instead. Preserve both.
 		canonical, _ := parseInteger(text16.FiniteNumberString(n))
 		f.limit = sliceLimit(canonical)
 	}
 	f.scope, f.agent = values["scope"], values["agent"]
 	f.entities, f.date, f.evidenceRef, f.confidence = trim(values["entities"]), trim(values["date"]), trim(values["evidence-ref"]), trim(values["confidence"])
+	f.level = trim(values["level"])
+	f.kind = trim(values["kind"])
+	f.title = trim(values["title"])
+	f.body = trim(values["body"])
+	f.source = trim(values["source"])
+	for _, raw := range tagsRaw {
+		for _, item := range strings.Split(raw, ",") {
+			if v := trim(strings.TrimLeft(trim(item), "#")); v != "" && !contains(f.tags, v) {
+				f.tags = append(f.tags, v)
+			}
+		}
+	}
 	for _, item := range strings.Split(values["supersedes"], ",") {
 		if v := trim(item); v != "" && !contains(f.supersedes, v) {
 			f.supersedes = append(f.supersedes, v)
@@ -174,6 +192,16 @@ func flagPlaceholder(name string) string {
 		return "YYYY-MM-DD"
 	case "evidence-ref":
 		return "ref"
+	case "kind":
+		return "kind"
+	case "title":
+		return "title"
+	case "body":
+		return "text"
+	case "tags", "tag":
+		return "list"
+	case "source":
+		return "source"
 	default:
 		return "level"
 	}
@@ -235,8 +263,6 @@ func safe(text, target string) error {
 			return blocked("invisible-unicode", fmt.Sprintf("contains invisible unicode character U+%X", r))
 		}
 	}
-	// Source regexps use /i without /u: non-ASCII folds must not match ASCII
-	// letters. Normalize ECMAScript whitespace while retaining newline edges.
 	scanned := strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {
 			return r + ('a' - 'A')

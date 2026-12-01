@@ -12,7 +12,6 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
@@ -76,11 +75,53 @@ func extractionDate(raw string) (string, error) {
 	month, _ := strconv.Atoi(m[2])
 	day, _ := strconv.Atoi(m[3])
 	d := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
-	// Date.UTC treats years 0..99 as 1900..1999, hence source rejects those.
 	if year < 100 || d.Year() != year || int(d.Month()) != month || d.Day() != day {
 		return "", &Error{"extraction:bad-date", "extraction date is not a calendar date: " + string(quoted)}
 	}
 	return m[0], nil
+}
+
+func composeAddText(positionals []string, f flags) string {
+	posText := ""
+	if len(positionals) > 1 {
+		posText = trim(strings.Join(positionals[1:], " "))
+	}
+	bodyText := f.body
+	switch {
+	case bodyText != "" && posText != "":
+		bodyText = bodyText + "\n" + posText
+	case bodyText == "":
+		bodyText = posText
+	}
+	if f.title == "" {
+		return bodyText
+	}
+	if bodyText == "" {
+		return f.title
+	}
+	return f.title + "\n" + bodyText
+}
+
+func composeAddRefs(text string, f flags) []string {
+	refs := tags(text)
+	for _, t := range f.tags {
+		if t != "" && !contains(refs, t) {
+			refs = append(refs, t)
+		}
+	}
+	if f.kind != "" {
+		ref := "kind:" + f.kind
+		if !contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	if f.source != "" {
+		ref := "source:" + f.source
+		if !contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
 }
 
 func (c *command) add(argv []string) error {
@@ -88,10 +129,7 @@ func (c *command) add(argv []string) error {
 	if err != nil {
 		return err
 	}
-	text := ""
-	if len(positionals) > 1 {
-		text = trim(strings.Join(positionals[1:], " "))
-	}
+	text := composeAddText(positionals, f)
 	if text == "" {
 		return usage("memo add requires text")
 	}
@@ -121,7 +159,32 @@ func (c *command) add(argv []string) error {
 	if err != nil {
 		return err
 	}
-	record, err := c.s.Append(c.ctx, map[string]any{"storage": storage, "space": c.space, "text": text, "refs": tags(text), "scope": scope, "agent": resolveAgent(f), "runtimeIdentity": c.config.RuntimeIdentity, "validAt": validAt, "entities": strings.Split(f.entities, ","), "confidence": f.confidence, "evidenceRef": f.evidenceRef, "supersedes": f.supersedes, "turn": turn(id)})
+	turnMeta := turn(id)
+	if f.kind != "" {
+		turnMeta["memoKind"] = f.kind
+	}
+	if f.title != "" {
+		turnMeta["title"] = f.title
+	}
+	if f.source != "" {
+		turnMeta["source"] = f.source
+	}
+	refs := composeAddRefs(text, f)
+	record, err := c.s.Append(c.ctx, map[string]any{
+		"storage":         storage,
+		"space":           c.space,
+		"text":            text,
+		"refs":            refs,
+		"scope":           scope,
+		"agent":           resolveAgent(f),
+		"runtimeIdentity": c.config.RuntimeIdentity,
+		"validAt":         validAt,
+		"entities":        strings.Split(f.entities, ","),
+		"confidence":      f.confidence,
+		"evidenceRef":     f.evidenceRef,
+		"supersedes":      f.supersedes,
+		"turn":            turnMeta,
+	})
 	if err != nil {
 		return err
 	}
@@ -130,9 +193,37 @@ func (c *command) add(argv []string) error {
 			return err
 		}
 	}
-	c.log("Memo added: " + record["eventId"].(string))
+	eventID, _ := record["eventId"].(string)
+	if f.json {
+		payload := map[string]any{
+			"eventId":     eventID,
+			"storage":     storage,
+			"space":       c.space,
+			"scope":       record["scope"],
+			"claimStatus": record["claimStatus"],
+			"ts":          record["ts"],
+			"text":        record["text"],
+			"refs":        record["refs"],
+		}
+		if f.kind != "" {
+			payload["kind"] = f.kind
+		}
+		if f.title != "" {
+			payload["title"] = f.title
+		}
+		if f.source != "" {
+			payload["source"] = f.source
+		}
+		raw, err := text16.MarshalIndent(payload, "", "  ")
+		if err != nil {
+			return err
+		}
+		c.log(string(raw))
+		return nil
+	}
+	c.log("Memo added: " + eventID)
 	if f.supersedeHint && len(f.supersedes) == 0 && trim(os.Getenv("AIOS_MEMO_SUPERSEDE_HINT")) != "0" {
-		return c.hints(storage, text, resolveAgent(f), record["eventId"].(string))
+		return c.hints(storage, text, resolveAgent(f), eventID)
 	}
 	return nil
 }
@@ -241,16 +332,11 @@ func (c *command) hints(storage, text, agent, eventID string) error {
 	if len(candidates) == 0 {
 		return nil
 	}
-	u, err := icu.NewWithDirectory(c.s.LookupEnv("AIOS_ICU_LIBRARY_DIR"))
-	if err != nil {
-		return err
-	}
-	defer u.Close()
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if candidates[i].score != candidates[j].score {
 			return candidates[i].score > candidates[j].score
 		}
-		return u.Compare(candidates[i].ts, candidates[j].ts) < 0
+		return candidates[i].ts < candidates[j].ts
 	})
 	if len(candidates) > 3 {
 		candidates = candidates[:3]
@@ -264,5 +350,5 @@ func (c *command) hints(storage, text, agent, eventID string) error {
 		c.log(fmt.Sprintf("  %s (%.2f) %s", candidate.id, candidate.score, preview))
 	}
 	c.log("  No link was written. Pass --supersedes <ids> to retire them.")
-	return u.Err()
+	return nil
 }
