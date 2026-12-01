@@ -100,7 +100,6 @@ func Join(cmd *exec.Cmd, stop <-chan struct{}, beforeWait func()) (error, error)
 }
 
 func reapAdopted(until time.Time) error {
-	backoff := 2 * time.Millisecond
 	for {
 		var state unix.WaitStatus
 		pid, err := unix.Wait4(-1, &state, unix.WNOHANG, nil)
@@ -116,23 +115,13 @@ func reapAdopted(until time.Time) error {
 		if pid > 0 {
 			continue
 		}
-		remaining := time.Until(until)
-		if remaining <= 0 {
+		if time.Now().After(until) {
 			return errors.New("owned descendants remain unreaped at deadline")
 		}
 		if err := terminateAdopted(); err != nil {
 			return err
 		}
-		if backoff > remaining {
-			backoff = remaining
-		}
-		time.Sleep(backoff)
-		if backoff < 25*time.Millisecond {
-			backoff *= 2
-			if backoff > 25*time.Millisecond {
-				backoff = 25 * time.Millisecond
-			}
-		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
