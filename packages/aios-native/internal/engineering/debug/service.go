@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -208,18 +209,76 @@ type Invocation struct {
 	DataDir string
 }
 
-func Run(ctx context.Context, in Invocation) error {
-	port := 39200.0
-	for i := 0; i < len(in.Args); i++ {
-		if in.Args[i] == "--port" && i+1 < len(in.Args) && in.Args[i+1] != "" {
-			port = d.S(in.Args[i+1]).JSNumber()
+const usageText = `Usage: aios-native debug-hub [options]
+
+Start the debug-hub HTTP API, Web UI, and stdio MCP server.
+
+Options:
+  --port <port>       HTTP API/Web UI port (default: 39200)
+  --data-dir <path>   Data storage directory (default: ~/.debug-hub)
+  -h, --help          Show this help message
+`
+
+type runOptions struct {
+	port    float64
+	dataDir string
+	help    bool
+}
+
+func parseRunArgs(args []string, defaultDataDir, cwd string) (runOptions, error) {
+	opts := runOptions{port: 39200.0, dataDir: defaultDataDir}
+	dataDirFromFlag := false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--help" || arg == "-h":
+			opts.help = true
+			return opts, nil
+		case arg == "--port" && i+1 < len(args) && args[i+1] != "":
+			opts.port = d.S(args[i+1]).JSNumber()
 			i++
+		case strings.HasPrefix(arg, "--port="):
+			if val := strings.TrimPrefix(arg, "--port="); val != "" {
+				opts.port = d.S(val).JSNumber()
+			}
+		case arg == "--data-dir":
+			if i+1 >= len(args) || args[i+1] == "" {
+				return opts, errors.New("--data-dir requires a non-empty path")
+			}
+			opts.dataDir = args[i+1]
+			dataDirFromFlag = true
+			i++
+		case strings.HasPrefix(arg, "--data-dir="):
+			val := strings.TrimPrefix(arg, "--data-dir=")
+			if val == "" {
+				return opts, errors.New("--data-dir requires a non-empty path")
+			}
+			opts.dataDir = val
+			dataDirFromFlag = true
 		}
 	}
-	if port != float64(int(port)) || port < 0 || port > 65535 {
-		return fmt.Errorf("options.port should be >= 0 and < 65536. Received type number (%s).", j.NumberString(port))
+	if dataDirFromFlag && !filepath.IsAbs(opts.dataDir) && cwd != "" {
+		opts.dataDir = filepath.Join(cwd, opts.dataDir)
 	}
-	r, e := Start(ctx, Config{Port: int(port), DataDir: in.DataDir, Cwd: in.Cwd, Error: in.Error})
+	return opts, nil
+}
+
+func Run(ctx context.Context, in Invocation) error {
+	opts, err := parseRunArgs(in.Args, in.DataDir, in.Cwd)
+	if err != nil {
+		return err
+	}
+	if opts.help {
+		if in.Output != nil {
+			_, err = io.WriteString(in.Output, usageText)
+			return err
+		}
+		return nil
+	}
+	if opts.port != float64(int(opts.port)) || opts.port < 0 || opts.port > 65535 {
+		return fmt.Errorf("options.port should be >= 0 and < 65536. Received type number (%s).", j.NumberString(opts.port))
+	}
+	r, e := Start(ctx, Config{Port: int(opts.port), DataDir: opts.dataDir, Cwd: in.Cwd, Error: in.Error})
 	if e != nil {
 		return e
 	}
