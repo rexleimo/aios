@@ -69,13 +69,23 @@ export function getMemoHelpText(argv = []) {
   }
 
   return `Usage:
-  aios memo <subcommand> [options]
+  aios memo [--workspace PATH] <subcommand> [options]
 
 Subcommands:
-  add <text>                          Append memo event (supports #tag)
-  add <text> --supersedes <id,...>    Append and retire the facts it replaces
-  add <text> --valid-at <iso>         Append a fact that became true earlier
-  add <text> --no-supersede-hint      Do not report likely earlier revisions
+  use <space>                         Switch active workspace memory space
+  space list                          List workspace memory spaces
+  add <text> [options]                Append memo event (supports #tag)
+      --kind <kind>                   Categorize entry (e.g. decision, note, fact)
+      --title <title>                 Optional title prepended to body
+      --body <text>                   Explicit entry body text
+      --tags <t1,t2,...>              Comma-separated tags (repeatable)
+      --source <source>               Optional source label
+      --supersedes <id,...>           Retire the facts this entry replaces
+      --valid-at <iso>                When the fact became true (defaults to now)
+      --no-supersede-hint             Do not report likely earlier revisions
+      --json                          Output JSON result
+  list [--limit N] [--as-of ISO] [--include-invalid] [--json]
+                                      List memo events in active space
   pin show                            Print pinned memory
   pin status                          Pinned usage: chars/limit/remaining
   pin set <text>                      Replace pinned memory
@@ -89,12 +99,12 @@ Subcommands:
   user set <text>                     Replace global user profile memory
   user add <text>                     Append to global user profile memory
   search <query> [--limit N] [--semantic] [--level summary|full]
-                                      [--as-of ISO] [--include-invalid]
+                                      [--as-of ISO] [--include-invalid] [--json]
                                       Search memos; summary keeps ~100 tokens per row
                                       and prints a pack footer; superseded facts are hidden by default
   report [--json]                     Memory-plane report: per-space volume, invalidation,
                                       candidate backlog, feedback adoption, pinned budget
-  supersede [--threshold N] [--apply]
+  supersede [--threshold N] [--apply] [--json]
                                       Detect facts a later entry has replaced (dry run by default)
   candidate list [--status name] [--json]
                                       List candidate metadata without body text
@@ -102,14 +112,14 @@ Subcommands:
   candidate promote <id> --reason x   Publish through authorized append-only promotion
   candidate reject <id> --reason x    Reject without publishing
   candidate expire <id> --reason x    Expire without publishing
-  recall [query] [--limit N] [--highlight-limit N] [--as-of ISO]
+  recall [query] [--limit N] [--highlight-limit N] [--as-of ISO] [--json]
                                       Human-readable session recall digest
   hygiene [--json] [--min-age-days N] [--archive-stale-sessions]
                                       [--rotate-events] [--max-events N]
                                       Memory hygiene: read-only survey by default; archive/rotate
                                       only run behind their explicit flags and never delete
-  gui [--port N] [--project name] [--no-open]
-                                      Open project-local ContextDB memory genealogy graph
+  gui [--port N] [--project name] [--no-open] [--smoke] [--json]
+                                      Serve project-local ContextDB memory genealogy graph
   storage                             Manage memo storage backend
 
 Storage:

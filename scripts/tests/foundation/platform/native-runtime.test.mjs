@@ -11,7 +11,7 @@ import { buildShellMcpServer } from '../../../lib/tooling/components/browser/mcp
 import { buildManagedCodexConfig } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-toml.mjs';
-import { resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
+import { resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
@@ -171,6 +171,32 @@ test('memory selection validates optional declared nativeDependencies manifest w
     delete declaration.nativeDependencies;
     save();
     assert.deepEqual(resolveMemoryRuntime(rootDir), { command: binary, args: ['memory'] }, 'pure-Go native runtime requires no external ICU dependency');
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('memo CLI resolver requires a verified binary declaring both memory service and cli command', () => {
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-memo-cli-config-'));
+  try {
+    assert.equal(resolveMemoCliRuntime(rootDir), null, 'absent binary returns null');
+    const binary = path.join(rootDir, 'dist', 'native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+    const content = 'native memo cli fixture';
+    mkdirSync(path.dirname(binary), { recursive: true });
+    writeFileSync(binary, content, { mode: 0o755 });
+    const manifest = path.join(path.dirname(binary), 'capabilities.json');
+    const base = {
+      schemaVersion: 1, runtime: 'aios-native', services: ['memory', 'shell'], commands: ['cli'],
+      binarySha256: createHash('sha256').update(content).digest('hex'),
+    };
+    writeFileSync(manifest, JSON.stringify(base));
+    assert.deepEqual(resolveMemoCliRuntime(rootDir), { command: binary, args: ['cli', 'memo'] });
+    writeFileSync(manifest, JSON.stringify({ ...base, commands: ['memory'] }));
+    assert.equal(resolveMemoCliRuntime(rootDir), null, 'binary without cli command cannot serve memo CLI');
+    writeFileSync(manifest, JSON.stringify({ ...base, services: ['shell'] }));
+    assert.equal(resolveMemoCliRuntime(rootDir), null, 'binary without memory service cannot serve memo CLI');
+    writeFileSync(manifest, JSON.stringify({ ...base, binarySha256: '0'.repeat(64) }));
+    assert.equal(resolveMemoCliRuntime(rootDir), null, 'digest mismatch cannot serve memo CLI');
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }

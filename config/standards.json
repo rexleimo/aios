@@ -165,10 +165,6 @@
           "budget": 80
         },
         {
-          "path": "scripts/lib/memory/memo/memo.mjs",
-          "budget": 80
-        },
-        {
           "path": "scripts/lib/memory/memo/storage.mjs",
           "budget": 80
         },

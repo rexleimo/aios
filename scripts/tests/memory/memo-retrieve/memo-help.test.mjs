@@ -31,9 +31,6 @@ function assertNoHiddenStorageTerms(stdout) {
     /\bshare\b/i,
     /\bfile-stream\b/i,
     /\brefresh\b/i,
-    /\bspace list\b/i,
-    /\bmemo list\b/i,
-    /\blist \[--limit N\]/,
   ];
   for (const term of hiddenTerms) {
     assert.doesNotMatch(stdout, term);
@@ -47,9 +44,13 @@ test('parseArgs preserves memo help path tokens for nested help routing', () => 
   assert.deepEqual(parsed.options.argv, ['storage', 'status']);
 });
 
-test('memo help exposes approved storage entry and hides compatibility commands', () => {
+test('memo help exposes approved native CLI commands and hides internal storage terms', () => {
   const stdout = assertHelp(['memo', '--help']);
-  assert.match(stdout, /Usage:\n\s+aios memo <subcommand> \[options\]/);
+  assert.match(stdout, /Usage:\n\s+aios memo \[--workspace PATH\] <subcommand> \[options\]/);
+  assert.match(stdout, /\badd <text> \[options\]/);
+  assert.match(stdout, /\blist \[--limit N\]/);
+  assert.match(stdout, /\brecall \[query\]/);
+  assert.match(stdout, /\bsearch <query>/);
   assert.match(stdout, /\bstorage\b/);
   assertNoHiddenStorageTerms(stdout);
 });

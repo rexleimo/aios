@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parseAiosCommandAction } from '../../../../tooling/cli/fragment-parser.mjs';
+import { runMemoCli } from '../../../../tooling/cli/dispatch/memory.mjs';
 import { buildSkillCandidateArtifactPath, buildSkillCandidateArtifactPayload, formatArtifactTimestamp, normalizeDraftTargetId, DRAFT_TARGET_PREFIX } from './draft-artifacts.mjs';
 export { normalizeDraftTargetId } from './draft-artifacts.mjs';
 
@@ -14,6 +15,23 @@ function createBufferedIo() {
       },
     },
   };
+}
+
+async function runDraftMemoAction(options, { rootDir, env }) {
+  let stdoutBuf = '';
+  let stderrBuf = '';
+  const result = await runMemoCli(options, {
+    workspaceRoot: options?.workspaceRoot || rootDir || process.cwd(),
+    stdout: { write(chunk) { stdoutBuf += String(chunk); return true; } },
+    stderr: { write(chunk) { stderrBuf += String(chunk); return true; } },
+    env,
+  });
+  const lines = stdoutBuf.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+  if (result.exitCode !== 0) {
+    const errLines = stderrBuf.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+    throw new Error(errLines[0] || `memo command exited with status ${result.exitCode}`);
+  }
+  return { lines };
 }
 
 function isDraftRecommendation(item) {
@@ -100,9 +118,7 @@ async function executeParsedAiosAction(parsedAction, { rootDir, sessionId, env }
 
   const command = String(parsedAction.command || '').trim();
   if (command === 'memo') {
-    const { runMemo } = await import('../../../../memory/memo/memo.mjs');
-    const buffered = createBufferedIo();
-    await runMemo(parsedAction.options, { io: buffered.io });
+    const buffered = await runDraftMemoAction(parsedAction.options, { rootDir, env });
     return {
       status: 'applied',
       summary: buffered.lines.at(-1) || 'Memo command completed',
@@ -148,9 +164,7 @@ async function executeStructuredDraftAction(draftAction, { rootDir, sessionId, e
       };
     }
 
-    const { runMemo } = await import('../../../../memory/memo/memo.mjs');
-    const buffered = createBufferedIo();
-    await runMemo({ argv: ['add', text] }, { io: buffered.io });
+    const buffered = await runDraftMemoAction({ argv: ['add', text] }, { rootDir, env });
     return {
       status: 'applied',
       summary: buffered.lines.at(-1) || 'Memo command completed',
@@ -208,10 +222,8 @@ async function executeStructuredDraftAction(draftAction, { rootDir, sessionId, e
       await fs.writeFile(artifactAbsPath, `${JSON.stringify(artifactPayload, null, 2)}\n`, 'utf8');
     }
 
-    const { runMemo } = await import('../../../../memory/memo/memo.mjs');
-    const buffered = createBufferedIo();
     const memoText = artifactPath ? `${text} artifact=${artifactPath}` : text;
-    await runMemo({ argv: ['add', memoText] }, { io: buffered.io });
+    const buffered = await runDraftMemoAction({ argv: ['add', memoText] }, { rootDir, env });
     return {
       status: 'applied',
       summary: buffered.lines.at(-1) || `Skill candidate memo added for ${skillId}${artifactPath ? ` (${artifactPath})` : ''}`,

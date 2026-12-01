@@ -51,7 +51,7 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
     }
 
     if (parsed.mode === 'help') {
-      await printHelp(parsed, { stdout });
+      await printHelp(parsed, { rootDir, stdout, stderr });
       return;
     }
 
@@ -432,7 +432,7 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
 
     // 记忆与留痕族（memo/memory/tokens/import）的路由在 ./memory.mjs，行为原样搬出；
     // 本文件是入口表，不是这些命令的实现处。
-    if (await runMemoryFamilyCommand(parsed, { workspaceRoot: workspaceFor(parsed), stdout })) return;
+    if (await runMemoryFamilyCommand(parsed, { rootDir, workspaceRoot: workspaceFor(parsed), stdout, stderr })) return;
 
     if (parsed.command === 'model-router') {
       const { runModelRouterCommand } = await import('../../model-router.mjs');

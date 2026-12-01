@@ -5,6 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { binary, cleanup, root } from './mcp-client.mjs';
+import {
+  DEPRECATED_MEMO_NODE_FALLBACK_WARNING,
+  runMemoryFamilyCommand,
+} from '../../../../lib/tooling/cli/dispatch/memory.mjs';
+import { parseArgs } from '../../../../lib/tooling/cli/parse-args.mjs';
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'aios-native-memo-frontend-'));
@@ -81,4 +86,87 @@ test('native Memo frontend uses the project default and explicit Unicode workspa
   assert.equal(rows.length, 1);
   assert.equal(rows[0].text, 'explicit workspace #fixture');
   assert.equal((await readFile(path.join(f.workspace, '.aios/memo/file/events.jsonl'), 'utf8')).trim().split('\n').length, 1);
+});
+
+test('aios memo CLI delegates through the native Go runtime with exact pass-through', async t => {
+  const f = await fixture(t);
+  const added = f.run(['add', 'native route note #wave3', '--json', '--no-supersede-hint'], false);
+  assert.equal(added.status, 0, added.stderr || added.stdout);
+  assert.equal(added.stderr, '');
+  const addPayload = JSON.parse(added.stdout);
+  assert.match(addPayload.eventId, /^memo:default:/u);
+  assert.equal(addPayload.text, 'native route note #wave3');
+  assert.deepEqual(addPayload.refs, ['wave3']);
+  assert.equal(addPayload.space, 'default');
+
+  const listed = f.run(['list', '--json'], false);
+  assert.equal(listed.status, 0, listed.stderr || listed.stdout);
+  assert.equal(listed.stderr, '');
+  const listPayload = JSON.parse(listed.stdout);
+  assert.ok(Array.isArray(listPayload) && listPayload.length === 1);
+  assert.equal(listPayload[0].eventId, addPayload.eventId);
+  assert.equal(listPayload[0].text, 'native route note #wave3');
+
+  const recalled = f.run(['recall', 'wave3', '--json'], false);
+  assert.equal(recalled.status, 0, recalled.stderr || recalled.stdout);
+  assert.equal(recalled.stderr, '');
+  const recallPayload = JSON.parse(recalled.stdout);
+  assert.ok(Array.isArray(recallPayload) && recallPayload.length >= 1);
+  assert.equal(recallPayload[0].sessionId, 'workspace-memory--default');
+  assert.match(recallPayload[0].summary, /native route note #wave3/u);
+
+  const guiSmoke = f.run(['gui', '--port', '4529', '--project', 'wave3-demo', '--no-open', '--smoke', '--json'], false);
+  assert.equal(guiSmoke.status, 0, guiSmoke.stderr || guiSmoke.stdout);
+  assert.equal(guiSmoke.stderr, '');
+  const guiPayload = JSON.parse(guiSmoke.stdout);
+  assert.equal(guiPayload.ok, true);
+  assert.equal(guiPayload.mode, 'native');
+  assert.equal(guiPayload.project, 'wave3-demo');
+  assert.equal(guiPayload.port, 4529);
+
+  // Non-zero exit codes pass straight through with clean stderr (no JS stack trace).
+  const bad = f.run(['add'], false);
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stdout, '');
+  assert.equal(bad.stderr, 'memo add requires text\n\nRun: aios memo --help\n');
+
+  // Explicit --workspace routes to the overridden Unicode workspace through native Go.
+  const override = path.join(f.directory, 'route override 中文');
+  await mkdir(override);
+  const overrideAdd = f.run(['--workspace', override, 'add', 'routed override #tag', '--json', '--no-supersede-hint'], false);
+  assert.equal(overrideAdd.status, 0, overrideAdd.stderr || overrideAdd.stdout);
+  assert.equal(overrideAdd.stderr, '');
+  assert.equal(JSON.parse(overrideAdd.stdout).text, 'routed override #tag');
+  const overrideRows = (await readFile(path.join(override, '.aios/memo/file/events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.equal(overrideRows.length, 1);
+  assert.equal(overrideRows[0].text, 'routed override #tag');
+});
+
+test('runMemoryFamilyCommand falls back to deprecated Node memo only when native binary is absent', async t => {
+  const f = await fixture(t);
+  const emptyInstall = path.join(f.directory, 'no-native-install');
+  await mkdir(emptyInstall);
+
+  let stdout = '';
+  let stderr = '';
+  const prevExitCode = process.exitCode;
+  const prevNoReg = process.env.AIOS_NO_WORKSPACE_REGISTRY;
+  process.env.AIOS_NO_WORKSPACE_REGISTRY = '1';
+  try {
+    const handled = await runMemoryFamilyCommand(parseArgs(['memo', 'add', 'fallback probe #dep', '--no-supersede-hint']), {
+      rootDir: emptyInstall,
+      workspaceRoot: f.workspace,
+      stdout: { write(chunk) { stdout += String(chunk); return true; } },
+      stderr: { write(chunk) { stderr += String(chunk); return true; } },
+    });
+    assert.equal(handled, true);
+    assert.match(stdout, /^Memo added: memo:default:/u);
+    assert.equal(stderr, DEPRECATED_MEMO_NODE_FALLBACK_WARNING);
+    assert.match(stderr, /deprecated/i);
+    assert.equal(stderr.trimEnd().split('\n').length, 1, 'deprecation warning must be a single line');
+  } finally {
+    process.exitCode = prevExitCode;
+    if (prevNoReg === undefined) delete process.env.AIOS_NO_WORKSPACE_REGISTRY;
+    else process.env.AIOS_NO_WORKSPACE_REGISTRY = prevNoReg;
+  }
 });

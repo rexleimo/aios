@@ -183,6 +183,11 @@ export function resolveMemoryRuntime(rootDir, { nodeCommand = 'node' } = {}) {
     : { command: nodeCommand, args: [path.join(rootDir, 'scripts', 'memory-mcp-server.mjs')] };
 }
 
+export function resolveMemoCliRuntime(rootDir) {
+  const binary = resolveNativeRuntime(rootDir, { service: 'memory', command: 'cli' });
+  return binary ? { command: binary, args: ['cli', 'memo'] } : null;
+}
+
 export function resolveAuthRuntime(rootDir) {
   const binary = resolveNativeRuntime(rootDir, { service: 'auth', command: 'cred' });
   if (!binary) throw new Error('Native Auth runtime unavailable; build or update the native runtime.');

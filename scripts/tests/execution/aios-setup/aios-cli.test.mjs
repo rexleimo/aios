@@ -1,7 +1,8 @@
 /* 中文注释：CLI 回归测试确保 interception/refs 子命令能从真实入口被解析和执行。 */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -10,6 +11,7 @@ import { parseArgs } from '../../../lib/tooling/cli/parse-args.mjs';
 import { getCodemapHelpText, getCommandHelpText } from '../../../lib/tooling/cli/help/help.mjs';
 import { runReleaseStatus } from '../../../lib/execution/lifecycle/release/release-status.mjs';
 import { runSnapshotRollback } from '../../../lib/execution/lifecycle/setup/snapshot-rollback.mjs';
+import { resolveMemoCliRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 
 test('parseArgs returns interactive mode when no args are provided', () => {
   const result = parseArgs([]);
@@ -1361,96 +1363,81 @@ test('aios memo prints help', () => {
   assert.match(result.stdout, /gui \[--port N\]/i);
 });
 
-test('memo gui launch plan uses project workspace data with AIOS GUI assets', async () => {
-  const { buildMemoGuiLaunchPlan } = await import('../../../lib/memory/memo/memo.mjs');
+test('memo gui --smoke --json uses project workspace data with AIOS GUI assets', {
+  skip: !resolveMemoCliRuntime(process.cwd()) && 'requires built native memo binary',
+}, async () => {
   const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aios-memo-gui-workspace-'));
   const aiosRootDir = process.cwd();
-
-  const plan = buildMemoGuiLaunchPlan(['gui', '--port', '4521', '--project', 'demo', '--no-open'], {
-    workspaceRoot,
-    aiosRootDir,
-  });
-
-  assert.equal(plan.workspaceRoot, workspaceRoot);
-  assert.equal(plan.aiosRootDir, aiosRootDir);
-  assert.equal(plan.project, 'demo');
-  assert.equal(plan.port, 4521);
-  assert.equal(plan.openBrowser, false);
-  assert.deepEqual(plan.contextDbArgs, [
-    'genealogy:serve',
-    '--workspace', workspaceRoot,
-    '--project', 'demo',
-    '--assets-root', aiosRootDir,
-    '--port', '4521',
-    '--no-open',
-  ]);
-});
-
-test('memo gui runner forwards termination signals to server process', async () => {
-  const { runMemoGuiServer } = await import('../../../lib/memory/memo/memo.mjs');
-  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aios-memo-gui-runner-'));
-  const binDir = path.join(tmpRoot, 'mcp-server', 'node_modules', 'tsx', 'dist');
-  const cliDir = path.join(tmpRoot, 'mcp-server', 'src', 'contextdb', 'shell');
-  const markerPath = path.join(tmpRoot, 'signal-marker.json');
-  const readyPath = path.join(tmpRoot, 'ready');
-  await fs.mkdir(binDir, { recursive: true });
-  await fs.mkdir(cliDir, { recursive: true });
-  await fs.writeFile(path.join(cliDir, 'cli.ts'), '', 'utf8');
-  await fs.writeFile(path.join(binDir, 'cli.mjs'), `
-import fs from 'node:fs';
-const marker = process.env.AIOS_MEMO_GUI_SIGNAL_MARKER;
-fs.writeFileSync(marker, JSON.stringify({ signal: 'started', args: process.argv.slice(2) }));
-fs.writeFileSync(process.env.AIOS_MEMO_GUI_READY_MARKER, 'ready');
-process.on('SIGTERM', () => {
-  fs.writeFileSync(marker, JSON.stringify({ signal: 'SIGTERM', args: process.argv.slice(2) }));
-  process.exit(0);
-});
-setInterval(() => {}, 1000);
-`, 'utf8');
-
-  const previousMarker = process.env.AIOS_MEMO_GUI_SIGNAL_MARKER;
-  const previousReady = process.env.AIOS_MEMO_GUI_READY_MARKER;
-  process.env.AIOS_MEMO_GUI_SIGNAL_MARKER = markerPath;
-  process.env.AIOS_MEMO_GUI_READY_MARKER = readyPath;
   try {
-    const run = runMemoGuiServer({
-      workspaceRoot: tmpRoot,
-      aiosRootDir: tmpRoot,
-      contextDbArgs: ['genealogy:serve', '--workspace', tmpRoot, '--no-open'],
-    });
-    for (let attempts = 0; attempts < 100; attempts += 1) {
-      if (await fs.stat(readyPath).then(() => true).catch(() => false)) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    assert.equal(await fs.stat(readyPath).then(() => true).catch(() => false), true);
-    // Prefer direct child.kill over process.emit('SIGTERM') — node:test and other
-    // listeners can race and leave the server marker stuck at "started" under load.
-    if (typeof run.kill === 'function') {
-      run.kill('SIGTERM');
-    } else {
-      process.emit('SIGTERM');
-    }
-    await run;
-
-    // Poll briefly: SIGTERM handler writes marker then exits; avoid reading mid-write.
-    let marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
-    for (let i = 0; i < 25 && marker.signal === 'started' && process.platform !== 'win32'; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
-    }
-    assert.equal(marker.signal, process.platform === 'win32' ? 'started' : 'SIGTERM');
-    assert.deepEqual(marker.args, [
-      path.join(tmpRoot, 'mcp-server', 'src', 'contextdb', 'shell', 'cli.ts'),
-      'genealogy:serve',
-      '--workspace',
-      tmpRoot,
-      '--no-open',
-    ]);
+    const result = spawnSync(
+      process.execPath,
+      [path.join(aiosRootDir, 'scripts', 'aios.mjs'), 'memo', 'gui', '--port', '4521', '--project', 'demo', '--no-open', '--smoke', '--json'],
+      { cwd: workspaceRoot, encoding: 'utf8', env: { ...process.env, AIOS_HOME: workspaceRoot, AIOS_NO_WORKSPACE_REGISTRY: '1' } },
+    );
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.equal(result.stderr, '');
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.ok, true);
+    assert.equal(payload.mode, 'native');
+    assert.equal(path.resolve(payload.workspaceRoot), path.resolve(workspaceRoot));
+    assert.equal(payload.project, 'demo');
+    assert.equal(payload.port, 4521);
+    assert.equal(payload.openBrowser, false);
+    assert.match(String(payload.guiHtml || '').replace(/\\/g, '/'), /scripts\/lib\/memory\/genealogy-gui\/index\.html$/u);
+    assert.ok(payload.htmlBytes > 0);
+    assert.equal(payload.graph?.ok, true);
+    assert.equal(payload.graph?.project, 'demo');
   } finally {
-    if (previousMarker === undefined) delete process.env.AIOS_MEMO_GUI_SIGNAL_MARKER;
-    else process.env.AIOS_MEMO_GUI_SIGNAL_MARKER = previousMarker;
-    if (previousReady === undefined) delete process.env.AIOS_MEMO_GUI_READY_MARKER;
-    else process.env.AIOS_MEMO_GUI_READY_MARKER = previousReady;
+    await fs.rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('memo gui serves native HTTP endpoints and exits cleanly on termination signal', {
+  skip: !resolveMemoCliRuntime(process.cwd()) && 'requires built native memo binary',
+}, async () => {
+  const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aios-memo-gui-runner-'));
+  const aiosRootDir = process.cwd();
+  const port = await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => { const p = server.address().port; server.close(() => resolve(p)); });
+  });
+  const child = spawn(
+    process.execPath,
+    [path.join(aiosRootDir, 'scripts', 'aios.mjs'), 'memo', 'gui', '--port', String(port), '--project', 'demo', '--no-open'],
+    { cwd: workspaceRoot, env: { ...process.env, AIOS_HOME: workspaceRoot, AIOS_NO_WORKSPACE_REGISTRY: '1' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+  );
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  try {
+    let url = '';
+    for (let attempts = 0; attempts < 100 && !url && child.exitCode === null; attempts += 1) {
+      const match = stdout.match(/Memory Galaxy GUI -> (http:\/\/127\.0\.0\.1:\d+)/u);
+      if (match) url = match[1];
+      else await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(url, `memo gui did not print server URL; stdout=${stdout} stderr=${stderr}`);
+    const health = await fetch(`${url}/api/health`).then((res) => res.json());
+    assert.equal(health.ok, true);
+    assert.equal(health.project, 'demo');
+    assert.equal(path.resolve(health.workspaceRoot), path.resolve(workspaceRoot));
+    const genealogy = await fetch(`${url}/api/genealogy`).then((res) => res.json());
+    assert.equal(genealogy.ok, true);
+    assert.equal(genealogy.project, 'demo');
+    const closed = new Promise((resolve) => child.once('close', (code, signal) => resolve({ code, signal })));
+    child.kill('SIGTERM');
+    const exit = await Promise.race([
+      closed,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('memo gui did not exit after SIGTERM')), 5000)),
+    ]);
+    assert.ok(exit.code === 0 || exit.code === 1 || exit.signal === 'SIGTERM', `unexpected exit: ${JSON.stringify(exit)}`);
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+    await fs.rm(workspaceRoot, { recursive: true, force: true });
   }
 });
 

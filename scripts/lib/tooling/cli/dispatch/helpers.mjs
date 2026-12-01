@@ -6,9 +6,10 @@ import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 import { getCommandHelpText, getInternalHelpText, getMemoHelpText, getRootHelpText } from '../help/help.mjs';
+import { runNativeMemoHelp } from './memory.mjs';
 
 /** 帮助输出也走统一分发器，保证新增 interception 子命令后 CLI 和文档入口一致 */
-async function printHelp(parsed, { stdout = process.stdout } = {}) {
+async function printHelp(parsed, { rootDir, stdout = process.stdout, stderr = process.stderr } = {}) {
   if (!parsed || parsed.command === 'root') {
     stdout.write(getRootHelpText());
     return;
@@ -26,6 +27,9 @@ async function printHelp(parsed, { stdout = process.stdout } = {}) {
   }
 
   if (parsed.command === 'memo') {
+    if (await runNativeMemoHelp(parsed.options?.argv, { rootDir, stdout, stderr })) {
+      return;
+    }
     stdout.write(getMemoHelpText(parsed.options.argv));
     return;
   }
