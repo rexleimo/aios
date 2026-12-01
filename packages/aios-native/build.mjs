@@ -19,8 +19,8 @@ const SUPPORTED_TARGETS = {
 const DETERMINISTIC_CAPABILITIES = {
   schemaVersion: 1,
   runtime: 'aios-native',
-  services: ['auth', 'browser', 'debug-hub', 'memory', 'shell'],
-  commands: ['auth', 'browser', 'capabilities', 'cli', 'contextdb', 'cred', 'debug-hub', 'debug-hub-api', 'memory', 'rex-api', 'shell'],
+  services: ['auth', 'browser', 'debug-hub', 'gateway', 'memory', 'shell'],
+  commands: ['auth', 'browser', 'capabilities', 'cli', 'contextdb', 'cred', 'debug-hub', 'debug-hub-api', 'gateway', 'memory', 'rex-api', 'shell'],
 };
 
 function parseArgs(argv) {

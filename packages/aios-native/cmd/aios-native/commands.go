@@ -16,6 +16,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/browser"
+	"github.com/rexleimo/aios/packages/aios-native/internal/transport/gateway"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell"
 )
@@ -98,6 +99,9 @@ func commandRegistry(input io.ReadCloser, output io.Writer) map[string]command {
 		}},
 		"rex-api": {run: func(ctx context.Context, args []string) error {
 			return runRexAPI(ctx, args, input, output)
+		}},
+		"gateway": {service: true, run: func(ctx context.Context, args []string) error {
+			return gateway.RunCLI(ctx, args, output, os.Stderr)
 		}},
 	}
 	commands["capabilities"] = command{run: func(_ context.Context, args []string) error {

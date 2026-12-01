@@ -1,0 +1,398 @@
+// Package gateway implements a pure-Go HTTP + SSE model-router gateway service.
+// It supports OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages
+// endpoints with bidirectional protocol translation, streaming SSE with strict
+// context cancellation, pre-commit upstream failover, and safe header redaction.
+package gateway
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
+)
+
+// RouteError represents a structured routing/validation error with HTTP status.
+type RouteError struct {
+	Code, Message string
+	Status        int
+}
+
+func (e *RouteError) Error() string { return firstNonEmpty(e.Message, e.Code) }
+
+// RouteRequest holds request-level routing selectors.
+type RouteRequest struct {
+	ClientID, Role, TaskType                 string
+	ClientProtocol                           registry.Protocol
+	RequestedModel, HeaderTarget, HeaderProv string
+	Stream                                   bool
+}
+
+// RouteCandidate is one concrete upstream target ready for execution.
+type RouteCandidate struct {
+	ModelID, UpstreamModel, ProviderID string
+	Provider                           ProviderConfig
+	Account                            AccountConfig
+	Endpoint                           string
+	ClientProtocol, TargetProtocol     registry.Protocol
+	NeedsTranslation                   bool
+	Reason                             string
+}
+
+// ModelEntry represents an item returned by GET /v1/models.
+type ModelEntry struct {
+	ID          string `json:"id"`
+	Object      string `json:"object"`
+	Created     int64  `json:"created"`
+	OwnedBy     string `json:"owned_by"`
+	Type        string `json:"type"`
+	DisplayName string `json:"display_name"`
+}
+
+// HealthStatus reports gateway readiness counts.
+type HealthStatus struct {
+	OK               bool   `json:"ok"`
+	Ready            bool   `json:"ready"`
+	ConfiguredModels int    `json:"configuredModels"`
+	ReadyModels      int    `json:"readyModels"`
+	Code             string `json:"code,omitempty"`
+}
+
+const (
+	defaultHost             = "127.0.0.1"
+	defaultRequestTimeout   = 120 * time.Second
+	defaultAnthropicVersion = "2023-06-01"
+	maxRequestBodyBytes     = 16 << 20 // 16 MiB
+	maxResponseBodyBytes    = 32 << 20 // 32 MiB
+)
+
+// Config configures the model-router HTTP/SSE gateway.
+type Config struct {
+	Host             string                    `json:"host,omitempty"`
+	Port             int                       `json:"port,omitempty"`
+	RequestTimeout   time.Duration             `json:"-"`
+	RequestTimeoutMs int                       `json:"requestTimeoutMs,omitempty"`
+	IntakeToken      string                    `json:"intakeToken,omitempty"`
+	DefaultClient    string                    `json:"defaultClient,omitempty"`
+	DefaultRole      string                    `json:"defaultRole,omitempty"`
+	ActiveModel      string                    `json:"activeModel,omitempty"`
+	TargetRefVersion int                       `json:"targetRefVersion,omitempty"`
+	Masking          bool                      `json:"masking,omitempty"`
+	Cooldown         time.Duration             `json:"-"`
+	CooldownMs       int                       `json:"cooldownMs,omitempty"`
+	Providers        map[string]ProviderConfig `json:"providers,omitempty"`
+	Models           map[string]ModelConfig    `json:"models,omitempty"`
+	RoutingGroups    map[string]GroupConfig    `json:"routingGroups,omitempty"`
+	ClientDefaults   map[string]string         `json:"clientDefaults,omitempty"`
+	RoleDefaults     map[string]RoleDefault    `json:"roleDefaults,omitempty"`
+	RoutingRules     []RoutingRule             `json:"routingRules,omitempty"`
+	ClientRoleMatrix *ClientRoleMatrix         `json:"clientRoleMatrix,omitempty"`
+
+	// Runtime-only dependencies (not serialized).
+	Env        map[string]string `json:"-"`
+	HTTPClient *http.Client      `json:"-"`
+	OnDecision func(Decision)    `json:"-"`
+	Logger     *slog.Logger      `json:"-"`
+}
+
+// ProviderConfig describes an upstream model provider and its credentials.
+type ProviderConfig struct {
+	ID               string            `json:"id,omitempty"`
+	Name             string            `json:"name,omitempty"`
+	BaseURL          string            `json:"baseUrl,omitempty"`
+	ProtocolBaseURLs map[string]string `json:"protocolBaseUrls,omitempty"`
+	Protocols        []string          `json:"protocols,omitempty"`
+	APIKey           string            `json:"apiKey,omitempty"`
+	APIKeyEnv        string            `json:"apiKeyEnv,omitempty"`
+	Accounts         []AccountConfig   `json:"accounts,omitempty"`
+	Headers          map[string]string `json:"headers,omitempty"`
+	AnthropicVersion string            `json:"anthropicVersion,omitempty"`
+}
+
+// AccountConfig defines an individual provider account for multi-account failover.
+type AccountConfig struct {
+	ID        string            `json:"id"`
+	APIKey    string            `json:"apiKey,omitempty"`
+	APIKeyEnv string            `json:"apiKeyEnv,omitempty"`
+	BaseURL   string            `json:"baseUrl,omitempty"`
+	Headers   map[string]string `json:"headers,omitempty"`
+}
+
+// ModelConfig binds a logical model ID to a provider, protocol(s), and optional fallbacks.
+type ModelConfig struct {
+	ID            string   `json:"id,omitempty"`
+	Name          string   `json:"name,omitempty"`
+	Label         string   `json:"label,omitempty"`
+	Provider      string   `json:"provider"`
+	UpstreamModel string   `json:"upstreamModel,omitempty"`
+	Protocol      string   `json:"protocol,omitempty"`
+	Protocols     []string `json:"protocols,omitempty"`
+	Fallbacks     []string `json:"fallbacks,omitempty"`
+	Cost          string   `json:"cost,omitempty"`
+}
+
+// GroupConfig defines an ordered routing group of model candidates.
+type GroupConfig struct {
+	ID       string   `json:"id,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	Routing  string   `json:"routing,omitempty"`
+	Members  []string `json:"members"`
+	Disabled bool     `json:"disabled,omitempty"`
+}
+
+// RoleDefault maps a role name to a task type and optional preferred model.
+type RoleDefault struct {
+	TaskType       string   `json:"taskType,omitempty"`
+	PreferredModel string   `json:"preferredModel,omitempty"`
+	Fallback       []string `json:"fallback,omitempty"`
+}
+
+// RoutingRule maps a taskType to a primary model and fallback list.
+type RoutingRule struct {
+	TaskType string   `json:"taskType"`
+	Primary  string   `json:"primary"`
+	Fallback []string `json:"fallback,omitempty"`
+}
+
+// ClientRoleMatrix maps (client, role) pairs to model or group targets.
+type ClientRoleMatrix struct {
+	Default map[string]string            `json:"default,omitempty"`
+	Clients map[string]map[string]string `json:"clients,omitempty"`
+}
+
+// Attempt records a single upstream execution attempt (never contains secrets).
+type Attempt struct {
+	ModelID    string `json:"modelId"`
+	ProviderID string `json:"providerId"`
+	AccountID  string `json:"accountId,omitempty"`
+	Status     int    `json:"status"`
+	Error      string `json:"error,omitempty"`
+}
+
+// Decision captures an auditable, secret-free per-request routing record.
+type Decision struct {
+	At               time.Time         `json:"at"`
+	ClientID         string            `json:"clientId,omitempty"`
+	Role             string            `json:"role,omitempty"`
+	ModelID          string            `json:"modelId,omitempty"`
+	UpstreamModel    string            `json:"upstreamModel,omitempty"`
+	ProviderID       string            `json:"providerId,omitempty"`
+	AccountID        string            `json:"accountId,omitempty"`
+	ClientProtocol   registry.Protocol `json:"clientProtocol,omitempty"`
+	TargetProtocol   registry.Protocol `json:"targetProtocol,omitempty"`
+	NeedsTranslation bool              `json:"needsTranslation"`
+	Status           int               `json:"status"`
+	Error            string            `json:"error,omitempty"`
+	Reason           string            `json:"reason,omitempty"`
+	FailoverCount    int               `json:"failoverCount"`
+	LatencyMs        int64             `json:"latencyMs"`
+	Attempts         []Attempt         `json:"attempts,omitempty"`
+}
+
+// LoadConfigFile reads and parses a JSON gateway configuration file.
+func LoadConfigFile(path string) (Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("read gateway config %q: %w", path, err)
+	}
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Config{}, fmt.Errorf("parse gateway config %q: %w", path, err)
+	}
+	return cfg.withDefaults(), nil
+}
+
+func (c Config) withDefaults() Config {
+	out := c
+	if strings.TrimSpace(out.Host) == "" {
+		out.Host = defaultHost
+	}
+	if out.RequestTimeout <= 0 {
+		if out.RequestTimeoutMs > 0 {
+			out.RequestTimeout = time.Duration(out.RequestTimeoutMs) * time.Millisecond
+		} else {
+			out.RequestTimeout = defaultRequestTimeout
+		}
+	}
+	if out.Cooldown <= 0 && out.CooldownMs > 0 {
+		out.Cooldown = time.Duration(out.CooldownMs) * time.Millisecond
+	}
+	if out.Providers == nil {
+		out.Providers = map[string]ProviderConfig{}
+	}
+	if out.Models == nil {
+		out.Models = map[string]ModelConfig{}
+	}
+	if out.RoutingGroups == nil {
+		out.RoutingGroups = map[string]GroupConfig{}
+	}
+	if out.ClientDefaults == nil {
+		out.ClientDefaults = map[string]string{}
+	}
+	if out.RoleDefaults == nil {
+		out.RoleDefaults = map[string]RoleDefault{}
+	}
+	return out
+}
+
+func (c Config) envLookup(key string) string {
+	if key == "" {
+		return ""
+	}
+	if c.Env != nil {
+		return c.Env[key]
+	}
+	return os.Getenv(key)
+}
+
+func (c Config) envMap() map[string]string {
+	if c.Env != nil {
+		out := make(map[string]string, len(c.Env))
+		for k, v := range c.Env {
+			out[k] = v
+		}
+		return out
+	}
+	out := map[string]string{}
+	for _, entry := range os.Environ() {
+		if k, v, ok := strings.Cut(entry, "="); ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func (p ProviderConfig) resolvedAccounts(cfg Config) []AccountConfig {
+	if len(p.Accounts) > 0 {
+		accounts := make([]AccountConfig, 0, len(p.Accounts))
+		for i, acc := range p.Accounts {
+			id := acc.ID
+			if id == "" {
+				id = fmt.Sprintf("account-%d", i+1)
+			}
+			key := acc.APIKey
+			if key == "" && acc.APIKeyEnv != "" {
+				key = cfg.envLookup(acc.APIKeyEnv)
+			}
+			if key == "" && p.APIKey != "" {
+				key = p.APIKey
+			}
+			if key == "" && p.APIKeyEnv != "" {
+				key = cfg.envLookup(p.APIKeyEnv)
+			}
+			base := acc.BaseURL
+			if base == "" {
+				base = p.BaseURL
+			}
+			accounts = append(accounts, AccountConfig{
+				ID:      id,
+				APIKey:  key,
+				BaseURL: base,
+				Headers: acc.Headers,
+			})
+		}
+		return accounts
+	}
+	key := p.APIKey
+	if key == "" && p.APIKeyEnv != "" {
+		key = cfg.envLookup(p.APIKeyEnv)
+	}
+	return []AccountConfig{{
+		ID:      "default",
+		APIKey:  key,
+		BaseURL: p.BaseURL,
+	}}
+}
+
+func (p ProviderConfig) hasCredentials(cfg Config) bool {
+	if p.APIKey != "" || (p.APIKeyEnv != "" && cfg.envLookup(p.APIKeyEnv) != "") {
+		return true
+	}
+	if len(p.Accounts) > 0 {
+		for _, acc := range p.Accounts {
+			if acc.APIKey != "" || (acc.APIKeyEnv != "" && cfg.envLookup(acc.APIKeyEnv) != "") {
+				return true
+			}
+		}
+		return false
+	}
+	// Providers without any configured key or keyEnv are treated as keyless/local upstreams.
+	return p.APIKeyEnv == ""
+}
+
+func resolveEndpoint(p ProviderConfig, acc AccountConfig, proto registry.Protocol) string {
+	base := ""
+	if p.ProtocolBaseURLs != nil {
+		if override := strings.TrimSpace(p.ProtocolBaseURLs[string(proto)]); override != "" {
+			base = override
+		}
+	}
+	if base == "" {
+		base = strings.TrimSpace(acc.BaseURL)
+	}
+	if base == "" {
+		base = strings.TrimSpace(p.BaseURL)
+	}
+	base = strings.TrimRight(base, "/")
+	if base == "" {
+		return ""
+	}
+	switch proto {
+	case registry.Claude:
+		if strings.HasSuffix(base, "/messages") {
+			return base
+		}
+		if strings.HasSuffix(base, "/v1") {
+			return base + "/messages"
+		}
+		return base + "/v1/messages"
+	case registry.Responses:
+		if strings.HasSuffix(base, "/responses") {
+			return base
+		}
+		if strings.HasSuffix(base, "/v1") {
+			return base + "/responses"
+		}
+		return base + "/v1/responses"
+	default:
+		if strings.HasSuffix(base, "/chat/completions") {
+			return base
+		}
+		if strings.HasSuffix(base, "/v1") {
+			return base + "/chat/completions"
+		}
+		return base + "/v1/chat/completions"
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func appendUnique(dst []string, items ...string) []string {
+	for _, item := range items {
+		if item == "" {
+			continue
+		}
+		found := false
+		for _, existing := range dst {
+			if existing == item {
+				found = true
+				break
+			}
+		}
+		if !found {
+			dst = append(dst, item)
+		}
+	}
+	return dst
+}
