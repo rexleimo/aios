@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
+import { resolveContextDbRuntime, resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
 
 export function callNativeWorkflow(operation, input = {}, { rootDir = process.cwd() } = {}) {
   const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
@@ -53,5 +53,28 @@ export function runNativePlanCommand(options, { rootDir, stdout, stderr }) {
   });
   if (child.error) throw child.error;
   stdout.write(child.stdout); stderr.write(child.stderr);
+  return { exitCode: child.status ?? 1 };
+}
+
+export function runNativeContextDbCommand(args = [], { rootDir, projectRoot, stdout = process.stdout, stderr = process.stderr } = {}) {
+  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  let runtime;
+  try {
+    runtime = resolveContextDbRuntime(installation);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    stderr.write(`[aios-contextdb] ${message}\n`);
+    return { exitCode: 1 };
+  }
+  const child = spawnSync(runtime.command, [...runtime.args, ...args], {
+    cwd: projectRoot || process.cwd(),
+    encoding: 'utf8',
+    windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, AIOS_ROOT_DIR: installation },
+  });
+  if (child.error) throw child.error;
+  if (child.stdout) stdout.write(child.stdout);
+  if (child.stderr) stderr.write(child.stderr);
   return { exitCode: child.status ?? 1 };
 }

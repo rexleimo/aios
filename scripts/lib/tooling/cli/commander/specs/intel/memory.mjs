@@ -1,5 +1,9 @@
 export const MEMORY_COMMAND_SPECS = [
   {
+    name: 'contextdb',
+    description: 'Native ContextDB CLI (init, session:new, event:add, checkpoint, search, hygiene:status, ...)',
+  },
+  {
     name: 'memo',
     description: 'Workspace memo and pinned memory helpers',
   },

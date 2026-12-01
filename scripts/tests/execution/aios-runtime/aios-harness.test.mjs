@@ -95,7 +95,7 @@ test('runContextDbCli surfaces contextdb cli failures without native rebuild ret
   );
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].command, process.execPath);
+  assert.match(calls[0].command, /aios-native(\.exe)?$/u); assert.deepEqual(calls[0].args, ['contextdb', 'timeline']);
 });
 
 test('planDoctor keeps profile out of preview when standard', () => {

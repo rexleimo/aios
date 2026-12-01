@@ -371,6 +371,17 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
       return;
     }
 
+    if (parsed.command === 'contextdb') {
+      const { runNativeContextDbCommand } = await import('./workflow.mjs');
+      applyResultExitCode(runNativeContextDbCommand(parsed.options.args || [], {
+        rootDir,
+        projectRoot: context.projectRoot,
+        stdout,
+        stderr,
+      }));
+      return;
+    }
+
     if (parsed.command === 'plan') {
       const { runNativePlanCommand } = await import('./workflow.mjs');
       const result = await runNativePlanCommand(parsed.options, {

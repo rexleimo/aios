@@ -416,6 +416,8 @@ test('shell install writes managed block and uninstall removes it', async () => 
   const rcFile = path.join(rootDir, '.zshrc');
   await writeFile(rcFile, '# existing\n', 'utf8');
   await makeFakeMcpServer(rootDir);
+  await mkdir(path.join(rootDir, 'packages', 'aios-native'), { recursive: true });
+  await writeFile(path.join(rootDir, 'packages', 'aios-native', 'build.mjs'), '', 'utf8');
 
   const calls = [];
   const commandRunner = (command, args, options) => {
@@ -434,11 +436,9 @@ test('shell install writes managed block and uninstall removes it', async () => 
   assert.equal(existsSync(path.join(shimDir, 'codex')), true);
   assert.equal(existsSync(path.join(shimDir, 'opencode')), true);
   assert.equal(existsSync(path.join(shimDir, 'aios')), true);
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].command, 'npm');
-  assert.deepEqual(calls[0].args, ['install']);
-  assert.equal(calls[1].command, 'npm');
-  assert.deepEqual(calls[1].args, ['run', 'build']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, process.execPath);
+  assert.deepEqual(calls[0].args, [path.join(rootDir, 'packages', 'aios-native', 'build.mjs')]);
 
   await uninstallContextDbShell({ rcFile, platform: 'darwin', homeDir });
   const removed = await readFile(rcFile, 'utf8');
@@ -469,6 +469,8 @@ test('windows shell install writes managed block to both PowerShell profiles', a
   const rootDir = await makeTemp('aios-shell-win-root-');
   const homeDir = await makeTemp('aios-shell-win-home-');
   await makeFakeMcpServer(rootDir);
+  await mkdir(path.join(rootDir, 'packages', 'aios-native'), { recursive: true });
+  await writeFile(path.join(rootDir, 'packages', 'aios-native', 'build.mjs'), '', 'utf8');
 
   const calls = [];
   const commandRunner = (command, args, options) => {
@@ -492,11 +494,9 @@ test('windows shell install writes managed block to both PowerShell profiles', a
   assert.match(pwshContent, /\$env:ROOTPATH = \$env:AIOS_ROOT_DIR/);
   assert.match(await readFile(path.join(homeDir, '.aios', 'bin', 'codex.cmd'), 'utf8'), /--agent "codex-cli" --command "codex"/u);
   assert.match(await readFile(path.join(homeDir, '.aios', 'bin', 'aios.cmd'), 'utf8'), /scripts\\aios\.mjs/u);
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].command, 'npm');
-  assert.deepEqual(calls[0].args, ['install']);
-  assert.equal(calls[1].command, 'npm');
-  assert.deepEqual(calls[1].args, ['run', 'build']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, process.execPath);
+  assert.deepEqual(calls[0].args, [path.join(rootDir, 'packages', 'aios-native', 'build.mjs')]);
 
   await uninstallContextDbShell({ platform: 'win32', homeDir });
   assert.doesNotMatch(await readFile(pwshProfile, 'utf8'), /# >>> contextdb-shell >>>/);
@@ -659,25 +659,24 @@ test('windows shell uninstall removes managed block from BOM-prefixed PowerShell
 });
 
 test('shell install reuses existing ContextDB runtime without reinstall', async () => {
+  const { createHash } = await import('node:crypto');
   const rootDir = await makeTemp('aios-shell-runtime-root-');
   const rcFile = path.join(rootDir, '.zshrc');
-  // 中文注释：隔离 homeDir，避免测试把真机 ~/.aios/bin 的 shim 烘焙成临时 root。
-  const homeDir = path.join(rootDir, 'home');
-  await mkdir(homeDir, { recursive: true });
-  const mcpDir = await makeFakeMcpServer(rootDir);
-  const compiledCli = path.join(mcpDir, 'dist', 'contextdb', 'cli.js');
-  const tsxPath = path.join(mcpDir, 'node_modules', '.bin', 'tsx');
-  await mkdir(path.dirname(compiledCli), { recursive: true });
-  await mkdir(path.dirname(tsxPath), { recursive: true });
-  await writeFile(compiledCli, '', 'utf8');
-  await writeFile(tsxPath, '', 'utf8');
-
+  const homeDir = await makeTemp('aios-shell-runtime-home-');
+  const nativeDir = path.join(rootDir, 'dist', 'native', `${process.platform}-${process.arch}`);
+  await mkdir(nativeDir, { recursive: true });
+  const binaryPath = path.join(nativeDir, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+  const payload = Buffer.from('#!/bin/sh\nexit 0\n', 'utf8');
+  await writeFile(binaryPath, payload);
+  if (process.platform !== 'win32') await chmod(binaryPath, 0o755);
+  await writeFile(path.join(nativeDir, 'capabilities.json'), JSON.stringify({
+    schemaVersion: 1, runtime: 'aios-native', platform: process.platform, arch: process.arch,
+    services: ['shell'], commands: ['contextdb'], binarySha256: createHash('sha256').update(payload).digest('hex'),
+  }), 'utf8');
+  await mkdir(path.join(rootDir, 'packages', 'aios-native'), { recursive: true });
+  await writeFile(path.join(rootDir, 'packages', 'aios-native', 'build.mjs'), '', 'utf8');
   let called = false;
-  const commandRunner = () => {
-    called = true;
-  };
-
-  await installContextDbShell({ rootDir, rcFile, platform: 'darwin', homeDir, commandRunner });
+  await installContextDbShell({ rootDir, rcFile, platform: process.platform, homeDir, commandRunner: () => { called = true; } });
   assert.equal(called, false);
 });
 

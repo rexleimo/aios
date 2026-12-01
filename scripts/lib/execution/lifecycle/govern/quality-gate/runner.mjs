@@ -213,7 +213,7 @@ export async function runQualityGate(
       gateId: 'quality:contextdb',
       command: 'npm',
       args: ['run', 'test:contextdb'],
-      cwd: mcpDir,
+      cwd: rootDir,
       options,
       disabledGates,
       profiles: ['standard', 'strict'],

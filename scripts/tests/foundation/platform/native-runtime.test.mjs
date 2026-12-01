@@ -11,7 +11,7 @@ import { buildShellMcpServer } from '../../../lib/tooling/components/browser/mcp
 import { buildManagedCodexConfig } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-toml.mjs';
-import { resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
+import { resolveContextDbRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
@@ -197,6 +197,37 @@ test('memo CLI resolver requires a verified binary declaring both memory service
     assert.equal(resolveMemoCliRuntime(rootDir), null, 'binary without memory service cannot serve memo CLI');
     writeFileSync(manifest, JSON.stringify({ ...base, binarySha256: '0'.repeat(64) }));
     assert.equal(resolveMemoCliRuntime(rootDir), null, 'digest mismatch cannot serve memo CLI');
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('contextdb resolver selects only a verified native runtime declaring contextdb and throws when missing', () => {
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-contextdb-resolve-'));
+  try {
+    assert.throws(
+      () => resolveContextDbRuntime(rootDir),
+      /Native ContextDB runtime unavailable/u,
+      'missing native binary must throw instead of falling back to TypeScript'
+    );
+    const directory = path.join(rootDir, 'dist', 'native', `${process.platform}-${process.arch}`);
+    const binary = path.join(directory, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(binary, 'native contextdb fixture', { mode: 0o755 });
+    const manifestPath = path.join(directory, 'capabilities.json');
+    const writeManifest = (commands) => writeFileSync(manifestPath, JSON.stringify({
+      schemaVersion: 1,
+      runtime: 'aios-native',
+      platform: process.platform,
+      arch: process.arch,
+      services: ['shell'],
+      commands,
+      binarySha256: createHash('sha256').update('native contextdb fixture').digest('hex'),
+    }));
+    writeManifest(['cli']);
+    assert.throws(() => resolveContextDbRuntime(rootDir), /Native ContextDB runtime unavailable/u);
+    writeManifest(['cli', 'contextdb']);
+    assert.deepEqual(resolveContextDbRuntime(rootDir), { command: binary, args: ['contextdb'] });
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }

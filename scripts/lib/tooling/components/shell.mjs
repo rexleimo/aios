@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { commandExists, runCommand } from '../../foundation/platform/process.mjs';
+import { resolveNativeRuntime } from '../../foundation/platform/native-runtime.mjs';
 import {
   ensureFile,
   readTextIfExists,
@@ -233,41 +234,27 @@ function uninstallNativeShims({ platform = process.platform, homeDir = os.homedi
 }
 
 function ensureContextDbRuntime({ rootDir, platform = process.platform, env = process.env, io = console, commandRunner = runCommand } = {}) {
-  const mcpDir = path.join(rootDir, 'mcp-server');
-  const packageJson = path.join(mcpDir, 'package.json');
-  const compiledCli = path.join(mcpDir, 'dist', 'contextdb', 'cli.js');
-
-  if (!fs.existsSync(packageJson)) {
-    throw new Error(`mcp-server package.json not found: ${packageJson}`);
+  const nativeBinary = resolveNativeRuntime(rootDir, { service: 'shell', command: 'contextdb', platform });
+  if (nativeBinary) {
+    io.log(`[ok] ContextDB runtime ready: ${nativeBinary}`);
+    return { status: 'reused', binary: nativeBinary };
   }
 
-  const hasCompiledCli = fs.existsSync(compiledCli);
-  const tsxBin = platform === 'win32' ? 'tsx.cmd' : 'tsx';
-  const tsxPath = path.join(mcpDir, 'node_modules', '.bin', tsxBin);
-  const hasTsx = fs.existsSync(tsxPath);
-
-  if (hasCompiledCli && hasTsx) {
-    io.log(`[ok] ContextDB runtime ready: ${mcpDir}`);
-    return { status: 'reused', mcpDir };
-  }
-
-  if (!hasTsx) {
-    io.log(`+ (cd ${mcpDir} && npm install)`);
-    commandRunner('npm', ['install'], { cwd: mcpDir, env, platform });
-  }
-
-  if (!hasCompiledCli) {
-    io.log(`+ (cd ${mcpDir} && npm run build)`);
+  const buildScript = path.join(rootDir, 'packages', 'aios-native', 'build.mjs');
+  if (fs.existsSync(buildScript)) {
+    io.log(`+ ${process.execPath} ${buildScript}`);
     try {
-      commandRunner('npm', ['run', 'build'], { cwd: mcpDir, env, platform });
+      commandRunner(process.execPath, [buildScript], { cwd: rootDir, env, platform });
+      return { status: 'installed', buildScript };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      io.log(`[warn] npm run build failed: ${reason}`);
-      io.log(`[warn] ContextDB will use slower npm-run mode. Run 'cd ${mcpDir} && npm run build' manually to fix.`);
+      io.log(`[warn] Native ContextDB build failed: ${reason}`);
     }
+  } else {
+    io.log(`[warn] Native ContextDB runtime missing at ${rootDir}. Run 'node packages/aios-native/build.mjs' or 'aios update'.`);
   }
 
-  return { status: 'installed', mcpDir };
+  return { status: 'missing', rootDir };
 }
 
 export async function installPrivacyGuard({ rootDir, enable = true, disable = false, mode = '', io = console } = {}) {
@@ -409,13 +396,11 @@ export async function doctorContextDbShell({
   }
 
   if (rootDir) {
-    const mcpDir = path.join(rootDir, 'mcp-server');
-    const tsxBin = platform === 'win32' ? 'tsx.cmd' : 'tsx';
-    const tsxPath = path.join(mcpDir, 'node_modules', '.bin', tsxBin);
-    if (fs.existsSync(tsxPath)) {
-      io.log(`[ok] ContextDB runtime ready: ${mcpDir}`);
+    const nativeBinary = resolveNativeRuntime(rootDir, { service: 'shell', command: 'contextdb', platform });
+    if (nativeBinary) {
+      io.log(`[ok] ContextDB runtime ready: ${nativeBinary}`);
     } else {
-      warn(`ContextDB runtime missing at ${mcpDir}. Run shell setup again or: cd ${mcpDir}; npm install`);
+      warn(`Native ContextDB runtime missing at ${rootDir}. Run 'node packages/aios-native/build.mjs' or 'aios update'.`);
     }
   }
 

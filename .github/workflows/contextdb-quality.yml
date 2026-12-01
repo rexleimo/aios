@@ -3,20 +3,32 @@ name: contextdb-quality
 on:
   pull_request:
     paths:
-      - "mcp-server/**"
+      - "packages/aios-native/internal/contextdb/**"
+      - "packages/aios-native/cmd/aios-native/**"
+      - "scripts/lib/memory/contextdb-cli.mjs"
+      - "scripts/lib/foundation/ctx-agent-core/context/contextdb-cli.mjs"
+      - "scripts/tests/foundation/platform/native/contextdb-cli.test.mjs"
+      - "scripts/tests/foundation/platform/native/compat/contextdb/**"
       - ".github/workflows/contextdb-quality.yml"
   push:
     branches:
       - main
     paths:
-      - "mcp-server/**"
+      - "packages/aios-native/internal/contextdb/**"
+      - "packages/aios-native/cmd/aios-native/**"
+      - "scripts/lib/memory/contextdb-cli.mjs"
+      - "scripts/lib/foundation/ctx-agent-core/context/contextdb-cli.mjs"
+      - "scripts/tests/foundation/platform/native/contextdb-cli.test.mjs"
+      - "scripts/tests/foundation/platform/native/compat/contextdb/**"
       - ".github/workflows/contextdb-quality.yml"
+
+permissions:
+  contents: read
 
 jobs:
   quality:
-    # 中文注释：本作业会 `playwright install --with-deps chromium`；Playwright 1.58 只支持到
-    # ubuntu24.04-x64，`ubuntu-latest`（已是 26.04）会直接报 “does not support chromium”。
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -26,41 +38,29 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "24"
-          cache: "npm"
-          cache-dependency-path: mcp-server/package-lock.json
+          node-version: "24.16.0"
 
-      - name: Install mcp-server deps
-        working-directory: mcp-server
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: packages/aios-native/go.sum
+
+      - name: Install repository dependencies
         run: npm ci
 
-      - name: Install Playwright browsers
-        working-directory: mcp-server
-        run: npx playwright install --with-deps chromium
-
-      - name: Typecheck + ContextDB tests
-        working-directory: mcp-server
+      - name: Go vet + pure-Go ContextDB tests
+        working-directory: packages/aios-native
+        env:
+          CGO_ENABLED: "0"
         run: |
-          npm run typecheck
-          npm run test:contextdb
+          go vet ./internal/contextdb/...
+          go test -count=1 ./internal/contextdb/...
 
-      - name: ContextDB refs benchmark
-        working-directory: mcp-server
-        run: npm run bench:contextdb:refs:ci
+      - name: Build native runtime
+        env:
+          CGO_ENABLED: "0"
+        run: node packages/aios-native/build.mjs
 
-      - name: ContextDB refs benchmark gate
-        working-directory: mcp-server
-        run: >
-          npm run bench:contextdb:refs:gate --
-          --refs-only-p95-max 900
-          --refs-query-p95-max 900
-          --refs-only-avg-max 450
-          --refs-query-avg-max 450
-
-      - name: Upload benchmark artifact
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: contextdb-refs-bench
-          path: mcp-server/test-results/contextdb-refs-bench.json
-          if-no-files-found: ignore
+      - name: Run native ContextDB CLI tests
+        run: npm run test:contextdb

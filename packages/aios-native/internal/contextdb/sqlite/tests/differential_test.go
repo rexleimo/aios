@@ -2,9 +2,6 @@ package sqlite_test
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -16,83 +13,13 @@ import (
 
 type record = contextdb.Record
 
-func oracleRoot(t *testing.T) string {
+func execRawSQL(t *testing.T, path, sqlStmt string) {
 	t.Helper()
-	root := os.Getenv("CONTEXTDB_TS_ROOT")
-	if root == "" {
-		cwd, err := os.Getwd()
-		if err != nil {
-			t.Fatal(err)
+	checkRaw(t, path, func(raw rawDB) {
+		if _, err := raw.Exec(sqlStmt); err != nil {
+			t.Fatalf("exec raw SQL: %v", err)
 		}
-		for dir := cwd; ; dir = filepath.Dir(dir) {
-			_, configErr := os.Stat(filepath.Join(dir, "config/standards.json"))
-			_, sourceErr := os.Stat(filepath.Join(dir, "mcp-server/src/contextdb/store/sqlite.ts"))
-			if configErr == nil && sourceErr == nil {
-				root = dir
-				break
-			}
-			if filepath.Dir(dir) == dir {
-				break
-			}
-		}
-		if root == "" {
-			t.Fatalf("required SQLite TypeScript oracle repository not found above %s (need config/standards.json and mcp-server/src/contextdb/store/sqlite.ts); set CONTEXTDB_TS_ROOT for a sandbox", cwd)
-		}
-	}
-	root, err := filepath.Abs(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range []string{"mcp-server/src/contextdb/store/sqlite.ts", "mcp-server/node_modules/tsx/dist/cli.mjs"} {
-		path := filepath.Join(root, file)
-		info, err := os.Stat(path)
-		if err != nil {
-			t.Fatalf("required SQLite TypeScript oracle file unavailable: %s: %v (install mcp-server development dependencies)", path, err)
-		}
-		if info.IsDir() {
-			t.Fatalf("required SQLite TypeScript oracle file is a directory: %s", path)
-		}
-	}
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Fatalf("required SQLite TypeScript oracle needs Node on PATH: %v", err)
-	}
-	return root
-}
-
-func node(t *testing.T, path string, ops []record) []any {
-	t.Helper()
-	out, err := nodeResult(t, path, ops)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-func nodeResult(t *testing.T, path string, ops []record) ([]any, error) {
-	t.Helper()
-	root := oracleRoot(t)
-	request := filepath.Join(t.TempDir(), "request.json")
-	b, err := text16.Marshal(record{"path": path, "ops": ops})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(request, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("node", filepath.Join(root, "mcp-server/node_modules/tsx/dist/cli.mjs"), "oracle.mjs", request)
-	cmd.Env = append(os.Environ(), "CONTEXTDB_TS_ROOT="+root)
-	b, err = cmd.Output()
-	if err != nil {
-		if e, ok := err.(*exec.ExitError); ok {
-			return nil, fmt.Errorf("Node oracle: %w\n%s", err, e.Stderr)
-		}
-		return nil, err
-	}
-	var out []any
-	if err = text16.Unmarshal(b, &out); err != nil {
-		t.Fatalf("oracle JSON: %v: %s", err, b)
-	}
-	return out, nil
+	})
 }
 
 func native(t *testing.T, path string, ops []record) []any {
@@ -169,8 +96,25 @@ func same(t *testing.T, got, want any) {
 	if !reflect.DeepEqual(got, want) {
 		g, _ := text16.MarshalIndent(got, "", "  ")
 		w, _ := text16.MarshalIndent(want, "", "  ")
-		t.Fatalf("Go/TS mismatch\ngot: %s\nwant: %s", g, w)
+		t.Fatalf("mismatch\ngot: %s\nwant: %s", g, w)
 	}
+}
+
+func rowIDs(t *testing.T, raw any, key string) []string {
+	t.Helper()
+	rows, ok := raw.([]any)
+	if !ok {
+		t.Fatalf("expected []any, got %T", raw)
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		m, ok := row.(map[string]any)
+		if !ok {
+			t.Fatalf("expected map row, got %T", row)
+		}
+		ids = append(ids, m[key].(string))
+	}
+	return ids
 }
 
 func event(id string, seq, epoch int, kind, text string, refs []string) record {
@@ -202,49 +146,124 @@ func fixture() []record {
 	}
 }
 
-func reads() []record {
-	ops := []record{{"op": "counts"}, {"op": "seqs", "id": "s1"}, {"op": "seqs", "id": "missing"},
-		{"op": "latest", "agent": "codex"}, {"op": "latest", "agent": "codex", "project": "p1"}, {"op": "latest", "agent": "missing"},
-		{"op": "get", "id": "e-turn"}, {"op": "get", "id": "missing"}}
-	for _, options := range []record{
-		{}, {"query": "neb"}, {"query": "bula"}, {"query": "中文检索"}, {"query": "한국어 カタカナ"}, {"query": "!!! a I"},
-		{"query": "NEBULA nebula", "limit": 2.9}, {"limit": 0}, {"limit": -7}, {"limit": 999999999999.0},
-		{"project": "p1", "sessionId": "s1", "role": "assistant", "kinds": []string{"note"}, "refs": []string{" src/a.ts "}},
-		{"refs": []string{"src/a"}}, {"refs": []string{" ", "\ufeffbom\ufeff"}}, {"project": "absent", "query": "nebula"},
-		{"statuses": []string{"blocked"}, "query": "检索"}, {"query": "network"}, {"query": "bula absent"},
-	} {
-		ops = append(ops, record{"op": "events", "options": options}, record{"op": "checkpoints", "options": options})
-	}
-	return ops
-}
+func TestSQLiteCoreContractsRankingAndUpsert(t *testing.T) {
+	goPath := filepath.Join(t.TempDir(), "go.sqlite")
+	native(t, goPath, fixture())
 
-func TestTypeScriptDifferentialAndCrossRead(t *testing.T) {
-	jsPath, goPath := filepath.Join(t.TempDir(), "js.sqlite"), filepath.Join(t.TempDir(), "go.sqlite")
-	write, read := fixture(), reads()
-	same(t, native(t, goPath, write), node(t, jsPath, write))
-	want := node(t, jsPath, read)
-	same(t, native(t, goPath, read), want)
-	same(t, native(t, jsPath, read), want)
-	same(t, node(t, goPath, read), want)
-	// Assert real weighted FTS ranking, including relevance overriding recency.
-	ranks := node(t, jsPath, []record{{"op": "events", "options": record{"query": "nebula"}}})
-	ids := []string{}
-	for _, row := range ranks[0].([]any) {
-		ids = append(ids, row.(map[string]any)["eventId"].(string))
-	}
-	same(t, ids, []string{"e-kind", "e-ref", "e-text"})
-	ranks = node(t, jsPath, []record{{"op": "checkpoints", "options": record{"query": "nebula"}}})
-	ids = []string{}
-	for _, row := range ranks[0].([]any) {
-		ids = append(ids, row.(map[string]any)["checkpointId"].(string))
-	}
-	same(t, ids, []string{"c-status", "c-summary"})
+	// Counts, indexed sequences, latest session lookup, and EventByID.
+	meta := native(t, goPath, []record{
+		{"op": "counts"},
+		{"op": "seqs", "id": "s1"},
+		{"op": "seqs", "id": "missing"},
+		{"op": "latest", "agent": "codex"},
+		{"op": "latest", "agent": "codex", "project": "p1"},
+		{"op": "latest", "agent": "missing"},
+		{"op": "get", "id": "e-turn"},
+		{"op": "get", "id": "missing"},
+	})
+	same(t, meta[0], map[string]any{"sessions": float64(2), "events": float64(4), "checkpoints": float64(3)})
+	same(t, meta[1], map[string]any{"eventSeq": float64(4), "checkpointSeq": float64(3)})
+	same(t, meta[2], map[string]any{"eventSeq": float64(0), "checkpointSeq": float64(0)})
+	same(t, meta[3].(map[string]any)["sessionId"], "s2")
+	same(t, meta[4].(map[string]any)["sessionId"], "s1")
+	same(t, meta[4].(map[string]any)["tags"], []any{"go", "中文"})
+	same(t, meta[5], nil)
+	same(t, meta[7], nil)
+	turnRow := meta[6].(map[string]any)
+	same(t, turnRow["refs"], []any{" src/a.ts ", "src/ab.ts", "", "src/a.ts", "\ufeffbom\ufeff"})
+	same(t, turnRow["turn"], map[string]any{"unknown": map[string]any{"nested": []any{nil, true, "雪"}}, "role": "preserve-me"})
+
+	// Weighted FTS5 BM25 ranking overrides recency.
+	ranks := native(t, goPath, []record{
+		{"op": "events", "options": record{"query": "nebula"}},
+		{"op": "checkpoints", "options": record{"query": "nebula"}},
+		{"op": "events", "options": record{"query": "neb"}},
+		{"op": "events", "options": record{"query": "bula"}},
+		{"op": "events", "options": record{"query": "NEBULA nebula", "limit": 2.9}},
+	})
+	same(t, rowIDs(t, ranks[0], "eventId"), []string{"e-kind", "e-ref", "e-text"})
+	same(t, rowIDs(t, ranks[1], "checkpointId"), []string{"c-status", "c-summary"})
+	same(t, rowIDs(t, ranks[2], "eventId"), []string{"e-kind", "e-ref", "e-text"})
+	// Mid-word substring misses FTS prefix and falls back to recency-ordered LIKE.
+	same(t, rowIDs(t, ranks[3], "eventId"), []string{"e-ref", "e-text", "e-kind"})
+	same(t, rowIDs(t, ranks[4], "eventId"), []string{"e-kind", "e-ref"})
+
+	// Unicode, filters, exact trimmed refs, telemetry search, and limit clamping.
+	filtered := native(t, goPath, []record{
+		{"op": "events", "options": record{"query": "中文检索"}},
+		{"op": "checkpoints", "options": record{"query": "中文检索"}},
+		{"op": "events", "options": record{"query": "한국어 カタカナ"}},
+		{"op": "events", "options": record{"query": "!!! a I"}},
+		{"op": "events", "options": record{"limit": 0}},
+		{"op": "events", "options": record{"limit": -7}},
+		{"op": "events", "options": record{"project": "p1", "sessionId": "s1", "role": "assistant", "kinds": []string{"note"}, "refs": []string{" src/a.ts "}}},
+		{"op": "events", "options": record{"refs": []string{"src/a"}}},
+		{"op": "events", "options": record{"refs": []string{" ", "\ufeffbom\ufeff"}}},
+		{"op": "events", "options": record{"project": "absent", "query": "nebula"}},
+		{"op": "checkpoints", "options": record{"statuses": []string{"blocked"}, "query": "检索"}},
+		{"op": "checkpoints", "options": record{"query": "network"}},
+		{"op": "events", "options": record{"query": "bula absent"}},
+	})
+	same(t, rowIDs(t, filtered[0], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[1], "checkpointId"), []string{"c-cjk"})
+	same(t, rowIDs(t, filtered[2], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[3], "eventId"), []string{"e-turn", "e-ref", "e-text", "e-kind"})
+	same(t, rowIDs(t, filtered[4], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[5], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[6], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[7], "eventId"), []string{})
+	same(t, rowIDs(t, filtered[8], "eventId"), []string{"e-turn"})
+	same(t, rowIDs(t, filtered[9], "eventId"), []string{})
+	same(t, rowIDs(t, filtered[10], "checkpointId"), []string{"c-cjk"})
+	same(t, rowIDs(t, filtered[11], "checkpointId"), []string{"c-summary"})
+	// Verify rich telemetry JSON is preserved verbatim on read.
+	cpRow := filtered[11].([]any)[0].(map[string]any)
+	same(t, cpRow["telemetry"], map[string]any{
+		"verification":    map[string]any{"result": "passed", "future": float64(7)},
+		"retryCount":      float64(2),
+		"elapsedMs":       123.5,
+		"failureCategory": "network",
+		"cost":            map[string]any{"usd": 0.25, "future": "kept"},
+		"unknown":         []any{float64(1), nil},
+	})
+	// LIKE fallback ORs tokens so "bula absent" still returns "bula" matches.
+	same(t, rowIDs(t, filtered[12], "eventId"), []string{"e-ref", "e-text", "e-kind"})
+
+	// Upsert preserves immutable primary/identity fields while updating mutable fields and FTS/refs.
 	updated := event("e-text", 90, 900, "updated", "replacement only", []string{"changed"})
 	updated["sessionId"] = "must-not-replace-original"
 	changedCP := checkpoint("c-summary", 90, 900, "updated", "replacement checkpoint")
 	changedCP["sessionId"] = "must-not-replace-original"
 	updateSession := record{"sessionId": "s1", "agent": "codex", "project": "p1", "goal": "changed", "tags": []string{}, "createdAt": "must-not-replace-original", "updatedAt": "2026-12-01"}
-	updates := []record{{"op": "event", "row": updated}, {"op": "checkpoint", "row": changedCP}, {"op": "session", "row": updateSession}}
-	same(t, native(t, goPath, updates), node(t, jsPath, updates))
-	same(t, native(t, goPath, read), node(t, jsPath, read))
+	native(t, goPath, []record{
+		{"op": "event", "row": updated},
+		{"op": "checkpoint", "row": changedCP},
+		{"op": "session", "row": updateSession},
+	})
+	after := native(t, goPath, []record{
+		{"op": "get", "id": "e-text"},
+		{"op": "events", "options": record{"query": "nebula"}},
+		{"op": "events", "options": record{"refs": []string{"changed"}}},
+		{"op": "checkpoints", "options": record{"query": "nebula"}},
+		{"op": "checkpoints", "options": record{"query": "replacement"}},
+		{"op": "latest", "agent": "codex"},
+	})
+	gotEvent := after[0].(map[string]any)
+	same(t, gotEvent["sessionId"], "s1")
+	same(t, gotEvent["seq"], float64(2))
+	same(t, gotEvent["text"], "replacement only")
+	same(t, rowIDs(t, after[1], "eventId"), []string{"e-kind", "e-ref"})
+	same(t, rowIDs(t, after[2], "eventId"), []string{"e-text"})
+	same(t, rowIDs(t, after[3], "checkpointId"), []string{"c-status"})
+	gotCP := after[4].([]any)[0].(map[string]any)
+	same(t, gotCP["checkpointId"], "c-summary")
+	same(t, gotCP["sessionId"], "s1")
+	same(t, gotCP["seq"], float64(1))
+	if _, hasTelemetry := gotCP["telemetry"]; hasTelemetry {
+		t.Fatalf("updated checkpoint should clear omitted telemetry: %#v", gotCP)
+	}
+	latest := after[5].(map[string]any)
+	same(t, latest["sessionId"], "s1")
+	same(t, latest["createdAt"], "2026-01-01")
+	same(t, latest["goal"], "changed")
 }

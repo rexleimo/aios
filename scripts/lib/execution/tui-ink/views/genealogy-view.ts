@@ -1,8 +1,73 @@
-import type {
-  MemoryGenealogyGraph,
-  MemoryGenealogyNode,
-  MemoryGenealogyRisk,
-} from '../../../../../mcp-server/src/contextdb/store/genealogy.ts';
+export type MemoryGenealogyNodeType =
+  | 'project'
+  | 'workspace-memory'
+  | 'session'
+  | 'checkpoint'
+  | 'event'
+  | 'continuity'
+  | 'handoff'
+  | 'ref';
+
+export type MemoryGenealogyEdgeType =
+  | 'contains'
+  | 'summarizes'
+  | 'inherits'
+  | 'references'
+  | 'relates'
+  | 'risk';
+
+export type MemoryGenealogyRisk = 'none' | 'stale' | 'blocked' | 'failed' | 'missing-evidence';
+
+export interface MemoryGenealogyNode {
+  id: string;
+  type: MemoryGenealogyNodeType;
+  label: string;
+  summary: string;
+  sessionId?: string;
+  project?: string;
+  agent?: string;
+  status?: string;
+  sourcePath?: string;
+  ts?: string;
+  trust: number;
+  risk: MemoryGenealogyRisk;
+  refs: string[];
+  hiddenRaw?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export interface MemoryGenealogyEdge {
+  source: string;
+  target: string;
+  type: MemoryGenealogyEdgeType;
+  strength: number;
+  label?: string;
+}
+
+export interface MemoryGenealogyGraph {
+  schemaVersion: 1;
+  generatedAt: string;
+  project: string;
+  root: string;
+  limits: {
+    requestedLimit: number;
+    includeEvents: boolean;
+    eventsPerSession: number;
+  };
+  summary: {
+    nodes: number;
+    edges: number;
+    sessions: number;
+    checkpoints: number;
+    events: number;
+    refs: number;
+    hiddenEvents: number;
+    risks: Record<MemoryGenealogyRisk, number>;
+  };
+  nodes: MemoryGenealogyNode[];
+  edges: MemoryGenealogyEdge[];
+  warnings: string[];
+}
 
 export interface GenealogyRow {
   id: string;

@@ -7,7 +7,7 @@ import type {
   MemoryGenealogyGraph,
   MemoryGenealogyNode,
   MemoryGenealogyRisk,
-} from '../../../../../mcp-server/src/contextdb/store/genealogy.ts';
+} from '../views/genealogy-view.ts';
 
 // Note: Full Ink component tests require special terminal handling.
 // These tests verify the modules can be imported correctly.

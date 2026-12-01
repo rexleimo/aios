@@ -351,20 +351,8 @@
         "count": 520
       },
       {
-        "path": "mcp-server/src/contextdb/store/core.ts",
-        "count": 3088
-      },
-      {
-        "path": "mcp-server/src/contextdb/store/genealogy.ts",
-        "count": 577
-      },
-      {
         "path": "mcp-server/src/index.ts",
         "count": 422
-      },
-      {
-        "path": "mcp-server/tests/contextdb/contextdb.test.ts",
-        "count": 1986
       },
       {
         "path": "packages/debug-hub/src/storage.ts",

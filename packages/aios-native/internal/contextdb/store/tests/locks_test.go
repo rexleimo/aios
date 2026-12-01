@@ -11,85 +11,93 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 )
 
-func TestMixedRealTSAndGoSessionAppendSequences(t *testing.T) {
-	for _, native := range []bool{false, true} {
-		name := "TSIndexAdapter"
-		if native {
-			name = "NativeSQLite"
+func TestConcurrentSessionAppendSequences(t *testing.T) {
+	f := newFixture(t)
+	f.create(t, "concurrent")
+	env := map[string]string{
+		"AIOS_HOME":                  f.s.LookupEnv("AIOS_HOME"),
+		"AIOS_NO_WORKSPACE_REGISTRY": "1",
+	}
+	peer, err := store.Open(store.Config{
+		Workspace:    f.s.WorkspaceRoot,
+		Env:          env,
+		Now:          f.s.Now,
+		LockTimeout:  5 * time.Second,
+		IndexFactory: func(path string) (contextdb.Index, error) { return sqlite.Open(path) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := peer.Close(); err != nil {
+			t.Error(err)
 		}
-		t.Run(name, func(t *testing.T) {
-			var f *fixture
-			if native {
-				f = nativeFixture(t)
-			} else {
-				f = newFixture(t)
-			}
-			f.create(t, "mixed")
-			js := startOracle(t, f.s.Now, map[string]string{"AIOS_HOME": f.s.LookupEnv("AIOS_HOME"), "AIOS_NO_WORKSPACE_REGISTRY": "1"})
-			js.must("ensure", contextdb.Record{"workspaceRoot": f.s.WorkspaceRoot})
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			errs := make(chan error, 9)
-			var wg sync.WaitGroup
-			// The lock covers the whole append, including the index update, and
-			// the TS adapter is a subprocess RPC. A burst of same-session Go
-			// writers therefore spends its lock budget queued behind RPC-held
-			// locks. Keep the lock authoritative but admit one Go writer at a
-			// time; the TS oracle loop still interleaves across the process
-			// boundary, which is what this mixed-writer test must prove.
-			var writer sync.Mutex
-			for i := 0; i < 8; i++ {
-				wg.Add(1)
-				go func(i int) {
-					defer wg.Done()
-					writer.Lock()
-					_, err := f.s.AppendEvent(ctx, contextdb.Record{"sessionId": "mixed", "role": "user", "text": fmt.Sprintf("native-%d", i)})
-					writer.Unlock()
-					errs <- err
-				}(i)
-			}
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < 8; i++ {
-					_, err := js.call("append", contextdb.Record{"workspaceRoot": f.s.WorkspaceRoot, "sessionId": "mixed", "role": "assistant", "text": fmt.Sprintf("ts-%d", i)})
-					if err != nil {
-						errs <- err
-						return
-					}
-				}
-				errs <- nil
-			}()
-			wg.Wait()
-			close(errs)
-			for err := range errs {
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
-			rows, err := f.s.ReadSessionEvents(ctx, "mixed")
-			if err != nil || len(rows) != 16 {
-				t.Fatal(rows, err)
-			}
-			seen := map[int]bool{}
-			for _, row := range rows {
-				n := int(row["seq"].(float64))
-				if n < 1 || n > 16 || seen[n] {
-					t.Fatal("lost/duplicate sequence", n)
-				}
-				seen[n] = true
-			}
-			counts, err := f.s.Index.Counts(ctx)
-			if err != nil || counts.Events != 16 {
-				t.Fatal(counts, err)
-			}
-			state := mustJSON(t, f.s.SessionPaths("mixed").State)
-			if state["lastEventSeq"] != float64(16) {
-				t.Fatal(state)
-			}
-		})
+	})
+	if _, err := peer.Ensure(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	const perStore = 8
+	errs := make(chan error, perStore*2)
+	var wg sync.WaitGroup
+	for i := 0; i < perStore; i++ {
+		wg.Add(2)
+		go func(i int) {
+			defer wg.Done()
+			_, err := f.s.AppendEvent(ctx, contextdb.Record{
+				"sessionId": "concurrent",
+				"role":      "user",
+				"text":      fmt.Sprintf("primary-%d", i),
+			})
+			errs <- err
+		}(i)
+		go func(i int) {
+			defer wg.Done()
+			_, err := peer.AppendEvent(ctx, contextdb.Record{
+				"sessionId": "concurrent",
+				"role":      "assistant",
+				"text":      fmt.Sprintf("peer-%d", i),
+			})
+			errs <- err
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rows, err := f.s.ReadSessionEvents(ctx, "concurrent")
+	if err != nil || len(rows) != perStore*2 {
+		t.Fatal(rows, err)
+	}
+	seen := map[int]bool{}
+	for _, row := range rows {
+		n := int(row["seq"].(float64))
+		if n < 1 || n > perStore*2 || seen[n] {
+			t.Fatal("lost/duplicate sequence", n)
+		}
+		seen[n] = true
+	}
+	counts, err := f.s.Index.Counts(ctx)
+	if err != nil || counts.Events != perStore*2 {
+		t.Fatal(counts, err)
+	}
+	state := mustJSON(t, f.s.SessionPaths("concurrent").State)
+	if state["lastEventSeq"] != float64(perStore*2) {
+		t.Fatal(state)
+	}
+	if _, err := os.Stat(filepath.Join(f.s.SessionPaths("concurrent").Dir, ".session.lock")); !os.IsNotExist(err) {
+		t.Fatal("lock leaked", err)
 	}
 }
 

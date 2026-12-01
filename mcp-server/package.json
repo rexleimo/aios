@@ -12,12 +12,7 @@
     "start": "node scripts/with-project-node.mjs ./dist/index.js",
     "dev": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs src/index.ts",
     "typecheck": "node scripts/with-project-node.mjs ./node_modules/typescript/bin/tsc --noEmit",
-    "test": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs --test tests/**/*.test.ts",
-    "test:contextdb": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs --test tests/contextdb/contextdb.test.ts",
-    "bench:contextdb:refs": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs scripts/contextdb-refs-benchmark.ts",
-    "bench:contextdb:refs:ci": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs scripts/contextdb-refs-benchmark.ts --events 1200 --refs-pool 180 --queries 240 --warmup 40 --json-out test-results/contextdb-refs-bench.json",
-    "bench:contextdb:refs:gate": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs scripts/contextdb-refs-benchmark-gate.ts --input test-results/contextdb-refs-bench.json",
-    "contextdb": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs src/contextdb/shell/cli.ts"
+    "test": "node scripts/with-project-node.mjs ./node_modules/tsx/dist/cli.mjs --test tests/**/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

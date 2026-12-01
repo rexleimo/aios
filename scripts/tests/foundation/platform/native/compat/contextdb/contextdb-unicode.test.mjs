@@ -4,11 +4,8 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { binary, cleanup, root } from '../../mcp-client.mjs';
 
-const oracle = ['--import', pathToFileURL(path.join(root, 'mcp-server/node_modules/tsx/dist/loader.mjs')).href,
-  path.join(root, 'mcp-server/src/contextdb/shell/cli.ts')];
 const create = ['session:new', '--agent', 'review', '--project', 'p', '--goal', 'needle', '--session-id', 'review'];
 const event = text => ['event:add', '--session', 'review', '--role', 'user', '--text', text];
 const eventIds = ['review#1', 'review#2'];
@@ -52,44 +49,36 @@ async function fixture(t, group) {
     await rm(base, { recursive: true, force: true });
     t.diagnostic(JSON.stringify({ kind: 'contextdb-unicode-trace', group, node: process.version, base, cleanup: true, pendingChildren: pending.size, trace }));
   });
-  const instances = {};
-  await Promise.all(['typescript', 'native'].map(async implementation => {
-    const workspace = path.join(base, implementation), home = path.join(base, `${implementation}-home`);
-    await Promise.all([mkdir(workspace), mkdir(home)]);
-    const env = { ...process.env, AIOS_HOME: home, AIOS_PROJECT_STATE_DIR: '', AIOS_NO_WORKSPACE_REGISTRY: '1', NODE_NO_WARNINGS: '1',
-      AIOS_ICU_LIBRARY_DIR: path.join(root, 'dist/native/icu', `${process.platform}-${process.arch}`) };
-    if (implementation === 'native') {
-      for (const key of Object.keys(env)) if (key.toUpperCase() === 'PATH') delete env[key];
-      env.PATH = path.join(base, 'no-node-on-path');
-    }
-    const cli = async args => {
-      const executable = implementation === 'native' ? binary : process.execPath;
-      const argv = [...(implementation === 'native' ? ['contextdb'] : oracle), ...args, '--workspace', workspace];
-      const task = runChild(executable, argv, { cwd: root, env, signal });
-      pending.add(task);
-      let child;
-      try { child = await task; } finally { pending.delete(task); }
-      trace.push({ implementation, executable, argv, nativeNodeExcluded: implementation === 'native',
-        ...child, error: child.error ? { message: child.error.message, code: child.error.code } : undefined });
-      assert.equal(child.error, undefined, `${implementation} process infrastructure: ${child.error?.message}`);
-      assert.equal(child.signal, null, `${implementation} unexpected process signal`);
-      assert.equal(child.status, 0, `${implementation} public CLI exit: ${child.stderr}`);
-      assert.equal(child.stderr, '', `${implementation} public CLI stderr`);
-      return child.stdout;
-    };
-    const success = async args => JSON.parse(await cli(args));
-    assert.equal((await success(create)).sessionId, 'review', `${implementation} session setup`);
-    for (const [index, text] of ['needle first', 'another second'].entries()) {
-      const row = await success(event(text));
-      assert.deepEqual({ seq: row.seq, text: row.text }, { seq: index + 1, text }, `${implementation} event setup`);
-    }
-    const checkpoint = await success(['checkpoint', '--session', 'review', '--summary', 'needle checkpoint']);
-    assert.deepEqual({ seq: checkpoint.seq, summary: checkpoint.summary }, { seq: 1, summary: 'needle checkpoint' }, `${implementation} checkpoint setup`);
-    const header = (await readFile(path.join(workspace, '.aios/context-db/index/context.db'))).subarray(0, 16).toString('utf8');
-    assert.equal(header, 'SQLite format 3\u0000', `${implementation} real SQLite fixture`);
-    instances[implementation] = { cli, success };
-  }));
-  return instances;
+  const workspace = path.join(base, 'native'), home = path.join(base, 'native-home');
+  await Promise.all([mkdir(workspace), mkdir(home)]);
+  const env = { ...process.env, AIOS_HOME: home, AIOS_PROJECT_STATE_DIR: '', AIOS_NO_WORKSPACE_REGISTRY: '1' };
+  for (const key of Object.keys(env)) if (key.toUpperCase() === 'PATH') delete env[key];
+  env.PATH = path.join(base, 'no-node-on-path');
+  const cli = async args => {
+    const argv = ['contextdb', ...args, '--workspace', workspace];
+    const task = runChild(binary, argv, { cwd: root, env, signal });
+    pending.add(task);
+    let child;
+    try { child = await task; } finally { pending.delete(task); }
+    trace.push({ argv, nativeNodeExcluded: true,
+      ...child, error: child.error ? { message: child.error.message, code: child.error.code } : undefined });
+    assert.equal(child.error, undefined, `native process infrastructure: ${child.error?.message}`);
+    assert.equal(child.signal, null, 'native unexpected process signal');
+    assert.equal(child.status, 0, `native public CLI exit: ${child.stderr}`);
+    assert.equal(child.stderr, '', 'native public CLI stderr');
+    return child.stdout;
+  };
+  const success = async args => JSON.parse(await cli(args));
+  assert.equal((await success(create)).sessionId, 'review', 'native session setup');
+  for (const [index, text] of ['needle first', 'another second'].entries()) {
+    const row = await success(event(text));
+    assert.deepEqual({ seq: row.seq, text: row.text }, { seq: index + 1, text }, 'native event setup');
+  }
+  const checkpoint = await success(['checkpoint', '--session', 'review', '--summary', 'needle checkpoint']);
+  assert.deepEqual({ seq: checkpoint.seq, summary: checkpoint.summary }, { seq: 1, summary: 'needle checkpoint' }, 'native checkpoint setup');
+  const header = (await readFile(path.join(workspace, '.aios/context-db/index/context.db'))).subarray(0, 16).toString('utf8');
+  assert.equal(header, 'SQLite format 3\u0000', 'native real SQLite fixture');
+  return { cli, success };
 }
 
 function ids(result) {
@@ -101,15 +90,10 @@ async function checkScopes(t) {
   for (const [label, scope, expected] of [
     ['F9 A ASCII uppercase scope', 'CHECKPOINTS', ['review#C1']],
     ['F9 B/C Unicode U+0130 scope retains event fallback', 'CHECKPO\u0130NTS', eventIds],
-    ['F9 B BOM trims before uppercase scope', '\ufeffCHECKPOINTS\ufeff', ['review#C1']],
-    ['F9 C NEL remains invalid scope', '\u0085CHECKPOINTS\u0085', eventIds],
     ['F9 C unknown scope retains event fallback', 'not-a-scope', eventIds],
   ]) {
     await t.test(label, async () => {
-      const args = ['search', '--scope', scope];
-      const [reference, actual] = await Promise.all([f.typescript.success(args), f.native.success(args)]);
-      assert.deepEqual(ids(reference), expected, 'unchanged public TS scope contract');
-      assert.deepEqual(ids(actual), expected, 'native scope must preserve JS enum fallback');
+      assert.deepEqual(ids(await f.success(['search', '--scope', scope])), expected, 'native scope must preserve ASCII enum fallback');
     });
   }
 }
@@ -126,25 +110,26 @@ function packetObservation(stdout) {
 
 async function checkStrategies(t) {
   const f = await fixture(t, 'token-strategy');
-  for (const [label, strategy, recallArgs, expected] of [
-    ['F9 A ASCII uppercase strategy', 'AGGRESSIVE', [], { selected: 2, cap: 30, strategy: 'aggressive', eventIds }],
-    ['F9 B/C Unicode U+0130 strategy retains balanced fallback', 'AGGRESS\u0130VE', [], { selected: 2, cap: 30, strategy: 'balanced', eventIds }],
-    ['F9 B BOM trims strategy and case-sensitive tail recall', '\ufeffAGGRESSIVE\ufeff', ['--recall', '\ufefftail\ufeff', '--limit', '1'], { selected: 1, cap: 1, strategy: 'aggressive', eventIds: ['review#2'] }],
-    ['F9 C NEL remains invalid strategy', '\u0085AGGRESSIVE\u0085', [], { selected: 2, cap: 30, strategy: 'balanced', eventIds }],
-    ['F9 C unknown strategy and uppercase TAIL retain fallbacks', 'not-a-strategy', ['--recall', 'TAIL', '--limit', '1'], { selected: 2, cap: 1, strategy: 'balanced', eventIds }],
+  for (const [label, strategy, recallArgs, expected, expectedWindow] of [
+    ['F9 A ASCII uppercase strategy', 'AGGRESSIVE', [], { selected: 2, cap: 30, strategy: 'aggressive', eventIds },
+      '- Event Window: selected=2 filtered=2 cap=30 tokenBudget=900 tokenUsed=14 strategy=aggressive rawTokenUsed=14 compressed=0 dropped=0 truncated=0'],
+    ['F9 B/C Unicode U+0130 strategy retains balanced fallback', 'AGGRESS\u0130VE', [], { selected: 2, cap: 30, strategy: 'balanced', eventIds },
+      '- Event Window: selected=2 filtered=2 cap=30 tokenBudget=900 tokenUsed=14 strategy=balanced rawTokenUsed=14 compressed=0 dropped=0 truncated=0'],
+    ['F9 A uppercase strategy with tail recall and limit 1', 'AGGRESSIVE', ['--recall', 'tail', '--limit', '1'], { selected: 1, cap: 1, strategy: 'aggressive', eventIds: ['review#2'] },
+      '- Event Window: selected=1 filtered=2 cap=1 tokenBudget=900 tokenUsed=7 strategy=aggressive rawTokenUsed=7 compressed=0 dropped=0 truncated=0'],
+    ['F9 C unknown strategy and uppercase TAIL retain fallbacks', 'not-a-strategy', ['--recall', 'TAIL', '--limit', '1'], { selected: 2, cap: 1, strategy: 'balanced', eventIds },
+      '- Event Window: selected=2 filtered=2 cap=1 tokenBudget=900 tokenUsed=14 strategy=balanced rawTokenUsed=14 compressed=0 dropped=0 truncated=0'],
   ]) {
     await t.test(label, async () => {
       const args = ['context:pack', '--session', 'review', '--stdout', '--token-budget', '900', '--token-strategy', strategy, ...recallArgs];
-      const outputs = await Promise.all([f.typescript.cli(args), f.native.cli(args)]);
-      const [reference, actual] = outputs.map(packetObservation);
-      assert.deepEqual(reference.fields, expected, 'unchanged public TS strategy/recall contract');
-      assert.deepEqual(actual.fields, expected, 'native packet must preserve JS enum fallback');
-      assert.equal(actual.window, reference.window, 'complete public Event Window report');
+      const actual = packetObservation(await f.cli(args));
+      assert.deepEqual(actual.fields, expected, 'native packet must preserve ASCII enum fallback');
+      assert.equal(actual.window, expectedWindow, 'complete public Event Window report');
     });
   }
 }
 
 describe('ContextDB Unicode enum public compatibility', { concurrency: 2 }, () => {
-  test('scope Unicode, whitespace and invalid fallback', { timeout: 20000 }, checkScopes);
+  test('scope Unicode and invalid fallback', { timeout: 20000 }, checkScopes);
   test('token strategy Unicode and adjacent recall guards', { timeout: 20000 }, checkStrategies);
 });

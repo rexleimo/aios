@@ -12,9 +12,9 @@ import {
   formatNodeDetails,
   formatRiskSummary,
   type GenealogyRow,
+  type MemoryGenealogyGraph,
 } from '../../views/genealogy-view';
-import { buildMemoryGenealogyGraph } from '../../../../../../mcp-server/src/contextdb/store/genealogy.ts';
-import type { MemoryGenealogyGraph } from '../../../../../../mcp-server/src/contextdb/store/genealogy.ts';
+import { runContextDbCli } from '../../../../memory/contextdb-cli.mjs';
 
 interface MemoryGenealogyScreenProps {
   rootDir: string;
@@ -81,13 +81,18 @@ export function MemoryGenealogyScreen({ rootDir }: MemoryGenealogyScreenProps) {
 
     try {
       setError('');
-      const nextGraph = await buildMemoryGenealogyGraph({
+      const cliArgs = [
+        'genealogy',
+        '--workspace',
         workspaceRoot,
+        '--project',
         project,
-        limit: 40,
-        includeEvents: nextIncludeEvents,
-        eventsPerSession: 10,
-      });
+        '--limit',
+        '40',
+        ...(nextIncludeEvents ? ['--include-events', '--events-per-session', '10'] : []),
+        '--json',
+      ];
+      const nextGraph = runContextDbCli(cliArgs, { cwd: workspaceRoot }) as MemoryGenealogyGraph;
 
       if (refreshId !== refreshIdRef.current) return;
 

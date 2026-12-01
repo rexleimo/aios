@@ -193,3 +193,9 @@ export function resolveAuthRuntime(rootDir) {
   if (!binary) throw new Error('Native Auth runtime unavailable; build or update the native runtime.');
   return { command: binary, args: ['auth'] };
 }
+
+export function resolveContextDbRuntime(rootDir) {
+  const binary = resolveNativeRuntime(rootDir, { service: 'shell', command: 'contextdb' });
+  if (!binary) throw new Error('Native ContextDB runtime unavailable; build or update the native runtime.');
+  return { command: binary, args: ['contextdb'] };
+}

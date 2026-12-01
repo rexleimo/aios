@@ -21,53 +21,137 @@ func syncComparable(value any) contextdb.Record {
 	return out
 }
 
-func TestIncrementalAndRebuildActualSQLiteDifferential(t *testing.T) {
+func TestIncrementalAndRebuildSQLite(t *testing.T) {
 	ctx := context.Background()
-	native, js := newFixture(t), newFixture(t)
-	for _, f := range []*fixture{native, js} {
-		f.js("create", contextdb.Record{"sessionId": "legacy", "agent": "a", "project": "p", "goal": "g"})
-		paths := f.s.SessionPaths("legacy")
-		if err := os.Remove(paths.State); err != nil {
-			t.Fatal(err)
-		}
-		write(t, paths.Events, "{bad\n{\"role\":\"user\",\"kind\":\"legacy\",\"text\":\"row one\",\"refs\":\" b \",\"turn\":{\"turnId\":\"x\"}}\n{\"seq\":4.9,\"ts\":\"2024-01-01T00:00:00.000Z\",\"role\":\"assistant\",\"kind\":\"answer\",\"text\":\"row four\",\"refs\":[\"z\",\"a\"]}\n")
-		write(t, paths.Checkpoints, "{bad\n{\"status\":\"done\",\"summary\":\"legacy checkpoint\",\"telemetry\":{\"cost\":{\"inputTokens\":3,\"outputTokens\":2}}}\n")
+	f := newFixture(t)
+	if _, err := f.s.CreateSession(ctx, contextdb.Record{
+		"sessionId": "legacy",
+		"agent":     "a",
+		"project":   "p",
+		"goal":      "g",
+	}); err != nil {
+		t.Fatal(err)
 	}
-	got, err := native.s.SyncIndex(ctx, true)
+	paths := f.s.SessionPaths("legacy")
+	if err := os.Remove(paths.State); err != nil {
+		t.Fatal(err)
+	}
+	write(t, paths.Events, "{bad\n{\"role\":\"user\",\"kind\":\"legacy\",\"text\":\"row one\",\"refs\":\" b \",\"turn\":{\"turnId\":\"x\"}}\n{\"seq\":4.9,\"ts\":\"2024-01-01T00:00:00.000Z\",\"role\":\"assistant\",\"kind\":\"answer\",\"text\":\"row four\",\"refs\":[\"z\",\"a\"]}\n")
+	write(t, paths.Checkpoints, "{bad\n{\"status\":\"done\",\"summary\":\"legacy checkpoint\",\"telemetry\":{\"cost\":{\"inputTokens\":3,\"outputTokens\":2}}}\n")
+
+	got, err := f.s.SyncIndex(ctx, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := js.js("sync", contextdb.Record{"force": true})
-	equalJSON(t, syncComparable(got), syncComparable(want))
-	equalJSON(t, native.js("snapshot", contextdb.Record{"sessionId": "legacy"}), js.js("snapshot", contextdb.Record{"sessionId": "legacy"}))
-	got, err = native.s.SyncIndex(ctx, false)
+	equalJSON(t, syncComparable(got), contextdb.Record{
+		"ok":                  true,
+		"mode":                "incremental",
+		"forced":              true,
+		"skippedByThrottle":   false,
+		"scannedSessions":     1,
+		"upsertedSessions":    1,
+		"scannedEvents":       2,
+		"upsertedEvents":      2,
+		"scannedCheckpoints":  1,
+		"upsertedCheckpoints": 1,
+		"tookMs":              0,
+		"syncedAt":            "2026-11-27T08:00:00.000Z",
+	})
+
+	ev1, err := f.s.Index.EventByID(ctx, "legacy#1")
+	if err != nil || ev1 == nil {
+		t.Fatal(ev1, err)
+	}
+	if ev1["seq"] != float64(1) || ev1["role"] != "user" || ev1["kind"] != "legacy" || ev1["text"] != "row one" || ev1["ts"] != "2026-11-27T08:00:00.000Z" {
+		t.Fatalf("unexpected legacy#1: %#v", ev1)
+	}
+	equalJSON(t, ev1["refs"], []string{"b"})
+	equalJSON(t, ev1["turn"], contextdb.Record{"turnId": "x"})
+
+	ev4, err := f.s.Index.EventByID(ctx, "legacy#4")
+	if err != nil || ev4 == nil {
+		t.Fatal(ev4, err)
+	}
+	if ev4["seq"] != float64(4) || ev4["role"] != "assistant" || ev4["kind"] != "answer" || ev4["text"] != "row four" || ev4["ts"] != "2024-01-01T00:00:00.000Z" {
+		t.Fatalf("unexpected legacy#4: %#v", ev4)
+	}
+	equalJSON(t, ev4["refs"], []string{"a", "z"})
+
+	checkpoints, err := f.s.Index.SearchCheckpoints(ctx, contextdb.SearchOptions{SessionID: "legacy", Limit: 10})
+	if err != nil || len(checkpoints) != 1 {
+		t.Fatal(checkpoints, err)
+	}
+	if checkpoints[0]["checkpointId"] != "legacy#C1" || checkpoints[0]["status"] != "done" || checkpoints[0]["summary"] != "legacy checkpoint" {
+		t.Fatalf("unexpected checkpoint: %#v", checkpoints[0])
+	}
+	equalJSON(t, checkpoints[0]["telemetry"], contextdb.Record{
+		"cost": contextdb.Record{"inputTokens": 3, "outputTokens": 2, "totalTokens": 5},
+	})
+
+	seqs, err := f.s.Index.IndexedSeqs(ctx, "legacy")
+	if err != nil || seqs.EventSeq != 4 || seqs.CheckpointSeq != 1 {
+		t.Fatalf("unexpected indexed seqs: %+v (%v)", seqs, err)
+	}
+
+	// Within the 1500ms throttle window, non-forced sync skips scanning.
+	got, err = f.s.SyncIndex(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equalJSON(t, syncComparable(got), syncComparable(js.js("sync", contextdb.Record{})))
-	if got["skippedByThrottle"] != true {
-		t.Fatal(got)
-	}
-	native.advance(1500 * time.Millisecond)
-	js.advance(1500 * time.Millisecond)
-	got, err = native.s.SyncIndex(ctx, false)
+	equalJSON(t, syncComparable(got), contextdb.Record{
+		"ok":                  true,
+		"mode":                "incremental",
+		"forced":              false,
+		"skippedByThrottle":   true,
+		"scannedSessions":     0,
+		"upsertedSessions":    0,
+		"scannedEvents":       0,
+		"upsertedEvents":      0,
+		"scannedCheckpoints":  0,
+		"upsertedCheckpoints": 0,
+		"tookMs":              0,
+		"syncedAt":            "2026-11-27T08:00:00.000Z",
+	})
+
+	// At 1500ms, non-forced sync runs again without re-upserting already-indexed rows.
+	f.advance(1500 * time.Millisecond)
+	got, err = f.s.SyncIndex(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equalJSON(t, syncComparable(got), syncComparable(js.js("sync", contextdb.Record{})))
-	got, err = native.s.RebuildIndex(ctx)
+	equalJSON(t, syncComparable(got), contextdb.Record{
+		"ok":                  true,
+		"mode":                "incremental",
+		"forced":              false,
+		"skippedByThrottle":   false,
+		"scannedSessions":     1,
+		"upsertedSessions":    1,
+		"scannedEvents":       2,
+		"upsertedEvents":      0,
+		"scannedCheckpoints":  1,
+		"upsertedCheckpoints": 0,
+		"tookMs":              0,
+		"syncedAt":            "2026-11-27T08:00:01.500Z",
+	})
+
+	got, err = f.s.RebuildIndex(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equalJSON(t, syncComparable(got), syncComparable(js.js("rebuild", contextdb.Record{})))
-	counts, err := native.s.Index.Counts(ctx)
+	equalJSON(t, syncComparable(got), contextdb.Record{
+		"ok":          true,
+		"sessions":    1,
+		"events":      2,
+		"checkpoints": 1,
+		"tookMs":      0,
+	})
+	counts, err := f.s.Index.Counts(ctx)
 	if err != nil || counts.Events != 2 || counts.Checkpoints != 1 || counts.Sessions != 1 {
 		t.Fatal(counts, err)
 	}
 }
 
-// failureIndex injects only cache failure boundaries. Its backing implementation
-// remains the real TS SQLite driver; these fault tests do not prove native SQL.
+// failureIndex wraps the real native SQLite index to inject cache failure boundaries.
 type failureIndex struct {
 	contextdb.Index
 	failUpserts bool
@@ -82,16 +166,19 @@ func (i *failureIndex) UpsertEvent(ctx context.Context, row contextdb.Record) er
 	}
 	return i.Index.UpsertEvent(ctx, row)
 }
+
 func (i *failureIndex) UpsertCheckpoint(ctx context.Context, row contextdb.Record) error {
 	if i.failUpserts {
 		return fmt.Errorf("database synthetic cache write failure")
 	}
 	return i.Index.UpsertCheckpoint(ctx, row)
 }
+
 func (i *failureIndex) Recreate(ctx context.Context) error {
 	i.rebuilds++
 	return i.Index.Recreate(ctx)
 }
+
 func (i *failureIndex) EventByID(ctx context.Context, id string) (contextdb.Record, error) {
 	if i.failReads > 0 {
 		i.failReads--
@@ -137,7 +224,10 @@ func TestCacheWriteFailureCanonicalPersistenceAndRecovery(t *testing.T) {
 	index.failReads = 1
 	index.readError = "reader contract violation"
 	before := index.rebuilds
-	err = f.s.WithSidecarRead(context.Background(), func(db contextdb.Index) error { _, err := db.EventByID(context.Background(), "recover#1"); return err })
+	err = f.s.WithSidecarRead(context.Background(), func(db contextdb.Index) error {
+		_, err := db.EventByID(context.Background(), "recover#1")
+		return err
+	})
 	if err == nil || index.rebuilds != before {
 		t.Fatal("unrecoverable error rebuilt", err)
 	}

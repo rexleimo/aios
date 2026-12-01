@@ -27,6 +27,7 @@ import { persistDispatchEvidence } from '../../../lib/execution/harness/orchestr
 import { buildWorkItemTelemetry } from '../../../lib/execution/harness/orchestration/work-item-telemetry.mjs';
 import { executeMergeGateJob } from '../../../lib/execution/harness/team/subagent-runtime/state/merge-gate.mjs';
 import { planOrchestrate, runOrchestrate } from '../../../lib/execution/lifecycle/run/orchestrate.mjs';
+import { runContextDbCli as runNativeContextDbCli } from '../../../lib/memory/contextdb-cli.mjs';
 
 async function importDispatchRuntimes() {
   try {
@@ -431,16 +432,7 @@ async function writeDispatchEvidence(rootDir, sessionId, {
 }
 
 function runContextDbCli(args, { cwd = process.cwd() } = {}) {
-  const tsxCli = path.join(cwd, 'mcp-server', 'node_modules', 'tsx', 'dist', 'cli.mjs');
-  const contextDbCli = path.join(cwd, 'mcp-server', 'src', 'contextdb', 'shell', 'cli.ts');
-  const result = spawnSync(process.execPath, [tsxCli, contextDbCli, ...args], {
-    cwd,
-    encoding: 'utf8',
-  });
-
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  const stdout = String(result.stdout || '').trim();
-  return stdout.length > 0 ? JSON.parse(stdout) : {};
+  return runNativeContextDbCli(args, { cwd });
 }
 
 test('parseArgs accepts orchestrate blueprint and task', () => {

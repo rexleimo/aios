@@ -1,38 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MCP_DIR } from './common.mjs';
-import { ensureSuccess, runCommand } from './common.mjs';
+import { resolveContextDbRuntime } from '../../platform/native-runtime.mjs';
+import { ROOT_DIR, ensureSuccess, runCommand } from './common.mjs';
 
-const COMPILED_CONTEXTDB_CLI = path.join(MCP_DIR, 'dist', 'contextdb', 'cli.js');
-const CONTEXTDB_SOURCE_DIR = path.join(MCP_DIR, 'src', 'contextdb');
 const CONTEXTDB_TEXT_FILE_THRESHOLD = 2048;
-
-function newestSourceMtimeMs(dirPath) {
-  let newest = 0;
-  for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
-    const entryPath = path.join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      newest = Math.max(newest, newestSourceMtimeMs(entryPath));
-      continue;
-    }
-    if (entry.isFile() && entry.name.endsWith('.ts')) newest = Math.max(newest, statSync(entryPath).mtimeMs);
-  }
-  return newest;
-}
-
-function shouldUseCompiledContextDbCli() {
-  if (!existsSync(COMPILED_CONTEXTDB_CLI)) return false;
-  try {
-    const compiledMtime = statSync(COMPILED_CONTEXTDB_CLI).mtimeMs;
-    const sourceMtime = newestSourceMtimeMs(CONTEXTDB_SOURCE_DIR);
-    return compiledMtime + 1000 >= sourceMtime;
-  } catch {
-    return false;
-  }
-}
-
-const USE_COMPILED_CONTEXTDB_CLI = shouldUseCompiledContextDbCli();
 
 function materializeLongContextDbTextArg(workspaceRoot, subcommand, args = []) {
   if (subcommand !== 'event:add') return { args, cleanup: null };
@@ -54,22 +26,31 @@ function materializeLongContextDbTextArg(workspaceRoot, subcommand, args = []) {
   };
 }
 
-export function ctx(workspaceRoot, subcommand, args) {
-  const materialized = materializeLongContextDbTextArg(workspaceRoot, subcommand, args);
-  let firstResult;
+export function ctx(workspaceRoot, subcommand, args = []) {
+  let runtime;
   try {
-    if (USE_COMPILED_CONTEXTDB_CLI) {
-      firstResult = runCommand(process.execPath, [COMPILED_CONTEXTDB_CLI, subcommand, '--workspace', workspaceRoot, ...materialized.args], { cwd: MCP_DIR });
-    } else {
-      firstResult = runCommand('npm', ['run', '-s', 'contextdb', '--', subcommand, '--workspace', workspaceRoot, ...materialized.args], { cwd: MCP_DIR });
-    }
+    runtime = resolveContextDbRuntime(ROOT_DIR);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`[aios-contextdb] ${message}\n`);
+    throw error;
+  }
+
+  const materialized = materializeLongContextDbTextArg(workspaceRoot, subcommand, args);
+  let result;
+  try {
+    result = runCommand(
+      runtime.command,
+      [...runtime.args, subcommand, '--workspace', workspaceRoot, ...materialized.args],
+      { cwd: workspaceRoot || ROOT_DIR }
+    );
   } finally {
     if (materialized.cleanup) materialized.cleanup();
   }
 
-  if (!firstResult.error && firstResult.status === 0) return (firstResult.stdout || '').trim();
-  ensureSuccess(firstResult, `contextdb ${subcommand} failed`);
-  return (firstResult.stdout || '').trim();
+  if (!result.error && result.status === 0) return (result.stdout || '').trim();
+  ensureSuccess(result, `contextdb ${subcommand} failed`);
+  return (result.stdout || '').trim();
 }
 
 function parseJsonValue(text, getter) {
