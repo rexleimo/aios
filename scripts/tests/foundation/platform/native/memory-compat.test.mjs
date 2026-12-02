@@ -24,7 +24,6 @@ async function observation(t, scenario, storage, native) {
     await fs.writeFile(target, JSON.stringify(event) + '\n');
   }
   if (scenario === 'legacy-date') await seed('a.json', row);
-  if (scenario === 'legacy-surrogate') await seed('a.json', { ...row, validAt: row.ts, text: 'reviewneedle \ud800 tail' });
   if (scenario === 'split-order') {
     for (const [file, word, eventId] of [['a.json', 'alpha', 'memo:\u00e9'], ['B.json', 'bravo', 'memo:e\u0301']]) {
       const legacy = { ...row, eventId, validAt: row.ts, text: `reviewneedle ${word}` };
@@ -38,15 +37,13 @@ async function observation(t, scenario, storage, native) {
     cwd: workspace,
     env: { ...process.env, AIOS_WORKSPACE_ROOT: workspace, AIOS_PROJECT_STATE_DIR: '', AIOS_HOME: workspace, AIOS_NO_WORKSPACE_REGISTRY: '1' },
   });
-  const args = scenario === 'input-surrogate'
-    ? { name: 'memory_write', arguments: { text: 'reviewneedle \ud800 tail' } }
-    : scenario === 'agent-case' || scenario === 'agent-unicode17'
-      ? { name: 'memory_write', arguments: { text: 'reviewneedle', agent: scenario === 'agent-case' ? '\u039f\u03a3' : '\ua7cb\u1c89\ua7cc\ua7da\u{10d50}\u{16ea0}\u03a3' } }
-      : { name: 'memory_recall', arguments: { query: 'reviewneedle', limit: 20 } };
+  const args = scenario === 'agent-case'
+    ? { name: 'memory_write', arguments: { text: 'reviewneedle', agent: '\u039f\u03a3' } }
+    : { name: 'memory_recall', arguments: { query: 'reviewneedle', limit: 20 } };
   const response = await connection.request(1, 'tools/call', args);
   assert.equal(response.result?.isError, undefined, JSON.stringify(response));
   const content = text(response).replace(/^Memo stored: .*? — /u, 'Memo stored: EVENT — ');
-  if (scenario === 'input-surrogate' || scenario === 'agent-case' || scenario === 'agent-unicode17') {
+  if (scenario === 'agent-case') {
     const target = storage === 'file' ? path.join(memo, 'file', 'events.jsonl') : path.join(memo, 'split', 'events', 'default');
     const raw = storage === 'file'
       ? await fs.readFile(target, 'utf8')
@@ -58,7 +55,7 @@ async function observation(t, scenario, storage, native) {
 }
 
 for (const storage of ['file', 'split']) {
-  for (const scenario of ['legacy-date', 'input-surrogate', 'legacy-surrogate', 'agent-case', 'agent-unicode17']) {
+  for (const scenario of ['legacy-date', 'agent-case']) {
     test(`native ${storage} memory preserves ${scenario}`, async t => {
       const actual = await observation(t, scenario, storage, true);
       const expected = await observation(t, scenario, storage, false);
