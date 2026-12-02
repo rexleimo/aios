@@ -11,7 +11,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type ConfigStatus struct {
@@ -94,13 +93,13 @@ func readText(file string) (string, error) {
 	if os.IsNotExist(err) {
 		return "", nil
 	}
-	return text16.DecodeUTF8(raw), err
+	return string(raw), err
 }
 func writeText(file, content string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(file, []byte(text16.UTF8(content)), 0644)
+	return os.WriteFile(file, []byte(content), 0644)
 }
 func atomicText(file, content string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
@@ -111,7 +110,7 @@ func atomicText(file, content string) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.WriteString(text16.UTF8(content))
+	_, err = f.WriteString(content)
 	closed := f.Close()
 	if err != nil {
 		return err

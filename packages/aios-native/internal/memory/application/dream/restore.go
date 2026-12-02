@@ -3,13 +3,13 @@ package dream
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type RestoredSnapshot struct {
@@ -37,7 +37,7 @@ func RestoreSnapshot(ctx context.Context, s *store.Store, proposalID string) (Re
 	}
 	records, ok := field(snapshot, "records").([]any)
 	if !ok {
-		return RestoredSnapshot{}, &text16.ValueError{Name: "TypeError", Message: "snapshot.records.filter is not a function"}
+		return RestoredSnapshot{}, fmt.Errorf("snapshot.records must be an array")
 	}
 	restored := 0
 	if field(snapshot, "storage") == "file" {
@@ -66,7 +66,7 @@ func RestoreSnapshot(ctx context.Context, s *store.Store, proposalID string) (Re
 			if err = ctx.Err(); err != nil {
 				return RestoredSnapshot{}, err
 			}
-			line := text16.JSString(field(record, "line"))
+			line := jsString(field(record, "line"))
 			row, err := parsedRow(line)
 			if err != nil {
 				return RestoredSnapshot{}, err
@@ -93,11 +93,11 @@ func RestoreSnapshot(ctx context.Context, s *store.Store, proposalID string) (Re
 			relative := field(record, "relativePath")
 			text, ok := relative.(string)
 			if !ok {
-				return RestoredSnapshot{}, &text16.ValueError{Name: "TypeError", Message: "record.relativePath.split is not a function"}
+				return RestoredSnapshot{}, fmt.Errorf("record.relativePath must be a string")
 			}
 			file := filepath.Join(s.SplitEventsRoot(), filepath.FromSlash(text))
 			if !files.Exists(file) {
-				if err = files.AtomicText(file, text16.JSString(field(record, "content"))); err != nil {
+				if err = files.AtomicText(file, jsString(field(record, "content"))); err != nil {
 					return RestoredSnapshot{}, err
 				}
 				restored++

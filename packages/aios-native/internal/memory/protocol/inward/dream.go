@@ -3,29 +3,28 @@ package inward
 import (
 	"context"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/application/dream/records"
 )
 
-func (o *Owner) WriteDreamProposal(ctx context.Context, proposal j.Value) (string, error) {
+func (o *Owner) WriteDreamProposal(ctx context.Context, proposal map[string]any) (string, error) {
 	return (records.Service{Canonical: o.store}).WriteProposal(ctx, proposal)
 }
-func (o *Owner) ListDreamProposals(ctx context.Context, options j.Value) (j.Value, error) {
-	return (records.Service{Canonical: o.store}).List(ctx, options.Get("status"))
+func (o *Owner) ListDreamProposals(ctx context.Context, options map[string]any) ([]map[string]any, error) {
+	return (records.Service{Canonical: o.store}).List(ctx, text(options["status"]))
 }
-func (o *Owner) ReadDreamGovernanceReceipts(ctx context.Context, options j.Value) (j.Value, error) {
-	return (records.Service{Canonical: o.store}).Receipts(ctx, options.Get("proposalId"))
+func (o *Owner) ReadDreamGovernanceReceipts(ctx context.Context, options map[string]any) ([]map[string]any, error) {
+	return (records.Service{Canonical: o.store}).Receipts(ctx, text(options["proposalId"]))
 }
-func (o *Owner) InspectDreamProposal(ctx context.Context, options j.Value) (j.Value, error) {
-	return j.Value{}, records.Inspect()
+func (o *Owner) InspectDreamProposal(_ context.Context, _ map[string]any) (any, error) {
+	return nil, records.Inspect()
 }
-func (o *Owner) FoldDreamProposalStates(receipts j.Value) (j.Value, error) {
+func (o *Owner) FoldDreamProposalStates(receipts []map[string]any) map[string]map[string]any {
 	return records.Fold(receipts)
 }
-func (o *Owner) DecideDreamGovernance(ctx context.Context, action, input j.Value) (j.Value, error) {
-	identity, err := o.NormalizeRuntimeIdentity(input.Get("runtimeIdentity"))
+func (o *Owner) DecideDreamGovernance(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
+	identity, err := o.NormalizeRuntimeIdentity(input["runtimeIdentity"])
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	return (records.Service{Canonical: o.store}).Decide(ctx, action.JSString(), input, identity)
+	return (records.Service{Canonical: o.store}).Decide(ctx, action, input, identity)
 }

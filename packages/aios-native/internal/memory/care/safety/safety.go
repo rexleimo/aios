@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode"
 )
+
+func isSpace(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
 
 type Options struct {
 	AllowEmpty    bool
@@ -36,7 +37,7 @@ var threats = []struct {
 }
 
 func Scan(text string, options Options) Result {
-	if !options.AllowEmpty && text16.TrimSpace(text) == "" {
+	if !options.AllowEmpty && strings.TrimFunc(text, isSpace) == "" {
 		return Result{false, "empty-content", "content is empty"}
 	}
 	for _, r := range []rune{'\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e'} {
@@ -49,7 +50,7 @@ func Scan(text string, options Options) Result {
 		if r >= 'A' && r <= 'Z' {
 			return r + ('a' - 'A')
 		}
-		if r != '\n' && text16.IsSpace(r) {
+		if r != '\n' && isSpace(r) {
 			return ' '
 		}
 		return r

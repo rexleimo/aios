@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func Exists(file string) bool { _, err := os.Stat(file); return err == nil }
@@ -24,7 +22,7 @@ func ReadText(file string) (string, error) {
 }
 func ReadRequired(file string) (string, error) {
 	raw, err := os.ReadFile(file)
-	return text16.DecodeUTF8(raw), fileError(err, file, "read")
+	return string(raw), fileError(err, file, "read")
 }
 func EnsureParent(file string) error {
 	dir := filepath.Dir(file)
@@ -34,7 +32,7 @@ func WriteText(file, content string) error {
 	if err := EnsureParent(file); err != nil {
 		return err
 	}
-	return fileError(os.WriteFile(file, []byte(text16.UTF8(content)), 0644), file, "write")
+	return fileError(os.WriteFile(file, []byte(content), 0644), file, "write")
 }
 func AppendText(file, content string) error {
 	if err := EnsureParent(file); err != nil {
@@ -44,7 +42,7 @@ func AppendText(file, content string) error {
 	if err != nil {
 		return fileError(err, file, "append")
 	}
-	_, err = f.WriteString(text16.UTF8(content))
+	_, err = f.WriteString(content)
 	closed := f.Close()
 	if err != nil {
 		return fileError(err, file, "append")
@@ -74,7 +72,7 @@ func AtomicText(file, content string) error {
 		return fileError(err, temporary, "write")
 	}
 	defer os.Remove(f.Name())
-	_, err = f.WriteString(text16.UTF8(content))
+	_, err = f.WriteString(content)
 	closed := f.Close()
 	if err != nil {
 		return err
@@ -85,7 +83,7 @@ func AtomicText(file, content string) error {
 	return renameError(os.Rename(f.Name(), file), f.Name(), file)
 }
 func SHA256(text string) string {
-	return SHA256Bytes([]byte(text16.UTF8(text)))
+	return SHA256Bytes([]byte(text))
 }
 func SHA256Bytes(raw []byte) string {
 	digest := sha256.Sum256(raw)
@@ -102,14 +100,14 @@ type BinaryPart struct {
 func HashParts(parts []Part) string {
 	raw := make([]BinaryPart, len(parts))
 	for index, part := range parts {
-		raw[index] = BinaryPart{part.RelativePath, []byte(text16.UTF8(part.Content))}
+		raw[index] = BinaryPart{part.RelativePath, []byte(part.Content)}
 	}
 	return HashBinaryParts(raw)
 }
 func HashBinaryParts(parts []BinaryPart) string {
 	h := sha256.New()
 	for _, part := range parts {
-		h.Write([]byte(text16.UTF8(part.RelativePath)))
+		h.Write([]byte(part.RelativePath))
 		h.Write([]byte{0})
 		h.Write(part.Content)
 		h.Write([]byte{0})

@@ -1,6 +1,7 @@
 package memo
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const sessionPrefix = "workspace-memory--"
@@ -20,16 +20,16 @@ func readText(file string) (string, error) {
 	if os.IsNotExist(err) {
 		return "", nil
 	}
-	return text16.DecodeUTF8(raw), err
+	return string(raw), err
 }
 func writeText(file, content string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(file, []byte(text16.UTF8(content)), 0644)
+	return os.WriteFile(file, []byte(content), 0644)
 }
 func writeJSON(file string, v any) error {
-	raw, err := text16.MarshalIndent(v, "", "  ")
+	raw, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func readObject(file string) (map[string]any, error) {
 		return nil, err
 	}
 	var obj map[string]any
-	if text16.Unmarshal([]byte(raw), &obj) != nil {
+	if json.Unmarshal([]byte(raw), &obj) != nil {
 		return nil, nil
 	}
 	return obj, nil
@@ -90,7 +90,7 @@ func (c *command) legacyEvents(space string) ([]map[string]any, error) {
 			continue
 		}
 		var event any
-		if text16.Unmarshal([]byte(line), &event) != nil {
+		if json.Unmarshal([]byte(line), &event) != nil {
 			continue
 		}
 		// JSON scalars are accepted by the old parser, then fail its memo filter.
@@ -108,14 +108,14 @@ func (c *command) legacyRowsMatching(query string, limit int) ([]store.Event, er
 	if err != nil {
 		return nil, err
 	}
-	needle := text16.RootLower(trim(query))
+	needle := rootLower(trim(query))
 	out := []store.Event{}
 	for i := len(rows) - 1; i >= 0 && len(out) < limit; i-- {
 		row := rows[i]
 		if row["kind"] != "memo" || (value.Truth(row["role"]) && value.String(row["role"]) != "user") {
 			continue
 		}
-		if needle != "" && !strings.Contains(text16.RootLower(value.String(value.Or(row["text"], ""))), needle) {
+		if needle != "" && !strings.Contains(rootLower(value.String(value.Or(row["text"], ""))), needle) {
 			continue
 		}
 		out = append(out, store.Event(row))
@@ -136,7 +136,7 @@ func (c *command) mirrorEvent(record store.Event, turnID string) error {
 	}
 	state := map[string]any{}
 	var decoded any
-	valid := trim(raw) != "" && text16.Unmarshal([]byte(raw), &decoded) == nil
+	valid := trim(raw) != "" && json.Unmarshal([]byte(raw), &decoded) == nil
 	if valid {
 		state, _ = decoded.(map[string]any)
 	}
@@ -156,7 +156,7 @@ func (c *command) mirrorEvent(record store.Event, turnID string) error {
 	}
 	seq++
 	legacy := map[string]any{"ts": record["ts"], "seq": seq, "role": "user", "kind": "memo", "text": record["text"], "refs": record["refs"], "turn": turn(turnID)}
-	data, err := text16.Marshal(legacy)
+	data, err := json.Marshal(legacy)
 	if err != nil {
 		return err
 	}

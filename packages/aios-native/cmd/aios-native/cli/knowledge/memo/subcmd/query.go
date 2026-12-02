@@ -9,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type recallFlags struct {
@@ -87,7 +86,7 @@ func parseRecallFlags(argv []string) ([]string, recallFlags, error) {
 		f.highlightLimit = n
 	}
 	if raw := values["mode"]; raw != "" {
-		mode := text16.RootLower(Trim(raw))
+		mode := rootLower(Trim(raw))
 		if mode != "fts-only" && mode != "hybrid" {
 			return nil, f, Usage("--mode must be one of: fts-only, hybrid")
 		}
@@ -139,11 +138,11 @@ func scoreMemoMatch(row store.Event, query string) float64 {
 	if raw, ok := row["matchScore"].(float64); ok && !math.IsNaN(raw) && !math.IsInf(raw, 0) {
 		return raw
 	}
-	norm := text16.RootLower(Trim(query))
+	norm := rootLower(Trim(query))
 	if norm == "" {
 		return 1
 	}
-	text := text16.RootLower(EventString(row, "text"))
+	text := rootLower(EventString(row, "text"))
 	if text == "" {
 		return 0
 	}
@@ -306,7 +305,7 @@ func Search(c *Context, opts SearchOptions) error {
 	if query == "" {
 		return Usage("memo search requires query text")
 	}
-	level := text16.RootLower(Trim(opts.Level))
+	level := rootLower(Trim(opts.Level))
 	if level == "" {
 		level = "full"
 	}

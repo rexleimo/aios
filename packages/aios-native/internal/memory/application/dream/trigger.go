@@ -5,11 +5,11 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const AutoEnv = "AIOS_AUTODREAM_AUTO"
@@ -27,7 +27,7 @@ type TriggerInput struct {
 	Clock   func() (float64, error)
 }
 
-func Enabled(s *store.Store) bool { return text16.TrimSpace(s.LookupEnv(AutoEnv)) == "1" }
+func Enabled(s *store.Store) bool { return strings.TrimSpace(s.LookupEnv(AutoEnv)) == "1" }
 
 var floatPrefix = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?`)
 
@@ -44,7 +44,7 @@ func EvaluateSource(ctx context.Context, s *store.Store, input TriggerInput) (Ga
 		return Gate{true, true, "session-close trigger"}, nil
 	}
 	idle := float64(DefaultIdleMinutes)
-	if prefix := floatPrefix.FindString(text16.TrimSpace(s.LookupEnv(IdleMinutesEnv))); prefix != "" {
+	if prefix := floatPrefix.FindString(strings.TrimSpace(s.LookupEnv(IdleMinutesEnv))); prefix != "" {
 		if value, err := strconv.ParseFloat(prefix, 64); err == nil && !math.IsInf(value, 0) && value > 0 {
 			idle = value
 		}
@@ -53,15 +53,15 @@ func EvaluateSource(ctx context.Context, s *store.Store, input TriggerInput) (Ga
 	if view, err := s.ReadEvents(ctx, store.ReadOptions{TolerateMalformed: true}); err == nil {
 		for _, event := range view.Events {
 			value := ""
-			if text16.JSTruthy(event["ts"]) {
-				value = text16.JSString(event["ts"])
+			if jsTruthy(event["ts"]) {
+				value = jsString(event["ts"])
 			}
 			if value > latest {
 				latest = value
 			}
 		}
 	}
-	threshold := text16.JSString(idle)
+	threshold := jsString(idle)
 	if latest == "" {
 		return Gate{true, false, "no memo events; nothing to dream about yet (idle threshold " + threshold + "m)"}, nil
 	}
@@ -83,9 +83,9 @@ func EvaluateSource(ctx context.Context, s *store.Store, input TriggerInput) (Ga
 	}
 	rounded := math.Floor(age + 0.5)
 	if math.IsNaN(age) || math.IsInf(age, 0) || age < idle {
-		return Gate{true, false, "last memo event " + text16.JSString(math.Max(0, rounded)) + "m ago < " + threshold + "m idle threshold"}, nil
+		return Gate{true, false, "last memo event " + jsString(math.Max(0, rounded)) + "m ago < " + threshold + "m idle threshold"}, nil
 	}
-	return Gate{true, true, "idle " + text16.JSString(rounded) + "m >= " + threshold + "m threshold"}, nil
+	return Gate{true, true, "idle " + jsString(rounded) + "m >= " + threshold + "m threshold"}, nil
 }
 
 type PreviewRequest struct {

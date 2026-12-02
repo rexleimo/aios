@@ -4,12 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Source struct {
@@ -89,7 +89,7 @@ func Rebuild(ctx context.Context, s *store.Store, storage string) (Manifest, err
 	}
 	var docs strings.Builder
 	for _, e := range events {
-		line, err := text16.Marshal(derivedDoc{e["eventId"], e["eventId"], e["storage"], e["space"], e["spaceKey"], e["ts"], e["text"], e["refs"]})
+		line, err := json.Marshal(derivedDoc{e["eventId"], e["eventId"], e["storage"], e["space"], e["spaceKey"], e["ts"], e["text"], e["refs"]})
 		if err != nil {
 			return Manifest{}, err
 		}
@@ -107,7 +107,7 @@ func Rebuild(ctx context.Context, s *store.Store, storage string) (Manifest, err
 	if err = writeDerivedDocs(filepath.Join(dir, "docs.jsonl"), docs.String()); err != nil {
 		return Manifest{}, err
 	}
-	raw, err := text16.MarshalIndent(manifest, "", "  ")
+	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return Manifest{}, err
 	}

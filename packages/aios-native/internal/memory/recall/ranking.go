@@ -4,9 +4,9 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func number(value any) float64 {
@@ -55,7 +55,7 @@ func (x *searcher) tokenize(value string) []string {
 	}
 	lastIndex := 0
 	for _, latin := range lexical(text, true) {
-		units := text16.Units(latin)
+		units := utf16.Encode([]rune(latin))
 		found := -1
 		for i := lastIndex; i < len(units); i++ {
 			if cjk(rune(units[i])) {
@@ -268,8 +268,8 @@ func ScoreEventsWithEntity(events []store.Event, queryTokens []any) ([]float64, 
 	tokens := []string{}
 	for _, raw := range queryTokens {
 		token := ""
-		if text16.JSTruthy(raw) {
-			token = u.Lower(text16.JSString(raw))
+		if truthy(raw) {
+			token = u.Lower(str(raw))
 		}
 		if token != "" && !contains(tokens, token) {
 			tokens = append(tokens, token)

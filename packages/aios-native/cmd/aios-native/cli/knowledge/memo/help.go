@@ -1,15 +1,11 @@
 package memo
 
-import (
-	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
-)
+import "strings"
 
 func helpText(argv []string) string {
 	path := []string{}
 	for _, arg := range argv {
-		v := text16.RootLower(trim(arg))
+		v := rootLower(trim(arg))
 		if v != "" && v != "help" && !strings.HasPrefix(v, "-") {
 			path = append(path, v)
 		}

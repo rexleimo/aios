@@ -13,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Migration struct {
@@ -41,7 +40,7 @@ func hasData(ctx context.Context, s *store.Store, storage string) (bool, error) 
 		return false, err
 	}
 	for _, p := range pins {
-		if text16.TrimSpace(p.Content) != "" {
+		if strings.TrimSpace(p.Content) != "" {
 			return true, nil
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type result struct {
@@ -218,7 +218,7 @@ func checkActivatedConfig(t *testing.T, workspace, storage string) {
 func normalized(t *testing.T, raw string) any {
 	t.Helper()
 	var v any
-	if err := text16.Unmarshal([]byte(raw), &v); err != nil {
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
 		t.Fatal(err)
 	}
 	return v

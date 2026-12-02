@@ -1,15 +1,16 @@
 package memo
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/maintenance"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func (c *command) list(argv []string) error {
@@ -42,7 +43,7 @@ func (c *command) list(argv []string) error {
 		}
 	}
 	if f.json {
-		raw, err := text16.MarshalIndent(rows, "", "  ")
+		raw, err := json.MarshalIndent(rows, "", "  ")
 		if err != nil {
 			return err
 		}
@@ -63,7 +64,7 @@ func (c *command) pin(argv []string) error {
 	if len(argv) < 2 || argv[1] == "" {
 		return usage("Usage: memo pin <show|set|add|status> ...")
 	}
-	action := text16.RootLower(argv[1])
+	action := rootLower(argv[1])
 	if action == "show" || action == "status" {
 		storage, err := c.storage()
 		if err != nil {
@@ -175,14 +176,14 @@ func (c *command) checkpoint(argv []string) error {
 func (c *command) storageCommand(argv []string) error {
 	action := "status"
 	if len(argv) > 1 && argv[1] != "" {
-		action = text16.RootLower(argv[1])
+		action = rootLower(argv[1])
 	}
 	rest := []string{}
 	if len(argv) > 2 {
 		rest = argv[2:]
 	}
 	if action == "use" {
-		target := text16.RootLower(trim(strings.Join(rest, " ")))
+		target := rootLower(trim(strings.Join(rest, " ")))
 		if target == "" {
 			return usage("Usage: memo storage use <split|file>")
 		}
@@ -195,10 +196,10 @@ func (c *command) storageCommand(argv []string) error {
 			return err
 		}
 		c.log("Active memo storage: " + status.Active)
-		c.log("Migrated records: " + text16.FiniteNumberString(float64(result.Migrated.Events)))
-		c.log("Migrated pinned files: " + text16.FiniteNumberString(float64(result.Migrated.Pinned)))
+		c.log("Migrated records: " + strconv.Itoa(result.Migrated.Events))
+		c.log("Migrated pinned files: " + strconv.Itoa(result.Migrated.Pinned))
 		c.log("Migration source: " + result.Migrated.Source)
-		c.log("Rebuilt records: " + text16.FiniteNumberString(float64(result.Manifest.Records)))
+		c.log("Rebuilt records: " + strconv.Itoa(result.Manifest.Records))
 		return nil
 	}
 	if action != "status" && action != "rebuild" && action != "doctor" && action != "repair-locks" {
@@ -224,7 +225,7 @@ func (c *command) storageCommand(argv []string) error {
 			if entry.count.Exists {
 				state = "exists"
 			}
-			c.log("- " + entry.name + ": " + state + " records=" + text16.FiniteNumberString(float64(entry.count.Records)))
+			c.log("- " + entry.name + ": " + state + " records=" + strconv.Itoa(entry.count.Records))
 		}
 		return nil
 	}
@@ -234,7 +235,7 @@ func (c *command) storageCommand(argv []string) error {
 			return err
 		}
 		c.log("Full rebuild complete: " + status.Active)
-		c.log("Records: " + text16.FiniteNumberString(float64(result.Records)))
+		c.log("Records: " + strconv.Itoa(result.Records))
 		return nil
 	}
 	report, err := maintenance.Doctor(c.ctx, c.s, maintenance.DoctorOptions{

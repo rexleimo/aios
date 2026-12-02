@@ -2,14 +2,16 @@ package candidates
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Principal struct {
@@ -54,7 +56,10 @@ type Decision struct {
 	Receipt Receipt `json:"receipt"`
 }
 
-func shortText(text string) string { return store.SliceUTF16(text16.TrimSpace(text), 0, 500) }
+func isSpace(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
+func shortText(text string) string {
+	return store.SliceUTF16(strings.TrimFunc(text, isSpace), 0, 500)
+}
 func (s *Service) Decide(ctx context.Context, action string, input DecisionInput) (Decision, error) {
 	if action != "promote" && action != "reject" && action != "expire" {
 		return Decision{}, fmt.Errorf("unsupported candidate action: %s", action)
@@ -108,7 +113,7 @@ func (s *Service) Decide(ctx context.Context, action string, input DecisionInput
 	if scan != nil {
 		receipt.Safety = &Safety{scan.OK, scan.ID}
 	}
-	data, err := text16.Stringify(receipt)
+	data, err := json.Marshal(receipt)
 	if err != nil {
 		return Decision{}, err
 	}

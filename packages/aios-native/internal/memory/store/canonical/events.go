@@ -2,6 +2,7 @@ package canonical
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var numericEventName = regexp.MustCompile(`^\d+\.json$`)
@@ -189,17 +189,7 @@ func ReadJSONL(ctx context.Context, file string, tolerateMalformed bool) (JSONLV
 	if err != nil {
 		return view, projectFileError(err)
 	}
-	for _, row := range raw.Events {
-		data, err := text16.Stringify(row)
-		if err != nil {
-			return view, err
-		}
-		plain, err := text16.Decode(data)
-		if err != nil {
-			return view, err
-		}
-		view.Rows = append(view.Rows, plain)
-	}
+	view.Rows = append(view.Rows, raw.Events...)
 	for _, issue := range raw.Malformed {
 		view.Malformed = append(view.Malformed, ParseIssue{issue.Path, issue.Line, issue.Message})
 	}
@@ -258,24 +248,6 @@ func (s *Store) readEvents(ctx context.Context, options ReadOptions, sourceValue
 		}
 		if resolved == "file" && space != "" && event["spaceKey"] != SanitizeSpace(space) {
 			continue
-		}
-		// The existing Go API promises ordinary maps for nested legacy data. Raw
-		// readers and source projections retain their ordered objects separately.
-		for _, key := range []string{"turn", "legacy"} {
-			if sourceValues {
-				continue
-			}
-			if value, ok := event[key].(*text16.Object); ok {
-				raw, err := text16.Stringify(value)
-				if err != nil {
-					return view, err
-				}
-				plain, err := text16.Decode(raw)
-				if err != nil {
-					return view, err
-				}
-				event[key] = plain
-			}
 		}
 		view.Events = append(view.Events, event)
 	}
@@ -369,13 +341,13 @@ func (s *Store) WriteStoredEvents(ctx context.Context, storage string, events []
 func (s *Store) writeEvent(storage string, e Event, _ bool) error {
 	wire := storedDocument(e)
 	if storage == "split" {
-		data, err := text16.MarshalIndent(wire, "", "  ")
+		data, err := json.MarshalIndent(wire, "", "  ")
 		if err != nil {
 			return err
 		}
-		return atomicText(filepath.Join(s.MemoRoot, "split/events", str(e["spaceKey"]), fmt.Sprintf("%012s.json", text16.FiniteNumberString(e["seq"].(float64)))), string(data)+"\n")
+		return atomicText(filepath.Join(s.MemoRoot, "split/events", str(e["spaceKey"]), fmt.Sprintf("%012s.json", formatNumber(e["seq"].(float64)))), string(data)+"\n")
 	}
-	data, err := text16.Marshal(wire)
+	data, err := json.Marshal(wire)
 	if err != nil {
 		return err
 	}

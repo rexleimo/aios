@@ -1,6 +1,8 @@
 package recall
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,14 +11,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/application/dream"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func isUnspacedScript(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
+}
 
 var decimalPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
 
@@ -44,14 +49,13 @@ type ProposalOptions struct {
 	ICUDirectory string
 }
 
-// Similarity uses the dream source's script-aware UTF-16 bigrams. This is one
-// owner shared by proposal preview and authored-add observation hints.
+// SimilarityTokens builds script-aware word and bigram tokens for similarity scoring.
 func SimilarityTokens(text string) map[string]bool {
 	out := map[string]bool{}
-	for _, word := range strings.FieldsFunc(text16.RootLower(text), text16.IsSpace) {
+	for _, word := range strings.FieldsFunc(rootLower(text), whitespace) {
 		hasUnspaced := false
 		for _, r := range word {
-			if text16.IsUnspacedScript(r) {
+			if isUnspacedScript(r) {
 				hasUnspaced = true
 				break
 			}
@@ -67,31 +71,24 @@ func SimilarityTokens(text string) map[string]bool {
 				return
 			}
 			v := run.String()
-			if unspaced && store.LengthUTF16(v) >= 2 {
-				units := text16.Units(v)
-				for i := 0; i+1 < len(units); i++ {
-					out[text16.FromUnits(units[i:i+2])] = true
+			runes := []rune(v)
+			if unspaced && len(runes) >= 2 {
+				for i := 0; i+1 < len(runes); i++ {
+					out[string(runes[i:i+2])] = true
 				}
 			} else {
 				out[v] = true
 			}
 			run.Reset()
 		}
-		units := text16.Units(word)
-		for i := 0; i < len(units); {
-			r, width := rune(units[i]), 1
-			if r >= 0xd800 && r <= 0xdbff && i+1 < len(units) && units[i+1] >= 0xdc00 && units[i+1] <= 0xdfff {
-				r, width = utf16.DecodeRune(r, rune(units[i+1])), 2
-			}
-			char := text16.FromUnits(units[i : i+width])
-			i += width
-			if text16.IsUnspacedScript(r) {
+		for _, r := range word {
+			if isUnspacedScript(r) {
 				if !unspaced {
 					flush()
 				}
 				unspaced = true
-				run.WriteString(char)
-			} else if text16.IsPunctuationOrSymbol(r) {
+				run.WriteRune(r)
+			} else if unicode.IsPunct(r) || unicode.IsSymbol(r) {
 				flush()
 				unspaced = false
 			} else {
@@ -99,7 +96,7 @@ func SimilarityTokens(text string) map[string]bool {
 					flush()
 				}
 				unspaced = false
-				run.WriteString(char)
+				run.WriteRune(r)
 			}
 		}
 		flush()
@@ -251,7 +248,7 @@ func (x *searcher) visible(events []store.Event, options Options) ([]store.Event
 		base, _ := dates.Parse(at)
 		millis := float64(base.UnixMilli()) - days*86400000
 		if math.IsInf(millis, 0) || math.IsNaN(millis) || math.Abs(millis) > 8640000000000000 {
-			return nil, &text16.ValueError{Name: "RangeError", Message: "Invalid time value"}
+			return nil, fmt.Errorf("Invalid time value")
 		}
 		cutoff = store.FormatISO(time.UnixMilli(int64(millis)))
 	}
@@ -341,7 +338,7 @@ func (x *searcher) deriveArchived() ([]string, error) {
 			return nil, err
 		}
 		var raw any
-		if err = text16.Unmarshal(data, &raw); err != nil {
+		if err = json.Unmarshal(data, &raw); err != nil {
 			return nil, err
 		}
 		proposal, ok := raw.(map[string]any)

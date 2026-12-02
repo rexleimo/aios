@@ -18,7 +18,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Config struct {
@@ -195,7 +194,7 @@ func diagnosticMessage(err error, s *store.Store) string {
 			prefix, quoted, ok := strings.Cut(message, " (got ")
 			if ok && strings.HasSuffix(quoted, ")") {
 				if text, e := strconv.Unquote(strings.TrimSuffix(quoted, ")")); e == nil {
-					if jsonText, e := text16.Quote(text); e == nil {
+					if jsonText, e := json.Marshal(text); e == nil {
 						return prefix + " (got " + string(jsonText) + ")"
 					}
 				}
@@ -230,14 +229,14 @@ func diagnosticMessage(err error, s *store.Store) string {
 
 func jsonDiagnostic(message, raw string) string {
 	var parsed any
-	parseError := text16.Unmarshal([]byte(raw), &parsed)
+	parseError := json.Unmarshal([]byte(raw), &parsed)
 	if parseError == nil || !strings.HasSuffix(message, parseError.Error()) {
 		return message
 	}
 	return strings.TrimSuffix(message, parseError.Error()) + value.JSONError([]byte(raw), parseError)
 }
 
-func (c *command) log(text string) { fmt.Fprintln(c.config.Output, text16.UTF8(text)) }
+func (c *command) log(text string) { fmt.Fprintln(c.config.Output, text) }
 
 func activeSpace(s *store.Store) (string, error) {
 	if v := trim(os.Getenv("WORKSPACE_MEMORY_SPACE")); v != "" {
@@ -258,7 +257,7 @@ func (c *command) storage() (string, error) {
 }
 
 func (c *command) spaces(argv []string) error {
-	if len(argv) < 2 || text16.RootLower(argv[1]) != "list" {
+	if len(argv) < 2 || rootLower(argv[1]) != "list" {
 		return usage("Usage: memo space list")
 	}
 	root := c.contextRoot(true)

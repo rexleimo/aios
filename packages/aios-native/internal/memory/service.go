@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
 )
 
@@ -23,7 +23,10 @@ func NewService(workspace string) (mcp.Service, error) {
 		}
 		args := map[string]any{}
 		if len(raw) != 0 && string(raw) != "null" {
-			value, err := text16.Decode(raw)
+			var value any
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.UseNumber()
+			err := dec.Decode(&value)
 			if err != nil {
 				result := textResult("memory tool error: invalid tool arguments")
 				result["isError"] = true

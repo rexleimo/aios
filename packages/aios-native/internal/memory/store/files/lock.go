@@ -2,18 +2,19 @@ package files
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	lockfile "github.com/rexleimo/aios/packages/aios-native/internal/filelock"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type LockOptions struct {
@@ -85,23 +86,42 @@ func QueueTurn(ctx context.Context, path string, started time.Time, timeout time
 	}
 }
 
-// ResolveLockOptions owns source timeout/poll coercion for both native callers
-// and the public protocol. The defaults retain an existing Store's settings.
+// ResolveLockOptions coerces timeoutMs/pollMs option values onto defaults.
 func ResolveLockOptions(defaults LockOptions, timeoutMs, pollMs any) LockOptions {
-	if _, missing := timeoutMs.(text16.Undefined); !missing {
-		n := text16.JSNumber(timeoutMs)
-		if !math.IsNaN(n) && !math.IsInf(n, 0) {
-			defaults.Timeout = milliseconds(math.Max(0, math.Floor(n)))
-		}
+	if n, ok := parseOptionFloat(timeoutMs); ok {
+		defaults.Timeout = milliseconds(math.Max(0, math.Floor(n)))
 	}
-	if _, missing := pollMs.(text16.Undefined); !missing {
-		prefix := positiveIntegerPrefix.FindString(text16.TrimSpace(text16.JSString(pollMs)))
-		n, err := strconv.ParseFloat(prefix, 64)
-		if err == nil && n > 0 && !math.IsInf(n, 0) {
+	if pollMs != nil {
+		prefix := positiveIntegerPrefix.FindString(strings.TrimSpace(fmt.Sprint(pollMs)))
+		if n, err := strconv.ParseFloat(prefix, 64); err == nil && n > 0 && !math.IsInf(n, 0) {
 			defaults.Poll = milliseconds(n)
 		}
 	}
 	return defaults
+}
+
+func parseOptionFloat(v any) (float64, bool) {
+	switch x := v.(type) {
+	case nil:
+		return 0, false
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return 0, false
+		}
+		return x, true
+	case int:
+		return float64(x), true
+	case int64:
+		return float64(x), true
+	case string:
+		n, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+			return 0, false
+		}
+		return n, true
+	default:
+		return 0, false
+	}
 }
 
 func milliseconds(n float64) time.Duration {
@@ -119,23 +139,16 @@ var positiveIntegerPrefix = regexp.MustCompile(`^[+-]?\d+`)
 func CanonicalLockOptions(root string, raw any, defaults LockOptions) LockOptions {
 	defaults.Path = filepath.Join(root, ".locks", "canonical-events.lock")
 	property := func(key string) any {
-		if object, ok := raw.(*text16.Object); ok {
-			if value, exists := object.Get(key); exists {
-				return value
-			}
-		}
 		if fields, ok := raw.(map[string]any); ok {
-			if value, exists := fields[key]; exists {
-				return value
-			}
+			return fields[key]
 		}
-		return text16.Undefined{}
+		return nil
 	}
 	return ResolveLockOptions(defaults, property("timeoutMs"), property("pollMs"))
 }
 
 func LockPath(root, name string) (string, error) {
-	name = text16.TrimSpace(name)
+	name = strings.TrimSpace(name)
 	if !lockName.MatchString(name) {
 		return "", fmt.Errorf("memo root lock name must contain only lowercase letters, digits, and hyphens")
 	}
@@ -152,7 +165,7 @@ func WithLock(ctx context.Context, options LockOptions, task func() error) error
 	}
 	ownerID := id.String()
 	started := time.Now()
-	metadata, err := text16.Stringify(struct {
+	metadata, err := json.Marshal(struct {
 		SchemaVersion int    `json:"schemaVersion"`
 		LockID        string `json:"lockId"`
 		PID           int    `json:"pid"`
@@ -210,15 +223,14 @@ func WithLock(ctx context.Context, options LockOptions, task func() error) error
 		if readErr != nil {
 			return
 		}
-		value, parseErr := text16.DecodeOrdered(raw)
-		if parseErr != nil {
+		var meta struct {
+			LockID string `json:"lockId"`
+		}
+		if parseErr := json.Unmarshal(raw, &meta); parseErr != nil {
 			return
 		}
-		if object, ok := value.(*text16.Object); ok {
-			owner, _ := object.Get("lockId")
-			if owner == ownerID {
-				_ = os.Remove(file)
-			}
+		if meta.LockID == ownerID {
+			_ = os.Remove(file)
 		}
 	}()
 	if err = ctx.Err(); err != nil {

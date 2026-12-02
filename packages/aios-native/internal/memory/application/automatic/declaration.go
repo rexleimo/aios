@@ -3,17 +3,17 @@ package automatic
 import (
 	"regexp"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const DeclarationOpen = "<!--memory:"
 const DeclarationClose = "-->"
 
-var spaceInside = text16.RegexpSpace[1 : len(text16.RegexpSpace)-1]
-var verifiedField = regexp.MustCompile(`(?i)verified` + text16.RegexpSpace + `*[:=]` + text16.RegexpSpace + `*([^` + spaceInside + `,;|}]+)`)
-var usefulField = regexp.MustCompile(`(?i)useful` + text16.RegexpSpace + `*[:=]` + text16.RegexpSpace + `*([^` + spaceInside + `|}]+(?:` + text16.RegexpSpace + `*,` + text16.RegexpSpace + `*[^` + spaceInside + `|}]+)*)`)
-var conclusionField = regexp.MustCompile(`(?i)conclusion` + text16.RegexpSpace + `*[:=]` + text16.RegexpSpace + `*([^|}]*)`)
+const jsSpaceClass = `[\t\n\v\f\r \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]`
+
+var spaceInside = jsSpaceClass[1 : len(jsSpaceClass)-1]
+var verifiedField = regexp.MustCompile(`(?i)verified` + jsSpaceClass + `*[:=]` + jsSpaceClass + `*([^` + spaceInside + `,;|}]+)`)
+var usefulField = regexp.MustCompile(`(?i)useful` + jsSpaceClass + `*[:=]` + jsSpaceClass + `*([^` + spaceInside + `|}]+(?:` + jsSpaceClass + `*,` + jsSpaceClass + `*[^` + spaceInside + `|}]+)*)`)
+var conclusionField = regexp.MustCompile(`(?i)conclusion` + jsSpaceClass + `*[:=]` + jsSpaceClass + `*([^|}]*)`)
 
 type Declaration struct {
 	Found      bool
@@ -24,8 +24,8 @@ type Declaration struct {
 
 func ParseDeclaration(output any) Declaration {
 	source := ""
-	if text16.JSTruthy(output) {
-		source = text16.JSString(output)
+	if jsTruthy(output) {
+		source = jsString(output)
 	}
 	result := Declaration{Useful: []string{}}
 	open := strings.LastIndex(source, DeclarationOpen)
@@ -37,13 +37,13 @@ func ParseDeclaration(output any) Declaration {
 	if close < 0 {
 		return result
 	}
-	body := text16.TrimSpace(source[after : after+close])
+	body := trimSpace(source[after : after+close])
 	if body == "" {
 		return result
 	}
 	result.Found = true
 	if match := verifiedField.FindStringSubmatch(body); match != nil {
-		value := text16.RootLower(text16.TrimSpace(match[1]))
+		value := strings.ToLower(trimSpace(match[1]))
 		switch value {
 		case "yes", "true", "y", "1", "ok", "verified":
 			v := true
@@ -55,14 +55,14 @@ func ParseDeclaration(output any) Declaration {
 	}
 	if match := usefulField.FindStringSubmatch(body); match != nil {
 		for _, id := range strings.Split(match[1], ",") {
-			id = text16.TrimSpace(id)
+			id = trimSpace(id)
 			if id != "" {
 				result.Useful = append(result.Useful, id)
 			}
 		}
 	}
 	if match := conclusionField.FindStringSubmatch(body); match != nil {
-		if value := text16.TrimSpace(match[1]); value != "" {
+		if value := trimSpace(match[1]); value != "" {
 			result.Conclusion = &value
 		}
 	}
@@ -70,8 +70,8 @@ func ParseDeclaration(output any) Declaration {
 }
 func StripDeclaration(output any) string {
 	source := ""
-	if text16.JSTruthy(output) {
-		source = text16.JSString(output)
+	if jsTruthy(output) {
+		source = jsString(output)
 	}
 	open := strings.LastIndex(source, DeclarationOpen)
 	if open < 0 {
@@ -80,7 +80,7 @@ func StripDeclaration(output any) string {
 	if strings.Index(source[open+len(DeclarationOpen):], DeclarationClose) < 0 {
 		return source
 	}
-	return strings.TrimRightFunc(source[:open], text16.IsSpace)
+	return strings.TrimRightFunc(source[:open], isSpace)
 }
 func InferVerification(explicit any) bool { value, ok := explicit.(bool); return ok && value }
 func DeclarationInstruction() string {

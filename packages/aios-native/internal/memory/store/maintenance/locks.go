@@ -3,6 +3,7 @@ package maintenance
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Lock struct {
@@ -58,7 +58,7 @@ func inspectLocks(ctx context.Context, s *store.Store) (LockInspection, error) {
 		raw, err := os.ReadFile(lock.Path)
 		var fields any
 		if err == nil {
-			fields, err = text16.Decode(raw)
+			err = json.Unmarshal(raw, &fields)
 		}
 		lock.Malformed = err != nil
 		metadata := value.Object(fields)
@@ -110,7 +110,7 @@ func recoverStaleLock(ctx context.Context, s *store.Store, name string) (result 
 			err = cleanup
 		}
 	}()
-	raw, err := text16.Marshal(struct {
+	raw, err := json.Marshal(struct {
 		PID        int    `json:"pid"`
 		AcquiredAt string `json:"acquiredAt"`
 	}{os.Getpid(), nowISO()})
@@ -131,7 +131,7 @@ func recoverStaleLock(ctx context.Context, s *store.Store, name string) (result 
 	}
 	var metadata any
 	if err == nil {
-		metadata, err = text16.Decode(raw)
+		err = json.Unmarshal(raw, &metadata)
 	}
 	if err != nil {
 		result.Reason = "malformed"

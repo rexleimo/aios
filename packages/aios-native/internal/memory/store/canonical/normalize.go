@@ -10,34 +10,37 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/extraction"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
-func str(v any) string {
-	if text16.Nullish(v) {
-		return ""
+func formatNumber(x float64) string {
+	if x == 0 {
+		return "0"
 	}
+	return strconv.FormatFloat(x, 'g', -1, 64)
+}
+
+func str(v any) string {
 	switch x := v.(type) {
+	case nil:
+		return ""
 	case string:
 		return x
 	case bool:
-		if x {
-			return "true"
-		}
-		return "false"
+		return strconv.FormatBool(x)
 	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			return strconv.FormatFloat(x, 'f', -1, 64)
-		}
-		return text16.FiniteNumberString(x)
+		return formatNumber(x)
 	case json.Number:
-		return text16.JSString(x)
-	case *text16.Object, text16.BigInt, text16.JSMap, text16.JSSet:
-		return text16.JSString(v)
+		if f, err := x.Float64(); err == nil {
+			return formatNumber(f)
+		}
+		return x.String()
 	case []string:
 		return strings.Join(x, ",")
 	case []any:
@@ -51,9 +54,50 @@ func str(v any) string {
 	}
 	return fmt.Sprint(v)
 }
+
 func truthy(v any) bool {
-	return text16.JSTruthy(v)
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	case int64:
+		return x != 0
+	case json.Number:
+		f, err := x.Float64()
+		return err == nil && f != 0 && !math.IsNaN(f)
+	}
+	return true
 }
+
+func toNumber(v any) float64 {
+	if f, ok := number(v); ok {
+		return f
+	}
+	switch x := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if x {
+			return 1
+		}
+		return 0
+	case string:
+		if s := trim(x); s == "" {
+			return 0
+		} else if f, err := strconv.ParseFloat(s, 64); err == nil {
+			return f
+		}
+	}
+	return math.NaN()
+}
+
 func firstTruthy(values ...any) any {
 	for _, v := range values {
 		if truthy(v) {
@@ -63,29 +107,21 @@ func firstTruthy(values ...any) any {
 	return nil
 }
 func object(v any) map[string]any {
-	switch x := v.(type) {
-	case map[string]any:
-		return x
-	case Event:
-		return map[string]any(x)
-	case *text16.Object:
-		out := map[string]any{}
-		if x != nil {
-			for _, field := range x.Fields {
-				out[field.Key] = field.Value
-			}
-		}
-		return out
+	if m, ok := v.(map[string]any); ok {
+		return m
+	}
+	if e, ok := v.(Event); ok {
+		return map[string]any(e)
 	}
 	return map[string]any{}
 }
 func list(v any) []any {
-	switch x := v.(type) {
-	case []any:
-		return x
-	case []string:
-		out := make([]any, len(x))
-		for i, v := range x {
+	if items, ok := v.([]any); ok {
+		return items
+	}
+	if items, ok := v.([]string); ok {
+		out := make([]any, len(items))
+		for i, v := range items {
 			out[i] = v
 		}
 		return out
@@ -93,11 +129,8 @@ func list(v any) []any {
 	return nil
 }
 
-// ECMAScript whitespace excludes U+0085 and includes the BOM U+FEFF.
-func jsSpace(r rune) bool {
-	return text16.IsSpace(r)
-}
-func trim(s string) string { return text16.TrimSpace(s) }
+func jsSpace(r rune) bool  { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
+func trim(s string) string { return strings.TrimFunc(s, jsSpace) }
 func text(v any) string    { return trim(str(v)) }
 func defaultText(v any, fallback string) string {
 	if !truthy(v) {
@@ -136,7 +169,7 @@ func NormalizeSpace(v string) string {
 }
 func NormalizeAgent(v string) string { return lower(trim(v)) }
 
-func lower(s string) string { return text16.RootLower(s) }
+func lower(s string) string { return cases.Lower(language.Und).String(s) }
 
 var scopeSeparators = regexp.MustCompile(`[-\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`)
 
@@ -163,28 +196,27 @@ func NormalizeStorage(v string) (string, error) {
 }
 func SanitizeSpace(v string) string {
 	original := NormalizeSpace(v)
-	units := []uint16{}
+	var out strings.Builder
 	dash := false
-	for _, unit := range text16.Units(lower(original)) {
-		r := rune(unit)
+	for _, r := range lower(original) {
 		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) || jsSpace(r) || r == '-' {
 			if !dash {
-				units = append(units, '-')
+				out.WriteByte('-')
 			}
 			dash = true
 		} else {
-			units = append(units, unit)
+			out.WriteRune(r)
 			dash = false
 		}
 	}
-	result := strings.Trim(text16.FromUnits(units), "-")
+	result := strings.Trim(out.String(), "-")
 	if result != "" {
 		return result
 	}
 	return "space-" + hashText(original)[:10]
 }
 func hashText(s string) string {
-	h := sha256.Sum256([]byte(text16.UTF8(s)))
+	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
 }
 func uniqueStrings(v any, refs bool) []string {
@@ -208,13 +240,24 @@ func extractionEntities(v any) []string {
 }
 
 func LengthUTF16(s string) int {
-	return len(text16.Units(s))
+	return len(utf16.Encode([]rune(s)))
 }
 
-// SliceUTF16 uses JavaScript's slice indexes, including negative indexes.
-// Boundaries retain isolated units until an explicit JSON or UTF-8 boundary.
+// SliceUTF16 slices s by UTF-16 code-unit indexes, supporting negative indexes.
 func SliceUTF16(s string, start, end int) string {
-	return text16.Slice(s, start, end)
+	units := utf16.Encode([]rune(s))
+	n := len(units)
+	clamp := func(i int) int {
+		if i < 0 {
+			i += n
+		}
+		return max(0, min(i, n))
+	}
+	a, b := clamp(start), clamp(end)
+	if b <= a {
+		return ""
+	}
+	return string(utf16.Decode(units[a:b]))
 }
 
 func normalizeRow(raw any, storage string) (Event, error) {
@@ -265,7 +308,7 @@ func normalizeRow(raw any, storage string) (Event, error) {
 	for _, key := range []string{"turn", "legacy"} {
 		if row[key] != nil {
 			switch row[key].(type) {
-			case map[string]any, Event, []any, *text16.Object:
+			case map[string]any, Event, []any:
 				e[key] = row[key]
 			}
 		}
@@ -279,10 +322,7 @@ func normalizeRow(raw any, storage string) (Event, error) {
 var limitPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
 
 func NormalizeLimit(value any, fallback float64) float64 {
-	raw := ""
-	if !text16.Nullish(value) {
-		raw = text16.JSString(value)
-	}
+	raw := str(value)
 	prefix := limitPrefix.FindString(strings.TrimLeftFunc(raw, jsSpace))
 	parsed, err := strconv.ParseFloat(prefix, 64)
 	if err != nil || math.IsInf(parsed, 0) || parsed <= 0 {
@@ -323,7 +363,7 @@ func NewLegacyEvent(storage string, input LegacyInput) (Event, bool, error) {
 	if !ok {
 		seq = float64(input.Index + 1)
 	}
-	id := firstTruthy(raw["eventId"], "legacy:"+input.SessionID+"#"+text16.FiniteNumberString(seq))
+	id := firstTruthy(raw["eventId"], "legacy:"+input.SessionID+"#"+formatNumber(seq))
 	e, err := constructEvent(storage, Event{"space": input.Space, "text": raw["text"], "refs": raw["refs"], "turn": raw["turn"], "ts": raw["ts"], "eventId": id, "legacy": Event{"sessionId": input.SessionID, "seq": seq}}, legacyEvent)
 	return e, true, err
 }
@@ -342,7 +382,7 @@ func SortEventsAscending(events []Event, icuDirectory string) ([]Event, error) {
 		if order := u.Compare(str(firstTruthy(a["ts"], "")), str(firstTruthy(b["ts"], ""))); order != 0 {
 			return order < 0
 		}
-		difference := text16.JSNumber(firstTruthy(a["seq"], 0)) - text16.JSNumber(firstTruthy(b["seq"], 0))
+		difference := toNumber(firstTruthy(a["seq"], 0)) - toNumber(firstTruthy(b["seq"], 0))
 		if difference != 0 {
 			return difference < 0
 		}

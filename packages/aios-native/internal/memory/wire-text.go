@@ -1,21 +1,22 @@
 package memory
 
-import "github.com/rexleimo/aios/packages/aios-native/internal/text16"
+import (
+	"encoding/json"
+	"unicode/utf16"
+)
 
-// A JS slice can end inside a surrogate pair. Preserve that UTF-16 code unit at
-// the JSON boundary instead of silently changing the existing tool response.
 type wireText []uint16
 
 func (value wireText) MarshalJSON() ([]byte, error) {
-	return text16.Quote(text16.FromUnits(value))
+	return json.Marshal(string(utf16.Decode(value)))
 }
 
 func (value wireText) appendString(text string) wireText {
-	return append(value, text16.Units(text)...)
+	return append(value, utf16.Encode([]rune(text))...)
 }
 
 func clippedText(value string, limit int) wireText {
-	return clippedUnits(text16.Units(value), limit)
+	return clippedUnits(utf16.Encode([]rune(value)), limit)
 }
 
 func clippedUnits(value []uint16, limit int) wireText {

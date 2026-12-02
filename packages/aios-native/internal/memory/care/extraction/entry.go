@@ -1,13 +1,56 @@
 package extraction
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode"
 )
+
+func isSpace(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
+
+func trimText(value any) string {
+	if value == nil {
+		return ""
+	}
+	var s string
+	switch x := value.(type) {
+	case string:
+		s = x
+	case float64:
+		if x == 0 {
+			s = "0"
+		} else {
+			s = strconv.FormatFloat(x, 'g', -1, 64)
+		}
+	case bool:
+		s = strconv.FormatBool(x)
+	default:
+		s = fmt.Sprint(x)
+	}
+	return strings.TrimFunc(s, isSpace)
+}
+
+func truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	default:
+		return true
+	}
+}
 
 const MaxEntities = 24
 
@@ -28,12 +71,12 @@ func Entities(value any) []string {
 			list = append(list, value)
 		}
 	default:
-		if !text16.Nullish(value) && value != "" {
+		if value != nil && value != "" {
 			list = []any{value}
 		}
 	}
 	for _, item := range list {
-		value := text16.Text(item)
+		value := trimText(item)
 		if value != "" && !seen[value] {
 			seen[value] = true
 			out = append(out, value)
@@ -45,14 +88,18 @@ func Entities(value any) []string {
 	return out
 }
 func quoted(value string, maximum int) string {
-	data, _ := text16.Quote(text16.Slice(value, 0, maximum))
+	runes := []rune(value)
+	if len(runes) > maximum {
+		value = string(runes[:maximum])
+	}
+	data, _ := json.Marshal(value)
 	return string(data)
 }
 
 var datePrefix = regexp.MustCompile(`^([0-9]{4})-([0-9]{2})-([0-9]{2})`)
 
 func Date(value any, required bool) (string, error) {
-	raw := text16.Text(value)
+	raw := trimText(value)
 	if raw == "" {
 		if required {
 			return "", &Error{"extraction:missing-date", "extraction date is required: anchor the fact to an absolute ISO date"}
@@ -73,7 +120,7 @@ func Date(value any, required bool) (string, error) {
 	return match[1] + "-" + match[2] + "-" + match[3], nil
 }
 func Confidence(value any, required bool) (string, error) {
-	raw := text16.RootLower(text16.Text(value))
+	raw := strings.ToLower(trimText(value))
 	if raw == "" {
 		if required {
 			return "", &Error{"extraction:missing-confidence", "extraction confidence is required: high or medium"}
@@ -90,14 +137,14 @@ func EvidenceRef(value any, required bool) (string, error) {
 	case []any, []string:
 		return "", &Error{"extraction:single-evidence-only", "extraction evidence_ref must reference one and only one evidence; split multi-evidence entries instead of bundling them"}
 	}
-	raw := text16.Text(value)
+	raw := trimText(value)
 	if raw == "" && required {
 		return "", &Error{"extraction:missing-evidence", "extraction evidence_ref is required: attach the verification command, file:line, or doc path first"}
 	}
 	return raw, nil
 }
 func Fact(value any, required bool) (string, error) {
-	raw := text16.Text(value)
+	raw := trimText(value)
 	if raw == "" && required {
 		return "", &Error{"extraction:missing-fact", "extraction fact is required: one self-contained durable statement"}
 	}
@@ -117,7 +164,7 @@ type Entry struct {
 }
 
 func first(a, b any) any {
-	if text16.JSTruthy(a) {
+	if truthy(a) {
 		return a
 	}
 	return b

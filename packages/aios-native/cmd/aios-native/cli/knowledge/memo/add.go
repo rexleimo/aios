@@ -3,6 +3,7 @@ package memo
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -10,11 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func resolveAgent(f flags) string {
@@ -49,7 +49,7 @@ func tags(text string) []string {
 		tag.Reset()
 	}
 	for _, r := range text {
-		if active && (text16.IsLetter(r) || text16.IsNumber(r) || r == '_' || r == '-') {
+		if active && (unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' || r == '-') {
 			tag.WriteRune(r)
 			continue
 		}
@@ -66,7 +66,7 @@ func extractionDate(raw string) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	quoted, _ := text16.Quote(store.SliceUTF16(raw, 0, 60))
+	quoted, _ := json.Marshal(store.SliceUTF16(raw, 0, 60))
 	m := datePrefix.FindStringSubmatch(raw)
 	if m == nil {
 		return "", &Error{"extraction:relative-date", "extraction date must be an absolute ISO date (got " + string(quoted) + "); resolve relative time to a calendar date first"}
@@ -214,7 +214,7 @@ func (c *command) add(argv []string) error {
 		if f.source != "" {
 			payload["source"] = f.source
 		}
-		raw, err := text16.MarshalIndent(payload, "", "  ")
+		raw, err := json.MarshalIndent(payload, "", "  ")
 		if err != nil {
 			return err
 		}
@@ -228,85 +228,6 @@ func (c *command) add(argv []string) error {
 	return nil
 }
 
-// The hint's tokenization follows dream/dedup, including UTF-16 bigrams in
-// unspaced runs. It is observation only: no links or fact authority are written.
-func hintTokens(text string) map[string]bool {
-	out := map[string]bool{}
-	for _, word := range strings.FieldsFunc(text16.RootLower(text), whitespace) {
-		hasUnspaced := false
-		for _, r := range word {
-			if text16.IsUnspacedScript(r) {
-				hasUnspaced = true
-				break
-			}
-		}
-		if !hasUnspaced {
-			out[word] = true
-			continue
-		}
-		var run strings.Builder
-		unspaced := false
-		flush := func() {
-			if run.Len() == 0 {
-				return
-			}
-			v := run.String()
-			if unspaced && store.LengthUTF16(v) >= 2 {
-				units := text16.Units(v)
-				for i := 0; i+1 < len(units); i++ {
-					out[text16.FromUnits(units[i:i+2])] = true
-				}
-			} else {
-				out[v] = true
-			}
-			run.Reset()
-		}
-		units := text16.Units(word)
-		for i := 0; i < len(units); {
-			r, width := rune(units[i]), 1
-			if r >= 0xd800 && r <= 0xdbff && i+1 < len(units) && units[i+1] >= 0xdc00 && units[i+1] <= 0xdfff {
-				r, width = utf16.DecodeRune(r, rune(units[i+1])), 2
-			}
-			char := text16.FromUnits(units[i : i+width])
-			i += width
-			if text16.IsUnspacedScript(r) {
-				if !unspaced {
-					flush()
-				}
-				unspaced = true
-				run.WriteString(char)
-			} else if text16.IsPunctuationOrSymbol(r) {
-				flush()
-				unspaced = false
-			} else {
-				if unspaced {
-					flush()
-				}
-				unspaced = false
-				run.WriteString(char)
-			}
-		}
-		flush()
-	}
-	return out
-}
-func similarity(a, b string) float64 {
-	x, y := hintTokens(a), hintTokens(b)
-	if len(x) == 0 && len(y) == 0 {
-		return 1
-	}
-	hits := 0
-	for token := range x {
-		if y[token] {
-			hits++
-		}
-	}
-	union := len(x) + len(y) - hits
-	if union == 0 {
-		return 0
-	}
-	return float64(hits) / float64(union)
-}
 func (c *command) hints(storage, text, agent, eventID string) error {
 	rows, err := recall.ListMemoEvents(c.ctx, c.s, storage, recall.Options{Space: c.space, Limit: 500, Agent: agent})
 	if err != nil {
@@ -325,7 +246,7 @@ func (c *command) hints(storage, text, agent, eventID string) error {
 		if trim(content) == "" {
 			continue
 		}
-		if score := similarity(text, content); score >= 0.7 {
+		if score := recall.TextSimilarity(text, content); score >= 0.7 {
 			candidates = append(candidates, candidate{row["eventId"].(string), row["ts"].(string), content, score})
 		}
 	}

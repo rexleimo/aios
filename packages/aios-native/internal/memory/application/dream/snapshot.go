@@ -1,22 +1,84 @@
 package dream
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func jsTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	default:
+		return true
+	}
+}
+
+func jsString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	case float64:
+		if x == 0 {
+			return "0"
+		}
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
+func jsNumber(v any) float64 {
+	switch x := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if x {
+			return 1
+		}
+		return 0
+	case float64:
+		return x
+	case int:
+		return float64(x)
+	case int64:
+		return float64(x)
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return 0
+		}
+		if f, err := strconv.ParseFloat(s, 64); err == nil {
+			return f
+		}
+	}
+	return math.NaN()
+}
 
 var unsafeProposal = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
@@ -24,27 +86,24 @@ func SnapshotPath(s *store.Store, proposalID any) string {
 	return filepath.Join(s.MemoRoot, "dream", "archive", unsafeProposal.ReplaceAllString(sourceText(proposalID), "-"), "snapshot.json")
 }
 func sourceText(raw any) string {
-	if !text16.JSTruthy(raw) {
+	if !jsTruthy(raw) {
 		return ""
 	}
-	return text16.JSString(raw)
+	return jsString(raw)
 }
 func field(raw any, key string) any {
-	if result, exists := store.Fields(raw)[key]; exists {
-		return result
-	}
-	return text16.Undefined{}
+	return store.Fields(raw)[key]
 }
 func parsedRow(raw string) (any, error) {
-	row, err := text16.DecodeOrdered([]byte(raw))
-	if err != nil {
-		return nil, &text16.ValueError{Name: "SyntaxError", Message: value.JSONError([]byte(raw), err)}
+	var row any
+	if err := json.Unmarshal([]byte(raw), &row); err != nil {
+		return nil, fmt.Errorf("%s", value.JSONError([]byte(raw), err))
 	}
 	return row, nil
 }
 func eventID(raw any) (any, error) {
 	if raw == nil {
-		return nil, &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of null (reading 'eventId')"}
+		return nil, fmt.Errorf("cannot read eventId of nil")
 	}
 	return field(raw, "eventId"), nil
 }
@@ -73,19 +132,16 @@ func hasID(ids []any, id any) bool {
 	return false
 }
 func snapshotTime(now any) (string, error) {
-	if !text16.JSTruthy(now) {
+	if !jsTruthy(now) {
 		return store.FormatISO(time.Now()), nil
-	}
-	if date, ok := now.(text16.Date); ok {
-		return store.ISOTimeValue(date.Milliseconds)
 	}
 	if text, ok := now.(string); ok {
 		if normalized := store.NormalizeISO(text); normalized != "" {
 			return normalized, nil
 		}
-		return "", &text16.ValueError{Name: "RangeError", Message: "Invalid time value"}
+		return "", fmt.Errorf("Invalid time value")
 	}
-	return store.ISOTimeValue(text16.JSNumber(now))
+	return store.ISOTimeValue(jsNumber(now))
 }
 
 type Snapshot struct {
@@ -109,19 +165,19 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 		return CreatedSnapshot{}, err
 	}
 	if proposal == nil {
-		return CreatedSnapshot{}, &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of null (reading 'source')"}
+		return CreatedSnapshot{}, fmt.Errorf("proposal is required")
 	}
 	storage := field(field(proposal, "source"), "storage")
-	if !text16.JSTruthy(storage) {
+	if !jsTruthy(storage) {
 		storage = "file"
 	}
 	actions := field(proposal, "actions")
-	if !text16.JSTruthy(actions) {
+	if !jsTruthy(actions) {
 		actions = []any{}
 	}
 	rows, ok := actions.([]any)
 	if !ok {
-		return CreatedSnapshot{}, &text16.ValueError{Name: "TypeError", Message: "(proposal.actions || []).map is not a function"}
+		return CreatedSnapshot{}, fmt.Errorf("proposal.actions must be an array")
 	}
 	targets := []any{}
 	for _, action := range rows {
@@ -144,7 +200,7 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 				return CreatedSnapshot{}, err
 			}
 			line = strings.TrimSuffix(line, "\r")
-			if text16.TrimSpace(line) == "" {
+			if strings.TrimSpace(line) == "" {
 				continue
 			}
 			row, err := parsedRow(line)
@@ -156,7 +212,7 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 				return CreatedSnapshot{}, err
 			}
 			if hasID(targets, id) {
-				records = append(records, text16.Ordered(text16.Field{Key: "kind", Value: "file-line"}, text16.Field{Key: "line", Value: line}))
+				records = append(records, map[string]any{"kind": "file-line", "line": line})
 			} else {
 				survivors = append(survivors, line)
 			}
@@ -186,7 +242,7 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 				if err != nil {
 					return CreatedSnapshot{}, err
 				}
-				records = append(records, text16.Ordered(text16.Field{Key: "kind", Value: "split-file"}, text16.Field{Key: "relativePath", Value: filepath.ToSlash(relative)}, text16.Field{Key: "content", Value: raw}))
+				records = append(records, map[string]any{"kind": "split-file", "relativePath": filepath.ToSlash(relative), "content": raw})
 			}
 		}
 	}
@@ -196,15 +252,11 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 	}
 	snapshot := Snapshot{1, "memo.dream-gc-snapshot", field(proposal, "proposalId"), storage, created, records}
 	target := SnapshotPath(s, snapshot.ProposalID)
-	raw, err := text16.Stringify(snapshot)
+	pretty, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
 		return CreatedSnapshot{}, err
 	}
-	var pretty bytes.Buffer
-	if err = json.Indent(&pretty, raw, "", "  "); err != nil {
-		return CreatedSnapshot{}, err
-	}
-	if err = files.AtomicText(target, pretty.String()+"\n"); err != nil {
+	if err = files.AtomicText(target, string(pretty)+"\n"); err != nil {
 		return CreatedSnapshot{}, err
 	}
 	if storage == "file" {
@@ -217,7 +269,7 @@ func CreateGCSnapshot(ctx context.Context, s *store.Store, proposal, now any) (C
 		}
 	} else {
 		for _, record := range records {
-			relative := text16.JSString(field(record, "relativePath"))
+			relative := jsString(field(record, "relativePath"))
 			if err = os.Remove(filepath.Join(sourceRoot, filepath.FromSlash(relative))); err != nil {
 				return CreatedSnapshot{}, err
 			}

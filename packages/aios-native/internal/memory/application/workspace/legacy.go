@@ -1,15 +1,79 @@
 package workspace
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
+
+func isSpace(r rune) bool       { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
+func trimSpace(s string) string { return strings.TrimFunc(s, isSpace) }
+func rootLower(s string) string { return cases.Lower(language.Und).String(s) }
+
+func jsTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	default:
+		return true
+	}
+}
+
+func jsString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	case float64:
+		if x == 0 {
+			return "0"
+		}
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
+func jsNumber(v any) float64 {
+	switch x := v.(type) {
+	case nil:
+		return math.NaN()
+	case float64:
+		return x
+	case int:
+		return float64(x)
+	case int64:
+		return float64(x)
+	case string:
+		if s := trimSpace(x); s != "" {
+			if f, err := strconv.ParseFloat(s, 64); err == nil {
+				return f
+			}
+		}
+	}
+	return math.NaN()
+}
 
 func ReadLegacyEvents(s *store.Store, id string) ([]any, error) {
 	raw, err := files.ReadText(EventsPath(s, id))
@@ -18,12 +82,12 @@ func ReadLegacyEvents(s *store.Store, id string) ([]any, error) {
 	}
 	out := []any{}
 	for _, line := range strings.Split(raw, "\n") {
-		line = text16.TrimSpace(line)
+		line = trimSpace(line)
 		if line == "" {
 			continue
 		}
-		value, err := text16.DecodeOrdered([]byte(line))
-		if err == nil {
+		var value any
+		if err := json.Unmarshal([]byte(line), &value); err == nil {
 			out = append(out, value)
 		}
 	}
@@ -38,17 +102,17 @@ func LegacyRows(s *store.Store, space, query string, limit float64) ([]any, erro
 	if err != nil {
 		return nil, err
 	}
-	query = text16.RootLower(text16.TrimSpace(query))
+	query = rootLower(trimSpace(query))
 	out := []any{}
 	for _, event := range events {
 		row := store.Fields(event)
 		if row["kind"] != "memo" {
 			continue
 		}
-		if text16.JSTruthy(row["role"]) && text16.JSString(row["role"]) != "user" {
+		if jsTruthy(row["role"]) && jsString(row["role"]) != "user" {
 			continue
 		}
-		if query != "" && !strings.Contains(text16.RootLower(orText(row["text"])), query) {
+		if query != "" && !strings.Contains(rootLower(orText(row["text"])), query) {
 			continue
 		}
 		out = append(out, event)
@@ -69,19 +133,13 @@ func LegacyRows(s *store.Store, space, query string, limit float64) ([]any, erro
 	return out, nil
 }
 func orText(value any) string {
-	if !text16.JSTruthy(value) {
+	if !jsTruthy(value) {
 		return ""
 	}
-	return text16.JSString(value)
-}
-func property(fields map[string]any, key string) any {
-	if value, ok := fields[key]; ok {
-		return value
-	}
-	return text16.Undefined{}
+	return jsString(value)
 }
 func coalesce(value, fallback any) any {
-	if text16.Nullish(value) {
+	if value == nil {
 		return fallback
 	}
 	return value
@@ -97,7 +155,7 @@ type Mirrored struct {
 	SessionID string         `json:"sessionId"`
 	Seq       float64        `json:"seq"`
 	EventID   string         `json:"eventId"`
-	Event     *text16.Object `json:"event"`
+	Event     map[string]any `json:"event"`
 }
 
 func MirrorEvent(s *store.Store, input MirrorInput) (Mirrored, error) {
@@ -112,12 +170,12 @@ func MirrorEvent(s *store.Store, input MirrorInput) (Mirrored, error) {
 	}
 	var decoded any
 	valid := false
-	if text16.TrimSpace(raw) != "" {
-		decoded, err = text16.DecodeOrdered([]byte(raw))
+	if trimSpace(raw) != "" {
+		err = json.Unmarshal([]byte(raw), &decoded)
 		valid = err == nil
 	}
 	state := store.Fields(decoded)
-	seq := text16.JSNumber(property(state, "lastEventSeq"))
+	seq := jsNumber(state["lastEventSeq"])
 	if math.IsNaN(seq) || math.IsInf(seq, 0) || seq < 0 {
 		seq = 0
 		rows, err := ReadLegacyEvents(s, session.SessionID)
@@ -125,7 +183,7 @@ func MirrorEvent(s *store.Store, input MirrorInput) (Mirrored, error) {
 			return Mirrored{}, err
 		}
 		for _, raw := range rows {
-			n := text16.JSNumber(property(store.Fields(raw), "seq"))
+			n := jsNumber(store.Fields(raw)["seq"])
 			if !math.IsNaN(n) && !math.IsInf(n, 0) && n > seq {
 				seq = n
 			}
@@ -160,8 +218,16 @@ func MirrorEvent(s *store.Store, input MirrorInput) (Mirrored, error) {
 			return Mirrored{}, err
 		}
 	}
-	event := text16.Ordered(text16.Field{Key: "ts", Value: ts}, text16.Field{Key: "seq", Value: seq}, text16.Field{Key: "role", Value: "user"}, text16.Field{Key: "kind", Value: "memo"}, text16.Field{Key: "text", Value: text}, text16.Field{Key: "refs", Value: references}, text16.Field{Key: "turn", Value: Turn(turnID)})
-	data, err := text16.Stringify(event)
+	event := map[string]any{
+		"ts":   ts,
+		"seq":  seq,
+		"role": "user",
+		"kind": "memo",
+		"text": text,
+		"refs": references,
+		"turn": Turn(turnID),
+	}
+	data, err := json.Marshal(event)
 	if err != nil {
 		return Mirrored{}, err
 	}
@@ -169,20 +235,29 @@ func MirrorEvent(s *store.Store, input MirrorInput) (Mirrored, error) {
 		return Mirrored{}, err
 	}
 	if valid && decoded == nil {
-		return Mirrored{}, &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of null (reading 'lastCheckpointAt')"}
+		return Mirrored{}, fmt.Errorf("state.json cannot be null")
 	}
-	status := property(state, "status")
-	if !text16.JSTruthy(status) {
+	status := state["status"]
+	if !jsTruthy(status) {
 		status = "running"
 	}
 	next, ok := state["nextActions"].([]any)
 	if !ok {
 		next = []any{}
 	}
-	if err = writeJSON(stateFile, text16.Ordered(text16.Field{Key: "sessionId", Value: session.SessionID}, text16.Field{Key: "lastEventAt", Value: ts}, text16.Field{Key: "lastEventSeq", Value: seq}, text16.Field{Key: "lastCheckpointAt", Value: coalesce(property(state, "lastCheckpointAt"), nil)}, text16.Field{Key: "lastCheckpointSeq", Value: coalesce(property(state, "lastCheckpointSeq"), 0)}, text16.Field{Key: "status", Value: status}, text16.Field{Key: "nextActions", Value: next})); err != nil {
+	stateDoc := struct {
+		SessionID         string  `json:"sessionId"`
+		LastEventAt       string  `json:"lastEventAt"`
+		LastEventSeq      float64 `json:"lastEventSeq"`
+		LastCheckpointAt  any     `json:"lastCheckpointAt"`
+		LastCheckpointSeq any     `json:"lastCheckpointSeq"`
+		Status            any     `json:"status"`
+		NextActions       []any   `json:"nextActions"`
+	}{session.SessionID, ts, seq, coalesce(state["lastCheckpointAt"], nil), coalesce(state["lastCheckpointSeq"], 0), status, next}
+	if err = writeJSON(stateFile, stateDoc); err != nil {
 		return Mirrored{}, err
 	}
-	return Mirrored{session.SessionID, seq, session.SessionID + "#" + text16.JSString(seq), event}, nil
+	return Mirrored{session.SessionID, seq, session.SessionID + "#" + jsString(seq), event}, nil
 }
 func MirrorPinned(s *store.Store, space string, content any) error {
 	session, err := Ensure(s, space, CLI)

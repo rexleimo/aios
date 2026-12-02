@@ -9,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const (
@@ -134,7 +133,7 @@ func resolveLayerMaxChars(spec layerSpec) int {
 
 // Persona executes `aios memo persona|user <show|set|add|init|path> ...`.
 func Persona(c *Context, argv []string) error {
-	primary := text16.RootLower(Trim(argv[0]))
+	primary := rootLower(Trim(argv[0]))
 	layer := "user"
 	if primary == "persona" {
 		layer = "persona"
@@ -143,7 +142,7 @@ func Persona(c *Context, argv []string) error {
 	if len(argv) < 2 || Trim(argv[1]) == "" {
 		return Usage(fmt.Sprintf("Usage: memo %s <show|set|add|init|path> ...", primary))
 	}
-	action := text16.RootLower(Trim(argv[1]))
+	action := rootLower(Trim(argv[1]))
 	filePath := resolveLayerPath(spec)
 
 	switch action {

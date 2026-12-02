@@ -10,7 +10,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/application/candidates"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const supersedeScanLimit = 5000
@@ -56,11 +55,11 @@ func parseSupersedeFlags(argv []string) (float64, bool, bool, error) {
 
 func describeProposal(p recall.Proposal) string {
 	lines := []string{
-		fmt.Sprintf("keep  %s  %s", text16.JSString(p.Keep.EventID), text16.JSString(p.Keep.Text)),
+		fmt.Sprintf("keep  %s  %s", asString(p.Keep.EventID), asString(p.Keep.Text)),
 	}
 	for _, target := range p.Supersedes {
 		lines = append(lines, fmt.Sprintf("  retire %s  (%.2f)  %s",
-			text16.JSString(target.EventID), target.Similarity, text16.JSString(target.Text)))
+			asString(target.EventID), target.Similarity, asString(target.Text)))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -110,18 +109,18 @@ func Supersede(c *Context, argv []string) error {
 	applied := make([]string, 0, len(proposals))
 	for _, p := range proposals {
 		ids := make([]string, 0, 1+len(p.Supersedes))
-		if keepID := Trim(text16.JSString(p.Keep.EventID)); keepID != "" {
+		if keepID := Trim(asString(p.Keep.EventID)); keepID != "" {
 			ids = append(ids, keepID)
 		}
 		for _, target := range p.Supersedes {
-			if targetID := Trim(text16.JSString(target.EventID)); targetID != "" {
+			if targetID := Trim(asString(target.EventID)); targetID != "" {
 				ids = append(ids, targetID)
 			}
 		}
 		rec, err := c.Store.Append(c.Ctx, map[string]any{
 			"storage":    storage,
 			"space":      c.Space,
-			"text":       text16.JSString(p.Keep.Text),
+			"text":       asString(p.Keep.Text),
 			"supersedes": ids,
 		})
 		if err != nil {
@@ -158,7 +157,7 @@ func parseCandidateArgs(argv []string) candidateArgs {
 	if len(argv) < 2 {
 		return out
 	}
-	out.action = text16.RootLower(Trim(argv[1]))
+	out.action = rootLower(Trim(argv[1]))
 	tokens := argv[2:]
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]

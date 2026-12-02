@@ -7,12 +7,24 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/protocol/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func TestWirePreservesValueKindsBitsOrderAndUndefined(t *testing.T) {
-	ordered := text16.Ordered(text16.Field{Key: "z", Value: 1}, text16.Field{Key: "10", Value: text16.BigInt("12")}, text16.Field{Key: "2", Value: text16.Undefined{}}, text16.Field{Key: "surrogate", Value: text16.FromUnits([]uint16{0xd800})})
-	input := []any{nil, text16.Undefined{}, math.Copysign(0, -1), math.Float64frombits(0x7ff8000000000001), math.Inf(-1), ordered, text16.Date{Milliseconds: math.NaN()}, text16.JSMap{Entries: [][2]any{{"z", text16.BigInt("12")}, {"a", false}}}, text16.JSSet{Values: []any{"z", "a"}}, text16.Vector{Kind: "Float32Array", Bytes: []byte{0, 0, 0, 128}}, text16.Handle{ID: "callback-1", Kind: "embedder"}}
+func TestWireRoundTripPreservesPureGoValues(t *testing.T) {
+	type sampleDTO struct {
+		ID   string   `json:"id"`
+		Tags []string `json:"tags"`
+	}
+	input := []any{
+		nil,
+		true,
+		"hello 世界",
+		42.5,
+		math.Copysign(0, -1),
+		math.NaN(),
+		math.Inf(-1),
+		map[string]any{"b": 2, "a": "alpha"},
+		sampleDTO{ID: "m1", Tags: []string{"go", "pure"}},
+	}
 	encoded, err := values.Encode(input)
 	if err != nil {
 		t.Fatal(err)
@@ -30,32 +42,24 @@ func TestWirePreservesValueKindsBitsOrderAndUndefined(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := decoded.([]any)
-	for _, i := range []int{2, 3, 4} {
-		if math.Float64bits(got[i].(float64)) != math.Float64bits(input[i].(float64)) {
-			t.Fatalf("number bits lost at %d", i)
-		}
+	if got[0] != nil || got[1] != true || got[2] != "hello 世界" || got[3] != 42.5 {
+		t.Fatalf("scalar mismatch: %#v", got[:4])
 	}
-	object := got[5].(*text16.Object)
-	if !reflect.DeepEqual(object.Keys(), []string{"2", "10", "z", "surrogate"}) {
-		t.Fatal(object.Keys())
+	if !math.Signbit(got[4].(float64)) || got[4].(float64) != 0 {
+		t.Fatalf("expected -0, got %v", got[4])
 	}
-	value, _ := object.Get("10")
-	if value != text16.BigInt("12") {
-		t.Fatal(value)
+	if !math.IsNaN(got[5].(float64)) {
+		t.Fatalf("expected NaN, got %v", got[5])
 	}
-	surrogate, _ := object.Get("surrogate")
-	if !reflect.DeepEqual(text16.Units(surrogate.(string)), []uint16{0xd800}) {
-		t.Fatal(surrogate)
+	if !math.IsInf(got[6].(float64), -1) {
+		t.Fatalf("expected -Inf, got %v", got[6])
 	}
-	for _, i := range []int{7, 8, 9, 10} {
-		if !reflect.DeepEqual(input[i], got[i]) {
-			t.Fatalf("kind lost %d: %#v", i, got[i])
-		}
+	wantMap := map[string]any{"a": "alpha", "b": float64(2)}
+	if !reflect.DeepEqual(got[7], wantMap) {
+		t.Fatalf("map mismatch: got %#v, want %#v", got[7], wantMap)
 	}
-	if _, err = values.Encode(map[string]any{"z": 1}); err == nil {
-		t.Fatal("ordinary map order silently guessed")
-	}
-	if _, err = text16.Stringify(object); err == nil {
-		t.Fatal("nested BigInt must retain serialization TypeError")
+	wantDTO := map[string]any{"id": "m1", "tags": []any{"go", "pure"}}
+	if !reflect.DeepEqual(got[8], wantDTO) {
+		t.Fatalf("dto mismatch: got %#v, want %#v", got[8], wantDTO)
 	}
 }

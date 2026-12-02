@@ -6,9 +6,7 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/extraction"
-
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var producers = []string{"agent", "human", "runtime", "tool", "manual"}
@@ -328,7 +326,7 @@ func constructEvent(storage string, options Event, mode constructionMode) (Event
 	}
 	for _, key := range []string{"turn", "legacy"} {
 		switch options[key].(type) {
-		case map[string]any, Event, []any, *text16.Object:
+		case map[string]any, Event, []any:
 			e[key] = options[key]
 		}
 	}

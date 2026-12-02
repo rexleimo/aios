@@ -2,13 +2,13 @@ package maintenance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type DoctorOptions struct {
@@ -77,8 +77,8 @@ func derivedCheck(ctx context.Context, s *store.Store, storage string, count int
 		return Check{}, err
 	}
 	var manifest any
-	if text16.TrimSpace(raw) != "" {
-		if err = text16.Unmarshal([]byte(raw), &manifest); err != nil {
+	if strings.TrimSpace(raw) != "" {
+		if err = json.Unmarshal([]byte(raw), &manifest); err != nil {
 			return Check{}, fmt.Errorf("%s", value.JSONError([]byte(raw), err))
 		}
 	}

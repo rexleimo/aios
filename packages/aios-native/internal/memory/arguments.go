@@ -6,8 +6,6 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func jsString(value any) string {
@@ -26,7 +24,10 @@ func jsString(value any) string {
 		if math.IsInf(n, -1) {
 			return "-Infinity"
 		}
-		return text16.FiniteNumberString(n)
+		if n == 0 {
+			return "0"
+		}
+		return strconv.FormatFloat(n, 'g', -1, 64)
 	case []any:
 		parts := make([]string, len(value))
 		for i, item := range value {

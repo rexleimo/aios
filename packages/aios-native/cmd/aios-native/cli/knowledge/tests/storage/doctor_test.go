@@ -1,11 +1,10 @@
 package storage_test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestStorageDoctor(t *testing.T) {
@@ -78,7 +77,7 @@ func TestStorageDoctor(t *testing.T) {
 
 func jsonText(t *testing.T, v any) string {
 	t.Helper()
-	b, err := text16.Marshal(v)
+	b, err := json.Marshal(v)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,13 +1,12 @@
 package memo_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func fixtureEvents(h *harness, storage string, events []map[string]any) {
@@ -16,14 +15,14 @@ func fixtureEvents(h *harness, storage string, events []map[string]any) {
 	if storage == "file" {
 		lines := []string{}
 		for _, event := range events {
-			raw, _ := text16.Marshal(event)
+			raw, _ := json.Marshal(event)
 			lines = append(lines, string(raw))
 		}
 		h.write(".aios/memo/file/events.jsonl", strings.Join(lines, "\n")+"\n")
 		return
 	}
 	for i, event := range events {
-		raw, _ := text16.MarshalIndent(event, "", "  ")
+		raw, _ := json.MarshalIndent(event, "", "  ")
 		h.write(fmt.Sprintf(".aios/memo/split/events/default/%012d.json", i+1), string(raw)+"\n")
 	}
 }
@@ -210,12 +209,6 @@ func TestHintsThresholdPreviewThreeLimitAndNoFactLinks(t *testing.T) {
 	q.mustRun("add", strings.Repeat("事实", 35))
 	q.mustRun("add", strings.Repeat("😀", 31))
 	q.mustRun("add", strings.Repeat("😀", 31))
-
-	// Isolated UTF-16 units remain distinct in mixed-script token sets.
-	rawA := text16.FromUnits(append(append(text16.Units("中文事实持续使用"), 0xd800), text16.Units("尾")...))
-	rawB := text16.FromUnits(append(append(text16.Units("中文事实持续使用"), 0xd801), text16.Units("尾")...))
-	q.mustRun("add", rawA)
-	q.mustRun("add", rawB)
 
 	threshold := setup(t)
 	fixtureEvents(threshold, "file", []map[string]any{

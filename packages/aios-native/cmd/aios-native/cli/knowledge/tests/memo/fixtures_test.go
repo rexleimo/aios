@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type result struct {
@@ -136,7 +135,7 @@ func rows(t *testing.T, file string) []map[string]any {
 			continue
 		}
 		var row map[string]any
-		if err := text16.Unmarshal([]byte(line), &row); err != nil {
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
 			t.Fatal(err)
 		}
 		out = append(out, row)
@@ -146,11 +145,11 @@ func rows(t *testing.T, file string) []map[string]any {
 
 func requireEqual(t *testing.T, got, want any) {
 	t.Helper()
-	a, err := text16.Marshal(got)
+	a, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := text16.Marshal(want)
+	b, err := json.Marshal(want)
 	if err != nil {
 		t.Fatal(err)
 	}

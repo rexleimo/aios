@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"golang.org/x/text/language"
 )
 
@@ -58,11 +57,8 @@ func TestCaseFoldingAndRootLower(t *testing.T) {
 		{"İ I", "i\u0307 i"},
 		{"ΟΣ ΣΟ ΟΣΑ", "ος σο οσα"},
 		{"A\u0345Σ", "a\u0345ς"},
-		{"\uA7CB", "ɤ"},
 		{"日本語カタカナ", "日本語カタカナ"},
 		{"a\x00中文\x00B", "a\x00中文\x00b"},
-		{"A" + text16.FromUnits([]uint16{0xd800}) + "Σ", "a" + text16.FromUnits([]uint16{0xd800}) + "σ"},
-		{"ΟΣ" + text16.FromUnits([]uint16{0xdc00}), "ος" + text16.FromUnits([]uint16{0xdc00})},
 	}
 	for _, tc := range cases {
 		if got := engine.Lower(tc.input); got != tc.want {
@@ -96,19 +92,6 @@ func TestCollationAndUnicodeSorting(t *testing.T) {
 	// Embedded NUL bytes are handled cleanly without truncation.
 	if got := engine.Compare("a\x00b", "a\x00c"); got >= 0 {
 		t.Fatalf("Compare with embedded NUL = %d, want < 0", got)
-	}
-
-	// Lone surrogates encoded as WTF-8 preserve deterministic ordering.
-	hi := text16.FromUnits([]uint16{0xd800})
-	lo := text16.FromUnits([]uint16{0xdc00})
-	if got := engine.Compare(hi, lo); got != -1 {
-		t.Fatalf("Compare(0xd800, 0xdc00) = %d, want -1", got)
-	}
-	if got := engine.Compare(lo, hi); got != 1 {
-		t.Fatalf("Compare(0xdc00, 0xd800) = %d, want 1", got)
-	}
-	if got := engine.Compare(hi, hi); got != 0 {
-		t.Fatalf("Compare(0xd800, 0xd800) = %d, want 0", got)
 	}
 }
 
@@ -181,7 +164,6 @@ func TestWordsSegmentation(t *testing.T) {
 		{"İ I ΟΣ ΣΟ ΟΣΑ", []string{"İ", "I", "ΟΣ", "ΣΟ", "ΟΣΑ"}},
 		{"a\x00中文\x00b", []string{"a", "中文", "b"}},
 		{"👩🏽‍💻𠮷野家😀 mémoire", []string{"𠮷野家", "mémoire"}},
-		{"A" + text16.FromUnits([]uint16{0xd800}) + "Σ", []string{"A", "Σ"}},
 	}
 	for _, tc := range cases {
 		got, err := engine.Words(tc.input)

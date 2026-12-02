@@ -5,14 +5,50 @@ package candidates
 import (
 	"context"
 	"fmt"
+	"math"
 	"path/filepath"
 	"sort"
+	"strconv"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	default:
+		return true
+	}
+}
+
+func asString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	case float64:
+		if x == 0 {
+			return "0"
+		}
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
 
 const GovernanceFile = "memory-candidates.jsonl"
 
@@ -95,7 +131,7 @@ func FoldTerminalStates(receipts []any) TerminalStates {
 	states := TerminalStates{}
 	for _, raw := range receipts {
 		row := store.Fields(raw)
-		if row["decision"] != "ALLOW" || !text16.JSTruthy(row["candidateId"]) {
+		if row["decision"] != "ALLOW" || !truthy(row["candidateId"]) {
 			continue
 		}
 		status := ""
@@ -158,10 +194,10 @@ func (s *Service) ReadReceipts(ctx context.Context, candidateID string) ([]any, 
 	return rows, u.Err()
 }
 func valueText(value any) string {
-	if !text16.JSTruthy(value) {
+	if !truthy(value) {
 		return ""
 	}
-	return text16.JSString(value)
+	return asString(value)
 }
 func (s *Service) ListMetadata(ctx context.Context, query Query) ([]Metadata, error) {
 	if s == nil || s.Canonical == nil {

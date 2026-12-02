@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type PromotionInput struct{ SessionID, Agent, Storage, Space, PromotionOf string }
@@ -69,7 +68,7 @@ func (s *Service) PromoteLegacySession(ctx context.Context, input PromotionInput
 		if agent == "" {
 			agent = text(target["agent"])
 		}
-		event, err := s.Auxiliary.Append(ctx, map[string]any{"storage": storage, "space": space, "text": target["text"], "refs": target["refs"], "scope": "project_shared", "agent": agent, "validAt": target["validAt"], "supersedes": []string{text(target["eventId"])}, "promotionOf": text(input.PromotionOf), "runtimeIdentity": autoIdentity(agent, text(input.SessionID), "", prefix+":promoted", text16.JSString(target["text"]), true)})
+		event, err := s.Auxiliary.Append(ctx, map[string]any{"storage": storage, "space": space, "text": target["text"], "refs": target["refs"], "scope": "project_shared", "agent": agent, "validAt": target["validAt"], "supersedes": []string{text(target["eventId"])}, "promotionOf": text(input.PromotionOf), "runtimeIdentity": autoIdentity(agent, text(input.SessionID), "", prefix+":promoted", jsString(target["text"]), true)})
 		if err != nil {
 			continue
 		}

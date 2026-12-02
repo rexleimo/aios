@@ -4,18 +4,74 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"math"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
+
+func truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	case int64:
+		return x != 0
+	default:
+		return true
+	}
+}
+
+func jsNumber(v any) float64 {
+	switch x := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if x {
+			return 1
+		}
+		return 0
+	case float64:
+		return x
+	case float32:
+		return float64(x)
+	case int:
+		return float64(x)
+	case int64:
+		return float64(x)
+	case string:
+		s := trim(x)
+		if s == "" {
+			return 0
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return math.NaN()
+		}
+		return f
+	default:
+		return math.NaN()
+	}
+}
+
+func rootLower(s string) string { return cases.Lower(language.Und).String(s) }
 
 const RecallFeedbackFile = "memory-recall-feedback.jsonl"
 
@@ -96,10 +152,10 @@ func RecordFeedback(ctx context.Context, s *store.Store, input FeedbackInput) Fe
 		list = []any{input.EventIDs}
 	}
 	for _, id := range list {
-		if !text16.JSTruthy(id) {
+		if !truthy(id) {
 			continue
 		}
-		value := text16.TrimSpace(text16.JSString(id))
+		value := trim(str(id))
 		if value == "" || seen[value] {
 			continue
 		}
@@ -113,19 +169,19 @@ func RecordFeedback(ctx context.Context, s *store.Store, input FeedbackInput) Fe
 		return FeedbackResult{Status: "skipped", Reason: "no-event-ids"}
 	}
 	clip := func(value any, n int, lower bool) string {
-		if !text16.JSTruthy(value) {
+		if !truthy(value) {
 			return ""
 		}
-		text := text16.JSString(value)
+		text := str(value)
 		if lower {
-			text = text16.RootLower(text)
+			text = rootLower(text)
 		}
 		return store.SliceUTF16(text, 0, n)
 	}
 	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 	var rows strings.Builder
 	for _, id := range ids {
-		data, err := text16.Stringify(struct {
+		data, err := json.Marshal(struct {
 			SchemaVersion int    `json:"schemaVersion"`
 			Kind          string `json:"kind"`
 			At            string `json:"at"`
@@ -157,7 +213,7 @@ func ReadFeedbackScores(ctx context.Context, s *store.Store) FeedbackScores {
 	}
 	for _, raw := range rows.Events {
 		row := store.Fields(raw)
-		if row["kind"] != "aios.memory-recall-feedback" || !text16.JSTruthy(row["eventId"]) {
+		if row["kind"] != "aios.memory-recall-feedback" || !truthy(row["eventId"]) {
 			continue
 		}
 		entry := scores.Get(row["eventId"])
@@ -198,7 +254,7 @@ type HashLexical struct {
 }
 
 func NewHashLexical(dims any, icuDirectory string) *HashLexical {
-	n := text16.JSNumber(dims)
+	n := jsNumber(dims)
 	if n == 0 || math.IsNaN(n) {
 		n = 256
 	}
@@ -206,7 +262,7 @@ func NewHashLexical(dims any, icuDirectory string) *HashLexical {
 	return &HashLexical{int(n), icuDirectory}
 }
 func ResolveEmbedder(raw, icuDirectory string) (Embedder, error) {
-	value := text16.RootLower(text16.TrimSpace(raw))
+	value := rootLower(trim(raw))
 	switch value {
 	case "", "off", "none":
 		return nil, nil
@@ -234,7 +290,7 @@ func (e *HashLexical) EmbedText(ctx context.Context, text string) (Vector, error
 		if err = ctx.Err(); err != nil {
 			return Vector{}, err
 		}
-		digest := sha256.Sum256([]byte(text16.UTF8(token)))
+		digest := sha256.Sum256([]byte(token))
 		bucket := int(binary.BigEndian.Uint32(digest[:4])) % e.Dims
 		sign := float32(-1)
 		if digest[4]&1 == 0 {
@@ -269,8 +325,6 @@ func CosineSimilarity(a, b Vector) float64 {
 	return dot
 }
 
-// CosineSource preserves the source's arithmetic error rather than coercing
-// BigInt callback elements into ordinary numbers. Length mismatch still wins.
 func CosineSource(a, b Vector) (float64, error) {
 	if len(a.Values) != len(b.Values) {
 		return 0, nil
@@ -284,13 +338,7 @@ func CosineSource(a, b Vector) (float64, error) {
 		if b.Elements != nil {
 			right = b.Elements[index]
 		}
-		if _, big := left.(text16.BigInt); big {
-			return 0, &text16.ValueError{Name: "TypeError", Message: "Cannot mix BigInt and other types, use explicit conversions"}
-		}
-		if _, big := right.(text16.BigInt); big {
-			return 0, &text16.ValueError{Name: "TypeError", Message: "Cannot mix BigInt and other types, use explicit conversions"}
-		}
-		dot += text16.JSNumber(left) * text16.JSNumber(right)
+		dot += jsNumber(left) * jsNumber(right)
 	}
 	return dot, nil
 }

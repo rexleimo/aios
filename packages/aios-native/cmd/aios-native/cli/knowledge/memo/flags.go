@@ -6,16 +6,19 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 func whitespace(r rune) bool {
-	return text16.IsSpace(r)
+	return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff'
 }
-func trim(v string) string    { return text16.TrimSpace(v) }
-func trimEnd(v string) string { return strings.TrimRightFunc(v, text16.IsSpace) }
+func trim(v string) string      { return strings.TrimFunc(v, whitespace) }
+func trimEnd(v string) string   { return strings.TrimRightFunc(v, whitespace) }
+func rootLower(v string) string { return cases.Lower(language.Und).String(v) }
 
 func parseArgs(args []string) ([]string, string, bool) {
 	help, delimiter := false, -1
@@ -129,7 +132,7 @@ func (c *command) splitFlags(argv []string) ([]string, flags, error) {
 			return nil, f, usage("--limit must be a positive integer")
 		}
 		f.legacyLimit = sliceLimit(n)
-		canonical, _ := parseInteger(text16.FiniteNumberString(n))
+		canonical, _ := parseInteger(strconv.FormatFloat(n, 'g', -1, 64))
 		f.limit = sliceLimit(canonical)
 	}
 	f.scope, f.agent = values["scope"], values["agent"]

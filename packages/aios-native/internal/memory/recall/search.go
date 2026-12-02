@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Options struct {
@@ -46,12 +46,8 @@ func (r Result) withText(units []uint16) Result {
 	return r
 }
 
-// MarshalJSON retains JS's source-specific empty fields as well as its keys.
 func (r Result) MarshalJSON() ([]byte, error) {
 	row := map[string]any{"source": r.Source, "kind": r.Kind, "title": r.Title, "text": r.Text, "score": r.Score}
-	if r.TextUTF16 != nil {
-		row["text"] = text16.String(text16.FromUnits(r.TextUTF16))
-	}
 	if r.Kind == "file" {
 		row["path"] = r.Path
 	}
@@ -73,7 +69,7 @@ func (r Result) MarshalJSON() ([]byte, error) {
 		row["project"] = r.Project
 		row["agent"] = r.Agent
 	}
-	return text16.Marshal(row)
+	return json.Marshal(row)
 }
 
 var defaultSources = []string{"memory", "contextdb", "docs", "plans", "code"}

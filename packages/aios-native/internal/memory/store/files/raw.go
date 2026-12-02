@@ -2,6 +2,7 @@ package files
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files/stat"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func parseError(file string, issue ParseIssue, jsonl bool) error {
@@ -50,10 +50,11 @@ func (r *Reader) ReadJSONL(ctx context.Context, file string, tolerate bool) (Raw
 			return Raw{}, err
 		}
 		line = strings.TrimSuffix(line, "\r")
-		if text16.TrimSpace(line) == "" {
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		item, parseErr := text16.DecodeOrdered([]byte(line))
+		var item any
+		parseErr := json.Unmarshal([]byte(line), &item)
 		if parseErr != nil {
 			issue := ParseIssue{Path: file, Line: i + 1, Message: value.JSONError([]byte(line), parseErr)}
 			out.Malformed = append(out.Malformed, issue)
@@ -163,7 +164,8 @@ func (r *Reader) ReadSplit(ctx context.Context, root, requestedSpace, workspace,
 			if err != nil {
 				return Raw{}, err
 			}
-			item, parseErr := text16.DecodeOrdered([]byte(raw))
+			var item any
+			parseErr := json.Unmarshal([]byte(raw), &item)
 			if parseErr != nil {
 				issue := ParseIssue{Path: file, Message: value.JSONError([]byte(raw), parseErr)}
 				out.Malformed = append(out.Malformed, issue)

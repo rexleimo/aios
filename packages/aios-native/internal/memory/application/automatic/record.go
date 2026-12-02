@@ -2,18 +2,19 @@ package automatic
 
 import (
 	"context"
-	contextstore "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
+	"encoding/json"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const PolicyRevision = "auto-memory-v1"
-const ReceiptFile = contextstore.MemoryReceiptFile
+const ReceiptFile = "memory-events.jsonl"
 
 type Service struct{ Canonical, Auxiliary *store.Store }
 
@@ -40,38 +41,48 @@ type Result struct {
 	SourceRef   string `json:"sourceRef,omitempty"`
 }
 
+type memoryReceipt struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Kind          string `json:"kind"`
+	At            string `json:"at"`
+	Operation     string `json:"operation"`
+	Status        string `json:"status"`
+	Reason        string `json:"reason,omitempty"`
+	Detail        string `json:"detail,omitempty"`
+	Target        string `json:"target,omitempty"`
+	EventID       string `json:"eventId,omitempty"`
+	ClaimStatus   string `json:"claimStatus,omitempty"`
+	Scope         string `json:"scope,omitempty"`
+	Verified      *bool  `json:"verified,omitempty"`
+	SourceRef     string `json:"sourceRef,omitempty"`
+}
+
 func (s *Service) receipt(result Result) {
 	if s == nil || s.Auxiliary == nil {
 		return
 	}
-	row := text16.Ordered(text16.Field{Key: "operation", Value: "write"}, text16.Field{Key: "status", Value: result.Status})
-	if result.Reason != "" {
-		row.Set("reason", result.Reason)
+	row := memoryReceipt{
+		SchemaVersion: 1,
+		Kind:          "aios.memory-receipt",
+		At:            store.FormatISO(time.Now()),
+		Operation:     "write",
+		Status:        result.Status,
+		Reason:        result.Reason,
+		Detail:        result.Detail,
+		Target:        result.Target,
+		EventID:       result.EventID,
+		ClaimStatus:   result.ClaimStatus,
+		Scope:         result.Scope,
+		Verified:      result.Verified,
+		SourceRef:     result.SourceRef,
 	}
-	if result.Detail != "" {
-		row.Set("detail", result.Detail)
+	data, err := json.Marshal(row)
+	if err != nil {
+		return
 	}
-	if result.Target != "" {
-		row.Set("target", result.Target)
-	}
-	if result.EventID != "" {
-		row.Set("eventId", result.EventID)
-	}
-	if result.ClaimStatus != "" {
-		row.Set("claimStatus", result.ClaimStatus)
-	}
-	if result.Scope != "" {
-		row.Set("scope", result.Scope)
-	}
-	if result.Verified != nil {
-		row.Set("verified", *result.Verified)
-	}
-	if result.SourceRef != "" {
-		row.Set("sourceRef", result.SourceRef)
-	}
-	_ = contextstore.AppendMemoryReceiptValue(context.Background(), s.Auxiliary.ContextRoot(true), store.FormatISO(time.Now()), row)
+	_ = files.AppendText(filepath.Join(s.Auxiliary.ContextRoot(true), "telemetry", ReceiptFile), string(data)+"\n")
 }
-func autoIdentity(agent, session, run, source, content string, shared bool) *text16.Object {
+func autoIdentity(agent, session, run, source, content string, shared bool) map[string]any {
 	capabilities := []string{}
 	if shared {
 		capabilities = append(capabilities, "memo:publish-shared")
@@ -80,18 +91,29 @@ func autoIdentity(agent, session, run, source, content string, shared bool) *tex
 		agent = "aios-agent"
 	}
 	if source == "" {
-		source = "auto-memory:" + session + ":" + text16.JSString(time.Now().UnixMilli())
+		source = "auto-memory:" + session + ":" + strconv.FormatInt(time.Now().UnixMilli(), 10)
 	}
 	if run == "" {
 		run = source
 	}
-	return text16.Ordered(text16.Field{Key: "producerType", Value: "runtime"}, text16.Field{Key: "principalId", Value: "aios:auto-memory"}, text16.Field{Key: "agentId", Value: agent}, text16.Field{Key: "role", Value: "assistant"}, text16.Field{Key: "sessionId", Value: session}, text16.Field{Key: "runId", Value: run}, text16.Field{Key: "policyRevision", Value: PolicyRevision}, text16.Field{Key: "sourceRef", Value: source}, text16.Field{Key: "sourceHash", Value: files.SHA256(content)}, text16.Field{Key: "capabilities", Value: capabilities})
+	return map[string]any{
+		"producerType":   "runtime",
+		"principalId":    "aios:auto-memory",
+		"agentId":        agent,
+		"role":           "assistant",
+		"sessionId":      session,
+		"runId":          run,
+		"policyRevision": PolicyRevision,
+		"sourceRef":      source,
+		"sourceHash":     files.SHA256(content),
+		"capabilities":   capabilities,
+	}
 }
 func (s *Service) Record(ctx context.Context, input Input) (Result, error) {
 	if s == nil || s.Canonical == nil {
 		return Result{Status: "skipped", Reason: "missing-root"}, nil
 	}
-	agent := text16.RootLower(text(input.Agent))
+	agent := rootLower(text(input.Agent))
 	if agent == "" {
 		agent = "aios-agent"
 	}
@@ -103,7 +125,7 @@ func (s *Service) Record(ctx context.Context, input Input) (Result, error) {
 		}
 		turn := text(input.TurnID)
 		if turn == "" {
-			turn = files.SHA256(text16.JSString(input.Prompt) + "\n" + text16.JSString(input.Response))[:16]
+			turn = files.SHA256(jsString(input.Prompt) + "\n" + jsString(input.Response))[:16]
 		}
 		stable = "auto-memory:" + session + ":" + turn
 	}
@@ -136,13 +158,13 @@ func (s *Service) Record(ctx context.Context, input Input) (Result, error) {
 		}
 	}
 	failed := false
-	switch text16.RootLower(text(input.Outcome)) {
+	switch rootLower(text(input.Outcome)) {
 	case "failed", "error", "blocked", "retry-needed":
 		failed = true
 	}
-	verified := text16.JSTruthy(input.Verified)
+	verified := jsTruthy(input.Verified)
 	scope := input.Scope
-	if !text16.JSTruthy(scope) {
+	if !jsTruthy(scope) {
 		scope = "agent_private"
 		if verified && !failed {
 			scope = "project_shared"
@@ -164,7 +186,14 @@ func (s *Service) Record(ctx context.Context, input Input) (Result, error) {
 	if outcome == "" {
 		outcome = "success"
 	}
-	turn := text16.Ordered(text16.Field{Key: "turnId", Value: text(input.TurnID)}, text16.Field{Key: "turnType", Value: "side"}, text16.Field{Key: "environment", Value: "auto-memory"}, text16.Field{Key: "hindsightStatus", Value: "evaluated"}, text16.Field{Key: "outcome", Value: outcome}, text16.Field{Key: "verified", Value: verified})
+	turn := map[string]any{
+		"turnId":          text(input.TurnID),
+		"turnType":        "side",
+		"environment":     "auto-memory",
+		"hindsightStatus": "evaluated",
+		"outcome":         outcome,
+		"verified":        verified,
+	}
 	event, err := s.Auxiliary.Append(ctx, map[string]any{"storage": storage, "space": "default", "text": memory, "refs": references, "scope": scope, "agent": agent, "entities": entities, "confidence": "medium", "evidenceRef": stable, "validAt": store.FormatISO(time.Now()), "supersedes": refs(input.Supersedes), "runtimeIdentity": autoIdentity(agent, text(input.SessionID), text(input.RunID), stable, memory, false), "turn": turn})
 	if err != nil {
 		result := Result{Status: "error", Reason: clip(err.Error(), 180), SourceRef: stable}

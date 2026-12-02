@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Event map[string]any
@@ -167,7 +167,7 @@ func (s *Store) ReadStorageConfig() (StorageConfig, error) {
 	}
 	config.Exists = true
 	var value any
-	if err = text16.Unmarshal([]byte(raw), &value); err != nil {
+	if err = json.Unmarshal([]byte(raw), &value); err != nil {
 		config.ParseError = err
 		return config, fmt.Errorf("Invalid memo storage config at %s: %w", file, err)
 	}
@@ -236,7 +236,7 @@ func (s *Store) ActivateStorage(ctx context.Context, target string) (string, err
 		Active        string `json:"active"`
 		UpdatedAt     string `json:"updatedAt"`
 	}{1, storage, nowISO()}
-	data, err := text16.MarshalIndent(config, "", "  ")
+	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return "", err
 	}
@@ -278,7 +278,7 @@ func uuid() (string, error) {
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 func ISOTimeValue(millis float64) (string, error) {
 	if math.IsNaN(millis) || math.IsInf(millis, 0) || math.Abs(millis) > 8640000000000000 {
-		return "", &text16.ValueError{Name: "RangeError", Message: "Invalid time value"}
+		return "", fmt.Errorf("Invalid time value")
 	}
 	return formatISO(time.UnixMilli(int64(millis))), nil
 }
@@ -395,6 +395,6 @@ func (s *Store) MarkWorkspaceSeen() error {
 	entry := Event{"schemaVersion": 1, "path": s.WorkspaceRoot, "name": filepath.Base(s.WorkspaceRoot), "lastSeenAt": nowISO(), "aiosVersion": nil,
 		"counts": Event{"sessions": count(filepath.Join(state, "context-db", "sessions"), true), "memos": memos, "plans": count(filepath.Join(state, "plans"), false)}}
 	hash := sha1.Sum([]byte(s.WorkspaceRoot))
-	data, _ := text16.MarshalIndent(entry, "", "  ")
+	data, _ := json.MarshalIndent(entry, "", "  ")
 	return atomicText(filepath.Join(home, ".aios", "workspaces", hex.EncodeToString(hash[:])[:12]+".json"), string(data)+"\n")
 }

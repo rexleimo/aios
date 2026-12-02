@@ -2,15 +2,16 @@ package dream
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type archiveIndex struct {
@@ -19,11 +20,11 @@ type archiveIndex struct {
 }
 
 func archiveTokenEqual(left, right any) bool {
-	a, err := text16.Marshal(left)
+	a, err := json.Marshal(left)
 	if err != nil {
 		return false
 	}
-	b, err := text16.Marshal(right)
+	b, err := json.Marshal(right)
 	return err == nil && string(a) == string(b)
 }
 
@@ -31,7 +32,7 @@ func archiveIDs(values []any, u *icu.Engine) ([]string, map[string]bool, error) 
 	ids := map[string]bool{}
 	ordered := []string{}
 	for _, raw := range values {
-		id := text16.TrimSpace(sourceText(raw))
+		id := strings.TrimSpace(sourceText(raw))
 		if id != "" && !ids[id] {
 			ids[id] = true
 			ordered = append(ordered, id)
@@ -46,17 +47,17 @@ func readArchiveIndex(file string, u *icu.Engine) (*archiveIndex, error) {
 	if err != nil {
 		return nil, err
 	}
-	value, parseErr := text16.DecodeOrdered([]byte(raw))
-	if parseErr != nil {
+	var value any
+	if parseErr := json.Unmarshal([]byte(raw), &value); parseErr != nil {
 		return nil, nil
 	}
-	if _, ok := value.(*text16.Object); !ok {
+	if _, ok := value.(map[string]any); !ok {
 		return nil, nil
 	}
 	if field(value, "schemaVersion") != float64(1) || field(value, "kind") != "memo.dream-archive-index" {
 		return nil, nil
 	}
-	token, ok := field(value, "sourceToken").(*text16.Object)
+	token, ok := field(value, "sourceToken").(map[string]any)
 	if !ok {
 		return nil, nil
 	}
@@ -135,12 +136,14 @@ func ReadArchiveIndex(ctx context.Context, s *store.Store, u *icu.Engine, derive
 			if !archiveTokenEqual(before, after) {
 				continue
 			}
-			next := text16.Ordered(
-				text16.Field{Key: "schemaVersion", Value: 1}, text16.Field{Key: "kind", Value: "memo.dream-archive-index"},
-				text16.Field{Key: "builtAt", Value: store.FormatISO(time.Now())}, text16.Field{Key: "sourceToken", Value: after},
-				text16.Field{Key: "archivedEventIds", Value: ordered},
-			)
-			raw, err := text16.MarshalIndent(next, "", "  ")
+			next := struct {
+				SchemaVersion    int      `json:"schemaVersion"`
+				Kind             string   `json:"kind"`
+				BuiltAt          string   `json:"builtAt"`
+				SourceToken      any      `json:"sourceToken"`
+				ArchivedEventIDs []string `json:"archivedEventIds"`
+			}{1, "memo.dream-archive-index", store.FormatISO(time.Now()), after, ordered}
+			raw, err := json.MarshalIndent(next, "", "  ")
 			if err != nil {
 				return err
 			}

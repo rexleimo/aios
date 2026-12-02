@@ -1,12 +1,11 @@
 package memo_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestActiveSpacePrecedenceAndMalformedState(t *testing.T) {
@@ -55,7 +54,7 @@ func TestTolerantCLIStorageConfigAndLegacyMalformedSequence(t *testing.T) {
 	h.mustRun("add", "recovered state", "--no-supersede-hint")
 	lines := strings.Split(strings.TrimSpace(read(t, filepath.Join(h.root, dir+"l2-events.jsonl"))), "\n")
 	var last map[string]any
-	if err := text16.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
 		t.Fatal(err)
 	}
 	requireEqual(t, last["seq"], float64(9))

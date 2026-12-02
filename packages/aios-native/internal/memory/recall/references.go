@@ -1,14 +1,14 @@
 package recall
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"unicode"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode/utf16"
 )
 
 const maxFileBytes = 256 * 1024
@@ -26,10 +26,8 @@ func trim(text string) string { return strings.TrimFunc(text, whitespace) }
 func compactWhitespace(text string) string {
 	return strings.Join(strings.FieldsFunc(text, whitespace), " ")
 }
-func utfLength(text string) int { return len(text16.Units(text)) }
+func utfLength(text string) int { return len(utf16.Encode([]rune(text))) }
 
-// JS whitespace occupies single BMP units. Trim without decoding surrogate
-// halves that a preceding slice may have intentionally left unpaired.
 func trimUnits(units []uint16, leading bool) []uint16 {
 	if leading {
 		for len(units) > 0 && whitespace(rune(units[0])) {
@@ -43,7 +41,7 @@ func trimUnits(units []uint16, leading bool) []uint16 {
 }
 
 func compact(text string) []uint16 {
-	units := text16.Units(compactWhitespace(text))
+	units := utf16.Encode([]rune(compactWhitespace(text)))
 	if len(units) <= 280 {
 		return units
 	}
@@ -65,7 +63,7 @@ func (x *searcher) excerpt(text, query string) []uint16 {
 	if start < 0 {
 		start = 0
 	}
-	units := text16.Units(text)
+	units := utf16.Encode([]rune(text))
 	end := start + 280
 	if end > len(units) {
 		end = len(units)
@@ -74,7 +72,6 @@ func (x *searcher) excerpt(text, query string) []uint16 {
 	if start > 0 {
 		snippet = append(snippet, '.', '.', '.')
 	}
-	// Lowercase expansion can put the JS index beyond the original string.
 	if start > len(units) {
 		start = len(units)
 	}
@@ -87,7 +84,7 @@ func (x *searcher) excerpt(text, query string) []uint16 {
 
 func lexical(text string, dot bool) []string {
 	return strings.FieldsFunc(text, func(r rune) bool {
-		return !(text16.IsLetter(r) || text16.IsNumber(r) || r == '_' || r == '-' || (dot && r == '.'))
+		return !(unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' || r == '-' || (dot && r == '.'))
 	})
 }
 
@@ -230,7 +227,7 @@ func (x *searcher) readRows(file string, bounded bool, tolerant bool) ([]map[str
 			continue
 		}
 		var value any
-		if err := text16.Unmarshal([]byte(line), &value); err != nil {
+		if err := json.Unmarshal([]byte(line), &value); err != nil {
 			if tolerant {
 				continue
 			}

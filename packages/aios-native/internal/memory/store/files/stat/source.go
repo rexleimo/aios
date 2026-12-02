@@ -2,9 +2,9 @@ package stat
 
 import (
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os"
 	"runtime"
+	"strconv"
 )
 
 // SourceMetadata projects Node fs.Stats fields used by derived source tokens.
@@ -48,7 +48,7 @@ func SnapshotSignature(file string, info os.FileInfo) (string, error) {
 	modified := info.ModTime()
 	mtime := float64(modified.Unix())*1000 + float64(modified.Nanosecond())/1e6
 	ctime := float64(changed/1e9)*1000 + float64(changed%1e9)/1e6
-	return fmt.Sprintf("%d:%d:%s:%s", mode, info.Size(), text16.FiniteNumberString(mtime), text16.FiniteNumberString(ctime)), nil
+	return fmt.Sprintf("%d:%d:%s:%s", mode, info.Size(), strconv.FormatFloat(mtime, 'f', -1, 64), strconv.FormatFloat(ctime, 'f', -1, 64)), nil
 }
 
 func Source(file string) (SourceMetadata, error) {

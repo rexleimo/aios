@@ -3,8 +3,6 @@ package files
 import (
 	"reflect"
 	"sync"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type ParseIssue struct {
@@ -77,9 +75,28 @@ func (r *Reader) put(key string, signature any, value Raw) Raw {
 func clone(value Raw) Raw {
 	out := Raw{Events: make([]any, len(value.Events)), Malformed: append([]ParseIssue{}, value.Malformed...), Text: value.Text}
 	for i, item := range value.Events {
-		out.Events[i] = text16.CloneOrdered(item)
+		out.Events[i] = cloneValue(item)
 	}
 	return out
+}
+
+func cloneValue(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[k] = cloneValue(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = cloneValue(val)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 type ParseError struct {

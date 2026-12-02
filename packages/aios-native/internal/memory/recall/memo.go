@@ -3,6 +3,7 @@ package recall
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -256,9 +257,7 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 		score = ApplyFeedbackBoost(score, feedback.Get(str(event["eventId"])))
 		scored[i] = scoredEvent{event: event, score: score}
 	}
-	// V8 Array#sort uses stable binary insertion for these short recall sets.
-	// Epsilon ranking is non-transitive, so Go's stable merge sort can disagree.
-	sortMemo(scored, func(a, b scoredEvent) int {
+	slices.SortStableFunc(scored, func(a, b scoredEvent) int {
 		if x.ctx.Err() != nil {
 			return 0
 		}

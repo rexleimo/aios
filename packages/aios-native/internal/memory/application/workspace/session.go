@@ -3,6 +3,7 @@ package workspace
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const DefaultSpace = "default"
@@ -18,15 +18,15 @@ const Agent = "workspace-memory"
 const SessionPrefix = "workspace-memory--"
 
 func NormalizeSpace(value any) string {
-	if !text16.JSTruthy(value) {
+	if !jsTruthy(value) {
 		return DefaultSpace
 	}
-	return store.NormalizeSpace(text16.JSString(value))
+	return store.NormalizeSpace(jsString(value))
 }
 func SessionID(input any) string {
 	space := input
 	switch input.(type) {
-	case *text16.Object, map[string]any, store.Event:
+	case map[string]any, store.Event:
 		space = store.Fields(input)["space"]
 	}
 	return SessionPrefix + store.SanitizeSpace(NormalizeSpace(space))
@@ -45,7 +45,7 @@ func EventsPath(s *store.Store, id string) string {
 	return filepath.Join(SessionDir(s, id), "l2-events.jsonl")
 }
 func writeJSON(file string, value any) error {
-	data, err := text16.MarshalIndent(value, "", "  ")
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ const (
 func Ensure(s *store.Store, input any, style Style) (Session, error) {
 	space := input
 	switch input.(type) {
-	case *text16.Object, map[string]any, store.Event:
+	case map[string]any, store.Event:
 		space = store.Fields(input)["space"]
 	}
 	normalized := NormalizeSpace(space)
@@ -91,13 +91,32 @@ func Ensure(s *store.Store, input any, style Style) (Session, error) {
 		goal = `Workspace memory space "` + normalized + `"`
 		tags = []string{"space:" + normalized}
 	}
-	meta := text16.Ordered(text16.Field{Key: "schemaVersion", Value: 1}, text16.Field{Key: "sessionId", Value: id}, text16.Field{Key: "agent", Value: Agent}, text16.Field{Key: "project", Value: project}, text16.Field{Key: "goal", Value: goal}, text16.Field{Key: "tags", Value: tags}, text16.Field{Key: "status", Value: "running"}, text16.Field{Key: "createdAt", Value: now}, text16.Field{Key: "updatedAt", Value: now})
+	meta := struct {
+		SchemaVersion int      `json:"schemaVersion"`
+		SessionID     string   `json:"sessionId"`
+		Agent         string   `json:"agent"`
+		Project       string   `json:"project"`
+		Goal          string   `json:"goal"`
+		Tags          []string `json:"tags"`
+		Status        string   `json:"status"`
+		CreatedAt     string   `json:"createdAt"`
+		UpdatedAt     string   `json:"updatedAt"`
+	}{1, id, Agent, project, goal, tags, "running", now, now}
 	if err := writeJSON(MetaPath(s, id), meta); err != nil {
 		return Session{}, err
 	}
 	state := filepath.Join(dir, "state.json")
 	if !files.Exists(state) {
-		if err := writeJSON(state, text16.Ordered(text16.Field{Key: "sessionId", Value: id}, text16.Field{Key: "lastEventAt", Value: nil}, text16.Field{Key: "lastEventSeq", Value: 0}, text16.Field{Key: "lastCheckpointAt", Value: nil}, text16.Field{Key: "lastCheckpointSeq", Value: 0}, text16.Field{Key: "status", Value: "running"}, text16.Field{Key: "nextActions", Value: []any{}})); err != nil {
+		initState := struct {
+			SessionID         string `json:"sessionId"`
+			LastEventAt       any    `json:"lastEventAt"`
+			LastEventSeq      int    `json:"lastEventSeq"`
+			LastCheckpointAt  any    `json:"lastCheckpointAt"`
+			LastCheckpointSeq int    `json:"lastCheckpointSeq"`
+			Status            string `json:"status"`
+			NextActions       []any  `json:"nextActions"`
+		}{id, nil, 0, nil, 0, "running", []any{}}
+		if err := writeJSON(state, initState); err != nil {
 			return Session{}, err
 		}
 	}
@@ -119,23 +138,23 @@ func ReadActiveSpace(s *store.Store) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if text16.TrimSpace(raw) == "" {
+	if trimSpace(raw) == "" {
 		return "", nil
 	}
-	value, err := text16.DecodeOrdered([]byte(raw))
-	if err != nil {
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
 		return "", nil
 	}
 	if space, ok := store.Fields(value)["activeSpace"].(string); ok {
-		return text16.TrimSpace(space), nil
+		return trimSpace(space), nil
 	}
 	return "", nil
 }
 func WriteActiveSpace(s *store.Store, space any) error {
-	return writeJSON(StatePath(s), text16.Ordered(text16.Field{Key: "activeSpace", Value: space}))
+	return writeJSON(StatePath(s), map[string]any{"activeSpace": space})
 }
 func ActiveSpace(s *store.Store) (string, error) {
-	if value := text16.TrimSpace(s.LookupEnv("WORKSPACE_MEMORY_SPACE")); value != "" {
+	if value := trimSpace(s.LookupEnv("WORKSPACE_MEMORY_SPACE")); value != "" {
 		return NormalizeSpace(value), nil
 	}
 	space, err := ReadActiveSpace(s)
@@ -147,8 +166,8 @@ func ActiveSpace(s *store.Store) (string, error) {
 func ReadPinned(s *store.Store, id string) (string, error) { return files.ReadText(PinnedPath(s, id)) }
 func WritePinned(s *store.Store, id string, content any) error {
 	value := ""
-	if !text16.Nullish(content) {
-		value = strings.TrimRightFunc(text16.JSString(content), text16.IsSpace)
+	if content != nil {
+		value = strings.TrimRightFunc(jsString(content), isSpace)
 	}
 	if value != "" {
 		value += "\n"
@@ -164,6 +183,12 @@ func CreateTurnID(space string) (string, error) {
 	suffix := strconv.FormatUint(binary.LittleEndian.Uint64(random[:])%2176782336, 36)
 	return "memo:" + store.SanitizeSpace(space) + ":" + stamp + "-" + suffix, nil
 }
-func Turn(id string) *text16.Object {
-	return text16.Ordered(text16.Field{Key: "turnId", Value: id}, text16.Field{Key: "turnType", Value: "side"}, text16.Field{Key: "environment", Value: "memo"}, text16.Field{Key: "hindsightStatus", Value: "na"}, text16.Field{Key: "outcome", Value: "success"})
+func Turn(id string) map[string]any {
+	return map[string]any{
+		"turnId":          id,
+		"turnType":        "side",
+		"environment":     "memo",
+		"hindsightStatus": "na",
+		"outcome":         "success",
+	}
 }

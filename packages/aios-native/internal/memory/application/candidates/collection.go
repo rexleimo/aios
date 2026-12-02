@@ -2,7 +2,9 @@ package candidates
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -11,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func (s *Service) collect(ctx context.Context, storage, space string) ([]candidate, error) {
@@ -29,7 +30,10 @@ func (s *Service) collect(ctx context.Context, storage, space string) ([]candida
 			refs = []string{}
 		}
 		id := valueText(event["eventId"])
-		candidates = append(candidates, candidate{Metadata: Metadata{CandidateID: id, SourceType: "memo-event", CreatedAt: valueText(event["ts"]), Scope: valueText(event["scope"]), Role: valueText(event["role"]), RefCount: len(refs)}, text: valueText(event["text"]), refs: refs, provenance: store.ProvenanceDocument(event["provenance"]), source: text16.Ordered(text16.Field{Key: "kind", Value: "memo-event"}, text16.Field{Key: "eventId", Value: id})})
+		candidates = append(candidates, candidate{Metadata: Metadata{CandidateID: id, SourceType: "memo-event", CreatedAt: valueText(event["ts"]), Scope: valueText(event["scope"]), Role: valueText(event["role"]), RefCount: len(refs)}, text: valueText(event["text"]), refs: refs, provenance: store.ProvenanceDocument(event["provenance"]), source: struct {
+			Kind    string `json:"kind"`
+			EventID string `json:"eventId"`
+		}{"memo-event", id}})
 	}
 	sessions, err := s.sessions(ctx)
 	if err != nil {
@@ -48,7 +52,7 @@ func (s *Service) collect(ctx context.Context, storage, space string) ([]candida
 			candidate.Status = terminal.Status
 			candidate.LastReceipt = terminal.LastReceipt
 		}
-		data, err := text16.Stringify(struct {
+		data, err := json.Marshal(struct {
 			CandidateID string   `json:"candidateId"`
 			SourceType  string   `json:"sourceType"`
 			CreatedAt   string   `json:"createdAt"`
@@ -94,33 +98,32 @@ func (s *Service) sessions(ctx context.Context) ([]candidate, error) {
 		if err != nil {
 			return nil, err
 		}
-		decoded, err := text16.DecodeOrdered([]byte(raw))
-		if err != nil {
-			return nil, &text16.ValueError{Name: "SyntaxError", Message: value.JSONError([]byte(raw), err)}
+		var decoded any
+		if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
+			return nil, fmt.Errorf("%s", value.JSONError([]byte(raw), err))
 		}
 		fields := store.Fields(decoded)
-		if fields["claimStatus"] != "candidate" || !text16.JSTruthy(fields["candidateId"]) {
+		if fields["claimStatus"] != "candidate" || !truthy(fields["candidateId"]) {
 			continue
 		}
 		refs := []string{}
 		if array, ok := fields["refs"].([]any); ok {
 			for _, ref := range array {
-				refs = append(refs, text16.JSString(ref))
+				refs = append(refs, asString(ref))
 			}
 		}
 		source := fields["source"]
-		if !text16.JSTruthy(source) {
-			sessionID := any(text16.Undefined{})
-			if value, exists := fields["sessionId"]; exists {
-				sessionID = value
-			}
-			source = text16.Ordered(text16.Field{Key: "kind", Value: "contextdb-session"}, text16.Field{Key: "sessionId", Value: sessionID})
+		if !truthy(source) {
+			source = struct {
+				Kind      string `json:"kind"`
+				SessionID any    `json:"sessionId,omitempty"`
+			}{"contextdb-session", fields["sessionId"]}
 		}
 		role := valueText(fields["role"])
 		if role == "" {
 			role = "assistant"
 		}
-		out = append(out, candidate{Metadata: Metadata{CandidateID: text16.JSString(fields["candidateId"]), SourceType: "session-close", CreatedAt: valueText(fields["createdAt"]), Scope: "project_shared", Role: role, RefCount: len(refs)}, text: valueText(fields["text"]), refs: refs, source: source})
+		out = append(out, candidate{Metadata: Metadata{CandidateID: asString(fields["candidateId"]), SourceType: "session-close", CreatedAt: valueText(fields["createdAt"]), Scope: "project_shared", Role: role, RefCount: len(refs)}, text: valueText(fields["text"]), refs: refs, source: source})
 	}
 	return out, nil
 }

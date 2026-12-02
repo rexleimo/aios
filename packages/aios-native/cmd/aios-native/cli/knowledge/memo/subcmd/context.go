@@ -4,6 +4,7 @@ package subcmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
@@ -11,10 +12,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 const (
@@ -53,11 +56,11 @@ type Context struct {
 }
 
 func (c *Context) Log(text string) {
-	fmt.Fprintln(c.Output, text16.UTF8(text))
+	fmt.Fprintln(c.Output, text)
 }
 
 func (c *Context) PrintJSON(v any) error {
-	raw, err := text16.MarshalIndent(v, "", "  ")
+	raw, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -80,9 +83,21 @@ func (c *Context) ResolveAgent(flagAgent string) string {
 	return Trim(os.Getenv("AIOS_AGENT_ID"))
 }
 
-func Whitespace(r rune) bool  { return text16.IsSpace(r) }
-func Trim(v string) string    { return text16.TrimSpace(v) }
-func TrimEnd(v string) string { return strings.TrimRightFunc(v, text16.IsSpace) }
+func Whitespace(r rune) bool  { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' }
+func Trim(v string) string    { return strings.TrimFunc(v, Whitespace) }
+func TrimEnd(v string) string { return strings.TrimRightFunc(v, Whitespace) }
+func rootLower(v string) string {
+	return cases.Lower(language.Und).String(v)
+}
+func asString(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprint(v)
+}
 
 var integerPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
 

@@ -5,11 +5,10 @@ package icu
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"golang.org/x/text/cases"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -68,12 +67,12 @@ func (e *Engine) Locale() language.Tag {
 	return e.locale
 }
 
-// Lower shares the pinned Unicode 17 root casing owner with storage.
+// Lower performs locale-independent Unicode root lowercasing.
 func (e *Engine) Lower(text string) string {
 	if e != nil && e.err != nil {
 		return ""
 	}
-	return text16.RootLower(text)
+	return cases.Lower(language.Und).String(text)
 }
 
 // Compare performs locale-aware Unicode collation returning -1, 0, or +1.
@@ -81,23 +80,7 @@ func (e *Engine) Compare(a, b string) int {
 	if e == nil || e.collator == nil {
 		return strings.Compare(a, b)
 	}
-	if order := e.collator.CompareString(a, b); order != 0 {
-		return order
-	}
-	// Preserve deterministic ordering when WTF-8 lone surrogates are present.
-	if hasLoneSurrogate(a) || hasLoneSurrogate(b) {
-		return slices.Compare(text16.Units(a), text16.Units(b))
-	}
-	return 0
-}
-
-func hasLoneSurrogate(text string) bool {
-	for i := 0; i+2 < len(text); i++ {
-		if text[i] == 0xed && text[i+1] >= 0xa0 && text[i+1] <= 0xbf && text[i+2]&0xc0 == 0x80 {
-			return true
-		}
-	}
-	return false
+	return e.collator.CompareString(a, b)
 }
 
 // Version reports the built-in pure-Go Unicode implementation identifier.
