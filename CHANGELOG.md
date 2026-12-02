@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 
+## [9.0.0] - 2026-12-02
+
+### Breaking Changes
+
+- **Pure-Go native backend runtime (`CGO_ENABLED=0`)**: Promoted `aios-native` as the production backend across all 6 long-lived services (`auth`, `browser`, `debug-hub`, `gateway`, `memory`, `shell`), removing the legacy TypeScript/Playwright `mcp-server/` package (37 files), the duplicate JavaScript `model-router` HTTP/SSE gateway (11 implementation files + 23 obsolete JS gateway tests), and the external 40 MB ICU DLL (`prepare-icu`, `purego`, `ucd-17.0.0.zip`).
+- **Zero V8 / JavaScript-engine emulation in Go**: Permanently deleted `packages/aios-native/internal/text16/` (26 files / 187 KB), `packages/aios-native/internal/interception/jsonvalue/` (5 files), hand-rolled V8 `timsort.go` (replaced with stdlib `slices.SortStableFunc`), V8 `SyntaxError` emulator `json-error.go`, V8 `dateparser` + 774 KB `zonerules/`, `learning/compatibility/` V8 shims, `debug-hub` loopback RPC + `panic(TypeError)` emulation, and ~35 legacy Node `oracle.mjs` test scripts.
+
+### Added
+
+- **Pure-Go CDP Browser MCP (`aios-native browser`)**: All 12 `browser_*` tools (`health`, `launch`, `navigate`, `click`, `type`, `set_input_files`, `snapshot`, `auth_check`, `challenge_check`, `screenshot`, `close`, `list_tabs`), `~/.rexcil/browser-profiles` contract, and client MCP emitters routed natively.
+- **Pure-Go HTTP/SSE Model-Router Gateway (`aios-native gateway`)**: Bidirectional OpenAI Chat ↔ OpenAI Responses ↔ Anthropic Messages JSON and streaming SSE translation, `context.AfterFunc` mid-stream upstream cancellation, pre-commit 429/502/503/504 failover, credential redaction, and AIOS `model-registry.json` + `--state-dir` JSONL decision logging.
+- **Direct Top-Level `aios` Go CLI & Native-First Passthrough**: `aios-native` detects `argv[0] == "aios"` for direct zero-Node CLI invocation, adds global `--project-root` handling and strict unknown-flag rejection (`team`/`orchestrate`/`init`/`setup`/`update`), wires `contextdb`/`cred`/`gateway`/`debug-hub`/`clients`/`entropy-gc`/`judgment`/`hud`/`skill` into Go CLI dispatch, and fast-paths Go-owned commands in `scripts/aios.mjs` before loading Commander.
+- **Cross-Platform Native Foundations**: Native Windows Credential Manager (`advapi32.dll`), Linux XDG `0600` credential store, macOS `kqueue` process supervisor, and 4-target `CGO_ENABLED=0` cross-compilation (`win32-x64`, `linux-x64`, `darwin-arm64`, `darwin-x64`).
+- **Submodule**: Bundles `@rexleimo/rex-harness` `v1.1.0` (`public json api` + journal-backed workflow reconciliation).
+
+### Fixed
+
+- Fixed MCP `memory` lock-wait `notifications/cancelled` handling, all 10 `cli memo` subcommands, ISO `YYYY-MM-DDZ` & long-month date parsing, HUD zero-value `dispatch=blocked(0)` rendering, installer S7 short/long Windows path matching, and ambient `AIOS_ROOT_DIR` leakage in the test runner.
+- Resolved all 14 blocking `directoryEntries` budget violations (`0 blocking, 0 recovered`) and shrank `harness-only-packages.txt` from 38 packages to 1 (`storage-repair`), with 284 hermetic Go packages verified.
+
 ## [8.2.1] - 2026-11-28
 
 - fix(mcp): settle pending JSON-RPC calls with correlated internal errors when the upstream process exits, fails to start, or loses its response stream. Later requests fail immediately; healthy concurrent responses and AIOS compression metadata retain their existing contracts.
