@@ -195,6 +195,11 @@ export function resolveMemoCliRuntime(rootDir) {
   return binary ? { command: binary, args: ['cli', 'memo'] } : null;
 }
 
+export function resolveCliRuntime(rootDir, { platform = process.platform, arch = process.arch } = {}) {
+  const binary = resolveNativeRuntime(rootDir, { service: 'shell', command: 'cli', platform, arch });
+  return binary ? { binary, argsPrefix: ['cli'], target: `${platform}-${arch}` } : null;
+}
+
 export function resolveAuthRuntime(rootDir) {
   const binary = resolveNativeRuntime(rootDir, { service: 'auth', command: 'cred' });
   if (!binary) throw new Error('Native Auth runtime unavailable; build or update the native runtime.');

@@ -2,10 +2,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createAiosProgram } from './lib/tooling/cli/commander/commander-app.mjs';
-import { createAiosDispatch } from './lib/tooling/cli/dispatch/dispatch.mjs';
-import { getRuntimeVersion } from './lib/tooling/cli/dispatch/runtime.mjs';
-import { getRootHelpText } from './lib/tooling/cli/help/help.mjs';
+import { tryNativeCliPassthrough } from './lib/tooling/cli/commander/native-passthrough.mjs';
 import { resolveProjectRoot } from './lib/tooling/cli/project-root.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +17,29 @@ function isUsageError(message) {
 }
 
 async function main(argv = process.argv) {
+  // Native-Go-first fast passthrough: avoid loading Commander or Node dispatch
+  // modules when a verified `aios-native` binary owns the invoked command.
+  const passthrough = tryNativeCliPassthrough({
+    argv: argv.slice(2),
+    rootDir,
+    projectRoot,
+    env: process.env,
+  });
+  if (passthrough.handled) {
+    process.exitCode = passthrough.exitCode;
+    return;
+  }
+
+  const [
+    { createAiosProgram },
+    { createAiosDispatch },
+    { getRuntimeVersion },
+  ] = await Promise.all([
+    import('./lib/tooling/cli/commander/commander-app.mjs'),
+    import('./lib/tooling/cli/dispatch/dispatch.mjs'),
+    import('./lib/tooling/cli/dispatch/runtime.mjs'),
+  ]);
+
   const program = createAiosProgram({
     version: await getRuntimeVersion(rootDir),
     dispatch: createAiosDispatch({ rootDir, projectRoot }),
@@ -27,13 +47,14 @@ async function main(argv = process.argv) {
   await program.parseAsync(argv);
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`${message}\n`);
   if (error?.refusal === true) {
     // 守卫拒绝自带可操作的一行结论，不再刷堆栈。
   } else if (error?.usage === true || isUsageError(message)) {
     // 用法错误只补一句帮助，绝不漏堆栈——那是给调用方的假“内部故障”。
+    const { getRootHelpText } = await import('./lib/tooling/cli/help/help.mjs');
     process.stderr.write(getRootHelpText());
   } else if (error instanceof Error && error.stack) {
     process.stderr.write(`${error.stack}\n`);

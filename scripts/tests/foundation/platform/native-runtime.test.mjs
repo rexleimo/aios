@@ -11,7 +11,7 @@ import { buildBrowserMcpServer, buildShellMcpServer } from '../../../lib/tooling
 import { buildManagedCodexConfig } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-toml.mjs';
-import { resolveBrowserRuntime, resolveContextDbRuntime, resolveGatewayRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
+import { resolveBrowserRuntime, resolveCliRuntime, resolveContextDbRuntime, resolveGatewayRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
@@ -311,6 +311,37 @@ test('gateway resolver requires a verified native runtime declaring gateway serv
     assert.throws(() => resolveGatewayRuntime(rootDir), /Native Gateway runtime unavailable/u);
     writeManifest(['shell', 'gateway']);
     assert.deepEqual(resolveGatewayRuntime(rootDir), { command: binary, args: ['gateway'] });
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI resolver returns verified native binary metadata when cli command is declared and null otherwise', () => {
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-cli-resolve-'));
+  try {
+    assert.equal(resolveCliRuntime(rootDir), null, 'absent binary returns null');
+    const target = `${process.platform}-${process.arch}`;
+    const directory = path.join(rootDir, 'dist', 'native', target);
+    const binary = path.join(directory, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+    const content = 'native cli fixture';
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(binary, content, { mode: 0o755 });
+    const manifestPath = path.join(directory, 'capabilities.json');
+    const writeManifest = (commands, sha = createHash('sha256').update(content).digest('hex')) => writeFileSync(manifestPath, JSON.stringify({
+      schemaVersion: 1,
+      runtime: 'aios-native',
+      platform: process.platform,
+      arch: process.arch,
+      services: ['shell'],
+      commands,
+      binarySha256: sha,
+    }));
+    writeManifest(['contextdb']);
+    assert.equal(resolveCliRuntime(rootDir), null, 'binary without cli command returns null');
+    writeManifest(['cli'], '0'.repeat(64));
+    assert.equal(resolveCliRuntime(rootDir), null, 'digest mismatch returns null');
+    writeManifest(['cli']);
+    assert.deepEqual(resolveCliRuntime(rootDir), { binary, argsPrefix: ['cli'], target });
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }
