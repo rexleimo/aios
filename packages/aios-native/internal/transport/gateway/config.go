@@ -108,6 +108,11 @@ type ProviderConfig struct {
 	Protocols        []string          `json:"protocols,omitempty"`
 	APIKey           string            `json:"apiKey,omitempty"`
 	APIKeyEnv        string            `json:"apiKeyEnv,omitempty"`
+	AuthMode         string            `json:"authMode,omitempty"`
+	AuthHeader       string            `json:"authHeader,omitempty"`
+	EndpointStyle    string            `json:"endpointStyle,omitempty"`
+	Enabled          *bool             `json:"enabled,omitempty"`
+	Models           []string          `json:"models,omitempty"`
 	Accounts         []AccountConfig   `json:"accounts,omitempty"`
 	Headers          map[string]string `json:"headers,omitempty"`
 	AnthropicVersion string            `json:"anthropicVersion,omitempty"`
@@ -212,10 +217,9 @@ func (c Config) withDefaults() Config {
 		out.Host = defaultHost
 	}
 	if out.RequestTimeout <= 0 {
+		out.RequestTimeout = defaultRequestTimeout
 		if out.RequestTimeoutMs > 0 {
 			out.RequestTimeout = time.Duration(out.RequestTimeoutMs) * time.Millisecond
-		} else {
-			out.RequestTimeout = defaultRequestTimeout
 		}
 	}
 	if out.Cooldown <= 0 && out.CooldownMs > 0 {
@@ -236,10 +240,19 @@ func (c Config) withDefaults() Config {
 	if out.RoleDefaults == nil {
 		out.RoleDefaults = map[string]RoleDefault{}
 	}
+	for pid, p := range out.Providers {
+		for _, mid := range p.Models {
+			if m, ok := out.Models[mid]; ok && strings.TrimSpace(m.Provider) == "" {
+				m.Provider = pid
+				out.Models[mid] = m
+			}
+		}
+	}
 	return out
 }
 
 func (c Config) envLookup(key string) string {
+	key = strings.TrimPrefix(strings.TrimSpace(key), "env:")
 	if key == "" {
 		return ""
 	}
@@ -249,15 +262,31 @@ func (c Config) envLookup(key string) string {
 	return os.Getenv(key)
 }
 
+func resolveHeaderMap(cfg Config, src map[string]string) map[string]string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		if strings.HasPrefix(strings.TrimSpace(v), "env:") {
+			if resolved := cfg.envLookup(v); resolved != "" {
+				out[k] = resolved
+			}
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
 func (c Config) envMap() map[string]string {
+	out := map[string]string{}
 	if c.Env != nil {
-		out := make(map[string]string, len(c.Env))
 		for k, v := range c.Env {
 			out[k] = v
 		}
 		return out
 	}
-	out := map[string]string{}
 	for _, entry := range os.Environ() {
 		if k, v, ok := strings.Cut(entry, "="); ok {
 			out[k] = v
@@ -267,48 +296,43 @@ func (c Config) envMap() map[string]string {
 }
 
 func (p ProviderConfig) resolvedAccounts(cfg Config) []AccountConfig {
+	provHeaders := resolveHeaderMap(cfg, p.Headers)
+	mergeHeaders := func(accH map[string]string) map[string]string {
+		if len(provHeaders) == 0 && len(accH) == 0 {
+			return nil
+		}
+		out := make(map[string]string, len(provHeaders)+len(accH))
+		for k, v := range provHeaders {
+			out[k] = v
+		}
+		for k, v := range resolveHeaderMap(cfg, accH) {
+			out[k] = v
+		}
+		return out
+	}
 	if len(p.Accounts) > 0 {
 		accounts := make([]AccountConfig, 0, len(p.Accounts))
 		for i, acc := range p.Accounts {
-			id := acc.ID
-			if id == "" {
-				id = fmt.Sprintf("account-%d", i+1)
-			}
-			key := acc.APIKey
-			if key == "" && acc.APIKeyEnv != "" {
-				key = cfg.envLookup(acc.APIKeyEnv)
-			}
-			if key == "" && p.APIKey != "" {
-				key = p.APIKey
-			}
-			if key == "" && p.APIKeyEnv != "" {
-				key = cfg.envLookup(p.APIKeyEnv)
-			}
-			base := acc.BaseURL
-			if base == "" {
-				base = p.BaseURL
-			}
+			id := firstNonEmpty(acc.ID, fmt.Sprintf("account-%d", i+1))
+			key := firstNonEmpty(acc.APIKey, cfg.envLookup(acc.APIKeyEnv), p.APIKey, cfg.envLookup(p.APIKeyEnv))
 			accounts = append(accounts, AccountConfig{
-				ID:      id,
-				APIKey:  key,
-				BaseURL: base,
-				Headers: acc.Headers,
+				ID: id, APIKey: key, BaseURL: firstNonEmpty(acc.BaseURL, p.BaseURL), Headers: mergeHeaders(acc.Headers),
 			})
 		}
 		return accounts
 	}
-	key := p.APIKey
-	if key == "" && p.APIKeyEnv != "" {
-		key = cfg.envLookup(p.APIKeyEnv)
-	}
 	return []AccountConfig{{
-		ID:      "default",
-		APIKey:  key,
-		BaseURL: p.BaseURL,
+		ID: "default", APIKey: firstNonEmpty(p.APIKey, cfg.envLookup(p.APIKeyEnv)), BaseURL: p.BaseURL, Headers: provHeaders,
 	}}
 }
 
 func (p ProviderConfig) hasCredentials(cfg Config) bool {
+	if p.Enabled != nil && !*p.Enabled {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(p.AuthMode), "none") {
+		return true
+	}
 	if p.APIKey != "" || (p.APIKeyEnv != "" && cfg.envLookup(p.APIKeyEnv) != "") {
 		return true
 	}
@@ -320,79 +344,39 @@ func (p ProviderConfig) hasCredentials(cfg Config) bool {
 		}
 		return false
 	}
-	// Providers without any configured key or keyEnv are treated as keyless/local upstreams.
+	if strings.EqualFold(strings.TrimSpace(p.AuthMode), "required") {
+		return false
+	}
 	return p.APIKeyEnv == ""
 }
 
 func resolveEndpoint(p ProviderConfig, acc AccountConfig, proto registry.Protocol) string {
 	base := ""
 	if p.ProtocolBaseURLs != nil {
-		if override := strings.TrimSpace(p.ProtocolBaseURLs[string(proto)]); override != "" {
-			base = override
-		}
+		base = strings.TrimSpace(p.ProtocolBaseURLs[string(proto)])
 	}
-	if base == "" {
-		base = strings.TrimSpace(acc.BaseURL)
-	}
-	if base == "" {
-		base = strings.TrimSpace(p.BaseURL)
-	}
-	base = strings.TrimRight(base, "/")
+	base = strings.TrimRight(firstNonEmpty(base, strings.TrimSpace(acc.BaseURL), strings.TrimSpace(p.BaseURL)), "/")
 	if base == "" {
 		return ""
 	}
+	relay := strings.EqualFold(strings.TrimSpace(p.EndpointStyle), "relay") && (p.ProtocolBaseURLs == nil || strings.TrimSpace(p.ProtocolBaseURLs[string(proto)]) == "")
+	var suffix, relayPrefix string
 	switch proto {
 	case registry.Claude:
-		if strings.HasSuffix(base, "/messages") {
-			return base
-		}
-		if strings.HasSuffix(base, "/v1") {
-			return base + "/messages"
-		}
-		return base + "/v1/messages"
+		suffix, relayPrefix = "/messages", "/claude"
 	case registry.Responses:
-		if strings.HasSuffix(base, "/responses") {
-			return base
-		}
-		if strings.HasSuffix(base, "/v1") {
-			return base + "/responses"
-		}
-		return base + "/v1/responses"
+		suffix, relayPrefix = "/responses", "/openai"
 	default:
-		if strings.HasSuffix(base, "/chat/completions") {
-			return base
-		}
-		if strings.HasSuffix(base, "/v1") {
-			return base + "/chat/completions"
-		}
-		return base + "/v1/chat/completions"
+		suffix, relayPrefix = "/chat/completions", "/openai"
 	}
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
+	if strings.HasSuffix(base, suffix) {
+		return base
 	}
-	return ""
-}
-
-func appendUnique(dst []string, items ...string) []string {
-	for _, item := range items {
-		if item == "" {
-			continue
-		}
-		found := false
-		for _, existing := range dst {
-			if existing == item {
-				found = true
-				break
-			}
-		}
-		if !found {
-			dst = append(dst, item)
-		}
+	if strings.HasSuffix(base, "/v1") {
+		return base + suffix
 	}
-	return dst
+	if relay && !strings.HasSuffix(base, relayPrefix) {
+		return base + relayPrefix + "/v1" + suffix
+	}
+	return base + "/v1" + suffix
 }

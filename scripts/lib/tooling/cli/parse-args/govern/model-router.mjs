@@ -17,7 +17,9 @@ const MODEL_ROUTER_CLI = new Command()
   .option('--json', 'JSON output')
   .option('--client <id>', 'Client id (matrix resolution)')
   .option('--role <name>', 'Role name (matrix resolution)')
+  .option('--host <addr>', 'Gateway bind host (default 127.0.0.1)')
   .option('--port <number>', 'Gateway listen port')
+  .option('--config <path>', 'Gateway JSON config / model-registry path')
   .option('--passthrough', 'Gateway passthrough mode (no routing)')
   .option('--gateway-url <url>', 'Connect: gateway base URL (default http://127.0.0.1:<port>)')
   .option('--state-dir <path>', 'Connect: artifact state dir (default ~/.aios/gateway)')
@@ -58,7 +60,9 @@ export function parseModelRouterArgs(argv) {
       ...(flags.json ? { json: true } : {}),
       ...(flags.client ? { client: flags.client } : {}),
       ...(flags.role ? { role: flags.role } : {}),
+      ...(flags.host ? { host: flags.host } : {}),
       ...(flags.port ? { port: flags.port } : {}),
+      ...(flags.config ? { config: flags.config } : {}),
       ...(flags.passthrough ? { passthrough: true } : {}),
       ...(flags.gatewayUrl ? { gatewayUrl: flags.gatewayUrl } : {}),
       ...(flags.stateDir ? { stateDir: flags.stateDir } : {}),

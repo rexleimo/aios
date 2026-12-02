@@ -1,6 +1,10 @@
-import { supportsProtocolTranslation } from '../gateway/compatibility/protocol-codec.mjs';
 import { resolveGatewayRoute } from '../gateway/router.mjs';
+import { MODEL_PROTOCOLS } from '../providers/protocols.mjs';
 import { getProviderForModel, listGatewayModels } from '../providers/registry.mjs';
+
+function supportsProtocolTranslation(from, to, { stream = false } = {}) {
+  return MODEL_PROTOCOLS.includes(from) && MODEL_PROTOCOLS.includes(to) && typeof stream === 'boolean';
+}
 import { orderedGroupMembers } from '../routing/groups.mjs';
 import { parseTargetRef, serializeWireTarget, TARGET_REF_VERSION } from '../routing/targets.mjs';
 

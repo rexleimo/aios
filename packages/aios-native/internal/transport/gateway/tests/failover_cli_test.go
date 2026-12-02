@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -281,5 +283,89 @@ func TestRunCLIHelpAndGracefulShutdown(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("RunCLI did not shut down cleanly after ctx cancellation")
+	}
+}
+
+func TestAIOSRegistryConfigFormatAndStateDirDecisionLog(t *testing.T) {
+	var gotPath, gotAuth, gotTenant string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		gotTenant = r.Header.Get("X-Tenant")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-upstream",
+			"content": []any{map[string]any{"type": "text", "text": "hello-aios"}}, "stop_reason": "end_turn",
+		})
+	}))
+	defer upstream.Close()
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "model-registry.json")
+	stateDir := filepath.Join(dir, "state")
+	t.Setenv("AIOS_TEST_UPSTREAM_KEY", "sk-aios-env-ref-secret")
+	t.Setenv("AIOS_TEST_TENANT", "tenant-42")
+	rawCfg := map[string]any{
+		"schemaVersion": 2,
+		"activeModel":   "claude-relay",
+		"models": map[string]any{
+			"claude-relay": map[string]any{"protocols": []string{"claude"}, "upstreamModel": "claude-upstream"},
+		},
+		"providers": map[string]any{
+			"myrelay": map[string]any{
+				"baseUrl":       upstream.URL,
+				"endpointStyle": "relay",
+				"authHeader":    "bearer",
+				"apiKeyEnv":     "env:AIOS_TEST_UPSTREAM_KEY",
+				"headers":       map[string]string{"X-Tenant": "env:AIOS_TEST_TENANT"},
+				"protocols":     []string{"claude"},
+				"models":        []string{"claude-relay"},
+			},
+		},
+	}
+	b, _ := json.Marshal(rawCfg)
+	if err := os.WriteFile(cfgPath, b, 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	pr, pw := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- gateway.RunCLI(ctx, []string{"--host", "127.0.0.1", "--port", "0", "--config", cfgPath, "--state-dir", stateDir}, pw, io.Discard)
+		_ = pw.Close()
+	}()
+	var startup struct {
+		Addr string `json:"addr"`
+	}
+	if err := json.NewDecoder(pr).Decode(&startup); err != nil {
+		cancel()
+		t.Fatalf("decode startup: %v", err)
+	}
+	reqBody := bytes.NewBufferString(`{"model":"aios-auto","messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+	resp, err := http.Post("http://"+startup.Addr+"/v1/messages", "application/json", reqBody)
+	if err != nil {
+		cancel()
+		t.Fatalf("POST /v1/messages: %v", err)
+	}
+	resp.Body.Close()
+	cancel()
+	<-done
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", resp.StatusCode)
+	}
+	if gotPath != "/claude/v1/messages" {
+		t.Fatalf("expected relay path /claude/v1/messages, got %q", gotPath)
+	}
+	if gotAuth != "Bearer sk-aios-env-ref-secret" || gotTenant != "tenant-42" {
+		t.Fatalf("unexpected upstream headers auth=%q tenant=%q", gotAuth, gotTenant)
+	}
+	logBytes, err := os.ReadFile(filepath.Join(stateDir, "decisions.jsonl"))
+	if err != nil {
+		t.Fatalf("expected decisions.jsonl: %v", err)
+	}
+	if !strings.Contains(string(logBytes), `"modelId":"claude-relay"`) || strings.Contains(string(logBytes), "sk-aios-env-ref-secret") {
+		t.Fatalf("unexpected decisions.jsonl content: %s", string(logBytes))
 	}
 }

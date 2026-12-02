@@ -4,7 +4,6 @@ import * as providers from '../../../../lib/tooling/model-router/providers/regis
 import { discoverProviderModels } from '../../../../lib/tooling/model-router/routing/discovery.mjs';
 import { classifyTurnIntent } from '../../../../lib/tooling/model-router/routing/intent.mjs';
 import { resolveGatewayRoute } from '../../../../lib/tooling/model-router/gateway/router.mjs';
-import { createRoutingGatewayApp } from '../../../../lib/tooling/model-router/gateway/compatibility/proxy.mjs';
 
 const PROTOCOLS = ['openai-chat', 'openai-response', 'claude', 'gemini'];
 const BASES = {
@@ -206,8 +205,7 @@ test('authMode none rejects every env-backed custom header before any consumer f
     const fetchImpl = async () => { calls++; return Response.json({}); };
     await assert.rejects(discoverProviderModels(provider, { env: ENV, fetchImpl }), providers.ProviderConfigError);
     assert.equal(await classifyTurnIntent({ registry, env: ENV, fetchImpl }), null);
-    const { app } = createRoutingGatewayApp({ registry, env: ENV, fetchImpl });
-    assert.equal((await app.request('/v1/messages', incoming())).status, 503);
+    assert.throws(() => resolveGatewayRoute({ registry, env: ENV }), providers.ProviderConfigError);
     assert.equal(calls, 0);
   }
 });
@@ -220,7 +218,7 @@ test('header values and credentials require printable ASCII, including supplemen
   }
 });
 
-test('Claude auth choices and explicit anonymous custom headers agree in all three consumers', async () => {
+test('Claude auth choices and explicit anonymous custom headers agree across discovery and classifier', async () => {
   for (const [patch, auth] of [
     [{}, { 'x-api-key': ENV.FIXTURE_KEY, 'anthropic-version': '2023-06-01' }],
     [{ authHeader: 'x-api-key' }, { 'x-api-key': ENV.FIXTURE_KEY, 'anthropic-version': '2023-06-01' }],
@@ -237,12 +235,10 @@ test('Claude auth choices and explicit anonymous custom headers agree in all thr
     };
     await discoverProviderModels(provider, { env: ENV, fetchImpl });
     assert.equal((await classifyTurnIntent({ registry, env: ENV, fetchImpl }))?.intentId, 'work');
-    const { app } = createRoutingGatewayApp({ registry, env: ENV, fetchImpl });
-    assert.equal((await app.request('/v1/messages', incoming())).status, 200);
     assert.deepEqual(calls.map(({ headers }) => {
       const { 'content-type': ignored, ...rest } = headers;
       return rest;
-    }), Array.from({ length: 3 }, () => ({ ...auth, 'x-tenant': ENV.TENANT })));
+    }), Array.from({ length: 2 }, () => ({ ...auth, 'x-tenant': ENV.TENANT })));
   }
 });
 
@@ -266,7 +262,7 @@ test('discovery uses each API base, auth mode, and custom headers with fake fetc
   assert.equal(JSON.stringify(result).includes(ENV.FIXTURE_KEY), false);
 });
 
-test('classifier and actual gateway forwarding share provider-aware headers and per-API URLs', async () => {
+test('classifier and route resolution share provider-aware headers and per-API URLs', async () => {
   for (const protocol of ['claude', 'openai-chat']) {
     const provider = connection({ protocols: [protocol], authHeader: 'bearer', headers: { 'X-Tenant': 'env:TENANT', Authorization: 'env:HEADER_TOKEN' } });
     const registry = registryFor(provider, protocol);
@@ -276,31 +272,24 @@ test('classifier and actual gateway forwarding share provider-aware headers and 
       return Response.json(protocol === 'claude' ? { content: [{ type: 'text', text: '{"intent":"work"}' }] } : { choices: [{ message: { role: 'assistant', content: '{"intent":"work"}' }, finish_reason: 'stop' }] });
     };
     assert.equal((await classifyTurnIntent({ registry, userText: 'hello', env: ENV, fetchImpl }))?.intentId, 'work');
-    const { app, decisions } = createRoutingGatewayApp({ registry, env: ENV, fetchImpl, masking: false });
-    assert.equal((await app.request('/v1/messages', incoming())).status, 200);
-    assert.equal(calls.length, 2);
+    const route = resolveGatewayRoute({ registry, env: ENV });
+    assert.equal(calls.length, 1);
     assert.equal(calls[0].url, BASES[protocol] + (protocol === 'claude' ? '/v1/messages' : '/chat/completions'));
-    assert.equal(calls[1].url, calls[0].url);
-    assert.deepEqual(calls[0].headers, calls[1].headers);
+    assert.equal(route.endpoint, calls[0].url);
+    assert.equal(route.upstreamModel, 'Vendor-Model');
     assert.equal(calls[0].headers.authorization, ENV.HEADER_TOKEN);
     assert.equal(calls[0].headers['x-tenant'], ENV.TENANT);
     assert.equal(calls[0].headers['x-api-key'], undefined);
-    assert.equal(calls[1].body.model, 'Vendor-Model');
-    assert.equal(JSON.stringify(decisions).includes(ENV.HEADER_TOKEN), false);
   }
 });
 
-test('Responses forwarding uses its own host and SDK path', async () => {
-  const calls = [];
-  const { app } = createRoutingGatewayApp({ registry: registryFor(connection(), 'openai-response'), env: ENV, fetchImpl: async (url, init) => { calls.push({ url, headers: headersOf(init.headers) }); return Response.json({ output: [] }); } });
-  const response = await app.request('/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: 'hello' }) });
-  assert.equal(response.status, 200);
-  assert.equal(calls[0].url, BASES['openai-response'] + '/responses');
-  assert.equal(calls[0].headers.authorization, 'Bearer fake-primary-key');
-  assert.equal(calls[0].headers['x-api-key'], undefined);
+test('Responses route resolution uses its own host and SDK path', () => {
+  const route = resolveGatewayRoute({ registry: registryFor(connection(), 'openai-response'), env: ENV, clientProtocol: 'openai-response' });
+  assert.equal(route.endpoint, BASES['openai-response'] + '/responses');
+  assert.equal(route.targetProtocol, 'openai-response');
 });
 
-test('Gemini bases preserve model namespaces, escape each segment, and remove model from body', async () => {
+test('Gemini bases preserve model namespaces and escape each segment', () => {
   for (const provider of [
     connection({ protocols: ['gemini'] }),
     { id: 'vendor', baseUrl: BASES.gemini, endpointStyle: 'standard', protocols: ['gemini'], apiKeyEnv: 'env:FIXTURE_KEY' },
@@ -315,32 +304,18 @@ test('Gemini bases preserve model namespaces, escape each segment, and remove mo
       const route = resolveGatewayRoute({ registry, env: ENV });
       assert.equal(route.endpoint, `${BASES.gemini}/models/${path}:generateContent`);
       assert.equal(new URL(route.endpoint).pathname, `/google/v1beta/models/${path}:generateContent`);
-      let captured;
-      const { app } = createRoutingGatewayApp({ registry, env: ENV, fetchImpl: async (url, init) => {
-        captured = { url, headers: headersOf(init.headers), body: JSON.parse(new TextDecoder().decode(init.body)) };
-        return Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
-      } });
-      assert.equal((await app.request('/v1/messages', incoming())).status, 200);
-      assert.equal(captured.url, route.endpoint);
-      assert.equal(captured.body.model, undefined);
-      assert.equal(captured.headers['x-goog-api-key'], ENV.FIXTURE_KEY);
-      assert.equal(captured.headers.authorization, undefined);
     }
   }
 });
 
-test('unsafe Gemini namespace segments are rejected before forwarding', async () => {
+test('unsafe Gemini namespace segments are rejected before forwarding', () => {
   for (const model of ['../other', 'vendor//model', 'vendor/./model', 'vendor/../model', '/absolute', 'vendor/', 'models/..', 'models/', 'vendor/\ud800']) {
     const registry = registryFor(connection({ protocols: ['gemini'] }), 'gemini', model);
     assert.throws(() => resolveGatewayRoute({ registry, env: ENV }), /Invalid Gemini model path/u);
-    let calls = 0;
-    const { app } = createRoutingGatewayApp({ registry, env: ENV, fetchImpl: async () => { calls++; return Response.json({}); } });
-    assert.equal((await app.request('/v1/messages', incoming())).status, 503);
-    assert.equal(calls, 0);
   }
 });
 
-test('missing or invalid custom env headers fail closed before discovery, classifier, or forwarding fetch', async () => {
+test('missing or invalid custom env headers fail closed before discovery or classifier fetch', async () => {
   for (const patch of [
     { headers: { Authorization: 'env:MISSING_HEADER' } },
     { headers: { 'X-Tenant': 'env:MISSING_HEADER' } },
@@ -358,14 +333,11 @@ test('missing or invalid custom env headers fail closed before discovery, classi
     const fetchImpl = async () => { calls++; return Response.json({}); };
     await assert.rejects(discoverProviderModels(provider, { env, fetchImpl }), providers.ProviderConfigError);
     assert.equal(await classifyTurnIntent({ registry, env, fetchImpl }), null);
-    const { app } = createRoutingGatewayApp({ registry, env, fetchImpl });
-    const response = await app.request('/v1/messages', incoming());
-    assert.equal(response.status, 503);
     assert.equal(calls, 0);
   }
 });
 
-test('explicit connections preserve account readiness, credential precedence, and retry order', async () => {
+test('explicit connections preserve account readiness and credential precedence', () => {
   const provider = connection({ protocols: ['claude'], accounts: [
     { id: 'missing', apiKeyEnv: 'env:ABSENT' },
     { id: 'first', apiKeyEnv: 'env:FIRST' },
@@ -373,13 +345,10 @@ test('explicit connections preserve account readiness, credential precedence, an
     { id: 'inherited' },
   ] });
   const env = { ...ENV, FIRST: 'fake-first', SECOND: 'fake-second' };
-  const calls = [];
-  const { app } = createRoutingGatewayApp({ registry: registryFor(provider, 'claude'), env,
-    fetchImpl: async (_url, init) => {
-      calls.push(headersOf(init.headers)['x-api-key']);
-      return Response.json({ content: [] }, { status: [401, 429, 200][calls.length - 1] });
-    },
-  });
-  assert.equal((await app.request('/v1/messages', incoming())).status, 200);
-  assert.deepEqual(calls, ['fake-first', 'fake-second', ENV.FIXTURE_KEY]);
+  const resolved = providers.readyProviderAccounts(provider, env).map((id) => ({ id, key: providers.resolveProviderApiKey(provider, env, id) }));
+  assert.deepEqual(resolved, [
+    { id: 'first', key: 'fake-first' },
+    { id: 'second', key: 'fake-second' },
+    { id: 'inherited', key: ENV.FIXTURE_KEY },
+  ]);
 });

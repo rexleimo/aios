@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -283,4 +285,52 @@ func extractText(raw any) string {
 		}
 	}
 	return b.String()
+}
+
+func decisionFileWriter(stateDir string) func(Decision) {
+	var mu sync.Mutex
+	logPath := filepath.Join(stateDir, "decisions.jsonl")
+	return func(d Decision) {
+		line, err := json.Marshal(d)
+		if err != nil {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if err := os.MkdirAll(stateDir, 0o700); err != nil {
+			return
+		}
+		if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			_, _ = f.Write(append(line, '\n'))
+			_ = f.Close()
+		}
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func appendUnique(dst []string, items ...string) []string {
+	for _, item := range items {
+		if item == "" {
+			continue
+		}
+		exists := false
+		for _, e := range dst {
+			if e == item {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			dst = append(dst, item)
+		}
+	}
+	return dst
 }

@@ -4,14 +4,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { resolveNativeRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { claudeSettings, piModels } from '../../../lib/tooling/model-router/connect/artifacts.mjs';
 import {
   GATEWAY_DEFAULT_PORT,
+  GATEWAY_HOST,
+  buildGatewayLaunchSpec,
   describeConnect,
   gatewayPidPath,
   gatewayStatus,
@@ -23,6 +27,8 @@ import {
   stopGatewayDaemon,
   waitForPort,
 } from '../../../lib/tooling/model-router/lifecycle/daemon.mjs';
+
+const fakeRuntime = () => ({ command: '/native/aios-native', args: ['gateway'] });
 
 // 内存 fs：只实现生命周期用到的几个方法，键是绝对路径。
 function memFs(seed = {}) {
@@ -98,26 +104,42 @@ test('startGatewayDaemon：已在跑则幂等返回 alreadyRunning，不再 spaw
   assert.equal(spawned, 0);
 });
 
-test('startGatewayDaemon：成功写 pidfile，且 CWD 被挪出安装树（不留升级锁）', async () => {
+test('startGatewayDaemon：成功写 pidfile，调用 aios-native gateway 且 CWD 被挪出安装树（不留升级锁）', async () => {
   const stateDir = '/state';
-  const fsImpl = memFs();
+  const configPath = '/cfg/model-registry.json';
+  const fsImpl = memFs({ [configPath]: '{"models":{},"providers":{}}\n' });
   let captured;
   const result = await startGatewayDaemon({
-    rootDir: process.cwd(), stateDir, fsImpl,
+    rootDir: process.cwd(), stateDir, configPath, fsImpl,
+    resolveRuntimeImpl: fakeRuntime,
     killImpl: () => {}, probeImpl: async () => true, sleepImpl: async () => {},
     spawnImpl: (cmd, args, opts) => { captured = { cmd, args, opts }; return { pid: 4242, unref() {} }; },
   });
   assert.equal(result.ok, true);
   assert.equal(result.pid, 4242);
+  assert.equal(captured.cmd, '/native/aios-native');
   assert.equal(captured.opts.detached, true);
   assert.equal(captured.opts.stdio, 'ignore');
   // 测试 cwd 在安装树内 → 必须被改选到主目录，绝不把 CWD 钉在树里。
   assert.equal(captured.opts.cwd, os.homedir());
-  assert.deepEqual(captured.args.slice(1, 3), ['model-router', 'gateway']);
-  assert.ok(captured.args.includes('--state-dir'));
+  assert.deepEqual(captured.args, [
+    'gateway', '--host', GATEWAY_HOST, '--port', String(GATEWAY_DEFAULT_PORT),
+    '--config', configPath, '--state-dir', stateDir,
+  ]);
   const written = JSON.parse(fsImpl.readFileSync(gatewayPidPath(stateDir)));
   assert.equal(written.pid, 4242);
   assert.equal(written.port, GATEWAY_DEFAULT_PORT);
+});
+
+test('startGatewayDaemon：原生网关缺失时 fail-closed 返回 native-runtime-unavailable', async () => {
+  const fsImpl = memFs();
+  const result = await startGatewayDaemon({
+    rootDir: '/empty-install', stateDir: '/state', fsImpl,
+    resolveRuntimeImpl: () => { throw new Error('Native Gateway runtime unavailable; build or update the native runtime.'); },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'native-runtime-unavailable');
+  assert.match(result.detail, /Native Gateway runtime unavailable/u);
 });
 
 test('startGatewayDaemon：端口起不来 → 失败、收掉子进程、删 pidfile（不留孤儿）', async () => {
@@ -126,6 +148,7 @@ test('startGatewayDaemon：端口起不来 → 失败、收掉子进程、删 pi
   const signals = [];
   const result = await startGatewayDaemon({
     rootDir: '/install', stateDir, fsImpl,
+    resolveRuntimeImpl: fakeRuntime,
     killImpl: (pid, sig) => { signals.push([pid, sig]); },
     probeImpl: async () => false, sleepImpl: async () => {},
     spawnImpl: () => ({ pid: 5555, unref() {} }),
@@ -140,6 +163,7 @@ test('startGatewayDaemon：spawn 抛错 → spawn-failed，不写 pidfile', asyn
   const fsImpl = memFs();
   const result = await startGatewayDaemon({
     rootDir: '/install', stateDir: '/state', fsImpl,
+    resolveRuntimeImpl: fakeRuntime,
     spawnImpl: () => { throw new Error('boom'); },
   });
   assert.equal(result.ok, false);
@@ -293,24 +317,45 @@ test('resolveAiosScript 指向真实存在的 scripts/aios.mjs', () => {
   assert.ok(fs.existsSync(script));
 });
 
-// 真实集成：起一个真网关（空闲端口、隔离 stateDir），查状态→停→端口关闭。零扣费（不发上游请求），必清理。
-test('真实生命周期：start→status(running)→stop→端口关闭，无孤儿', { timeout: 60_000 }, async (t) => {
+// 真实端到端生命周期：通过 daemon.mjs 启动纯 Go aios-native gateway，打本地 mock upstream 验证 /health、/v1/models、SSE 流式推理、优雅停机无孤儿。
+test('真实生命周期：aios-native gateway start→health/models/SSE→stop→端口关闭，无孤儿', { timeout: 60_000 }, async (t) => {
+  const repoRoot = path.resolve(resolveAiosScript(), '..', '..');
+  if (!resolveNativeRuntime(repoRoot, { service: 'gateway' })) {
+    t.skip('aios-native gateway binary not built in dist/native');
+    return;
+  }
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-gw-life-'));
   const home = path.join(stateDir, 'home');
   const registryRoot = path.join(stateDir, 'runtime');
   fs.mkdirSync(home);
   fs.mkdirSync(path.join(registryRoot, 'memory', 'specs'), { recursive: true });
-  fs.writeFileSync(path.join(registryRoot, 'memory', 'specs', 'model-registry.json'), '{"models":{},"providers":{}}\n');
-  // Exercise the production parser/command/server without reading the live runtime registry.
-  const scriptPath = path.join(stateDir, 'isolated-cli.mjs');
-  fs.writeFileSync(scriptPath, [
-    `import { parseModelRouterArgs } from ${JSON.stringify(new URL('../../../lib/tooling/cli/parse-args/govern/model-router.mjs', import.meta.url).href)};`,
-    `import { runModelRouterCommand } from ${JSON.stringify(new URL('../../../lib/tooling/model-router/entry/command.mjs', import.meta.url).href)};`,
-    `const parsed = parseModelRouterArgs(process.argv.slice(2));`,
-    `const result = await runModelRouterCommand(parsed.options, { registryRoot: ${JSON.stringify(registryRoot)} });`,
-    `process.exitCode = result.exitCode;`,
-  ].join('\n'));
-  const env = { PATH: process.env.PATH, HOME: home, AIOS_HOME: path.join(home, '.aios'), AIOS_GATEWAY_STATE_DIR: stateDir };
+
+  const upstream = http.createServer((req, res) => {
+    if (req.url === '/v1/chat/completions' && req.method === 'POST') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+      res.write('data: {"id":"chatcmpl-smoke","object":"chat.completion.chunk","model":"mock-chat","choices":[{"index":0,"delta":{"role":"assistant","content":"hello "},"finish_reason":null}]}\n\n');
+      res.write('data: {"id":"chatcmpl-smoke","object":"chat.completion.chunk","model":"mock-chat","choices":[{"index":0,"delta":{"content":"native-gateway"},"finish_reason":"stop"}]}\n\n');
+      res.end('data: [DONE]\n\n');
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+
+  const registryPath = path.join(registryRoot, 'memory', 'specs', 'model-registry.json');
+  fs.writeFileSync(registryPath, `${JSON.stringify({
+    schemaVersion: 2,
+    activeModel: 'smoke-chat',
+    providers: {
+      mock: { baseUrl: `http://127.0.0.1:${upstreamPort}`, authMode: 'none', endpointStyle: 'standard', protocols: ['openai-chat'] },
+    },
+    models: {
+      'smoke-chat': { provider: 'mock', upstreamModel: 'mock-chat', protocols: ['openai-chat'], label: 'Smoke Chat' },
+    },
+  }, null, 2)}\n`);
+
+  const env = { ...process.env, HOME: home, AIOS_HOME: path.join(home, '.aios'), AIOS_GATEWAY_STATE_DIR: stateDir };
   const port = await new Promise((resolve, reject) => {
     const server = net.createServer();
     server.on('error', reject);
@@ -318,16 +363,45 @@ test('真实生命周期：start→status(running)→stop→端口关闭，无�
   });
   t.after(async () => {
     await stopGatewayDaemon({ stateDir }).catch(() => {});
+    await new Promise((resolve) => upstream.close(() => resolve()));
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
 
   assert.notEqual(port, 3126, 'never use the protected live service port');
-  const started = await startGatewayDaemon({ rootDir: registryRoot, scriptPath, env, port, stateDir });
-  assert.equal(started.ok, true, `start failed: ${started.error || ''}`);
+  const spec = buildGatewayLaunchSpec({ rootDir: repoRoot, registryRoot, port, stateDir });
+  assert.ok(spec.args.includes('--config') && spec.args.includes(registryPath));
+
+  const started = await startGatewayDaemon({ rootDir: repoRoot, registryRoot, env, port, stateDir });
+  assert.equal(started.ok, true, `start failed: ${started.error || ''} ${started.detail || ''}`);
   const running = await gatewayStatus({ stateDir, home, port });
   assert.equal(running.running, true);
   assert.equal(running.managed, true);
   assert.equal(running.pid, started.pid);
+
+  const healthRes = await fetch(`http://127.0.0.1:${port}/health`);
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.ready, true);
+  assert.equal(health.readyModels, 1);
+
+  const modelsRes = await fetch(`http://127.0.0.1:${port}/v1/models`);
+  assert.equal(modelsRes.status, 200);
+  const modelsBody = await modelsRes.json();
+  assert.equal(modelsBody.object, 'list');
+  assert.ok(modelsBody.data.some((m) => m.id === 'smoke-chat'));
+
+  const sseRes = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'smoke-chat', stream: true, messages: [{ role: 'user', content: 'ping' }] }),
+  });
+  assert.equal(sseRes.status, 200);
+  assert.match(sseRes.headers.get('content-type') || '', /text\/event-stream/u);
+  const sseText = await sseRes.text();
+  assert.ok(sseText.includes('hello '));
+  assert.ok(sseText.includes('native-gateway'));
+  assert.ok(sseText.includes('data: [DONE]'));
 
   const stopped = await stopGatewayDaemon({ stateDir });
   assert.equal(stopped.stopped, true);

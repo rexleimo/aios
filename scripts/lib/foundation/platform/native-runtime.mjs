@@ -206,3 +206,9 @@ export function resolveContextDbRuntime(rootDir) {
   if (!binary) throw new Error('Native ContextDB runtime unavailable; build or update the native runtime.');
   return { command: binary, args: ['contextdb'] };
 }
+
+export function resolveGatewayRuntime(rootDir) {
+  const binary = resolveNativeRuntime(rootDir, { service: 'gateway' });
+  if (!binary) throw new Error('Native Gateway runtime unavailable; build or update the native runtime.');
+  return { command: binary, args: ['gateway'] };
+}

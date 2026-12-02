@@ -4,8 +4,6 @@
   "knownUnwired": [
     "scripts/tests/execution/planning/cli/plan-cli-statusline.test.mjs",
     "scripts/tests/foundation/native/claude-home-statusline.test.mjs",
-    "scripts/tests/learning/model/gateway/model-router-auto-mode-protocols.test.mjs",
-    "scripts/tests/learning/model/gateway/model-router-auto-mode.test.mjs",
     "scripts/tests/tooling/plugins/builtin-provider.test.mjs",
     "scripts/tests/tooling/plugins/client-adapter.test.mjs",
     "scripts/tests/tooling/plugins/contributions-core.test.mjs",

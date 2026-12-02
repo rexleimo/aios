@@ -22,12 +22,13 @@ import { getProviderForModel, listGatewayModels, loadProviders } from '../provid
 import { importProvidersFromClients } from '../providers/import.mjs';
 import { runTui } from '../tui.mjs';
 import { getClientRoleMatrix, resolveModelForClientRole } from '../routing/client-role-matrix.mjs';
-import { createGatewayServer } from '../gateway/serve.mjs';
 import {
   GATEWAY_DEFAULT_PORT,
+  GATEWAY_HOST,
   defaultStateDir,
   gatewayStatus,
-  resolveAiosScript,
+  resolveInstallRoot,
+  runGatewayForeground,
   startGatewayDaemon,
   stopGatewayDaemon,
 } from '../lifecycle/daemon.mjs';
@@ -218,33 +219,14 @@ const COMMAND_HANDLERS = Object.freeze({
     return { exitCode: 0 };
   },
 
-  // 中文注释：网关生产入口——起常驻 HTTP 服务（默认路由模式，--passthrough 纯透传）。只绑 127.0.0.1。
-  // pluginHooks 由外层 CLI 边界注入（依赖倒置）：网关 core 不知道插件装配从哪来。
-  async gateway({ rawOptions, registry, io, pluginHooks = null }) {
+  // 中文注释：网关前台入口——直接拉起纯 Go `aios-native gateway`（CWD 位于安装树外，Ctrl+C 优雅停机）。
+  async gateway({ rawOptions, registrySnapshot, registryRoot, io }) {
     const port = Number(rawOptions.port) || GATEWAY_DEFAULT_PORT;
-    const mode = rawOptions.passthrough ? 'passthrough' : 'routing';
+    const host = String(rawOptions.host || GATEWAY_HOST).trim() || GATEWAY_HOST;
     const stateDir = String(rawOptions.stateDir || process.env.AIOS_GATEWAY_STATE_DIR || path.join(os.homedir(), '.aios', 'gateway'));
-    const server = createGatewayServer({
-      mode, port, registry, env: process.env, stateDir,
-      ...(pluginHooks ? { pluginOnRequest: pluginHooks.onRequest, onPluginUsage: pluginHooks.onUsage } : {}),
-    });
-    let addr;
-    try {
-      addr = await server.listen();
-    } catch (error) {
-      io.error(`Gateway failed to start: ${error instanceof Error ? error.message : error}`);
-      return { exitCode: 1 };
-    }
-    io.log(`AIOS gateway (${mode}) listening on http://127.0.0.1:${addr.port}`);
-    if (server.decisionLog) io.log(`Routing decisions logged to ${server.decisionLog.filePath}`);
-    io.log('Press Ctrl+C to stop.');
-    await new Promise((resolve) => {
-      process.once('SIGINT', resolve);
-      process.once('SIGTERM', resolve);
-    });
-    await server.close();
-    io.log('Gateway stopped.');
-    return { exitCode: 0 };
+    const installRoot = resolveInstallRoot();
+    const configPath = String(rawOptions.config || (!registrySnapshot?.seeded && registrySnapshot?.file ? registrySnapshot.file : ''));
+    return runGatewayForeground({ rootDir: installRoot, registryRoot: registryRoot || installRoot, configPath, host, port, stateDir, io });
   },
 
   // 中文注释：一键接入——默认「就地」(magpie 式)：外科改写客户端真实配置（备份原值，disconnect 还原），普通命令即走网关。
@@ -313,12 +295,12 @@ const COMMAND_HANDLERS = Object.freeze({
 
   // 中文注释：后台托管启停——界面一键开关走这三个子命令。它们管理进程，不读注册表（配置坏了也要能停网关），
   // 故在分发处绕过 withRegistry。状态/停止永远 exitCode 0（「没在跑」是正常结论而非错误）；启动失败才非零。
-  async 'gateway-start'({ rawOptions, io }) {
+  async 'gateway-start'({ rawOptions, registryRoot, io }) {
     const port = Number(rawOptions.port) || GATEWAY_DEFAULT_PORT;
+    const host = String(rawOptions.host || GATEWAY_HOST).trim() || GATEWAY_HOST;
     const stateDir = String(rawOptions.stateDir || defaultStateDir());
-    const scriptPath = resolveAiosScript();
-    const rootDir = path.resolve(scriptPath, '..', '..');
-    const result = await startGatewayDaemon({ rootDir, port, stateDir, io });
+    const rootDir = resolveInstallRoot();
+    const result = await startGatewayDaemon({ rootDir, registryRoot, configPath: rawOptions.config || '', host, port, stateDir, io });
     if (rawOptions.json) {
       io.log(JSON.stringify(result));
       return { exitCode: result.ok ? 0 : 1 };
@@ -339,12 +321,12 @@ const COMMAND_HANDLERS = Object.freeze({
     return { exitCode: 0 };
   },
 
-  async 'gateway-tray'({ rawOptions, io }) {
+  async 'gateway-tray'({ rawOptions, registryRoot, io }) {
     const port = Number(rawOptions.port) || GATEWAY_DEFAULT_PORT;
+    const host = String(rawOptions.host || GATEWAY_HOST).trim() || GATEWAY_HOST;
     const stateDir = String(rawOptions.stateDir || defaultStateDir());
-    const scriptPath = resolveAiosScript();
-    const rootDir = path.resolve(scriptPath, '..', '..');
-    const result = await startGatewayDaemon({ rootDir, port, stateDir, io });
+    const rootDir = resolveInstallRoot();
+    const result = await startGatewayDaemon({ rootDir, registryRoot, configPath: rawOptions.config || '', host, port, stateDir, io });
     if (result.ok) {
       io.log(`Tray/daemon running on ${result.url} (pid ${result.pid}).`);
       io.log('Open the URL in your browser for the control panel. (Native tray icon not bundled; use menubar app for that.)');
@@ -386,16 +368,7 @@ export async function runModelRouterCommand(rawOptions = {}, { rootDir, registry
 
   // 生命周期子命令管理进程，不读注册表：配置损坏时也必须能查状态/停网关，故不被 withRegistry 拦下。
   if (subcommand === 'gateway-start' || subcommand === 'gateway-stop' || subcommand === 'gateway-status' || subcommand === 'gateway-tray') {
-    return handler({ rawOptions, registry: null, workspaceRoot, io });
+    return handler({ rawOptions, registry: null, registryRoot, workspaceRoot, io });
   }
-  // CLI 边界装配插件 hooks 并注入 handler（网关 core 不 import 插件实现，依赖倒置）。
-  const extra = {};
-  if (subcommand === 'gateway') {
-    try {
-      const { assemblePluginHooks } = await import('../../../clients/plugins/assemble.mjs');
-      const hooks = assemblePluginHooks({ rootDir: workspaceRoot });
-      extra.pluginHooks = hooks;
-    } catch { /* 无插件/装配失败时 fail-open，网关照常启动 */ }
-  }
-  return withRegistry(io, (registrySnapshot) => handler({ rawOptions, registry: registrySnapshot.document, registrySnapshot, registryRoot, workspaceRoot, io, ...extra }), registryRoot);
+  return withRegistry(io, (registrySnapshot) => handler({ rawOptions, registry: registrySnapshot.document, registrySnapshot, registryRoot, workspaceRoot, io }), registryRoot);
 }

@@ -15,15 +15,60 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveCwdOutsideRootDir } from '../../../foundation/platform/aios-runtime-root.mjs';
+import { resolveGatewayRuntime } from '../../../foundation/platform/native-runtime.mjs';
 import { readConnectStatus } from '../connect/readback.mjs';
+import { registryFilePath } from '../entry/registry.mjs';
 
 export const GATEWAY_DEFAULT_PORT = 8686;
 export const GATEWAY_HOST = '127.0.0.1';
 const PID_FILE = 'gateway.pid.json';
+const BUILTIN_REGISTRY_REL = path.join('scripts', 'lib', 'tooling', 'specs', 'registry', 'model-registry.json');
 
-/** 安装树里的 scripts/aios.mjs（detached 子进程要执行它）；测试可注入 scriptPath 覆盖。 */
+/** 安装树里的 scripts/aios.mjs；用于定位安装根与兼容测试。 */
 export function resolveAiosScript(fromUrl = import.meta.url) {
   return path.resolve(path.dirname(fileURLToPath(fromUrl)), '../../../../aios.mjs');
+}
+
+export function resolveInstallRoot(rootDir, fromUrl = import.meta.url) {
+  return rootDir ? path.resolve(rootDir) : path.resolve(resolveAiosScript(fromUrl), '..', '..');
+}
+
+/** 解析传给 aios-native gateway --config 的注册表路径（显式 > 磁盘 registry > 内置 seed）。 */
+export function resolveGatewayConfigPath({ configPath = '', rootDir, registryRoot, fsImpl = fs } = {}) {
+  if (configPath) return String(configPath);
+  const installRoot = resolveInstallRoot(rootDir);
+  const disk = registryFilePath({ rootDir: registryRoot || installRoot });
+  if (fsImpl.existsSync?.(disk)) return disk;
+  const builtin = path.join(installRoot, BUILTIN_REGISTRY_REL);
+  if (fsImpl.existsSync?.(builtin)) return builtin;
+  return '';
+}
+
+/** 构造纯 Go `aios-native gateway` 的启动规格，确保 CWD 位于安装树外（避免锁住 aios update）。 */
+export function buildGatewayLaunchSpec({
+  rootDir,
+  registryRoot,
+  configPath = '',
+  host = GATEWAY_HOST,
+  port = GATEWAY_DEFAULT_PORT,
+  stateDir = defaultStateDir(),
+  fsImpl = fs,
+  resolveRuntimeImpl = resolveGatewayRuntime,
+} = {}) {
+  const installRoot = resolveInstallRoot(rootDir);
+  const chosenPort = Number(port) || GATEWAY_DEFAULT_PORT;
+  const chosenHost = String(host || GATEWAY_HOST).trim() || GATEWAY_HOST;
+  const runtime = resolveRuntimeImpl(installRoot);
+  const resolvedConfig = resolveGatewayConfigPath({ configPath, rootDir: installRoot, registryRoot, fsImpl });
+  const args = [
+    ...runtime.args,
+    '--host', chosenHost,
+    '--port', String(chosenPort),
+    ...(resolvedConfig ? ['--config', resolvedConfig] : []),
+    ...(stateDir ? ['--state-dir', stateDir] : []),
+  ];
+  const { cwd } = resolveCwdOutsideRootDir({ cwd: process.cwd(), rootDir: installRoot });
+  return { command: runtime.command, args, cwd, host: chosenHost, port: chosenPort, configPath: resolvedConfig, stateDir };
 }
 
 export function defaultStateDir(env = process.env) {
@@ -114,10 +159,13 @@ export function describeConnect(stateDir, fsImpl = fs, options = {}) {
  */
 export async function startGatewayDaemon({
   rootDir,
+  registryRoot,
+  configPath = '',
+  host = GATEWAY_HOST,
   port = GATEWAY_DEFAULT_PORT,
   stateDir = defaultStateDir(),
   env = process.env,
-  scriptPath = resolveAiosScript(),
+  resolveRuntimeImpl = resolveGatewayRuntime,
   spawnImpl = nodeSpawn,
   killImpl = process.kill.bind(process),
   probeImpl = probePort,
@@ -133,11 +181,15 @@ export async function startGatewayDaemon({
     return { ok: true, alreadyRunning: true, pid: existing.pid, port: existing.port || chosenPort, url: gatewayUrl(existing.port || chosenPort) };
   }
 
-  const { cwd } = resolveCwdOutsideRootDir({ cwd: process.cwd(), rootDir });
-  const args = [scriptPath, 'model-router', 'gateway', '--port', String(chosenPort), '--state-dir', stateDir];
+  let spec;
+  try {
+    spec = buildGatewayLaunchSpec({ rootDir, registryRoot, configPath, host, port: chosenPort, stateDir, fsImpl, resolveRuntimeImpl });
+  } catch (error) {
+    return { ok: false, error: 'native-runtime-unavailable', detail: error instanceof Error ? error.message : String(error), port: chosenPort };
+  }
   let child;
   try {
-    child = spawnImpl(process.execPath, args, { detached: true, stdio: 'ignore', cwd, env, windowsHide: true });
+    child = spawnImpl(spec.command, spec.args, { detached: true, stdio: 'ignore', cwd: spec.cwd, env, windowsHide: true });
     child.unref?.();
   } catch (error) {
     return { ok: false, error: 'spawn-failed', detail: error instanceof Error ? error.message : String(error), port: chosenPort };
@@ -216,4 +268,55 @@ export async function gatewayStatus({
     connected: connect.connected,
     clients: connect.clients,
   };
+}
+
+/** 前台运行纯 Go `aios-native gateway`（CWD 位于安装树外，转发 SIGINT/SIGTERM 优雅停机）。 */
+export async function runGatewayForeground({
+  rootDir,
+  registryRoot,
+  configPath = '',
+  host = GATEWAY_HOST,
+  port = GATEWAY_DEFAULT_PORT,
+  stateDir = defaultStateDir(),
+  env = process.env,
+  fsImpl = fs,
+  resolveRuntimeImpl = resolveGatewayRuntime,
+  spawnImpl = nodeSpawn,
+  io = console,
+} = {}) {
+  let spec;
+  try {
+    spec = buildGatewayLaunchSpec({ rootDir, registryRoot, configPath, host, port, stateDir, fsImpl, resolveRuntimeImpl });
+  } catch (error) {
+    io.error?.(`Gateway failed to start: ${error instanceof Error ? error.message : error}`);
+    return { exitCode: 1 };
+  }
+  const child = spawnImpl(spec.command, spec.args, { cwd: spec.cwd, env, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  let announced = false;
+  child.stdout?.setEncoding?.('utf8');
+  child.stdout?.on?.('data', (chunk) => {
+    for (const line of String(chunk).split(/\r?\n/u).filter(Boolean)) {
+      try {
+        const event = JSON.parse(line);
+        if (event?.event === 'gateway-listening' && !announced) {
+          announced = true;
+          io.log?.(`AIOS gateway listening on http://${event.host || spec.host}:${event.port || spec.port}`);
+          if (stateDir) io.log?.(`Routing decisions logged to ${path.join(stateDir, 'decisions.jsonl')}`);
+          io.log?.('Press Ctrl+C to stop.');
+        }
+      } catch { io.log?.(line); }
+    }
+  });
+  const onSigint = () => { try { child.kill('SIGINT'); } catch { /* exited */ } };
+  const onSigterm = () => { try { child.kill('SIGTERM'); } catch { /* exited */ } };
+  process.once('SIGINT', onSigint);
+  process.once('SIGTERM', onSigterm);
+  const exitCode = await new Promise((resolve) => {
+    child.once('error', (error) => { io.error?.(`Gateway failed to start: ${error.message}`); resolve(1); });
+    child.once('exit', (code) => resolve(code ?? 0));
+  });
+  process.off('SIGINT', onSigint);
+  process.off('SIGTERM', onSigterm);
+  if (exitCode === 0) io.log?.('Gateway stopped.');
+  return { exitCode };
 }

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { createGatewayClient } from '../../../../lib/tooling/model-router/gateway/client.mjs';
 import { createGatewayPhaseExecutor, GATEWAY_PHASE_EXECUTOR } from '../../../../lib/tooling/model-router/gateway/phase-executor.mjs';
-import { createRoutingGatewayApp } from '../../../../lib/tooling/model-router/gateway/compatibility/proxy.mjs';
 import { resolvePhaseExecutorSelection } from '../../../../lib/execution/harness/orchestration/orchestrator/planning/plan.mjs';
 import { createLocalDispatchExecutorRegistry } from '../../../../lib/execution/harness/orchestration/orchestrator-executors.mjs';
 
@@ -53,21 +52,28 @@ test('resolvePhaseExecutorSelection selects gateway-phase; registry wires it and
   assert.equal(failed.error, 'gateway-executor-not-configured');
 });
 
-test('end-to-end: executor → client → routing gateway routes implementer to openai model and translates back', async () => {
-  const upstreamFetch = async () => new Response(JSON.stringify({
-    id: '1', model: 'qwen3.8-flash',
-    choices: [{ message: { role: 'assistant', content: 'implemented' }, finish_reason: 'stop' }],
-    usage: { prompt_tokens: 1, completion_tokens: 1 },
-  }), { status: 200, headers: { 'content-type': 'application/json' } });
+test('end-to-end: executor → client sends role/client headers to /v1/messages and parses translated response', async () => {
+  const captured = [];
+  const bridgeFetch = async (url, init) => {
+    captured.push({ url, method: init.method, headers: init.headers, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({
+      id: 'msg_1', type: 'message', role: 'assistant', model: 'qwen3.8-flash',
+      content: [{ type: 'text', text: 'implemented' }],
+      stop_reason: 'end_turn',
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
 
-  const { app } = createRoutingGatewayApp({ registry, clientId: 'claude', env: { MY_KEY: 'k' }, clientProtocol: 'claude', fetchImpl: upstreamFetch });
-  // 中文注释：把客户端的 fetch 桥到 Hono app.request，零网络、零扣费跑通整条 P3 链。
-  const bridgeFetch = (url, init) => app.request(new URL(url).pathname, { method: init.method, headers: init.headers, body: init.body });
-  const client = createGatewayClient({ baseUrl: 'http://gateway.local', fetchImpl: bridgeFetch });
+  const client = createGatewayClient({ baseUrl: 'http://gateway.local/', fetchImpl: bridgeFetch });
   const executor = createGatewayPhaseExecutor({ client, clientId: 'claude' });
 
   const result = await executor.execute({ phase: { role: 'implementer' }, job: { launchSpec: { task: 'build feature' } } });
   assert.equal(result.status, 'completed');
   assert.equal(result.outputText, 'implemented');
-  assert.equal(result.modelId, 'qwen3.8-flash', 'implementer routed to the cheap openai-chat model via matrix');
+  assert.equal(result.modelId, 'qwen3.8-flash');
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].url, 'http://gateway.local/v1/messages');
+  assert.equal(captured[0].method, 'POST');
+  assert.equal(captured[0].headers['x-gateway-role'], 'implementer');
+  assert.equal(captured[0].headers['x-gateway-client'], 'claude');
+  assert.equal(captured[0].body.messages[0].content, 'build feature');
 });

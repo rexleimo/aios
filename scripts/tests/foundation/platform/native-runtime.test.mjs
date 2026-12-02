@@ -11,7 +11,7 @@ import { buildBrowserMcpServer, buildShellMcpServer } from '../../../lib/tooling
 import { buildManagedCodexConfig } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { migrateOneMcpOpencodeJson } from '../../../lib/tooling/components/browser/mcp/formats/mcp-opencode.mjs';
 import { migrateOneMcpToml } from '../../../lib/tooling/components/browser/mcp/formats/mcp-toml.mjs';
-import { resolveBrowserRuntime, resolveContextDbRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
+import { resolveBrowserRuntime, resolveContextDbRuntime, resolveGatewayRuntime, resolveMemoCliRuntime, resolveMemoryRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 import { buildAiosPiMcpServers } from '../../../lib/tooling/components/integrations/pi/mcp-adapter.mjs';
 import { authenticateArtifact } from './native/compat/auth/fixtures/artifact.mjs';
 
@@ -277,6 +277,40 @@ test('browser resolver and client emitters select verified aios-native browser a
     const tomlBrowser = toml.slice(toml.indexOf('[mcp_servers.mcp-browser-use]'), toml.indexOf('[mcp_servers.aios-auth-tools]'));
     assert.ok(tomlBrowser.includes(`command = ${JSON.stringify(binary)}`));
     assert.match(tomlBrowser, /args = \["browser"\]/u);
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('gateway resolver requires a verified native runtime declaring gateway service and throws when absent', () => {
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'aios-native-gateway-resolve-'));
+  try {
+    assert.throws(
+      () => resolveGatewayRuntime(rootDir),
+      /Native Gateway runtime unavailable/u,
+      'missing native binary must throw instead of falling back to JS'
+    );
+    const directory = path.join(rootDir, 'dist', 'native', `${process.platform}-${process.arch}`);
+    const binary = path.join(directory, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+    const content = 'native gateway fixture';
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(binary, content, { mode: 0o755 });
+    const manifestPath = path.join(directory, 'capabilities.json');
+    const writeManifest = (services, sha = createHash('sha256').update(content).digest('hex')) => writeFileSync(manifestPath, JSON.stringify({
+      schemaVersion: 1,
+      runtime: 'aios-native',
+      platform: process.platform,
+      arch: process.arch,
+      services,
+      commands: ['gateway'],
+      binarySha256: sha,
+    }));
+    writeManifest(['shell', 'browser']);
+    assert.throws(() => resolveGatewayRuntime(rootDir), /Native Gateway runtime unavailable/u);
+    writeManifest(['shell', 'gateway'], '0'.repeat(64));
+    assert.throws(() => resolveGatewayRuntime(rootDir), /Native Gateway runtime unavailable/u);
+    writeManifest(['shell', 'gateway']);
+    assert.deepEqual(resolveGatewayRuntime(rootDir), { command: binary, args: ['gateway'] });
   } finally {
     rmSync(rootDir, { recursive: true, force: true });
   }

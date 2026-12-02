@@ -310,6 +310,7 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	host := fs.String("host", firstNonEmpty(os.Getenv("AIOS_GATEWAY_HOST"), defaultHost), "bind host address")
 	port := fs.Int("port", defaultPortVal, "bind port (0 for ephemeral)")
 	configPath := fs.String("config", strings.TrimSpace(os.Getenv("AIOS_GATEWAY_CONFIG")), "path to gateway JSON config file")
+	stateDir := fs.String("state-dir", strings.TrimSpace(os.Getenv("AIOS_GATEWAY_STATE_DIR")), "directory for gateway state and decisions.jsonl")
 	help := fs.Bool("help", false, "show gateway help and exit")
 	shortHelp := fs.Bool("h", false, "show gateway help and exit")
 	fs.Usage = func() { printGatewayHelp(stdout) }
@@ -339,6 +340,9 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if *port != 0 || cfg.Port == 0 {
 		cfg.Port = *port
 	}
+	if dir := strings.TrimSpace(*stateDir); dir != "" {
+		cfg.OnDecision = decisionFileWriter(dir)
+	}
 	cfg.Logger = slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	srv, err := NewServer(cfg)
 	if err != nil {
@@ -358,7 +362,7 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 }
 
 func printGatewayHelp(w io.Writer) {
-	fmt.Fprint(w, "Usage: aios-native gateway [flags]\n\nPure-Go HTTP + SSE model-router gateway service.\nEndpoints: GET /health, GET /v1/models, POST /v1/chat/completions, POST /v1/responses, POST /v1/messages\n\nFlags:\n  --host <addr>    Bind host address (default 127.0.0.1)\n  --port <num>     Bind port, 0 for ephemeral (default 0)\n  --config <path>  Path to gateway JSON configuration file\n  -h, --help       Show this help text and exit 0\n")
+	fmt.Fprint(w, "Usage: aios-native gateway [flags]\n\nPure-Go HTTP + SSE model-router gateway service.\nEndpoints: GET /health, GET /v1/models, POST /v1/chat/completions, POST /v1/responses, POST /v1/messages\n\nFlags:\n  --host <addr>       Bind host address (default 127.0.0.1)\n  --port <num>        Bind port, 0 for ephemeral (default 0)\n  --config <path>     Path to gateway JSON configuration file\n  --state-dir <path>  State directory for decisions.jsonl\n  -h, --help          Show this help text and exit 0\n")
 }
 
 func stripClientPrefix(path string) (string, string, bool) {

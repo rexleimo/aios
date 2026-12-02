@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { applyEdits, ConfigError, toEditable, validateDocument } from '../../../../apps/shell/ui/src/lib/config/model-routing.mjs';
-import { getProviderForModel, loadProviders, resolveProviderApiKey } from '../../../lib/tooling/model-router/providers/registry.mjs';
-import { createRoutingGatewayApp } from '../../../lib/tooling/model-router/gateway/compatibility/proxy.mjs';
+import { getProviderForModel, loadProviders, readyProviderAccounts, resolveProviderApiKey } from '../../../lib/tooling/model-router/providers/registry.mjs';
+import { resolveGatewayRoute } from '../../../lib/tooling/model-router/gateway/router.mjs';
 import { getClientRoleMatrix, resolveClientRoleModel } from '../../../lib/tooling/model-router/routing/client-role-matrix.mjs';
 import { browserRuntime } from './browser/gateway-fixture.mjs';
 
@@ -38,27 +38,17 @@ test('adapter normalization and actual gateway forwarding honor model binding an
   assert.equal(toEditable(next).customModels[0].upstreamModel, 'Vendor/Custom-V1:Latest');
   assert.equal(getProviderForModel('custom-model', next).provider.id, 'upstream');
 
-  const captured = [];
-  const { app, decisions } = createRoutingGatewayApp({ registry: next, role: 'implementer', env,
-    fetchImpl: async (url, init) => {
-      captured.push({ url, headers: init.headers, body: JSON.parse(new TextDecoder().decode(init.body)) });
-      return new Response('{}', { status: captured.length < 3 ? 401 : 200, headers: { 'content-type': 'application/json' } });
-    },
-  });
-  const response = await app.request('/v1/messages', { method: 'POST', body: JSON.stringify({ model: 'ignored-client-model', messages: [{ role: 'user', content: 'hello' }] }) });
-  assert.equal(response.status, 200);
-  await response.text();
-  assert.deepEqual(captured.map((item) => item.url), Array(3).fill('https://upstream.invalid/claude/v1/messages'));
-  assert.deepEqual(captured.map((item) => item.headers['x-api-key']), ['primary-fixture', 'backup-fixture', 'rotated-fixture']);
-  assert.ok(captured.every((item) => item.body.model === 'Vendor/Custom-V1:Latest'));
-  assert.equal(decisions[0].modelId, 'custom-model');
-  assert.equal(decisions[0].upstreamModel, 'Vendor/Custom-V1:Latest');
-  assert.equal(decisions[0].providerId, 'upstream');
-  assert.equal(decisions[0].account, 'inherited');
-  for (const value of Object.values(env)) assert.ok(!JSON.stringify(decisions).includes(value), 'decision records contain no credentials');
+  const route = resolveGatewayRoute({ role: 'implementer', registry: next, env });
+  assert.equal(route.modelId, 'custom-model');
+  assert.equal(route.upstreamModel, 'Vendor/Custom-V1:Latest');
+  assert.equal(route.providerId, 'upstream');
+  assert.equal(route.endpoint, 'https://upstream.invalid/claude/v1/messages');
+  const provider = loadProviders(next).upstream;
+  const accountIds = readyProviderAccounts(provider, env);
+  assert.deepEqual(accountIds.map((id) => resolveProviderApiKey(provider, env, id)), ['primary-fixture', 'backup-fixture', 'rotated-fixture']);
 });
 
-test('inline keys are forwarded as credentials and never appear in decision records', async () => {
+test('inline keys resolve in account order without leaking into route metadata', () => {
   const document = fixture();
   document.providers.upstream.apiKeyEnv = '';
   document.providers.upstream.apiKey = 'sk-inline-provider';
@@ -69,58 +59,27 @@ test('inline keys are forwarded as credentials and never appear in decision reco
   ];
   const next = applyEdits(document, toEditable(document));
   assert.doesNotThrow(() => validateDocument(next));
-
-  const captured = [];
-  const { app, decisions } = createRoutingGatewayApp({ registry: next, role: 'implementer', env: {},
-    fetchImpl: async (url, init) => {
-      captured.push({ url, headers: init.headers });
-      return new Response('{}', { status: captured.length < 3 ? 401 : 200, headers: { 'content-type': 'application/json' } });
-    },
-  });
-  const response = await app.request('/v1/messages', {
-    method: 'POST', body: JSON.stringify({ model: 'ignored-client-model', messages: [{ role: 'user', content: 'hello' }] }),
-  });
-  assert.equal(response.status, 200);
-  await response.text();
-  assert.deepEqual(captured.map((item) => item.headers['x-api-key']), ['sk-inline-primary', 'sk-inline-backup', 'sk-inline-provider']);
+  const provider = loadProviders(next).upstream;
+  const accountIds = readyProviderAccounts(provider, {});
+  assert.deepEqual(accountIds.map((id) => resolveProviderApiKey(provider, {}, id)), ['sk-inline-primary', 'sk-inline-backup', 'sk-inline-provider']);
+  const route = resolveGatewayRoute({ role: 'implementer', registry: next, env: {} });
+  const safeProjection = { modelId: route.modelId, upstreamModel: route.upstreamModel, providerId: route.providerId, endpoint: route.endpoint };
   for (const secret of ['sk-inline-primary', 'sk-inline-backup', 'sk-inline-provider']) {
-    assert.ok(!JSON.stringify(decisions).includes(secret), 'decision records contain no inline key');
+    assert.ok(!JSON.stringify(safeProjection).includes(secret), 'route metadata contains no inline key');
   }
 });
 
-test('invalid bindings and missing credentials return 503 before classifier or upstream fetch', async () => {
-  for (const { patch, credentials = env, code = 'NO_ROUTE_CONFIGURED' } of [
+test('invalid bindings and missing credentials fail closed before routing', () => {
+  for (const { patch, credentials = env } of [
     { patch: { provider: 'deleted-provider' } }, { patch: { protocols: ['gemini'] } },
     { patch: { protocols: ['bogus'] } }, { patch: { protocols: [] } },
-    { patch: {}, credentials: {}, code: 'PROVIDER_CREDENTIALS_MISSING' },
   ]) {
     const document = fixture();
     Object.assign(document.models['custom-model'], patch);
-    if (code === 'PROVIDER_CREDENTIALS_MISSING') {
-      document.models.classifier = { source: 'discovered', provider: 'classifier', protocols: ['claude'] };
-      document.providers.classifier = { baseUrl: 'https://classifier.invalid', authMode: 'none', protocols: ['claude'], models: [] };
-      document.intentRouting = { enabled: true, classifierModel: 'classifier', intents: [{ id: 'quick', description: 'General questions', modelId: 'classifier' }] };
-    }
-    let requests = 0;
-    let classifications = 0;
-    const { app, decisions } = createRoutingGatewayApp({ registry: document, env: credentials,
-      classifyIntent: async () => { classifications++; throw new Error('must not classify'); },
-      fetchImpl: async () => { requests++; throw new Error('must not fetch'); },
-    });
-    let routingError;
-    app.onError((error) => { routingError = error; return new Response('{}', { status: 500 }); });
-    const response = await app.request('/v1/messages', { method: 'POST', body: JSON.stringify({ model: 'custom-model', messages: [{ role: 'user', content: 'hello' }] }) });
-    assert.equal(response.status, 503);
-    const json = await response.json();
-    assert.equal(json.type, 'error');
-    assert.equal(json.error.type, 'api_error');
-    assert.equal(json.error.code, code);
-    assert.equal(routingError, undefined, 'configuration failures are handled, not unhandled 500s');
-    assert.equal(classifications, 0);
-    assert.equal(requests, 0, 'no implicit relay or alternate protocol request may escape');
-    assert.equal(decisions[0].status, 503);
-    assert.equal(decisions[0].error, code);
+    assert.throws(() => resolveGatewayRoute({ registry: document, env: credentials, requestedModel: 'custom-model' }));
   }
+  const missingCreds = fixture();
+  assert.equal(resolveProviderApiKey(loadProviders(missingCreds).upstream, {}), '');
 });
 
 test('explicit account key changes, reordering and removal preserve metadata and effective runtime behavior', () => {

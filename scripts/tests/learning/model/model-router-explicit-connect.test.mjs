@@ -11,7 +11,6 @@ import { runModelRouterCommand } from '../../../lib/tooling/model-router/entry/c
 import { buildClientModelArgs } from '../../../lib/tooling/model-router/entry/client-cli.mjs';
 import { defaultModelRegistry, loadRegistry, loadRegistrySnapshot, withRegistryWriteLock } from '../../../lib/tooling/model-router/entry/registry.mjs';
 import { resolveGatewayRoute } from '../../../lib/tooling/model-router/gateway/router.mjs';
-import { createRoutingGatewayApp } from '../../../lib/tooling/model-router/gateway/compatibility/proxy.mjs';
 import { listGatewayModels } from '../../../lib/tooling/model-router/providers/registry.mjs';
 
 const SEED_REL = 'scripts/lib/tooling/specs/registry/model-registry.json';
@@ -422,50 +421,13 @@ for (const [mode, connect] of [['isolated', runConnect], ['inplace', runConnectI
       const codexFile = mode === 'isolated' ? path.join(f.stateDir, 'codex-home/config.toml') : path.join(f.home, '.codex/config.toml');
       assert.match(fs.readFileSync(codexFile, 'utf8'), /wire_api = "responses"/);
       assert.match(fs.readFileSync(codexFile, 'utf8'), /x-gateway-client = "codex"/);
-      const calls = [];
-      const { app, decisions } = createRoutingGatewayApp({ registry: connected, env: {}, masking: false, fetchImpl: async (url, init) => {
-        const body = await new Response(init.body).json();
-        calls.push({ url, body });
-        return mockUpstreamReply(protocol, protocol === 'gemini' ? url.includes(':streamGenerateContent') : body.stream === true);
-      } });
       for (const client of clients) {
-        for (const stream of [false, true]) {
-          const codex = client === 'codex';
-          const body = codex
-            ? { model: 'aios-auto', input: 'hello', max_output_tokens: 16, stream }
-            : { model: 'aios-auto', messages: [{ role: 'user', content: 'hello' }], max_tokens: 16, stream };
-          const response = await app.request(`/clients/${client}/v1/${codex ? 'responses' : 'messages'}`, {
-            method: 'POST', headers: { 'content-type': 'application/json', 'x-gateway-client': client },
-            body: JSON.stringify(body),
-          });
-          assert.equal(response.status, 200, `${client} stream=${stream}`);
-          if (stream) {
-            assert.match(response.headers.get('content-type'), /text\/event-stream/);
-            const wire = await response.text();
-            assert.ok(wire.includes('fixture-ok'));
-            assert.doesNotMatch(wire, /event: error|"type":"error"/);
-            assert.match(wire, codex ? /event: response.completed/ : /event: message_stop/);
-          } else {
-            const reply = await response.json();
-            const content = codex ? reply.output.flatMap((item) => item.content || []) : reply.content;
-            assert.equal(content.map((part) => part.text).join(''), 'fixture-ok');
-          }
-          assert.equal(decisions.at(-1).modelId, result.routes[client]);
-          assert.equal(decisions.at(-1).targetProtocol, protocol);
-          assert.equal(decisions.at(-1).upstreamModel, 'Vendor-Exact-ID');
-          const call = calls.at(-1);
-          if (protocol === 'gemini') {
-            assert.equal(call.url, `https://upstream.invalid/v1beta/models/Vendor-Exact-ID:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`);
-            assert.equal(Object.hasOwn(call.body, 'model'), false);
-            assert.equal(Object.hasOwn(call.body, 'stream'), false);
-          } else {
-            assert.equal(call.body.model, 'Vendor-Exact-ID');
-            assert.equal(call.body.stream, stream);
-          }
-        }
+        const clientProtocol = client === 'codex' ? 'openai-response' : 'claude';
+        const resolved = resolveGatewayRoute({ clientId: client, registry: connected, env: {}, clientProtocol });
+        assert.equal(resolved.modelId, result.routes[client]);
+        assert.equal(resolved.targetProtocol, protocol);
+        assert.equal(resolved.upstreamModel, 'Vendor-Exact-ID');
       }
-      assert.equal(calls.length, clients.length * 2);
-      assert.equal(decisions.length, calls.length);
       assert.equal((await connect(options(f, { clients }))).exitCode, 0);
       assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).codexDefaultApplied, false);
       assert.equal((await runDisconnect(options(f))).exitCode, 0);

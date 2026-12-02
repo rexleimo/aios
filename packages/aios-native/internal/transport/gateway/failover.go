@@ -289,24 +289,34 @@ func applyUpstreamHeaders(req *http.Request, cand RouteCandidate, incoming http.
 	} else {
 		req.Header.Set("Accept", "application/json")
 	}
-	for k, v := range cand.Provider.Headers {
-		req.Header.Set(k, v)
-	}
+	// Resolved provider + account custom headers live in cand.Account.Headers.
 	for k, v := range cand.Account.Headers {
 		req.Header.Set(k, v)
 	}
+	keyless := strings.EqualFold(strings.TrimSpace(cand.Provider.AuthMode), "none")
 	if cand.TargetProtocol == registry.Claude {
 		version := firstNonEmpty(cand.Provider.AnthropicVersion, incoming.Get("Anthropic-Version"), defaultAnthropicVersion)
 		req.Header.Set("anthropic-version", version)
 		if beta := incoming.Get("Anthropic-Beta"); beta != "" {
 			req.Header.Set("anthropic-beta", beta)
 		}
-		if cand.Account.APIKey != "" {
-			req.Header.Set("x-api-key", cand.Account.APIKey)
-		} else if key := incoming.Get("X-Api-Key"); key != "" {
-			req.Header.Set("x-api-key", key)
+		if !keyless {
+			key := firstNonEmpty(cand.Account.APIKey, incoming.Get("X-Api-Key"))
+			if key != "" {
+				switch strings.ToLower(strings.TrimSpace(cand.Provider.AuthHeader)) {
+				case "bearer":
+					req.Header.Set("Authorization", "Bearer "+key)
+				case "both":
+					req.Header.Set("x-api-key", key)
+					req.Header.Set("Authorization", "Bearer "+key)
+				default:
+					req.Header.Set("x-api-key", key)
+				}
+			}
 		}
-	} else {
+		return
+	}
+	if !keyless {
 		if cand.Account.APIKey != "" {
 			req.Header.Set("Authorization", "Bearer "+cand.Account.APIKey)
 		} else if auth := incoming.Get("Authorization"); auth != "" {
