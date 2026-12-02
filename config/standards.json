@@ -343,10 +343,6 @@
         "count": 53044
       },
       {
-        "path": "packages/debug-hub/src/storage.ts",
-        "count": 602
-      },
-      {
         "path": "pptx-ai-coding-share/create-ppt-en.js",
         "count": 442
       },
@@ -399,36 +395,12 @@
         "count": 408
       },
       {
-        "path": "scripts/lib/execution/workflows/adapters/rex-capability-runtime.mjs",
-        "count": 491
-      },
-      {
-        "path": "scripts/lib/execution/workflows/surface/rex-workflow-surface-reconciliation.mjs",
-        "count": 907
-      },
-      {
         "path": "scripts/lib/foundation/ctx-agent-core/entry/run.mjs",
         "count": 534
       },
       {
-        "path": "scripts/lib/foundation/planning/contract/contract.mjs",
-        "count": 484
-      },
-      {
-        "path": "scripts/lib/foundation/planning/contract/workflow-policy.mjs",
-        "count": 474
-      },
-      {
-        "path": "scripts/lib/foundation/planning/flow/auto-gate.mjs",
-        "count": 515
-      },
-      {
         "path": "scripts/lib/foundation/planning/ops/cli.mjs",
         "count": 454
-      },
-      {
-        "path": "scripts/lib/foundation/planning/ops/context-candidates.mjs",
-        "count": 519
       },
       {
         "path": "scripts/lib/memory/contextdb/runtime/execution-context.mjs",

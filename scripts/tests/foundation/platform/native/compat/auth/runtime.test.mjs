@@ -45,7 +45,7 @@ test('root Auth process preserves exact frozen protocol, tools and configure wit
   assert.equal(session.stderr, '');
 });
 
-if (process.platform === 'win32' || process.platform === 'linux') {
+if (process.platform === 'linux') {
   test('production Auth reports honest unsupported-platform errors and stays usable', async t => {
     const session = connect(t, { args: ['auth'], ...isolated(t) });
     let id = 1;
@@ -73,5 +73,77 @@ if (process.platform === 'win32' || process.platform === 'linux') {
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.equal(result.stderr, 'error: Usage: aios cred set <site> <account> <password>\n');
+  });
+}
+
+if (process.platform === 'win32') {
+  test('production Auth uses Windows Credential Manager and reports honest missing-credential state', async t => {
+    const session = connect(t, { args: ['auth'], ...isolated(t) });
+    const missingAccount = `aios-runtime-missing-${process.pid}`;
+    const loginRes = await session.request(1, 'tools/call', { name: 'browser_login', arguments: { site: 'jimeng', account: missingAccount } });
+    assert.equal(loginRes.result.isError, undefined);
+    assert.deepEqual(JSON.parse(text(loginRes)), {
+      status: 'reauth_required',
+      auth_state_class: 'login_required',
+      requireHumanReauth: true,
+      message: `No credentials for jimeng/${missingAccount}. Use browser_configure_credentials or log in manually.`,
+      has_username: false,
+      username: null,
+    });
+    const checkRes = await session.request(2, 'tools/call', { name: 'browser_check_auth', arguments: { site: 'jimeng', account: missingAccount } });
+    assert.equal(checkRes.result.isError, undefined);
+    assert.deepEqual(JSON.parse(text(checkRes)), {
+      site: 'jimeng',
+      auth_state_class: 'unknown',
+      has_credentials_configured: false,
+      username: null,
+      login_url: 'https://jimeng.jianying.com/ai-tool/user/login',
+    });
+    assert.equal((await session.request(3, 'tools/list')).result.tools.length, 3);
+    await session.close();
+    assert.equal(await session.closed, 0);
+  });
+
+  test('production cred routes complete a Windows Credential Manager roundtrip and clean up', t => {
+    const options = { ...isolated(t), encoding: 'utf8', windowsHide: true, timeout: 5000 };
+    const account = `aios-runtime-test-${process.pid}`;
+    t.after(() => {
+      spawnSync(binary, ['cred', 'delete', 'jimeng', account], options);
+    });
+
+    const setRes = spawnSync(binary, ['cred', 'set', 'jimeng', account, 'synthetic-pass'], options);
+    assert.equal(setRes.error, undefined);
+    assert.equal(setRes.status, 0);
+    assert.equal(setRes.stdout, 'ok\n');
+    assert.equal(setRes.stderr, '');
+
+    const getRes = spawnSync(binary, ['cred', 'get', 'jimeng', account], options);
+    assert.equal(getRes.status, 0);
+    assert.equal(getRes.stdout, 'synthetic-pass\n');
+    assert.equal(getRes.stderr, '');
+
+    const listRes = spawnSync(binary, ['cred', 'list'], options);
+    assert.equal(listRes.status, 0);
+    assert.equal(listRes.stderr, '');
+    assert.ok(Array.isArray(JSON.parse(listRes.stdout)));
+
+    const delRes = spawnSync(binary, ['cred', 'delete', 'jimeng', account], options);
+    assert.equal(delRes.status, 0);
+    assert.equal(delRes.stdout, 'deleted\n');
+    assert.equal(delRes.stderr, '');
+
+    const missingRes = spawnSync(binary, ['cred', 'get', 'jimeng', account], options);
+    assert.equal(missingRes.status, 1);
+    assert.equal(missingRes.stdout, '');
+    assert.equal(missingRes.stderr, 'error: credential not found\n');
+
+    const badUserSite = spawnSync(binary, ['cred', 'set-username', 'unsupported-site', 'synthetic-user'], options);
+    assert.equal(badUserSite.status, 1);
+    assert.match(badUserSite.stderr, /Unsupported site: unsupported-site/);
+
+    const usageRes = spawnSync(binary, ['cred', 'set'], options);
+    assert.equal(usageRes.status, 1);
+    assert.equal(usageRes.stdout, '');
+    assert.equal(usageRes.stderr, 'error: Usage: aios cred set <site> <account> <password>\n');
   });
 }

@@ -77,11 +77,12 @@ test('createTempSandbox hands parent env through when disabled', () => {
   assert.equal(tempSandboxDisabled({ AIOS_TEST_TEMP_SANDBOX_DISABLE: '1' }), true);
   assert.equal(tempSandboxDisabled({ AIOS_TEST_TEMP_SANDBOX_DISABLE: 'true' }), true);
   assert.equal(tempSandboxDisabled({}), false);
-  const sandbox = createTempSandbox({ env: { TEMP: 'D:\RealTemp', TMPDIR: '/real/tmp', AIOS_TEST_TEMP_SANDBOX_DISABLE: '1' } });
+  const sandbox = createTempSandbox({ env: { TEMP: 'D:\\RealTemp', TMPDIR: '/real/tmp', AIOS_ROOT_DIR: 'C:\\external\\aios', AIOS_TEST_TEMP_SANDBOX_DISABLE: '1' } });
   assert.equal(sandbox.disabled, true);
   assert.equal(sandbox.dir, '', '关闭隔离时不得凭空造目录');
-  assert.equal(sandbox.env.TEMP, 'D:\RealTemp', '关闭隔离时父环境原样透传');
+  assert.equal(sandbox.env.TEMP, 'D:\\RealTemp', '关闭隔离时父环境原样透传');
   assert.equal(sandbox.env.TMPDIR, '/real/tmp');
+  assert.equal('AIOS_ROOT_DIR' in sandbox.env, false, '宿主机 AIOS_ROOT_DIR 不得泄漏进测试子进程');
   assert.equal(disposeTempSandbox(sandbox.dir).skipped, true, '没有目录就不存在“删除失败”');
 });
 

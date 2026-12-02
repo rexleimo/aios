@@ -51,8 +51,8 @@ test('editing an active API preserves dormant bases without silently enabling cr
 
 test('provider form stages multi-API presets, channel auth and headers; cancel and per-API credential risk stay explicit', async t => {
   const runtime = await browserRuntime();
+  if (!runtime) return t.skip('Chrome/Playwright is unavailable');
   const { build } = await import('esbuild');
-  assert.ok(runtime, 'browser tooling is required for this provider acceptance test');
   const browser = await runtime.chromium.launch({ executablePath: runtime.executablePath });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 740 }, reducedMotion: 'reduce' });

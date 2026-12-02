@@ -154,7 +154,7 @@ if ! npm --prefix "$ROOT_DIR" run test:scripts; then
   exit 1
 fi
 
-if [[ -f "$ROOT_DIR/packages/aios-native/go.mod" ]]; then
+if [[ -f "$ROOT_DIR/packages/aios-native/go.mod" && -d "$ROOT_DIR/packages/aios-native/internal/transport/browser" ]]; then
   if ! (
     cd "$ROOT_DIR/packages/aios-native"
     CGO_ENABLED=0 go test -count=1 ./internal/transport/browser/...

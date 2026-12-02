@@ -182,9 +182,17 @@ test('isolated source aliases preserve shell quoting and never execute path char
   let shellScript = script;
   let shellHome = f.home;
   if (process.platform === 'win32') {
+    const candidates = [];
     const located = spawnSync('where.exe', ['sh'], { encoding: 'utf8', timeout: 10000, windowsHide: true });
-    assert.equal(located.status, 0, located.stderr || 'real Git sh is required on PATH');
-    shell = located.stdout.split(/\r?\n/u).filter(Boolean).find(file =>
+    if (located.status === 0) candidates.push(...located.stdout.split(/\r?\n/u).filter(Boolean));
+    const gitLocated = spawnSync('where.exe', ['git'], { encoding: 'utf8', timeout: 10000, windowsHide: true });
+    if (gitLocated.status === 0) {
+      for (const gitPath of gitLocated.stdout.split(/\r?\n/u).filter(Boolean)) {
+        candidates.push(path.resolve(path.dirname(gitPath), '../usr/bin/sh.exe'));
+      }
+    }
+    shell = candidates.find(file =>
+      fs.existsSync(file) &&
       fs.existsSync(path.join(path.dirname(file), 'cygpath.exe')) &&
       fs.existsSync(path.join(path.dirname(file), 'msys-2.0.dll')));
     assert.ok(shell, 'real Git POSIX sh with cygpath and MSYS runtime is required');

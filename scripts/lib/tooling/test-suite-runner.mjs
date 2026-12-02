@@ -31,13 +31,17 @@ export function createTempSandbox({
   mkdtemp = (p) => fs.mkdtempSync(p),
   prune = pruneStaleRunDirs,
 } = {}) {
+  // 中文注释：宿主机可能通过 shell 集成导出指向外部安装的 AIOS_ROOT_DIR；
+  // 子测试若继承该变量，会把 native 二进制与规划工具路由到旧版本安装目录而非当前仓库。
+  const baseEnv = { ...env };
+  delete baseEnv.AIOS_ROOT_DIR;
   if (tempSandboxDisabled(env)) {
-    return { dir: '', disabled: true, env: { ...env } };
+    return { dir: '', disabled: true, env: baseEnv };
   }
   prune({ base, now });
   const dir = mkdtemp(path.join(base, RUN_TEMP_PREFIX));
   const childEnv = {
-    ...env,
+    ...baseEnv,
     TMPDIR: dir,
     TEMP: dir,
     TMP: dir,

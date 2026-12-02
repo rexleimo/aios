@@ -75,6 +75,10 @@ export function heredocTerminatorProblems(script) {
   return problems;
 }
 
+function effectiveShell(doc, job, step) {
+  return String(step.shell || job?.defaults?.run?.shell || doc?.defaults?.run?.shell || '');
+}
+
 /** Every `run:` block that GitHub would execute with bash. */
 export function bashRunBlocks() {
   const blocks = [];
@@ -83,7 +87,7 @@ export function bashRunBlocks() {
     for (const [jobName, job] of Object.entries(doc.jobs || {})) {
       for (const step of job.steps || []) {
         if (typeof step.run !== 'string') continue;
-        const shell = String(step.shell || '');
+        const shell = effectiveShell(doc, job, step);
         // Default runner shell on ubuntu is bash; an explicit non-bash shell opts out.
         if (shell && !/bash/u.test(shell)) continue;
         blocks.push({ file, job: jobName, step: String(step.name || '(unnamed)'), script: step.run });
@@ -106,7 +110,7 @@ export function powershellRunBlocks() {
     for (const [jobName, job] of Object.entries(doc.jobs || {})) {
       for (const step of job.steps || []) {
         if (typeof step.run !== 'string') continue;
-        if (!/^(pwsh|powershell)(\s|$|[-:])/u.test(String(step.shell || ''))) continue;
+        if (!/^(pwsh|powershell)(\s|$|[-:])/u.test(effectiveShell(doc, job, step))) continue;
         blocks.push({ file, job: jobName, step: String(step.name || '(unnamed)'), script: step.run });
       }
     }
@@ -236,15 +240,19 @@ test('S4: every PowerShell run block parses (A15)', (t) => {
 
 test('S5: the PowerShell coverage is real, not an empty loop', () => {
   // A guard whose selector silently matches nothing is the vacuous-pass failure mode this file
-  // exists to prevent. Count the opt-in steps straight from the YAML text and require the selector
-  // to have found exactly that many.
-  const declared = workflowFiles().reduce((total, file) => {
+  // exists to prevent. Count every `shell: pwsh|powershell` declaration in YAML text (which may
+  // sit on individual steps or on job/workflow defaults.run.shell) and verify the selector covers
+  // at least every declaration plus all steps inheriting a PowerShell default shell.
+  const declaredDirectives = workflowFiles().reduce((total, file) => {
     const text = fs.readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8');
     return total + (text.match(/^\s*shell:\s*(pwsh|powershell)/gmu) || []).length;
   }, 0);
   const found = powershellRunBlocks().length;
-  assert.ok(declared > 0, 'no PowerShell steps to cover — re-check the premise before trusting S4');
-  assert.equal(found, declared, `the selector covered ${found} of ${declared} PowerShell steps`);
+  assert.ok(declaredDirectives > 0, 'no PowerShell steps to cover — re-check the premise before trusting S4');
+  assert.ok(
+    found >= declaredDirectives,
+    `the selector covered ${found} PowerShell run blocks, fewer than ${declaredDirectives} declared PowerShell shell directives`,
+  );
 
   // And both halves must be able to fail: a synthetic unterminated here-string and unbalanced braces.
   assert.deepEqual(

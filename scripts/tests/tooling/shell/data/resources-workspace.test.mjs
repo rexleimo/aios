@@ -13,25 +13,26 @@ const facts = {
     format: 'json', writable: true, ownership: 'external', status: 'landing-unverified', statusReason: 'offline fixture', fields: [], lastVerifiedAt: null,
   }] },
 };
-const bundle = await build({
-  stdin: { contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
-    import { ResourcesWorkspace } from './src/components/console/resources-workspace';
-    const root = createRoot(document.getElementById('root')); let revision = 0;
-    window.renderResources = () => flushSync(() => root.render(React.createElement(ResourcesWorkspace, { key: ++revision, facts: ${JSON.stringify(facts)} })));
-    window.renderResources();`, resolveDir: path.resolve(import.meta.dirname, '../../../../../apps/shell/ui'), sourcefile: 'resources-acceptance.tsx' },
-  bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"test"' },
-  plugins: [{ name: 'standalone-navigation-boundary', setup(builder) {
-    // The real MCP wizard and router refresh run in clients-resources' isolated Next app.
-    builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: 'next/navigation', namespace: 'standalone-navigation' }));
-    builder.onLoad({ filter: /.*/, namespace: 'standalone-navigation' }, () => ({
-      contents: 'export function useRouter() { throw new Error("MCP navigation requires the isolated Console browser suite"); }', loader: 'js',
-    }));
-  } }],
-});
+let bundle;
 let browser;
 before(async () => {
   const runtime = await browserRuntime();
-  assert.ok(runtime, 'isolated browser tooling is required for resource acceptance tests');
+  if (!runtime) return;
+  bundle = await build({
+    stdin: { contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
+      import { ResourcesWorkspace } from './src/components/console/resources-workspace';
+      const root = createRoot(document.getElementById('root')); let revision = 0;
+      window.renderResources = () => flushSync(() => root.render(React.createElement(ResourcesWorkspace, { key: ++revision, facts: ${JSON.stringify(facts)} })));
+      window.renderResources();`, resolveDir: path.resolve(import.meta.dirname, '../../../../../apps/shell/ui'), sourcefile: 'resources-acceptance.tsx' },
+    bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"test"' },
+    plugins: [{ name: 'standalone-navigation-boundary', setup(builder) {
+      // The real MCP wizard and router refresh run in clients-resources' isolated Next app.
+      builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: 'next/navigation', namespace: 'standalone-navigation' }));
+      builder.onLoad({ filter: /.*/, namespace: 'standalone-navigation' }, () => ({
+        contents: 'export function useRouter() { throw new Error("MCP navigation requires the isolated Console browser suite"); }', loader: 'js',
+      }));
+    } }],
+  });
   browser = await runtime.chromium.launch({ executablePath: runtime.executablePath });
 });
 after(async () => { await browser?.close(); });
@@ -115,6 +116,7 @@ async function generate(page, request, patch = {}) {
 }
 
 test('keyboard tabs reuse actual MCP facts, load inventories lazily, and retain mounted filters', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const skills = { ...skillInventory, warnings: [{ path: '/fixture/unreadable', reason: 'fixture permission warning' }] };
   const page = await offlinePage(t, { skills: { data: skills, hold: true } });
   assert.equal(await tab(page, 'MCP').getAttribute('aria-selected'), 'true');
@@ -156,6 +158,7 @@ test('keyboard tabs reuse actual MCP facts, load inventories lazily, and retain 
 });
 
 test('both inventories distinguish read failures, unsupported contracts, malformed data, retry, and genuine empty results', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   for (const [resource, label, inventory, listKey, emptyTitle] of [
     ['skills', 'Skills', skillInventory, 'skills', '清单中没有匹配的技能落点'],
     ['agents', 'Subagents', agentInventory, 'agents', '目录中没有匹配角色'],
@@ -181,6 +184,7 @@ test('both inventories distinguish read failures, unsupported contracts, malform
 });
 
 test('late inventory completion cannot overwrite a fresh mount after its signal was aborted', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await offlinePage(t, { skills: { data: skillInventory, hold: true } });
   await tab(page, 'Skills').click();
   await page.getByText('正在读取 Skills 清单…', { exact: true }).waitFor();
@@ -196,6 +200,7 @@ test('late inventory completion cannot overwrite a fresh mount after its signal 
 });
 
 test('install, selected-row sync and remove require preview, explicit consent and the exact revision; ownership stays protected', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const inventory = structuredClone(skillInventory);
   for (const ownership of ['linked', 'unverified', 'error']) inventory.skills.push({ ...inventory.skills[0], name: ownership, path: `/fixture/${ownership}`, ownership });
   const page = await offlinePage(t, { skills: { data: inventory } });
@@ -252,6 +257,7 @@ test('install, selected-row sync and remove require preview, explicit consent an
 });
 
 test('editing source, name, clients, scope or catalogue selection invalidates both preview and consent without a write', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const inventory = structuredClone(skillInventory);
   inventory.available.push({ ...inventory.available[0], name: 'other' });
   const page = await offlinePage(t, { skills: { data: inventory } });
@@ -297,6 +303,7 @@ test('editing source, name, clients, scope or catalogue selection invalidates bo
 });
 
 test('unsafe previews cannot enable apply, and stale or uncertain writes consume approval and refresh inventory', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await offlinePage(t);
   await openSkills(page);
   await page.getByRole('button', { name: '同步 hello（claude/global）', exact: true }).click();
@@ -340,6 +347,7 @@ test('unsafe previews cannot enable apply, and stale or uncertain writes consume
 });
 
 test('Subagents expose only local doctor, render blocked evidence as a real verdict, and recover from doctor failure', async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await offlinePage(t);
   await tab(page, 'Subagents').click();
   await page.getByRole('heading', { name: '规范角色 · 2 / 2', exact: true }).waitFor();

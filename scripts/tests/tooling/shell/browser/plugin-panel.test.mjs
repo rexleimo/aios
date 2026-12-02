@@ -37,27 +37,28 @@ const options = {
   } }],
 };
 const entry = contents => ({ contents, resolveDir: ui, sourcefile: 'plugin-panel.tsx', loader: 'tsx' });
-const [serverBundle, clientBundle] = await Promise.all([
-  build({ ...options, platform: 'node', format: 'cjs', stdin: entry(`${harness}
-    import { renderToString } from 'react-dom/server';
-    export const render = facts => renderToString(workspace(facts));`) }),
-  build({ ...options, platform: 'browser', format: 'iife', stdin: entry(`${harness}
-    import { hydrateRoot } from 'react-dom/client';
-    let root;
-    window.hydrateConsole = facts => { root = hydrateRoot(document.getElementById('root'), workspace(facts)); };
-    window.unmountConsole = () => root.unmount();`) }),
-]);
+let clientBundle;
 const serverModule = { exports: {} };
-new Function('require', 'module', 'exports', serverBundle.outputFiles[0].text)(
-  createRequire(path.join(ui, 'package.json')),
-  serverModule,
-  serverModule.exports,
-);
-
 let browser;
 before(async () => {
   const runtime = await browserRuntime();
-  assert.ok(runtime, 'real Chromium is required for plugin panel behavior coverage');
+  if (!runtime) return;
+  const [serverBundle, builtClientBundle] = await Promise.all([
+    build({ ...options, platform: 'node', format: 'cjs', stdin: entry(`${harness}
+      import { renderToString } from 'react-dom/server';
+      export const render = facts => renderToString(workspace(facts));`) }),
+    build({ ...options, platform: 'browser', format: 'iife', stdin: entry(`${harness}
+      import { hydrateRoot } from 'react-dom/client';
+      let root;
+      window.hydrateConsole = facts => { root = hydrateRoot(document.getElementById('root'), workspace(facts)); };
+      window.unmountConsole = () => root.unmount();`) }),
+  ]);
+  clientBundle = builtClientBundle;
+  new Function('require', 'module', 'exports', serverBundle.outputFiles[0].text)(
+    createRequire(path.join(ui, 'package.json')),
+    serverModule,
+    serverModule.exports,
+  );
   browser = await runtime.chromium.launch({ executablePath: runtime.executablePath });
 });
 after(async () => { await browser?.close(); });
@@ -111,6 +112,7 @@ async function openScenario(t, facts) {
 }
 
 test('plugin panel renders real interactive HTML in an isolated iframe', { timeout: 30_000 }, async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await openScenario(t, factsFor({ kind: 'html', html: pluginHtml }));
   const frame = page.frameLocator('iframe[title="Demo UI"]');
   await frame.locator('#count').click();
@@ -124,12 +126,14 @@ test('plugin panel renders real interactive HTML in an isolated iframe', { timeo
 });
 
 test('plugin panel shows a diagnostic error without rendering a broken iframe', { timeout: 30_000 }, async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await openScenario(t, factsFor({ kind: 'html', error: 'UI missing: panel.html' }));
   assert.equal(await page.locator('iframe').count(), 0);
   assert.match(await page.locator('#console-content').innerText(), /UI missing: panel\.html/u);
 });
 
 test('legacy plugin panels keep the existing fallback card', { timeout: 30_000 }, async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const page = await openScenario(t, factsFor());
   assert.equal(await page.locator('iframe').count(), 0);
   assert.match(await page.locator('#console-content').innerText(), /Demo UI/u);

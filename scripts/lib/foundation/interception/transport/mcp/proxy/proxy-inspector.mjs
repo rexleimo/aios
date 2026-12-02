@@ -12,8 +12,11 @@ import { isAiosMcpProxyEntry } from './proxy-config.mjs';
 export function collectInterceptionMcpTargets({ rootDir, clientHomes = {} } = {}) {
   const targets = [
     { client: 'project', path: path.join(rootDir, '.mcp.json'), required: true, format: 'json', namespace: 'mcpServers' },
-    { client: 'mcp-server', path: path.join(rootDir, 'mcp-server', '.mcp.json'), required: true, format: 'json', namespace: 'mcpServers' },
   ];
+  const mcpServerDir = path.join(rootDir, 'mcp-server');
+  if (fs.existsSync(mcpServerDir)) {
+    targets.push({ client: 'mcp-server', path: path.join(mcpServerDir, '.mcp.json'), required: true, format: 'json', namespace: 'mcpServers' });
+  }
   for (const client of ALL_CLIENTS) {
     const desc = getClientMcpTarget(client);
     for (const scopeEntry of desc.scopes) {

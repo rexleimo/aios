@@ -45,26 +45,28 @@ const options = {
   } }],
 };
 const entry = contents => ({ contents, resolveDir: ui, sourcefile: 'console-hydration.tsx', loader: 'tsx' });
-const [serverBundle, clientBundle] = await Promise.all([
-  build({ ...options, platform: 'node', format: 'cjs', stdin: entry(`${harness}
-    import { renderToString } from 'react-dom/server';
-    export const render = facts => renderToString(workspace(facts));`) }),
-  build({ ...options, platform: 'browser', format: 'iife', stdin: entry(`${harness}
-    import { hydrateRoot } from 'react-dom/client';
-    import { flushSync } from 'react-dom';
-    let root;
-    window.hydrateConsole = facts => { root = hydrateRoot(document.getElementById('root'), workspace(facts)); };
-    window.replaceFacts = facts => flushSync(() => root.render(workspace(facts)));
-    window.unmountConsole = () => flushSync(() => root.unmount());`) }),
-]);
+let clientBundle;
 const serverModule = { exports: {} };
-new Function('require', 'module', 'exports', serverBundle.outputFiles[0].text)(
-  createRequire(path.join(ui, 'package.json')), serverModule, serverModule.exports,
-);
 let browser;
 before(async () => {
   const runtime = await browserRuntime();
-  assert.ok(runtime, 'real Chromium is required for SSR hydration coverage');
+  if (!runtime) return;
+  const [serverBundle, builtClientBundle] = await Promise.all([
+    build({ ...options, platform: 'node', format: 'cjs', stdin: entry(`${harness}
+      import { renderToString } from 'react-dom/server';
+      export const render = facts => renderToString(workspace(facts));`) }),
+    build({ ...options, platform: 'browser', format: 'iife', stdin: entry(`${harness}
+      import { hydrateRoot } from 'react-dom/client';
+      import { flushSync } from 'react-dom';
+      let root;
+      window.hydrateConsole = facts => { root = hydrateRoot(document.getElementById('root'), workspace(facts)); };
+      window.replaceFacts = facts => flushSync(() => root.render(workspace(facts)));
+      window.unmountConsole = () => flushSync(() => root.unmount());`) }),
+  ]);
+  clientBundle = builtClientBundle;
+  new Function('require', 'module', 'exports', serverBundle.outputFiles[0].text)(
+    createRequire(path.join(ui, 'package.json')), serverModule, serverModule.exports,
+  );
   browser = await runtime.chromium.launch({ executablePath: runtime.executablePath });
 });
 after(async () => { await browser?.close(); });
@@ -195,12 +197,14 @@ async function unmount(page) {
 }
 
 test('Console header hydrates across a real rounded-minute boundary without replacing SSR', { timeout: 30_000 }, async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const { page, facts, samples } = await boundaryPage(t, 'minute-boundary', 87_000, 90_000);
   assert.equal(await accurateAge(page, facts, samples, 'mounted'), '数据 2min 前');
   await unmount(page);
 });
 
 test('Console age hydrates across seconds, keeps ticking, accepts fresh facts and cleans up', { timeout: 30_000 }, async t => {
+  if (!browser) return t.skip('Chrome/Playwright is unavailable');
   const { page, facts, samples } = await boundaryPage(t, 'seconds-boundary', 6_000, 9_000);
   const mounted = await accurateAge(page, facts, samples, 'mounted');
   await page.waitForFunction(previous => document.querySelector('#root .lucide-clock').parentElement.textContent.trim() !== previous, mounted);

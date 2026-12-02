@@ -182,15 +182,19 @@ Invoke-NpmCheck `
   -FailureMessage "root release test suite failed: npm run test:scripts"
 
 $NativeGoMod = Join-Path $RootDir "packages/aios-native/go.mod"
-if (Test-Path -LiteralPath $NativeGoMod) {
+$NativeBrowserDir = Join-Path $RootDir "packages/aios-native/internal/transport/browser"
+if ((Test-Path -LiteralPath $NativeGoMod) -and (Test-Path -LiteralPath $NativeBrowserDir)) {
   $NativeDir = Join-Path $RootDir "packages/aios-native"
   Push-Location $NativeDir
+  $previousErrorActionPreference = $ErrorActionPreference
+  $prevCgo = $env:CGO_ENABLED
   try {
-    $prevCgo = $env:CGO_ENABLED
+    $ErrorActionPreference = "Continue"
     $env:CGO_ENABLED = "0"
     & go test -count=1 ./internal/transport/browser/...
     $goExit = $LASTEXITCODE
   } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
     if ($null -eq $prevCgo) { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue } else { $env:CGO_ENABLED = $prevCgo }
     Pop-Location
   }

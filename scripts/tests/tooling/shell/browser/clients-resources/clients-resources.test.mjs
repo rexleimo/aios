@@ -6,13 +6,13 @@ import { runResourceBrowserChecks } from './resource-workspace.mjs';
 import { startIsolatedConsole } from './isolated-console.mjs';
 
 test('isolated real Console browser coverage', { timeout: 600_000 }, async t => {
+  const runtime = await browserRuntime();
+  if (!runtime) return t.skip('Chrome/Playwright is unavailable');
   const server = await startIsolatedConsole(t);
   if (process.env.AIOS_GATEWAY_BROWSER_FOCUS !== 'clients-resources') {
     await runGatewayBrowserChecks(t, server);
     return;
   }
-  const runtime = await browserRuntime();
-  if (!runtime) throw new Error('focused browser coverage requires Playwright Core and Chrome');
   const browser = await runtime.chromium.launch({ executablePath: runtime.executablePath });
   t.after(() => browser.close());
   const fixture = async (st, options) => {

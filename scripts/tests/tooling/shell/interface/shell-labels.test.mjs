@@ -65,7 +65,7 @@ test('the fixture state is gone from the shipped UI, not just hidden', () => {
   // P0-2 的门：demo-data.ts 本体不存在，而且整个 UI 源码里没有任何 import 指向它。
   assert.equal(existsSync(ui('components/console/demo-data.ts')), false, 'fixture file must be deleted, not kept unused');
   const sources = ['components/console/console-workspace.tsx', 'components/console/home-workspace.tsx',
-    'components/console/mcp-workspace.tsx', 'components/console/memory-workspace.tsx',
+    'components/console/resources/mcp-workspace.tsx', 'components/console/memory-workspace.tsx',
     'components/console/flows/memory-detail.tsx', 'components/console/flows/mcp-wizard.tsx',
     'components/console/model-routing/agent-overview.tsx', 'components/console/model-routing/routing-graph.tsx',
     'components/console/model-routing/intent-routing-section.tsx',
@@ -89,7 +89,7 @@ test('the first screen is fed by real facts and never pays for the evidence audi
   assert.doesNotMatch(facts, /'status', '--json'/u, 'aios status must stay off the first-screen path');
   assert.doesNotMatch(facts, /loadStatus|runCapabilityJsonCached/u, 'the cached status loader must not be reachable from the first screen');
   assert.match(facts, /loadMcpList/u, 'service facts come from `aios mcp list`');
-  for (const file of ['components/console/home-workspace.tsx', 'components/console/mcp-workspace.tsx',
+  for (const file of ['components/console/home-workspace.tsx', 'components/console/resources/mcp-workspace.tsx',
     'components/console/memory-workspace.tsx', 'components/console/model-routing/agent-overview.tsx',
     'app/(console)/page.tsx', 'app/(console)/[section]/page.tsx']) {
     const source = readFileSync(ui(file), 'utf8');
