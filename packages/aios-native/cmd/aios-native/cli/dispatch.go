@@ -15,6 +15,7 @@ import (
 	harness "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/harness"
 	team "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	workflow "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/workflow"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/extras"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/filesystem"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/standards"
@@ -37,12 +38,38 @@ func Run(ctx context.Context, args []string, input io.Reader, output, stderr io.
 		_, err := fmt.Fprintln(output, "Usage: aios-native cli memo [--workspace PATH] <command> [args...]")
 		return err
 	}
+	cleaned, flagRoot, hasProjectRootFlag, err := extractProjectRootFlag(args)
+	if err != nil {
+		return &commandError{cause: err}
+	}
+	var workspace string
+	if hasProjectRootFlag {
+		workspace, err = resolveProjectRoot(flagRoot, true)
+		if err != nil {
+			return &commandError{cause: err}
+		}
+		prevRoot, hadPrevRoot := os.LookupEnv("AIOS_PROJECT_ROOT")
+		_ = os.Setenv("AIOS_PROJECT_ROOT", workspace)
+		defer func() {
+			if hadPrevRoot {
+				_ = os.Setenv("AIOS_PROJECT_ROOT", prevRoot)
+			} else {
+				_ = os.Unsetenv("AIOS_PROJECT_ROOT")
+			}
+		}()
+		if len(cleaned) == 0 {
+			cleaned = []string{"--help"}
+		}
+	}
+	args = cleaned
 	// Execution retains caller CWD and resolves its workspace before the generic
 	// CLI project-root resolver. Parent composes this hunk with other families.
 	if args[0] == "ctx-agent" || args[0] == "ctx-agent-sdk" {
 		return execution.Run(ctx, args[0], args[1:], input, output, stderr)
 	}
-	workspace, err := projectRoot()
+	if !hasProjectRootFlag {
+		workspace, err = projectRoot()
+	}
 	if err == nil {
 		install := os.Getenv("AIOS_ROOT_DIR")
 		if install == "" {
@@ -96,7 +123,11 @@ func Run(ctx context.Context, args []string, input io.Reader, output, stderr io.
 		case "standards":
 			err = standards.Run(ctx, args[1:], standards.Config{WorkspaceRoot: workspace, Output: output, Error: stderr})
 		default:
-			err = fmt.Errorf("Native CLI command not implemented: %s", args[0])
+			var handled bool
+			handled, err = extras.Run(ctx, args[0], args[1:], extras.Config{Workspace: workspace, Input: input, Output: output, Error: stderr})
+			if !handled {
+				err = fmt.Errorf("Native CLI command not implemented: %s", args[0])
+			}
 		}
 	}
 	if err == nil {
@@ -113,6 +144,63 @@ func Run(ctx context.Context, args []string, input io.Reader, output, stderr io.
 		return err
 	}
 	return &commandError{cause: err}
+}
+
+func extractProjectRootFlag(args []string) ([]string, string, bool, error) {
+	cleaned := make([]string, 0, len(args))
+	var flagValue string
+	hasFlag := false
+	for i := 0; i < len(args); i++ {
+		tok := args[i]
+		if tok == "--" {
+			cleaned = append(cleaned, args[i:]...)
+			break
+		}
+		if tok == "--project-root" {
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return nil, "", false, fmt.Errorf("[err] --project-root requires a directory path")
+			}
+			flagValue = args[i+1]
+			hasFlag = true
+			i++
+			continue
+		}
+		if strings.HasPrefix(tok, "--project-root=") {
+			val := strings.TrimPrefix(tok, "--project-root=")
+			if strings.TrimSpace(val) == "" {
+				return nil, "", false, fmt.Errorf("[err] --project-root requires a directory path")
+			}
+			flagValue = val
+			hasFlag = true
+			continue
+		}
+		cleaned = append(cleaned, tok)
+	}
+	return cleaned, flagValue, hasFlag, nil
+}
+
+func resolveProjectRoot(flagValue string, hasFlag bool) (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	if hasFlag {
+		trimmed := strings.TrimSpace(flagValue)
+		if trimmed == "" {
+			return "", fmt.Errorf("[err] --project-root requires a directory path")
+		}
+		resolved := trimmed
+		if !filepath.IsAbs(resolved) {
+			resolved = filepath.Join(cwd, resolved)
+		}
+		resolved = filepath.Clean(resolved)
+		info, statErr := os.Stat(resolved)
+		if statErr != nil || !info.IsDir() {
+			return "", fmt.Errorf("[err] --project-root is not a directory: %s", resolved)
+		}
+		return resolved, nil
+	}
+	return projectRoot()
 }
 
 func projectRoot() (string, error) {

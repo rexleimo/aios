@@ -7,10 +7,33 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
+
+func isDirectAIOSBinary(argv0 string) bool {
+	base := strings.TrimSuffix(strings.ToLower(filepath.Base(argv0)), ".exe")
+	return base == "aios"
+}
+
+func resolveEntrypoint(args []string, commands map[string]command) (command, []string, bool) {
+	if len(args) > 0 && isDirectAIOSBinary(args[0]) {
+		cliArgs := args[1:]
+		if len(cliArgs) == 0 {
+			cliArgs = []string{"--help"}
+		}
+		selected, ok := commands["cli"]
+		return selected, cliArgs, ok
+	}
+	if len(args) < 2 {
+		return command{}, nil, false
+	}
+	selected, ok := commands[args[1]]
+	return selected, args[2:], ok
+}
 
 func main() {
 	prepareConsoleIO()
@@ -18,11 +41,7 @@ func main() {
 		return
 	}
 	commands := commandRegistry(os.Stdin, os.Stdout)
-	if len(os.Args) < 2 {
-		printUsage(commands)
-		os.Exit(2)
-	}
-	selected, exists := commands[os.Args[1]]
+	selected, args, exists := resolveEntrypoint(os.Args, commands)
 	if !exists {
 		printUsage(commands)
 		os.Exit(2)
@@ -30,7 +49,7 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := runStandaloneCommand(ctx, selected, os.Args[2:])
+	err := runStandaloneCommand(ctx, selected, args)
 	if err != nil {
 		var usage *usageError
 		if errors.As(err, &usage) {
