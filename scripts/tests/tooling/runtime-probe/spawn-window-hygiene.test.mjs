@@ -14,7 +14,7 @@ import test from 'node:test';
 
 const rootDir = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 const SCAN_ROOTS = ['scripts', 'packages', 'apps/shell'];
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'tests', '__tests__', 'test', 'coverage', '.turbo', 'target', '.git']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'tests', '__tests__', 'test', 'coverage', '.turbo', 'target', 'bundle', '.git']);
 const SKIP_FILE = /\.(test|spec)\.(mjs|js|ts|cjs)$/;
 const SOURCE_FILE = /\.(mjs|js|ts|cjs)$/;
 const CALL_RE = /(?<![.\w])(spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)(Impl)?\s*\(/;

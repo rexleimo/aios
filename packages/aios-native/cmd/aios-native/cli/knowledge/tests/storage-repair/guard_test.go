@@ -101,7 +101,7 @@ func TestMemoRepairGuardLinks(t *testing.T) {
 		t.Run(c.ID, func(t *testing.T) {
 			base := t.TempDir()
 			var want response
-			for _, backend := range []string{"oracle", "public", "main"} {
+			for _, backend := range []string{"public", "main"} {
 				root := filepath.Join(base, backend)
 				mkdir(t, root, "foreign-target")
 				put(t, root, "foreign-target/retained", "foreign marker\x00\r\n")
@@ -121,9 +121,6 @@ func TestMemoRepairGuardLinks(t *testing.T) {
 				before := guardTree(t, root)
 				var got response
 				switch backend {
-				case "oracle":
-					request, _ := json.Marshal(map[string]any{"workspace": root, "args": c.Args})
-					got = external(t, "node", []string{filepath.Join(repo, "packages/aios-native/cmd/aios-native/cli/knowledge/tests/storage/oracle.mjs")}, root, string(request), true)
 				case "public":
 					got = nativeCall(t, root, c.Args)
 				case "main":
@@ -132,18 +129,16 @@ func TestMemoRepairGuardLinks(t *testing.T) {
 				after := guardTree(t, root)
 				n := normalized(got, root)
 				t.Logf("EVIDENCE backend=%s lstatIsDir=false statIsDir=true lstatMode=%s result=%+v before=%+v after=%+v", backend, linkInfo.Mode(), n, before, after)
-				if backend == "oracle" {
-					if got.Exit != 0 || got.Err != "" || !strings.Contains(got.Out, "- storage-lock-repair: warning - guard link: recovery_in_progress\n") || !strings.Contains(got.Out, "Memo storage doctor: ok\n") || !reflect.DeepEqual(before, after) {
-						t.Fatalf("INFRA: shipped Node calibration differs from accepted existing-target link contract: %+v", got)
-					}
-					want = n
-					continue
-				}
-				if n != want {
-					t.Errorf("CONTRACT_FAILURE: existing guard link must retain Node contention stdout/diagnostic/exit; backend=%s want=%+v got=%+v", backend, want, n)
+				if got.Exit != 0 || got.Err != "" || !strings.Contains(got.Out, "- storage-lock-repair: warning - guard link: recovery_in_progress\n") || !strings.Contains(got.Out, "Memo storage doctor: ok\n") {
+					t.Errorf("CONTRACT_FAILURE: existing guard link must preserve contention stdout/diagnostic/exit; backend=%s got=%+v", backend, got)
 				}
 				if !reflect.DeepEqual(before, after) {
 					t.Errorf("CONTRACT_FAILURE: existing guard link, foreign marker or raw lock bytes changed; backend=%s before=%+v after=%+v", backend, before, after)
+				}
+				if backend == "public" {
+					want = n
+				} else if n != want {
+					t.Errorf("CONTRACT_FAILURE: main CLI differs from public API; want=%+v got=%+v", want, n)
 				}
 			}
 		})

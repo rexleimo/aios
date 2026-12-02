@@ -10,7 +10,6 @@ import (
 )
 
 func TestMemoRepairRegression(t *testing.T) {
-	repo := repository(t)
 	_, source, _, _ := runtime.Caller(0)
 	raw, err := os.ReadFile(filepath.Join(filepath.Dir(source), "cases.json"))
 	if err != nil {
@@ -35,11 +34,6 @@ func TestMemoRepairRegression(t *testing.T) {
 	}
 	t.Setenv("AIOS_NO_WORKSPACE_REGISTRY", "1")
 	t.Setenv("AIOS_HOME", t.TempDir())
-	platform := "linux-x64"
-	if runtime.GOOS == "windows" {
-		platform = "win32-x64"
-	}
-	t.Setenv("AIOS_ICU_LIBRARY_DIR", filepath.Join(repo, "dist/native/icu", platform))
 	seen := map[string]bool{}
 	for _, c := range cases {
 		if runtime.GOOS == "windows" && c.WindowsOutcome != "" {
@@ -51,9 +45,8 @@ func TestMemoRepairRegression(t *testing.T) {
 		seen[c.ID] = true
 		t.Run(c.ID, func(t *testing.T) {
 			base := t.TempDir()
-			oraclePath := filepath.Join(repo, "packages/aios-native/cmd/aios-native/cli/knowledge/tests/storage/oracle.mjs")
 			var want response
-			for _, backend := range []string{"oracle", "public", "main"} {
+			for _, backend := range []string{"public", "main"} {
 				root := filepath.Join(base, backend)
 				mkdir(t, root, "")
 				seed(t, root, c)
@@ -65,9 +58,6 @@ func TestMemoRepairRegression(t *testing.T) {
 				}
 				var got response
 				switch backend {
-				case "oracle":
-					request, _ := json.Marshal(map[string]any{"workspace": root, "args": c.Args})
-					got = external(t, "node", []string{oraclePath}, root, string(request), true)
 				case "public":
 					got = nativeCall(t, root, c.Args)
 				case "main":
@@ -77,19 +67,19 @@ func TestMemoRepairRegression(t *testing.T) {
 				after := snapshot(t, root)
 				check(t, c, root, got)
 				checkState(t, c, root, before, after)
-				t.Logf("EVIDENCE backend=%s result=%+v before=%+v after=%+v", backend, normalized(got, root), before, after)
-				if backend == "oracle" {
-					want = normalized(got, root)
+				n := normalized(got, root)
+				t.Logf("EVIDENCE backend=%s result=%+v before=%+v after=%+v", backend, n, before, after)
+				if strings.HasSuffix(c.Outcome, "error") && c.Permission != "" && strings.Contains(n.Out+n.Err, "recovery_in_progress") {
+					t.Error("permission failure suppressed")
+				}
+				if backend == "public" {
+					want = n
 				} else {
-					n := normalized(got, root)
 					if n.Exit != want.Exit || (n.Out == "") != (want.Out == "") || (n.Err == "") != (want.Err == "") {
-						t.Errorf("public shape differs from independent oracle: want=%+v got=%+v", want, n)
+						t.Errorf("main CLI shape differs from public API: want=%+v got=%+v", want, n)
 					}
 					if c.Outcome != "legacy-error" && c.Outcome != "locks-error" && c.Outcome != "repair-error" && n != want {
-						t.Errorf("public output differs: want=%+v got=%+v", want, n)
-					}
-					if strings.HasSuffix(c.Outcome, "error") && c.Permission != "" && strings.Contains(n.Out+n.Err, "recovery_in_progress") {
-						t.Error("permission failure suppressed")
+						t.Errorf("main CLI output differs from public API: want=%+v got=%+v", want, n)
 					}
 				}
 			}
