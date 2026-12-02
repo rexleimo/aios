@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,33 +21,41 @@ import (
 )
 
 type result struct {
-	Out       string `json:"out"`
-	Err       string `json:"err"`
-	Exit      int    `json:"exit"`
-	ErrorCode string `json:"errorCode"`
-}
-type pair struct {
-	t                  *testing.T
-	node, native, repo string
-	identity           map[string]any
+	Out       string
+	Err       string
+	Exit      int
+	ErrorCode string
 }
 
-func newPair(t *testing.T) *pair {
+type harness struct {
+	t        *testing.T
+	root     string
+	repo     string
+	identity map[string]any
+}
+
+func newHarness(t *testing.T) *harness {
 	t.Helper()
 	base := t.TempDir()
 	_, file, _, _ := runtime.Caller(0)
 	repo := filepath.Dir(file)
 	for {
-		if _, err := os.Stat(filepath.Join(repo, "scripts/lib/memory/memo/storage.mjs")); err == nil {
+		if _, err := os.Stat(filepath.Join(repo, "packages/aios-native/go.mod")); err == nil {
 			break
 		}
 		up := filepath.Dir(repo)
 		if up == repo {
-			t.Fatal("INFRA: source root missing")
+			t.Fatal("INFRA: repo root missing")
 		}
 		repo = up
 	}
-	for _, key := range []string{"AIOS_PROJECT_STATE_DIR", "WORKSPACE_MEMORY_SPACE", "AIOS_RUNTIME_IDENTITY", "AIOS_AGENT_ID", "AIOS_MEMO_PUBLISH_SHARED"} {
+	for _, key := range []string{
+		"AIOS_PROJECT_STATE_DIR",
+		"WORKSPACE_MEMORY_SPACE",
+		"AIOS_RUNTIME_IDENTITY",
+		"AIOS_AGENT_ID",
+		"AIOS_MEMO_PUBLISH_SHARED",
+	} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("AIOS_HOME", filepath.Join(base, "home"))
@@ -57,14 +65,13 @@ func newPair(t *testing.T) *pair {
 		platform = "win32-x64"
 	}
 	t.Setenv("AIOS_ICU_LIBRARY_DIR", filepath.Join(repo, "dist/native/icu", platform))
-	p := &pair{t, filepath.Join(base, "node"), filepath.Join(base, "native"), repo, nil}
-	for _, dir := range []string{p.node, p.native} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			t.Fatal(err)
-		}
+	root := filepath.Join(base, "workspace")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
 	}
-	return p
+	return &harness{t: t, root: root, repo: repo}
 }
+
 func write(t *testing.T, file, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
@@ -74,6 +81,7 @@ func write(t *testing.T, file, text string) {
 		t.Fatal(err)
 	}
 }
+
 func read(t *testing.T, file string) string {
 	t.Helper()
 	raw, err := os.ReadFile(file)
@@ -82,61 +90,42 @@ func read(t *testing.T, file string) string {
 	}
 	return string(raw)
 }
-func (p *pair) put(relative, text string) {
-	p.t.Helper()
-	for _, root := range []string{p.node, p.native} {
-		write(p.t, filepath.Join(root, filepath.FromSlash(relative)), text)
+
+func (h *harness) put(relative, text string) {
+	h.t.Helper()
+	write(h.t, filepath.Join(h.root, filepath.FromSlash(relative)), text)
+}
+
+func (h *harness) mkdir(relative string) {
+	h.t.Helper()
+	if err := os.MkdirAll(filepath.Join(h.root, filepath.FromSlash(relative)), 0755); err != nil {
+		h.t.Fatal(err)
 	}
 }
-func (p *pair) mkdir(relative string) {
-	p.t.Helper()
-	for _, root := range []string{p.node, p.native} {
-		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(relative)), 0755); err != nil {
-			p.t.Fatal(err)
-		}
+
+func (h *harness) rm(relative string) {
+	h.t.Helper()
+	if err := os.Remove(filepath.Join(h.root, filepath.FromSlash(relative))); err != nil {
+		h.t.Fatal(err)
 	}
 }
-func (p *pair) rm(relative string) {
-	p.t.Helper()
-	for _, root := range []string{p.node, p.native} {
-		if err := os.Remove(filepath.Join(root, filepath.FromSlash(relative))); err != nil {
-			p.t.Fatal(err)
-		}
-	}
-}
-func (p *pair) oracle(args []string) result {
-	p.t.Helper()
-	input, _ := json.Marshal(map[string]any{"workspace": p.node, "args": args, "identity": p.identity})
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "oracle.mjs")
-	cmd.Stdin = bytes.NewReader(input)
-	var out, errout bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errout
-	if err := cmd.Run(); err != nil {
-		p.t.Fatalf("INFRA: independent Node oracle: %v %s", err, errout.String())
-	}
-	if errout.Len() != 0 {
-		p.t.Fatalf("INFRA: unexpected oracle stderr %s", errout.String())
-	}
-	var r result
-	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
-		p.t.Fatalf("INFRA: oracle JSON: %v %s", err, out.String())
-	}
-	return r
-}
-func (p *pair) call(args []string) result {
-	p.t.Helper()
+
+func (h *harness) call(args ...string) result {
+	h.t.Helper()
 	var out, errout bytes.Buffer
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	err := memo.Run(ctx, args, memo.Config{WorkspaceRoot: p.native, Output: &out, Error: &errout, RuntimeIdentity: p.identity})
+	err := memo.Run(ctx, args, memo.Config{
+		WorkspaceRoot:   h.root,
+		Output:          &out,
+		Error:           &errout,
+		RuntimeIdentity: h.identity,
+	})
 	r := result{Out: out.String(), Err: errout.String()}
 	if err != nil {
 		status, ok := err.(interface{ ExitCode() int })
 		if !ok {
-			p.t.Fatalf("untyped public error: %T %v", err, err)
+			h.t.Fatalf("untyped public error: %T %v", err, err)
 		}
 		r.Exit = status.ExitCode()
 		if err.Error() != "" {
@@ -148,40 +137,33 @@ func (p *pair) call(args []string) result {
 	}
 	return r
 }
-func (p *pair) norm(r result, workspace string) result {
-	r.Out = strings.ReplaceAll(r.Out, workspace, "<workspace>")
-	r.Err = strings.ReplaceAll(r.Err, workspace, "<workspace>")
-	r.ErrorCode = ""
+
+func (h *harness) mustCall(args ...string) result {
+	h.t.Helper()
+	r := h.call(args...)
+	if r.Exit != 0 {
+		h.t.Fatalf("argv=%q failed: %+v", args, r)
+	}
 	return r
-}
-func (p *pair) compare(args ...string) (result, result) {
-	p.t.Helper()
-	want, got := p.oracle(args), p.call(args)
-	if strings.HasPrefix(want.ErrorCode, "AIOS_MEMO_") && got.ErrorCode != want.ErrorCode {
-		p.t.Fatalf("stable Memo domain code lost: expected=%q actual=%q", want.ErrorCode, got.ErrorCode)
-	}
-	if p.norm(want, p.node) != p.norm(got, p.native) {
-		p.t.Fatalf("public mismatch argv=%q\nexpected=%+v\nactual=%+v", args, want, got)
-	}
-	return want, got
 }
 
 const configPath = ".aios/memo/config.json"
 const first = `{"eventId":"stored:\ud800:one","text":" first ","space":"Ä space","seq":7,"ts":"2026-01-01T00:00:00.000Z","role":"assistant","scope":"agent_private","agent":"agent-a","claimStatus":"candidate","provenance":{"trust":"runtime_attested","producerType":"agent","principalId":"agent:a","runId":"original-run","capabilities":[]},"entities":["entity"],"confidence":"high","evidenceRef":"proof","supersedes":["old"],"supersedeDenied":[{"eventId":"x","reason":"denied"}],"promotionOf":"candidate:0","turn":{"unknown":{"key":1}},"legacy":{"unknown":[1,2]},"unknownTop":"drop"}`
 const second = `{"eventId":"stored:two","text":"second","space":"z","seq":2,"ts":"2026-01-01T00:00:00.000Z","claimStatus":"verified","provenance":{"trust":"legacy_unknown","producerType":"manual"}}`
 
-func (p *pair) seed(storage string) {
-	p.put(configPath, `{"active":"`+storage+`","oldConfig":true}`)
+func (h *harness) seed(storage string) {
+	h.put(configPath, `{"active":"`+storage+`","oldConfig":true}`)
 	if storage == "file" {
-		p.put(".aios/memo/file/events.jsonl", first+"\n"+second+"\n")
+		h.put(".aios/memo/file/events.jsonl", first+"\n"+second+"\n")
 	} else {
-		p.put(".aios/memo/split/events/default/7.json", first)
-		p.put(".aios/memo/split/events/default/2.json", second)
+		h.put(".aios/memo/split/events/default/7.json", first)
+		h.put(".aios/memo/split/events/default/2.json", second)
 	}
-	p.put(".aios/memo/"+storage+"/pinned/ä.md", "  pin text  \n")
-	p.put(".aios/memo/"+storage+"/pinned/nested/z.md", " \t\r\n")
-	p.put(".aios/memo/"+storage+"/pinned/empty.md", "")
+	h.put(".aios/memo/"+storage+"/pinned/ä.md", "  pin text  \n")
+	h.put(".aios/memo/"+storage+"/pinned/nested/z.md", " \t\r\n")
+	h.put(".aios/memo/"+storage+"/pinned/empty.md", "")
 }
+
 func canonical(t *testing.T, root, storage string) map[string]string {
 	t.Helper()
 	base := filepath.Join(root, ".aios/memo", storage)
@@ -204,6 +186,7 @@ func canonical(t *testing.T, root, storage string) map[string]string {
 	}
 	return out
 }
+
 func unchanged(t *testing.T, before map[string]string, root, storage string) {
 	t.Helper()
 	after := canonical(t, root, storage)
@@ -231,6 +214,7 @@ func checkActivatedConfig(t *testing.T, workspace, storage string) {
 		t.Fatal("activation newline missing")
 	}
 }
+
 func normalized(t *testing.T, raw string) any {
 	t.Helper()
 	var v any
@@ -239,6 +223,7 @@ func normalized(t *testing.T, raw string) any {
 	}
 	return v
 }
+
 func rows(t *testing.T, root, storage string) []map[string]any {
 	t.Helper()
 	files := canonical(t, root, storage)
@@ -265,26 +250,41 @@ func rows(t *testing.T, root, storage string) []map[string]any {
 	}
 	return out
 }
-func equalRows(t *testing.T, a, b []map[string]any) {
-	t.Helper()
-	sort.Slice(a, func(i, j int) bool { return fmt.Sprint(a[i]["eventId"]) < fmt.Sprint(a[j]["eventId"]) })
-	sort.Slice(b, func(i, j int) bool { return fmt.Sprint(b[i]["eventId"]) < fmt.Sprint(b[j]["eventId"]) })
-	if !reflect.DeepEqual(a, b) {
-		t.Fatalf("stored identities/authority/data differ:\nNode=%#v\nGo=%#v", a, b)
+
+func TestStoragePIDHelper(t *testing.T) {
+	mode := os.Getenv("AIOS_STORAGE_TEST_PID_HELPER")
+	if mode == "" {
+		return
 	}
+	fmt.Println(os.Getpid())
+	if mode == "live" {
+		_, _ = io.ReadAll(os.Stdin)
+	}
+	os.Exit(0)
 }
+
 func ownedPID(t *testing.T, live bool) int {
 	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !live {
-		out, err := exec.Command("node", "-e", "console.log(process.pid)").Output()
+		cmd := exec.Command(exe, "-test.run=^TestStoragePIDHelper$")
+		cmd.Env = append(os.Environ(), "AIOS_STORAGE_TEST_PID_HELPER=dead")
+		out, err := cmd.Output()
 		if err != nil {
 			t.Fatal(err)
 		}
 		var pid int
-		fmt.Sscan(string(out), &pid)
+		fmt.Sscan(strings.TrimSpace(string(out)), &pid)
+		if pid <= 0 {
+			t.Fatalf("INFRA: invalid dead PID output %q", out)
+		}
 		return pid
 	}
-	cmd := exec.Command("node", "-e", "console.log(process.pid);process.stdin.resume()")
+	cmd := exec.Command(exe, "-test.run=^TestStoragePIDHelper$")
+	cmd.Env = append(os.Environ(), "AIOS_STORAGE_TEST_PID_HELPER=live")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -298,10 +298,12 @@ func ownedPID(t *testing.T, live bool) int {
 	}
 	scan := bufio.NewScanner(out)
 	if !scan.Scan() {
+		in.Close()
+		_ = cmd.Wait()
 		t.Fatal("INFRA: owned PID handshake")
 	}
 	var pid int
-	fmt.Sscan(scan.Text(), &pid)
+	fmt.Sscan(strings.TrimSpace(scan.Text()), &pid)
 	t.Cleanup(func() {
 		in.Close()
 		if err := cmd.Wait(); err != nil {

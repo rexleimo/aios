@@ -34,7 +34,12 @@ func TestStartupCreatedTargetSettlement(t *testing.T) {
 			for attempt := 0; attempt < 256; attempt++ {
 				// Real cancellation races native CreateProcess/assignment/resume. No
 				// synthetic context counters, production hooks or PID scan authorize proof.
-				delay := time.Duration(50+(attempt%32)*50) * time.Microsecond
+				var delay time.Duration
+				if attempt < 128 {
+					delay = time.Duration(50+(attempt%32)*50) * time.Microsecond
+				} else {
+					delay = time.Duration(200+(attempt%64)*200) * time.Microsecond
+				}
 				ctx, cancel := context.WithCancel(context.Background())
 				timer := time.AfterFunc(delay, cancel)
 				input := &ownedInput{}

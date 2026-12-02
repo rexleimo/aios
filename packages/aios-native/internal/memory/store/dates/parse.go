@@ -38,6 +38,7 @@ var zonedLayouts = []string{
 }
 
 var utcDateLayouts = []string{
+	"2006-01-02Z",
 	"2006-01-02",
 	"2006-01",
 }
@@ -49,6 +50,12 @@ var localLayouts = []string{
 	"2006-01-02 15:04:05.999999999",
 	"2006-01-02 15:04:05",
 	"2006-01-02 15:04",
+	"January 2, 2006 15:04:05",
+	"January 2, 2006 15:04",
+	"January 2, 2006",
+	"Jan 2, 2006 15:04:05",
+	"Jan 2, 2006 15:04",
+	"Jan 2, 2006",
 }
 
 // Parse parses standard ISO-8601, RFC3339, RFC1123, and date-only timestamp

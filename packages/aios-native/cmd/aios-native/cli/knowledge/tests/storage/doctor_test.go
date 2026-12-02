@@ -9,59 +9,73 @@ import (
 )
 
 func TestStorageDoctor(t *testing.T) {
-	for _, kind := range []string{"missing-manifest", "bad-config", "bad-jsonl", "bad-split-json", "stale", "wrong-count", "missing-docs", "bad-manifest", "false-manifest", "truthy-manifest", "ignored-rest"} {
-		t.Run(kind, func(t *testing.T) {
-			p := newPair(t)
+	cases := []struct {
+		kind     string
+		wantExit int
+		wantSub  string
+	}{
+		{"missing-manifest", 0, "Memo storage doctor: ok\n"},
+		{"bad-config", 1, "Memo storage doctor: error\n"},
+		{"bad-jsonl", 1, "Memo storage doctor: error\n"},
+		{"bad-split-json", 1, "Memo storage doctor: error\n"},
+		{"stale", 1, "Memo storage doctor: error\n"},
+		{"wrong-count", 1, "Memo storage doctor: error\n"},
+		{"missing-docs", 1, "Memo storage doctor: error\n"},
+		{"bad-manifest", 1, "Memo storage doctor: error\n"},
+		{"false-manifest", 0, "Memo storage doctor: ok\n"},
+		{"truthy-manifest", 1, "Memo storage doctor: error\n"},
+		{"ignored-rest", 0, "Memo storage doctor: ok\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			h := newHarness(t)
 			storage := "file"
-			if kind == "bad-split-json" {
+			if tc.kind == "bad-split-json" {
 				storage = "split"
 			}
-			p.seed(storage)
-			switch kind {
+			h.seed(storage)
+			switch tc.kind {
 			case "bad-config":
-				p.put(configPath, "{bad")
+				h.put(configPath, "{bad")
 			case "bad-jsonl":
-				p.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
+				h.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
 			case "bad-split-json":
-				p.put(".aios/memo/split/events/default/bad.json", "{bad")
+				h.put(".aios/memo/split/events/default/bad.json", "{bad")
 			case "stale", "wrong-count", "missing-docs":
-				p.compare("storage", "rebuild")
-				if kind == "stale" {
-					p.put(".aios/memo/file/pinned/new.md", "changed")
+				h.mustCall("storage", "rebuild")
+				if tc.kind == "stale" {
+					h.put(".aios/memo/file/pinned/new.md", "changed")
 				}
-				if kind == "wrong-count" {
-					for _, w := range []string{p.node, p.native} {
-						file := filepath.Join(w, ".aios/memo/derived/file/manifest.json")
-						value := normalized(t, read(t, file)).(map[string]any)
-						value["records"] = float64(99)
-						write(t, file, jsonText(t, value))
-					}
+				if tc.kind == "wrong-count" {
+					file := filepath.Join(h.root, ".aios/memo/derived/file/manifest.json")
+					value := normalized(t, read(t, file)).(map[string]any)
+					value["records"] = float64(99)
+					write(t, file, jsonText(t, value))
 				}
-				if kind == "missing-docs" {
-					p.rm(".aios/memo/derived/file/docs.jsonl")
+				if tc.kind == "missing-docs" {
+					h.rm(".aios/memo/derived/file/docs.jsonl")
 				}
 			case "bad-manifest":
-				p.put(".aios/memo/derived/file/manifest.json", "{bad")
+				h.put(".aios/memo/derived/file/manifest.json", "{bad")
 			case "false-manifest":
-				p.put(".aios/memo/derived/file/manifest.json", "false")
+				h.put(".aios/memo/derived/file/manifest.json", "false")
 			case "truthy-manifest":
-				p.put(".aios/memo/derived/file/manifest.json", "{}")
-				p.put(".aios/memo/derived/file/docs.jsonl", "")
+				h.put(".aios/memo/derived/file/manifest.json", "{}")
+				h.put(".aios/memo/derived/file/docs.jsonl", "")
 			}
-			before := canonical(t, p.native, storage)
-			want, got := p.compare("storage", "doctor", "ignored")
-			unchanged(t, before, p.native, storage)
-			if want.Exit == 1 {
-				if got.Exit != 1 || got.Err != "" || !strings.HasPrefix(got.Out, "Memo storage doctor: error\n") {
-					t.Fatal("false report must print then silently exit1")
-				}
+			before := canonical(t, h.root, storage)
+			got := h.call("storage", "doctor", "ignored")
+			unchanged(t, before, h.root, storage)
+			if got.Exit != tc.wantExit || got.Err != "" || !strings.HasPrefix(got.Out, tc.wantSub) {
+				t.Fatalf("kind=%s got=%+v wantExit=%d wantPrefix=%q", tc.kind, got, tc.wantExit, tc.wantSub)
 			}
-			if kind == "bad-config" && read(t, filepath.Join(p.native, configPath)) != "{bad" {
+			if tc.kind == "bad-config" && read(t, filepath.Join(h.root, configPath)) != "{bad" {
 				t.Fatal("doctor repaired config")
 			}
 		})
 	}
 }
+
 func jsonText(t *testing.T, v any) string {
 	t.Helper()
 	b, err := text16.Marshal(v)

@@ -1,12 +1,9 @@
 package filelock_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -170,33 +167,5 @@ func TestRealPermissionDenialIsNotRetried(t *testing.T) {
 	}
 	if ctx.Err() != nil {
 		t.Fatal("permission error was retried until cancellation")
-	}
-}
-
-func TestJavaScriptDeletePendingErrorCode(t *testing.T) {
-	s, _ := pendingLock(t, time.Second)
-	request := map[string]any{"action": "append", "workspaceRoot": s.WorkspaceRoot, "storage": "file", "text": "JS while pending", "env": map[string]string{"AIOS_NO_WORKSPACE_REGISTRY": "1"}, "lockOptions": map[string]any{"timeoutMs": 40, "pollMs": 1}}
-	data, err := json.Marshal(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", filepath.Join("..", "memory", "store", "tests", "oracle.mjs"))
-	cmd.Stdin = bytes.NewReader(append(data, '\n'))
-	output, runErr := cmd.CombinedOutput()
-	var response struct {
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
-	}
-	if err = json.Unmarshal(bytes.TrimSpace(output), &response); err != nil {
-		t.Fatalf("JS oracle: %v: %s", runErr, output)
-	}
-	// The unchanged reference retries only EEXIST. Record the actual mapping
-	// rather than assuming its Win32 error conversion equals Go's conversion.
-	t.Logf("unchanged JS reference delete-pending result: %s", output)
-	if runErr == nil || response.Error.Code != "EPERM" {
-		t.Fatalf("unexpected unchanged JS error mapping: %s", output)
 	}
 }

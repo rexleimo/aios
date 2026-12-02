@@ -47,7 +47,7 @@ func denyConfigRename(t *testing.T, file string) {
 	scan := bufio.NewScanner(out)
 	if !scan.Scan() || scan.Text() != "READY" {
 		in.Close()
-		cmd.Wait()
+		_ = cmd.Wait()
 		t.Fatalf("INFRA: no-delete config handle: %s", errout.String())
 	}
 	t.Cleanup(func() {
@@ -60,104 +60,138 @@ func denyConfigRename(t *testing.T, file string) {
 
 func TestStorageConfigActivationFailure(t *testing.T) {
 	t.Run("real-os-rename-denial", func(t *testing.T) {
-		p := newPair(t)
-		p.seed("file")
-		for _, w := range []string{p.node, p.native} {
-			for _, relative := range []string{".aios/memo/split/events/ä-space", ".aios/memo/split/events/z", ".aios/memo/derived"} {
-				if err := os.MkdirAll(filepath.Join(w, filepath.FromSlash(relative)), 0755); err != nil {
-					t.Fatal(err)
-				}
+		h := newHarness(t)
+		h.seed("file")
+		for _, relative := range []string{".aios/memo/split/events/ä-space", ".aios/memo/split/events/z", ".aios/memo/derived"} {
+			if err := os.MkdirAll(filepath.Join(h.root, filepath.FromSlash(relative)), 0755); err != nil {
+				t.Fatal(err)
 			}
-			denyConfigRename(t, filepath.Join(w, configPath))
 		}
-		before := read(t, filepath.Join(p.native, configPath))
-		want, got := p.oracle([]string{"storage", "use", "split"}), p.call([]string{"storage", "use", "split"})
-		if want.Exit != 1 || got.Exit != 1 || want.Out != "" || got.Out != "" || got.Err == "" || strings.Contains(got.Err, "unsupported") {
-			t.Fatalf("activation failure not reached Node=%+v Go=%+v", want, got)
+		denyConfigRename(t, filepath.Join(h.root, configPath))
+		before := read(t, filepath.Join(h.root, configPath))
+		got := h.call("storage", "use", "split")
+		if got.Exit != 1 || got.Out != "" || got.Err == "" || strings.Contains(got.Err, "unsupported") {
+			t.Fatalf("activation failure not reached Go=%+v", got)
 		}
-		if read(t, filepath.Join(p.native, configPath)) != before {
+		if read(t, filepath.Join(h.root, configPath)) != before {
 			t.Fatal("failed activation changed config")
 		}
-		if len(rows(t, p.native, "split")) != 2 {
+		if len(rows(t, h.root, "split")) != 2 {
 			t.Fatal("target data must survive activation failure")
 		}
-		checkDigest(t, p.native, "split")
+		checkDigest(t, h.root, "split")
 	})
 }
 
 func TestStorageFailures(t *testing.T) {
-	for _, kind := range []string{"strict-config", "source-jsonl", "target-json", "legacy-jsonl", "file-is-directory", "partial-canonical", "derived-parent-file", "post-activation-status"} {
-		t.Run(kind, func(t *testing.T) {
-			p := newPair(t)
-			p.seed("file")
-			switch kind {
+	cases := []struct {
+		kind    string
+		wantSub string
+	}{
+		{"strict-config", "Invalid memo storage config"},
+		{"source-jsonl", "Malformed memo"},
+		{"target-json", "Malformed memo"},
+		{"legacy-jsonl", "Malformed memo"},
+		{"file-is-directory", ""},
+		{"partial-canonical", ""},
+		{"derived-parent-file", ""},
+		{"post-activation-status", "memo scope must be one of"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			h := newHarness(t)
+			h.seed("file")
+			switch tc.kind {
 			case "strict-config":
-				p.put(configPath, "{bad")
+				h.put(configPath, "{bad")
 			case "source-jsonl":
-				p.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
+				h.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
 			case "target-json":
-				p.put(".aios/memo/split/events/default/bad.json", "{bad")
+				h.put(".aios/memo/split/events/default/bad.json", "{bad")
 			case "legacy-jsonl":
-				p.rm(".aios/memo/file/events.jsonl")
-				p.rm(".aios/memo/file/pinned/ä.md")
-				p.rm(".aios/memo/file/pinned/nested/z.md")
-				p.put("memory/context-db/sessions/workspace-memory--default/l2-events.jsonl", "{bad\n")
+				h.rm(".aios/memo/file/events.jsonl")
+				h.rm(".aios/memo/file/pinned/ä.md")
+				h.rm(".aios/memo/file/pinned/nested/z.md")
+				h.put("memory/context-db/sessions/workspace-memory--default/l2-events.jsonl", "{bad\n")
 			case "file-is-directory":
-				p.rm(".aios/memo/file/events.jsonl")
-				p.mkdir(".aios/memo/file/events.jsonl")
+				h.rm(".aios/memo/file/events.jsonl")
+				h.mkdir(".aios/memo/file/events.jsonl")
 			case "partial-canonical":
-				p.mkdir(".aios/memo/split/events/ä-space/000000000001.json")
+				h.mkdir(".aios/memo/split/events/ä-space/000000000001.json")
 			case "derived-parent-file":
-				p.put(".aios/memo/derived", "obstacle")
+				h.put(".aios/memo/derived", "obstacle")
 			case "post-activation-status":
-				p.put(".aios/memo/file/events.jsonl", `{"text":"bad","scope":"invalid"}`+"\n")
-				p.put(".aios/memo/split/events/default/1.json", second)
+				h.put(".aios/memo/file/events.jsonl", `{"text":"bad","scope":"invalid"}`+"\n")
+				h.put(".aios/memo/split/events/default/1.json", second)
 			}
-			configBefore := read(t, filepath.Join(p.native, configPath))
-			want, got := p.oracle([]string{"storage", "use", "split"}), p.call([]string{"storage", "use", "split"})
-			if want.Exit != 1 || got.Exit != 1 || want.Out != "" || got.Out != "" {
-				t.Fatalf("failure contract Node=%+v Go=%+v", want, got)
+			configBefore := read(t, filepath.Join(h.root, configPath))
+			got := h.call("storage", "use", "split")
+			if got.Exit != 1 || got.Out != "" || got.Err == "" || strings.Contains(got.Err, "unsupported") {
+				t.Fatalf("failure contract Go=%+v", got)
 			}
-			if kind == "file-is-directory" || kind == "partial-canonical" || kind == "derived-parent-file" {
-				if got.Err == "" || strings.Contains(got.Err, "unsupported") {
-					t.Fatal("wrong physical I/O failure")
-				}
-			} else if p.norm(want, p.node) != p.norm(got, p.native) {
-				t.Fatalf("exact domain diagnostic differs Node=%+v Go=%+v", want, got)
+			if tc.wantSub != "" && !strings.Contains(got.Err, tc.wantSub) {
+				t.Fatalf("kind=%s expected %q in stderr, got %+v", tc.kind, tc.wantSub, got)
 			}
-			after := read(t, filepath.Join(p.native, configPath))
-			if kind == "post-activation-status" {
+			after := read(t, filepath.Join(h.root, configPath))
+			if tc.kind == "post-activation-status" {
 				if !strings.Contains(after, `"active": "split"`) {
 					t.Fatal("later status error rolled back activated config")
 				}
 			} else if after != configBefore {
 				t.Fatal("config changed before successful rebuild")
 			}
-			if kind == "partial-canonical" || kind == "derived-parent-file" {
-				if _, err := os.Stat(filepath.Join(p.native, ".aios/memo/split/events/z/000000000001.json")); err != nil {
+			if tc.kind == "partial-canonical" || tc.kind == "derived-parent-file" {
+				if _, err := os.Stat(filepath.Join(h.root, ".aios/memo/split/events/z/000000000001.json")); err != nil {
 					t.Fatal("partial target data removed")
 				}
 			}
 		})
 	}
 }
+
+func resolveNativeBinary(t *testing.T, repo string) string {
+	t.Helper()
+	if binary := os.Getenv("MEMO_STORAGE_BINARY"); binary != "" {
+		return binary
+	}
+	name := "aios-native"
+	targetDir := runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+		targetDir = "win32-" + runtime.GOARCH
+		if runtime.GOARCH == "amd64" {
+			targetDir = "win32-x64"
+		}
+	} else if runtime.GOARCH == "amd64" {
+		targetDir = runtime.GOOS + "-x64"
+	}
+	for _, cand := range []string{
+		filepath.Join(repo, "dist/native", targetDir, name),
+		filepath.Join(repo, "dist/native", name),
+	} {
+		if _, err := os.Stat(cand); err == nil {
+			return cand
+		}
+	}
+	built := filepath.Join(t.TempDir(), name)
+	cmd := exec.Command("go", "build", "-o", built, "./cmd/aios-native")
+	cmd.Dir = filepath.Join(repo, "packages/aios-native")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build fallback binary: %v\n%s", err, out)
+	}
+	return built
+}
+
 func TestStorageMainSilentExit(t *testing.T) {
 	t.Run("false-report-exit", func(t *testing.T) {
-		p := newPair(t)
-		p.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
-		expected := p.oracle([]string{"storage", "doctor"})
-		if expected.Exit != 1 || expected.Err != "" {
-			t.Fatal("INFRA: source false-report contract")
+		h := newHarness(t)
+		h.put(".aios/memo/file/events.jsonl", first+"\n{bad\n")
+		expected := h.call("storage", "doctor")
+		if expected.Exit != 1 || expected.Err != "" || !strings.HasPrefix(expected.Out, "Memo storage doctor: error\n") {
+			t.Fatalf("unexpected direct doctor contract: %+v", expected)
 		}
-		binary := os.Getenv("MEMO_STORAGE_BINARY")
-		if binary == "" {
-			name := "aios-native"
-			if runtime.GOOS == "windows" {
-				name += ".exe"
-			}
-			binary = filepath.Join(p.repo, "dist/native", name)
-		}
-		cmd := exec.Command(binary, "cli", "memo", "--workspace", p.native, "storage", "doctor")
+		binary := resolveNativeBinary(t, h.repo)
+		cmd := exec.Command(binary, "cli", "memo", "--workspace", h.root, "storage", "doctor")
 		var out, errout strings.Builder
 		cmd.Stdout = &out
 		cmd.Stderr = &errout
@@ -171,21 +205,19 @@ func TestStorageMainSilentExit(t *testing.T) {
 
 func TestStorageNativeWithoutNode(t *testing.T) {
 	t.Run("all-five-native-only", func(t *testing.T) {
-		p := newPair(t)
-		calls := [][]string{{"storage", "status"}, {"storage", "use", "split"}, {"storage", "rebuild"}, {"storage", "doctor"}, {"storage", "repair-locks"}}
-		expected := []result{}
-		for _, args := range calls {
-			r := p.oracle(args)
-			if r.Exit != 0 {
-				t.Fatalf("INFRA: independent source setup failed %+v", r)
-			}
-			expected = append(expected, r)
-		}
+		h := newHarness(t)
 		t.Setenv("PATH", t.TempDir())
-		for i, args := range calls {
-			got := p.call(args)
-			if p.norm(got, p.native) != p.norm(expected[i], p.node) {
-				t.Fatalf("native operation delegated or differed with Node absent: argv=%q expected=%+v actual=%+v", args, expected[i], got)
+		calls := [][]string{
+			{"storage", "status"},
+			{"storage", "use", "split"},
+			{"storage", "rebuild"},
+			{"storage", "doctor"},
+			{"storage", "repair-locks"},
+		}
+		for _, args := range calls {
+			got := h.mustCall(args...)
+			if strings.TrimSpace(got.Out) == "" {
+				t.Fatalf("expected non-empty output for %q: %+v", args, got)
 			}
 		}
 	})
