@@ -33,6 +33,7 @@ site/
 
 # Generated localized site pages. Markdown in docs-site/ and blog-site/ is the
 # tracked source; GitHub Pages runs landing/scripts/build-site.py before deploy.
+/landing/sitemap.xml
 /landing/docs/
 /landing/blog/
 /landing/zh/

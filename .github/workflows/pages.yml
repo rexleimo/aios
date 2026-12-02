@@ -56,10 +56,14 @@ jobs:
           test -f landing/docs/index.html
           test -f landing/blog/index.html
           mkdir -p site
-          cp landing/index.html site/
+          cp landing/index.html landing/sitemap.xml site/
+          cp docs-site/robots.txt site/robots.txt
           for d in assets docs blog zh ja ko getting-started; do
             if [ -e "landing/$d" ]; then cp -R "landing/$d" site/; fi
           done
+
+      - name: Verify published URL metadata
+        run: python landing/scripts/check-site-seo.py site
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0

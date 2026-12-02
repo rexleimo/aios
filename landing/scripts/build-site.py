@@ -10,13 +10,17 @@ Fixes over the flat first pass:
   3. Multi-language: en/zh/ja/ko generated with a working language switcher.
   4. Article images constrained to content width (max-width:100%).
   5. Sponsor ad spots (imklom / relay) restored.
-All links are local; nothing points at cli.rexai.top.
+Navigation uses local links. Search metadata uses production URLs.
 """
 import os, re, html
 from pathlib import Path
+from urllib.parse import quote
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDING = ROOT / "landing"
+SITE_URL = "https://cli.rexai.top"
+CANONICAL_LINK = re.compile(r'<link rel="canonical" href="[^"]*">')
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HOME = (LANDING / "index.html").read_text(encoding="utf-8")
 
@@ -255,9 +259,13 @@ def blog_index(lang):
   <section style="padding-top:16px"><div class="rex-blog-grid">{cards}</div></section>'''
     return shell(f"博客 — AIOS ({LANG_NAMES[lang]})", "AIOS 博客", main, lang, "blog")
 
+published_pages = {LANDING / "index.html"}
+
+
 def write_page(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
+    published_pages.add(path)
 
 for L in LANGS:
     p = lang_prefix(L)
@@ -280,8 +288,33 @@ def localize(text):
     text = re.sub(r'[?&]utm_source=cli_rexai_top[^"&<]*', '', text)
     return text
 
-for f in [LANDING / "index.html"] + list(LANDING.rglob("*.html")):
-    if "reference-clone" in f.name: continue
-    f.write_text(localize(f.read_text(encoding="utf-8")), encoding="utf-8")
+def page_url(path):
+    directory = path.parent.relative_to(LANDING).as_posix()
+    route = "/" if directory == "." else f"/{directory}/"
+    return SITE_URL + quote(route, safe="/")
+
+
+def write_sitemap(path, urls):
+    urlset = ElementTree.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for url in sorted(urls):
+        ElementTree.SubElement(ElementTree.SubElement(urlset, "url"), "loc").text = url
+    ElementTree.ElementTree(urlset).write(path, encoding="utf-8", xml_declaration=True)
+
+
+legacy_page = LANDING / "getting-started" / "index.html"
+for path in LANDING.rglob("*.html"):
+    if "reference-clone" in path.name:
+        continue
+    content = localize(path.read_text(encoding="utf-8"))
+    if path in published_pages or path == legacy_page:
+        canonical = SITE_URL + "/docs/getting-started/" if path == legacy_page else page_url(path)
+        content, count = CANONICAL_LINK.subn(f'<link rel="canonical" href="{canonical}">', content)
+        if count != 1:
+            raise ValueError(f"Expected one canonical link in {path}")
+    path.write_text(content, encoding="utf-8")
+
+urls = {page_url(path) for path in published_pages}
+write_sitemap(LANDING / "sitemap.xml", urls)
+write_sitemap(LANDING / "blog" / "sitemap.xml", (url for url in urls if "/blog/" in url))
 
 print(f"built multi-language site: {len(LANGS)} langs | docs {[len(docs_by_lang[L]) for L in LANGS]} | blogs {[len(blogs_by_lang[L]) for L in LANGS]}")
