@@ -8,7 +8,6 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,7 +23,7 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		command, _ := j.Parse(raw.Command)
+		command, _ := p.Parse(raw.Command)
 		keyed := filepath.Join(peer.Root, ".aios/planning/plans/partial-images.json")
 		oldKeyed, err := os.ReadFile(keyed)
 		if err != nil {
@@ -52,7 +51,7 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, _ := j.Parse(accepted.Result)
+		result, _ := p.Parse(accepted.Result)
 		record := journal(t, peer.Root)
 		steps := record.Get("planWrites")
 		if len(steps.Items) == 0 {
@@ -95,7 +94,7 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 	t.Run("C04-no-duplicate-document-or-ledger", func(t *testing.T) {
 		h, peer, state := fixture.Coordinated(t)
 		command := fixture.BeginSkill(t, h)
-		state.After = func(op string, v j.Value) error {
+		state.After = func(op string, v p.Value) error {
 			if op == "SaveJournal" && p.S(v.Get("operation")) == "hosted-evidence" && p.S(v.Get("phase")) == "projected" {
 				return syscall.EIO
 			}
@@ -131,8 +130,8 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, _ := j.Parse(first)
-		b, _ := j.Parse(second)
+		a, _ := p.Parse(first)
+		b, _ := p.Parse(second)
 		peer.Assert(t, "C04-document-ledger", len(beforeDocs) == 1 && len(afterDocs) == 1 && len(beforeRows) == len(afterRows) && p.Equal(a, b), p.Object("documents", len(afterDocs), "journalsBefore", len(beforeRows), "journalsAfter", len(afterRows), "sameResult", p.Equal(a, b)))
 	})
 	t.Run("C05-fingerprint-and-readable-selection", func(t *testing.T) {
@@ -145,7 +144,7 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 			t.Fatal(err)
 		}
 		proposed := fixture.Plan(t, h, "task", p.Object("taskId", id, "targets", []string{"owned.go"}, "proposeContext", true)).Get("proposal")
-		state.Before = func(op string, v j.Value) error {
+		state.Before = func(op string, v p.Value) error {
 			if op == "Task" && v.Get("contextCandidateConfirmationId").Truthy() {
 				return syscall.EIO
 			}
@@ -160,7 +159,7 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		retained, _ := j.Parse(retainedRaw)
+		retained, _ := p.Parse(retainedRaw)
 		recovered := fixture.Plan(t, h, "task", p.Object("taskId", id, "confirmContextCandidates", true, "candidateRefs", []string{"unissued.go"})).Get("proposal")
 		readable, err := os.ReadFile(target)
 		peer.Assert(t, "C05-fingerprint", err == nil && bytes.Equal(readable, content) && p.Equal(proposed.Get("plan"), retained.Get("plan")) && p.Equal(retained.Get("plan"), recovered.Get("plan")) && p.Equal(retained.Get("confirmation").Get("selectedRefs"), recovered.Get("confirmation").Get("selectedRefs")) && p.S(retained.Get("confirmation").Get("confirmationId")) == p.S(recovered.Get("confirmation").Get("confirmationId")), p.Object("fingerprint", recovered.Get("plan"), "sameSelection", recovered.Get("confirmation").Get("selectedRefs"), "readableSHA256", p.Hash(readable)))
@@ -198,11 +197,11 @@ func TestCompletionFamilyAssertions(t *testing.T) {
 		if err != nil || !alive {
 			t.Fatal("current process creation identity unavailable")
 		}
-		state.After = func(op string, v j.Value) error {
+		state.After = func(op string, v p.Value) error {
 			if op == "SaveJournal" && p.S(v.Get("child").Get("state")) == "spawning" {
 				child := v.Get("child")
-				child.Set("pid", j.Num(float64(os.Getpid())))
-				child.Set("creationIdentity", j.Str("deliberately-mismatched-owned-fixture-identity"))
+				child.Set("pid", p.Num(float64(os.Getpid())))
+				child.Set("creationIdentity", p.Str("deliberately-mismatched-owned-fixture-identity"))
 				v.Set("child", child)
 				if err := state.Store.SaveJournal(p.S(v.Get("transactionId")), v); err != nil {
 					return err

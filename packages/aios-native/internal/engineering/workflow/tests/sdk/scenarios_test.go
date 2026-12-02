@@ -12,7 +12,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 var actualHost = fixture.New
@@ -25,8 +24,8 @@ func TestHostedSDKRealAuthorityProjectionRecovery(t *testing.T) {
 	command := beginHost(t, h)
 	read := func() []byte { return authority(t, root, command) }
 	AssertRejectedOrMissingEnvelope(t, h, workflow.ProviderCompletion{ExpectedCommand: p.Bytes(command, 0), Output: "ordinary prose", Origin: workflow.SkillOrigin}, false, read)
-	wrong, _ := j.Parse(p.Bytes(command, 0))
-	wrong.Set("executionToken", j.Str("stale-token"))
+	wrong, _ := p.Parse(p.Bytes(command, 0))
+	wrong.Set("executionToken", p.Str("stale-token"))
 	AssertRejectedOrMissingEnvelope(t, h, workflow.ProviderCompletion{ExpectedCommand: p.Bytes(wrong, 0), Output: "AIOS_REX_EVIDENCE={}", Origin: workflow.SkillOrigin}, true, read)
 	if err := os.WriteFile(filepath.Join(root, "acceptance.md"), []byte("Public status returns the source-compatible active plan view.\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -35,7 +34,7 @@ func TestHostedSDKRealAuthorityProjectionRecovery(t *testing.T) {
 	if err := os.MkdirAll(fault, 0700); err != nil {
 		t.Fatal(err)
 	}
-	envelope := p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", j.Arr(p.Object("kind", "acceptance-criteria-recorded", "refs", j.Arr(j.Str("file:acceptance.md")))))
+	envelope := p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", p.Arr(p.Object("kind", "acceptance-criteria-recorded", "refs", p.Arr(p.Str("file:acceptance.md")))))
 	input := workflow.ProviderCompletion{ExpectedCommand: p.Bytes(command, 0), Output: workflow.Text("AIOS_REX_EVIDENCE=" + string(p.Bytes(envelope, 0))), Origin: workflow.SkillOrigin}
 	before := read()
 	if _, err := h.Ingest(context.Background(), input); err == nil {
@@ -55,7 +54,7 @@ func TestHostedSDKRealAuthorityProjectionRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +76,7 @@ func TestHostedSDKRealAuthorityProjectionRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state, _ := j.Parse(raw)
+		state, _ := p.Parse(raw)
 		count := 0
 		for _, e := range p.List(state.Get("evidence")) {
 			if strings.Contains(p.S(e.Get("value")), "acceptance-criteria-recorded") {
@@ -97,15 +96,15 @@ func TestContextProposalConfirmationRealSDK(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "target.go"), []byte("package fixture\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	proposal := hostPlan(t, h, "task", p.Object("taskId", taskID, "proposeContext", true, "targets", j.Arr(j.Str("target.go")))).Get("proposal")
+	proposal := hostPlan(t, h, "task", p.Object("taskId", taskID, "proposeContext", true, "targets", p.Arr(p.Str("target.go")))).Get("proposal")
 	if p.S(proposal.Get("status")) != "proposed" || len(proposal.Get("candidates").Items) != 1 {
 		t.Fatalf("real proposal=%s", p.Bytes(proposal, 0))
 	}
-	current := hostPlan(t, h, "status", j.Obj())
+	current := hostPlan(t, h, "status", p.Obj())
 	if len(current.Get("tasks").Items[0].Get("contextRequirements").Items) != 0 {
 		t.Fatal("proposal activated context")
 	}
-	confirmed := hostPlan(t, h, "task", p.Object("taskId", taskID, "confirmContextCandidates", true, "candidateRefs", j.Arr(j.Str("target.go"))))
+	confirmed := hostPlan(t, h, "task", p.Object("taskId", taskID, "confirmContextCandidates", true, "candidateRefs", p.Arr(p.Str("target.go"))))
 	id := p.S(confirmed.Get("proposal").Get("confirmation").Get("confirmationId"))
 	if id == "" || id != p.S(confirmed.Get("state").Get("tasks").Items[0].Get("contextCandidateConfirmationId")) {
 		t.Fatal("confirmation identity was not published in task")

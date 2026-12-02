@@ -8,40 +8,39 @@ import (
 	"strings"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
 )
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 var digest = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
-func readJSON(filename string) j.Value {
+func readJSON(filename string) p.Value {
 	raw, err := os.ReadFile(filename)
 	if err != nil {
-		return p.Of(nil)
+		return p.Null()
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
-		return p.Of(nil)
+		return p.Null()
 	}
 	return value
 }
 
-func same(value j.Value, client, agent, session string) bool {
-	return value.Kind == j.Object && p.S(value.Get("clientId")) == client &&
+func same(value p.Value, client, agent, session string) bool {
+	return value.Kind == p.ObjectKind && p.S(value.Get("clientId")) == client &&
 		p.S(value.Get("agentId")) == agent && p.S(value.Get("sessionId")) == session
 }
 
-func valid(smoke, provenance, metrics j.Value, id string) bool {
+func valid(smoke, provenance, metrics p.Value, id string) bool {
 	client, session := p.S(smoke.Get("clientId")), p.S(smoke.Get("sessionId"))
 	execution, counts := smoke.Get("execution"), smoke.Get("metrics")
 	if !identifier.MatchString(client) || !identifier.MatchString(session) ||
-		smoke.Get("schemaVersion").Kind != j.Number || smoke.Get("schemaVersion").Num != 2 ||
+		smoke.Get("schemaVersion").Kind != p.NumberKind || smoke.Get("schemaVersion").Num != 2 ||
 		p.S(smoke.Get("kind")) != "aios.agent-live-smoke.v2" || p.S(smoke.Get("status")) != "pass" ||
 		!same(smoke, client, id, session) || !same(execution, client, id, session) ||
 		p.S(execution.Get("runner")) != "aios.harness.one-shot.v1" ||
 		!identifier.MatchString(p.S(execution.Get("receiptId"))) ||
-		execution.Get("exitCode").Kind != j.Number || execution.Get("exitCode").Num != 0 {
+		execution.Get("exitCode").Kind != p.NumberKind || execution.Get("exitCode").Num != 0 {
 		return false
 	}
 	for _, key := range []string{"stdoutSha256", "stderrSha256"} {
@@ -50,12 +49,12 @@ func valid(smoke, provenance, metrics j.Value, id string) bool {
 		}
 	}
 	invocation := execution.Get("invocation")
-	if invocation.Get("command").Kind != j.String || invocation.Get("command").Text == "" ||
-		invocation.Get("cwd").Kind != j.String || invocation.Get("cwd").Text == "" ||
+	if invocation.Get("command").Kind != p.StringKind || invocation.Get("command").Text == "" ||
+		invocation.Get("cwd").Kind != p.StringKind || invocation.Get("cwd").Text == "" ||
 		!digest.MatchString(p.S(invocation.Get("argsSha256"))) {
 		return false
 	}
-	if execution.Get("observedAt").Kind != j.String {
+	if execution.Get("observedAt").Kind != p.StringKind {
 		return false
 	}
 	if _, ok := dates.Parse(execution.Get("observedAt").Text); !ok {
@@ -66,7 +65,7 @@ func valid(smoke, provenance, metrics j.Value, id string) bool {
 		!identifier.MatchString(p.S(counts.Get("postReceiveRefId"))) {
 		return false
 	}
-	if provenance.Get("schemaVersion").Kind != j.Number || provenance.Get("schemaVersion").Num != 2 ||
+	if provenance.Get("schemaVersion").Kind != p.NumberKind || provenance.Get("schemaVersion").Num != 2 ||
 		p.S(provenance.Get("kind")) != "aios.live-execution-provenance.v2" ||
 		p.S(provenance.Get("status")) != "verified" || !same(provenance, client, id, session) ||
 		p.S(provenance.Get("receiptId")) != p.S(execution.Get("receiptId")) {
@@ -75,12 +74,12 @@ func valid(smoke, provenance, metrics j.Value, id string) bool {
 	for _, entry := range []struct{ kind, ref string }{{"pre_send", "preSendRefId"}, {"post_receive", "postReceiveRefId"}} {
 		found := false
 		for _, row := range p.List(metrics) {
-			if row.Kind == j.Object && p.S(row.Get("session_id")) == session &&
+			if row.Kind == p.ObjectKind && p.S(row.Get("session_id")) == session &&
 				p.S(row.Get("client_id")) == client && p.S(row.Get("agent_id")) == id &&
 				p.S(row.Get("event_kind")) == entry.kind && p.S(row.Get("ref_id")) == p.S(counts.Get(entry.ref)) &&
-				!(row.Get("uncontrolled").Kind == j.Boolean && row.Get("uncontrolled").Bool) &&
-				!(row.Get("policy_violation").Kind == j.Boolean && row.Get("policy_violation").Bool) &&
-				p.Or(row.Get("saved_bytes"), 0).JSNumber() > 0 && p.Or(row.Get("refs_count"), 0).JSNumber() > 0 {
+				!(row.Get("uncontrolled").Kind == p.BoolKind && row.Get("uncontrolled").Bool) &&
+				!(row.Get("policy_violation").Kind == p.BoolKind && row.Get("policy_violation").Bool) &&
+				p.Or(row.Get("saved_bytes"), 0).Number() > 0 && p.Or(row.Get("refs_count"), 0).Number() > 0 {
 				found = true
 				break
 			}
@@ -95,7 +94,7 @@ func valid(smoke, provenance, metrics j.Value, id string) bool {
 type metricsFile struct {
 	path     string
 	modified int64
-	records  j.Value
+	records  p.Value
 }
 
 func metricFiles(root string) []metricsFile {
@@ -114,9 +113,9 @@ func metricFiles(root string) []metricsFile {
 		if err != nil {
 			continue
 		}
-		records := j.Arr()
+		records := p.Arr()
 		for _, line := range strings.Split(string(raw), "\n") {
-			value, err := j.Parse([]byte(strings.TrimSpace(line)))
+			value, err := p.Parse([]byte(strings.TrimSpace(line)))
 			if err == nil {
 				records.Items = append(records.Items, value)
 			}
@@ -127,8 +126,8 @@ func metricFiles(root string) []metricsFile {
 	return out
 }
 
-func verification(root, evidenceRoot, id string, metrics []metricsFile) j.Value {
-	refs := j.Obj()
+func verification(root, evidenceRoot, id string, metrics []metricsFile) p.Value {
+	refs := p.Obj()
 	smokePath := filepath.Join(evidenceRoot, ".aios", "agents", "smoke", id+".json")
 	provenancePath := filepath.Join(evidenceRoot, ".aios", "agents", "provenance", id+".json")
 	smoke, provenance := readJSON(smokePath), readJSON(provenancePath)
@@ -140,22 +139,22 @@ func verification(root, evidenceRoot, id string, metrics []metricsFile) j.Value 
 					// Match Node path.relative when Windows volumes differ.
 					relative = filepath.Clean(entry.path)
 				}
-				refs.Set(entry.kind, j.Str(relative))
+				refs.Set(entry.kind, p.Str(relative))
 			}
 			break
 		}
 	}
-	missing := j.Arr()
+	missing := p.Arr()
 	for _, kind := range []string{"smoke", "metrics", "provenance"} {
 		if !refs.Get(kind).Truthy() {
-			missing.Items = append(missing.Items, j.Str(kind))
+			missing.Items = append(missing.Items, p.Str(kind))
 		}
 	}
 	status := "blocked"
 	if len(missing.Items) == 0 {
 		status = "verified"
 	}
-	return p.Object("status", status, "required", p.Of([]string{"smoke", "metrics", "provenance"}), "refs", refs, "missing", missing)
+	return p.Object("status", status, "required", p.From([]string{"smoke", "metrics", "provenance"}), "refs", refs, "missing", missing)
 }
 
 func family(role string) string {
@@ -189,16 +188,16 @@ func family(role string) string {
 	}
 }
 
-func Build(root, evidenceRoot string) (j.Value, error) {
+func Build(root, evidenceRoot string) (p.Value, error) {
 	cards, manifest, err := Load(root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if evidenceRoot == "" {
 		evidenceRoot = root
 	}
 	metrics := metricFiles(evidenceRoot)
-	agents, roleMap, lifecycles, families, blockedIDs := j.Arr(), j.Obj(), j.Obj(), j.Obj(), j.Arr()
+	agents, roleMap, lifecycles, families, blockedIDs := p.Arr(), p.Obj(), p.Obj(), p.Obj(), p.Arr()
 	for _, id := range cards.Keys() {
 		card := cards.Get(id)
 		role := p.S(card.Get("role"))
@@ -207,25 +206,25 @@ func Build(root, evidenceRoot string) (j.Value, error) {
 		if p.S(v.Get("status")) == "verified" || p.Includes("rex-planner|rex-implementer|rex-reviewer|rex-security-reviewer|rex-smoke-runner|rex-token-steward", id) {
 			lifecycle = "projected"
 		}
-		blockers := j.Arr()
+		blockers := p.Arr()
 		if lifecycle == "candidate" {
-			blockers.Items = append(blockers.Items, j.Str("missing smoke evidence; agent is available as an ECC-inspired candidate but is not workflow-enabled for live orchestration"))
+			blockers.Items = append(blockers.Items, p.Str("missing smoke evidence; agent is available as an ECC-inspired candidate but is not workflow-enabled for live orchestration"))
 		}
 		if p.S(v.Get("status")) != "verified" {
 			names := []string{}
 			for _, x := range v.Get("missing").Items {
 				names = append(names, p.S(x)+" evidence")
 			}
-			blockers.Items = append(blockers.Items, j.Str("missing promotion evidence: "+strings.Join(names, ", ")))
+			blockers.Items = append(blockers.Items, p.Str("missing promotion evidence: "+strings.Join(names, ", ")))
 		}
 		group := family(role)
 		enabled := lifecycle != "candidate" && p.S(v.Get("status")) == "verified" && len(blockers.Items) == 0
 		if !enabled {
-			blockedIDs.Items = append(blockedIDs.Items, j.Str(id))
+			blockedIDs.Items = append(blockedIDs.Items, p.Str(id))
 		}
-		lifecycles.Set(lifecycle, j.Num(lifecycles.Get(lifecycle).Num+1))
-		families.Set(group, j.Num(families.Get(group).Num+1))
-		roleMap.Set(role, j.Str(id))
+		lifecycles.Set(lifecycle, p.Num(lifecycles.Get(lifecycle).Num+1))
+		families.Set(group, p.Num(families.Get(group).Num+1))
+		roleMap.Set(role, p.Str(id))
 		agents.Items = append(agents.Items, p.Object("agentId", id, "role", role, "roleFamily", group,
 			"name", card.Get("name"), "description", card.Get("description"), "tools", card.Get("tools"),
 			"model", card.Get("model"), "clientTargets", manifest.Get("generatedTargets"), "lifecycleState", lifecycle,

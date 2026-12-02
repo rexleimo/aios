@@ -3,7 +3,6 @@ package plan
 import (
 	"context"
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Store interface {
@@ -40,7 +39,7 @@ func Command(ctx context.Context, store Store, kind string, options Value) (Valu
 		if v.Nullish() {
 			return Object("ok", false, "plan", nil, "text", "No active plan.\n", "htmlPath", nil), nil
 		}
-		htmlPath := Of(nil)
+		htmlPath := Null()
 		if options.Get("html").Truthy() || Includes("html|both", S(options.Get("format"))) {
 			var err error
 			htmlPath, err = store.WriteReview(HTML(v))
@@ -63,7 +62,7 @@ func Command(ctx context.Context, store Store, kind string, options Value) (Valu
 	err = store.WithWriter(ctx, func() error {
 		switch kind {
 		case "start":
-			title := j.First(options.Get("title"), options.Get("task"), options.Get("objective"))
+			title := First(options.Get("title"), options.Get("task"), options.Get("objective"))
 			if !title.Truthy() {
 				return fmt.Errorf("plan start requires --title or --task")
 			}
@@ -71,8 +70,8 @@ func Command(ctx context.Context, store Store, kind string, options Value) (Valu
 			if client == "all" {
 				client = "cli"
 			}
-			params := Object("title", title, "objective", j.First(options.Get("objective"), options.Get("task"), title), "client", client, "sessionId", Or(options.Get("sessionId"), ""), "source", Or(options.Get("source"), "aios plan start"))
-			if options.Get("workItem").Kind == j.String {
+			params := Object("title", title, "objective", First(options.Get("objective"), options.Get("task"), title), "client", client, "sessionId", Or(options.Get("sessionId"), ""), "source", Or(options.Get("source"), "aios plan start"))
+			if options.Get("workItem").Kind == StringKind {
 				params.Set("workItemId", options.Get("workItem"))
 				var created, recovered bool
 				result, created, recovered, err = store.Open(params)
@@ -89,11 +88,11 @@ func Command(ctx context.Context, store Store, kind string, options Value) (Valu
 			}
 			result, err = store.Status(status, S(options.Get("note")), options.Get("force").Truthy())
 		case "task":
-			id := S(j.First(options.Get("taskId"), options.Get("title")))
+			id := S(First(options.Get("taskId"), options.Get("title")))
 			if id == "" {
 				return fmt.Errorf("plan task requires task id (first arg or --task-id)")
 			}
-			params := j.Obj()
+			params := Obj()
 			for _, key := range []string{"status", "acceptance", "targets", "allowedWrites", "contextRequirements"} {
 				if Has(options, key) {
 					params.Set(key, options.Get(key))
@@ -109,7 +108,7 @@ func Command(ctx context.Context, store Store, kind string, options Value) (Valu
 			state, err = store.Task(id, params)
 			result = Object("state", state, "progress", Progress(state))
 		case "add-evidence":
-			value := S(j.First(options.Get("value"), options.Get("task")))
+			value := S(First(options.Get("value"), options.Get("task")))
 			if value == "" {
 				return fmt.Errorf("plan add-evidence requires --value (or --task as value)")
 			}

@@ -11,19 +11,18 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestMain(m *testing.M) { fixture.Main(m) }
 
-func seed(t *testing.T, root string, raw j.Value) {
+func seed(t *testing.T, root string, raw p.Value) {
 	t.Helper()
 	target := filepath.Join(root, ".aios", "planning", "active.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 		t.Fatal(err)
 	}
 	data := p.Bytes(raw, 2)
-	if raw.Kind == j.String {
+	if raw.Kind == p.StringKind {
 		data = []byte(raw.Text)
 	}
 	if err := os.WriteFile(target, data, 0600); err != nil {
@@ -31,7 +30,7 @@ func seed(t *testing.T, root string, raw j.Value) {
 	}
 }
 
-func legacyPlan(version int) j.Value {
+func legacyPlan(version int) p.Value {
 	return p.Object(
 		"schemaVersion", version,
 		"title", "Legacy plan",
@@ -40,39 +39,39 @@ func legacyPlan(version int) j.Value {
 		"status", "active",
 		"route", "implement",
 		"retained", "keep-me",
-		"tasks", j.Arr(p.Object("id", "t1", "title", "Task 1", "status", "pending", "targets", []string{"src/main.go"})),
-		"evidence", j.Arr(),
+		"tasks", p.Arr(p.Object("id", "t1", "title", "Task 1", "status", "pending", "targets", []string{"src/main.go"})),
+		"evidence", p.Arr(),
 	)
 }
 
 func TestPlanIOCompatibilityThroughNativeSDK(t *testing.T) {
 	type ioCase struct {
 		id       string
-		raw      *j.Value
-		state    *j.Value
-		expected j.Value
+		raw      *p.Value
+		state    *p.Value
+		expected p.Value
 	}
-	corrupt := j.Str("{not-json")
+	corrupt := p.Str("{not-json")
 	v1, v2, v3 := legacyPlan(1), legacyPlan(2), legacyPlan(3)
 	openPlan := p.Object(
 		"schemaVersion", 3,
 		"title", "Open bookkeeping",
 		"status", "active",
-		"tasks", j.Arr(p.Object("id", "t1", "title", "Open task", "status", "pending")),
-		"evidence", j.Arr(),
+		"tasks", p.Arr(p.Object("id", "t1", "title", "Open task", "status", "pending")),
+		"evidence", p.Arr(),
 	)
 	donePlan := p.Object(
 		"schemaVersion", 3,
 		"title", "Done bookkeeping",
 		"status", "active",
-		"tasks", j.Arr(p.Object("id", "t1", "title", "Done task", "status", "done")),
-		"evidence", j.Arr(p.Object("kind", "note", "value", "Verified", "at", "2026-11-28T00:00:00.000Z")),
+		"tasks", p.Arr(p.Object("id", "t1", "title", "Done task", "status", "done")),
+		"evidence", p.Arr(p.Object("kind", "note", "value", "Verified", "at", "2026-11-28T00:00:00.000Z")),
 	)
 
 	cases := []ioCase{
-		{id: "IO-missing-read", expected: p.Of(nil)},
-		{id: "IO-corrupt-read", raw: &corrupt, expected: p.Of(nil)},
-		{id: "IO-directory-read", expected: p.Of(nil)},
+		{id: "IO-missing-read", expected: p.Null()},
+		{id: "IO-corrupt-read", raw: &corrupt, expected: p.Null()},
+		{id: "IO-directory-read", expected: p.Null()},
 		{id: "IO-v1-read", raw: &v1, expected: p.Object("schemaVersion", 3, "unchangedBytes", true)},
 		{id: "IO-v2-read", raw: &v2, expected: p.Object("schemaVersion", 2, "unchangedBytes", true)},
 		{id: "IO-v3-read", raw: &v3, expected: p.Object("schemaVersion", 3, "unchangedBytes", true)},
@@ -93,7 +92,7 @@ func TestPlanIOCompatibilityThroughNativeSDK(t *testing.T) {
 			if tc.raw != nil {
 				seed(t, root, *tc.raw)
 			}
-			var observed j.Value
+			var observed p.Value
 			switch {
 			case tc.id == "IO-missing-read" || tc.id == "IO-corrupt-read" || tc.id == "IO-directory-read":
 				if tc.id == "IO-directory-read" {
@@ -101,7 +100,7 @@ func TestPlanIOCompatibilityThroughNativeSDK(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				view := fixture.Plan(t, h, "status", j.Obj())
+				view := fixture.Plan(t, h, "status", p.Obj())
 				observed = view.Get("active")
 			case strings.HasSuffix(tc.id, "-read"):
 				file := filepath.Join(root, ".aios", "planning", "active.json")
@@ -109,7 +108,7 @@ func TestPlanIOCompatibilityThroughNativeSDK(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				state := fixture.Plan(t, h, "status", j.Obj())
+				state := fixture.Plan(t, h, "status", p.Obj())
 				after, err := os.ReadFile(file)
 				if err != nil {
 					t.Fatal(err)
@@ -158,7 +157,7 @@ func TestPlanIOCompatibilityThroughNativeSDK(t *testing.T) {
 				observed = p.Object("activeExists", activeErr == nil, "documents", len(documents), "keyedTargetRemainsDirectory", stat.IsDir())
 			case tc.id == "IO-bookkeeping-not-authority" || tc.id == "IO-bookkeeping-complete":
 				seed(t, root, *tc.state)
-				gate := fixture.Plan(t, h, "gate", j.Obj())
+				gate := fixture.Plan(t, h, "gate", p.Obj())
 				observed = p.Object("ok", gate.Get("ok"), "reasons", gate.Get("reasons"))
 			case tc.id == "IO-force-done-source-compat":
 				fixture.Plan(t, h, "start", p.Object("title", "Bookkeeping"))

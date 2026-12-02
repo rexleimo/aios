@@ -2,7 +2,6 @@ package surface
 
 import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,9 +57,9 @@ func knownSource(paths paths, h home, name string) bool {
 	}
 	return false
 }
-func discover(paths paths, shared bool) ([]projection, []j.Value) {
+func discover(paths paths, shared bool) ([]projection, []p.Value) {
 	projections := []projection{}
-	conflicts := []j.Value{}
+	conflicts := []p.Value{}
 	homes := paths.homes
 	if shared {
 		homes = []home{{"agents", paths.agents}}
@@ -125,13 +124,13 @@ func discover(paths paths, shared bool) ([]projection, []j.Value) {
 	}
 	return projections, conflicts
 }
-func consumers(paths paths, managed map[string]bool) []j.Value {
+func consumers(paths paths, managed map[string]bool) []p.Value {
 	roots := []string{filepath.Join(paths.agents, "skills")}
 	for _, h := range paths.homes {
 		roots = append(roots, filepath.Join(h.path, "skills"))
 	}
 	seen := map[string]bool{}
-	conflicts := []j.Value{}
+	conflicts := []p.Value{}
 	for _, root := range roots {
 		if seen[root] {
 			continue

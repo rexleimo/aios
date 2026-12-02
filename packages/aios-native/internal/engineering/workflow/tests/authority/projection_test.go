@@ -11,7 +11,6 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestPublicHookInjectAndStatuslineContracts(t *testing.T) {
@@ -31,7 +30,7 @@ func TestPublicHookInjectAndStatuslineContracts(t *testing.T) {
 	}
 	native := mustParse(t, out.Bytes())
 	_, planErr := os.Stat(filepath.Join(peer.Root, ".aios", "planning", "active.json"))
-	peer.Assert(t, "P14-public-hook-direct-contract", native.Kind == j.Object && os.IsNotExist(planErr), native)
+	peer.Assert(t, "P14-public-hook-direct-contract", native.Kind == p.ObjectKind && os.IsNotExist(planErr), native)
 
 	out.Reset()
 	stderr.Reset()
@@ -86,6 +85,6 @@ func TestMCPContextLimitUsesActualInactiveProposal(t *testing.T) {
 	}
 	wrapper := mustParse(t, out.Bytes())
 	result := mustParse(t, []byte(p.S(wrapper.Get("content").Items[0].Get("text"))))
-	current := fixture.Plan(t, h, "status", j.Obj())
+	current := fixture.Plan(t, h, "status", p.Obj())
 	peer.Assert(t, "P17-MCP-max-candidates", len(result.Get("proposal").Get("candidates").Items) == 1 && p.S(result.Get("proposal").Get("status")) == "proposed" && len(current.Get("tasks").Items[0].Get("contextRequirements").Items) == 0, result)
 }

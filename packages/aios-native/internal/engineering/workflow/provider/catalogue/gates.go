@@ -9,8 +9,6 @@ import (
 	"syscall"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var gateDefinitions = []struct{ id, producer, pattern, validator string }{
@@ -28,18 +26,18 @@ var extraGateDefinitions = []struct{ id, producer, pattern, validator string }{
 	{"root-cause-recorded", "rex-build-error-resolver", "debug/root-cause handoff JSON", "rootCause field is populated before fixes"},
 }
 
-func passing(value j.Value) bool {
-	return p.Includes("pass|passed|verified", strings.ToLower(text16.TrimSpace(p.S(value))))
+func passing(value p.Value) bool {
+	return p.Includes("pass|passed|verified", strings.ToLower(strings.TrimSpace(p.S(value))))
 }
-func entries(value j.Value) bool { return value.Kind == j.Array && len(value.Items) > 0 }
-func validateGate(gate string, value j.Value) (string, string) {
-	if value.Kind != j.Object && value.Kind != j.Array {
+func entries(value p.Value) bool { return value.Kind == p.ArrayKind && len(value.Items) > 0 }
+func validateGate(gate string, value p.Value) (string, string) {
+	if value.Kind != p.ObjectKind && value.Kind != p.ArrayKind {
 		return "blocked", "missing gate evidence JSON"
 	}
 	if value.Get("gate").Truthy() && p.S(value.Get("gate")) != gate {
 		return "blocked", "gate evidence must match gate id"
 	}
-	if !passing(j.First(value.Get("status"), value.Get("result"))) {
+	if !passing(p.First(value.Get("status"), value.Get("result"))) {
 		return "blocked", "gate evidence status must pass"
 	}
 	switch gate {
@@ -51,7 +49,7 @@ func validateGate(gate string, value j.Value) (string, string) {
 		if critical.Nullish() {
 			critical = p.Default(value.Get("criticalFindings"), 0)
 		}
-		if high.JSNumber() > 0 || critical.JSNumber() > 0 {
+		if high.Number() > 0 || critical.Number() > 0 {
 			return "blocked", "security review has high or critical findings"
 		}
 	case "ecc-borrowing-manifest-present":
@@ -63,7 +61,7 @@ func validateGate(gate string, value j.Value) (string, string) {
 			return "blocked", "projection hashes and provenance refs are required"
 		}
 	case "mcp-inventory-clean":
-		if value.Get("forbiddenAliasesPresent").Kind == j.Boolean && value.Get("forbiddenAliasesPresent").Bool || value.Get("staleAliases").Kind != j.Array || len(value.Get("staleAliases").Items) > 0 {
+		if value.Get("forbiddenAliasesPresent").Kind == p.BoolKind && value.Get("forbiddenAliasesPresent").Bool || value.Get("staleAliases").Kind != p.ArrayKind || len(value.Get("staleAliases").Items) > 0 {
 			return "blocked", "mcp inventory must explicitly report no stale RTK/Caveman aliases"
 		}
 	case "interception-metrics-present":
@@ -76,13 +74,13 @@ func validateGate(gate string, value j.Value) (string, string) {
 		if saved.Nullish() {
 			saved = value.Get("saved_bytes")
 		}
-		if !pre || !post || saved.JSNumber() <= 0 {
+		if !pre || !post || saved.Number() <= 0 {
 			return "blocked", "interception metrics require pre_send, post_receive, and saved bytes"
 		}
 	}
 	return "verified", ""
 }
-func manifestEvidence(root, evidenceRoot string) (j.Value, error) {
+func manifestEvidence(root, evidenceRoot string) (p.Value, error) {
 	var found string
 	var walk func(string) error
 	walk = func(directory string) error {
@@ -101,7 +99,7 @@ func manifestEvidence(root, evidenceRoot string) (j.Value, error) {
 				}
 			} else if entry.Type().IsRegular() && entry.Name() == "manifest.json" && found == "" {
 				payload := readJSON(target)
-				if !payload.Nullish() && passing(j.First(payload.Get("status"), payload.Get("result"))) && entriesValue(payload) {
+				if !payload.Nullish() && passing(p.First(payload.Get("status"), payload.Get("result"))) && entriesValue(payload) {
 					found = target
 				}
 			}
@@ -109,37 +107,37 @@ func manifestEvidence(root, evidenceRoot string) (j.Value, error) {
 		return nil
 	}
 	if err := walk(filepath.Join(evidenceRoot, ".aios", "evidence")); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if found != "" {
 		relative, _ := filepath.Rel(root, found)
 		return p.Object("status", "verified", "refs", []string{relative}), nil
 	}
-	return p.Object("status", "blocked", "refs", j.Arr(), "missing", "verified evidence manifest with command, artifact, and metric refs"), nil
+	return p.Object("status", "blocked", "refs", p.Arr(), "missing", "verified evidence manifest with command, artifact, and metric refs"), nil
 }
-func entriesValue(payload j.Value) bool {
-	return entries(j.First(payload.Get("commandRefs"), payload.Get("commands"))) && entries(j.First(payload.Get("artifactRefs"), payload.Get("artifacts"))) && entries(j.First(payload.Get("metricRefs"), payload.Get("metrics")))
+func entriesValue(payload p.Value) bool {
+	return entries(p.First(payload.Get("commandRefs"), payload.Get("commands"))) && entries(p.First(payload.Get("artifactRefs"), payload.Get("artifacts"))) && entries(p.First(payload.Get("metricRefs"), payload.Get("metrics")))
 }
-func qualityGates(root, evidenceRoot string) (j.Value, error) {
-	ids := j.Arr()
+func qualityGates(root, evidenceRoot string) (p.Value, error) {
+	ids := p.Arr()
 	for _, definition := range gateDefinitions {
-		ids.Items = append(ids.Items, j.Str(definition.id))
+		ids.Items = append(ids.Items, p.Str(definition.id))
 	}
 	return QualityGates(root, evidenceRoot, ids)
 }
-func QualityDefinitions() j.Value {
-	out := j.Obj()
+func QualityDefinitions() p.Value {
+	out := p.Obj()
 	for _, definition := range append(append([]struct{ id, producer, pattern, validator string }{}, gateDefinitions...), extraGateDefinitions...) {
 		out.Set(definition.id, p.Object("producer", definition.producer, "artifactRefPattern", definition.pattern, "validator", definition.validator))
 	}
 	return out
 }
-func QualityGates(root, evidenceRoot string, ids j.Value) (j.Value, error) {
-	out := j.Arr()
+func QualityGates(root, evidenceRoot string, ids p.Value) (p.Value, error) {
+	out := p.Arr()
 	definitions := QualityDefinitions()
 	for _, id := range p.List(ids) {
 		definition := definitions.Get(p.S(id))
-		if definition.Kind == j.Undefined {
+		if definition.Kind == p.Missing {
 			definition = p.Object("producer", "merge-gate", "artifactRefPattern", ".aios/evidence/**/manifest.json", "validator", "manual evidence review required")
 		}
 		gate := p.Object("gate", id)
@@ -149,7 +147,7 @@ func QualityGates(root, evidenceRoot string, ids j.Value) (j.Value, error) {
 		if p.S(id) == "evidence-manifest-present" {
 			value, err := manifestEvidence(root, evidenceRoot)
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			for _, key := range value.Keys() {
 				gate.Set(key, value.Get(key))
@@ -157,44 +155,44 @@ func QualityGates(root, evidenceRoot string, ids j.Value) (j.Value, error) {
 		} else {
 			file := filepath.Join(evidenceRoot, ".aios", "evidence", "quality-gates", p.S(id)+".json")
 			status, missing := validateGate(p.S(id), readJSON(file))
-			refs := j.Arr()
+			refs := p.Arr()
 			if status == "verified" {
 				relative, _ := filepath.Rel(root, file)
-				refs.Items = append(refs.Items, j.Str(relative))
+				refs.Items = append(refs.Items, p.Str(relative))
 			}
-			gate.Set("status", j.Str(status))
+			gate.Set("status", p.Str(status))
 			gate.Set("refs", refs)
-			gate.Set("missing", j.Str(missing))
+			gate.Set("missing", p.Str(missing))
 		}
 		out.Items = append(out.Items, gate)
 	}
 	return out, nil
 }
-func EvidenceProjection(operation string, input j.Value, root, evidenceRoot string) (j.Value, error) {
+func EvidenceProjection(operation string, input p.Value, root, evidenceRoot string) (p.Value, error) {
 	switch operation {
 	case "definitions":
 		return QualityDefinitions(), nil
 	case "read":
 		return readJSON(p.S(input)), nil
 	case "passing":
-		return j.Bool(passing(input)), nil
+		return p.Bool(passing(input)), nil
 	case "entries":
-		return j.Bool(entries(input)), nil
+		return p.Bool(entries(input)), nil
 	case "refs":
-		return j.Bool(entriesValue(input)), nil
+		return p.Bool(entriesValue(input)), nil
 	case "validate":
 		status, missing := validateGate(p.S(input.Get("gate")), input.Get("payload"))
 		return p.Object("status", status, "missing", missing), nil
 	case "manifest":
 		return manifestEvidence(root, evidenceRoot)
 	case "one":
-		values, err := QualityGates(root, evidenceRoot, j.Arr(input.Get("gate")))
+		values, err := QualityGates(root, evidenceRoot, p.Arr(input.Get("gate")))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		return values.Items[0], nil
 	case "many":
 		return QualityGates(root, evidenceRoot, input.Get("qualityGates"))
 	}
-	return j.Value{}, fmt.Errorf("unknown quality evidence projection: %s", operation)
+	return p.Value{}, fmt.Errorf("unknown quality evidence projection: %s", operation)
 }

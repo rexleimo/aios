@@ -11,7 +11,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestDeliveryUsesRealReceiptAndPreservesCallbackFailure(t *testing.T) {
@@ -19,7 +18,7 @@ func TestDeliveryUsesRealReceiptAndPreservesCallbackFailure(t *testing.T) {
 	red, green := peer.ReceiptPair(t)
 	ctx := context.Background()
 	scenario := p.Object("publicEntry", "Owned source-bound inert program", "setup", "Create green marker", "command", green.Get("receipt").Get("command"), "expected", "exit zero", "observed", "exit zero", "receiptRef", green.Get("ref"))
-	input := p.Object("workItemKey", "owned-delivery", "baseline", scenario, "features", j.Arr(p.Object("id", "feature-one", "acceptance", "Exit zero", "verificationScenario", scenario)))
+	input := p.Object("workItemKey", "owned-delivery", "baseline", scenario, "features", p.Arr(p.Object("id", "feature-one", "acceptance", "Exit zero", "verificationScenario", scenario)))
 	started, err := h.StartDelivery(ctx, "owned-delivery", p.Bytes(input, 0))
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +39,7 @@ func TestDeliveryUsesRealReceiptAndPreservesCallbackFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	blockedValue, _ := j.Parse(blocked)
+	blockedValue, _ := p.Parse(blocked)
 	peer.Assert(t, "failing-receipt-retries-without-completion", p.S(blockedValue.Get("decision").Get("kind")) == "retry" && p.S(blockedValue.Get("ledger").Get("status")) == "active", blockedValue)
 	valid := p.Object("kind", "feature-verification-observed", "featureId", "feature-one", "receiptRef", green.Get("ref"))
 	advanced, err := h.RunDeliveryIteration(ctx, "owned-delivery", func(_ context.Context, iteration workflow.DeliveryIteration) (workflow.Object, error) {
@@ -53,7 +52,7 @@ func TestDeliveryUsesRealReceiptAndPreservesCallbackFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	external := peer.Invoke(t, "delivery.advance", p.Object("ledger", blockedValue.Get("ledger"), "evidence", valid))
-	native, _ := j.Parse(advanced)
+	native, _ := p.Parse(advanced)
 	peer.Assert(t, "delivery-decision-is-external-output", p.Equal(external, native), native)
 	target := filepath.Join(peer.Root, ".aios", "workflow-activations", "long-running-deliveries", "owned-delivery.json")
 	if err = os.WriteFile(target, []byte("{corrupt"), 0600); err != nil {

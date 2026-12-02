@@ -7,14 +7,13 @@ import (
 
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func optJSON(raw string) workflow.Optional[workflow.Value] {
 	return workflow.Optional[workflow.Value]{Present: true, Value: json.RawMessage(raw)}
 }
 
-func optPlan(v j.Value) workflow.PlanInspection {
+func optPlan(v p.Value) workflow.PlanInspection {
 	return workflow.PlanInspection{
 		State:      workflow.PlanValid,
 		LegacyView: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(v, 0)},
@@ -51,12 +50,12 @@ func TestPurePolicyContracts(t *testing.T) {
 		name    string
 		input   workflow.PolicyInput
 		wantErr string
-		check   func(t *testing.T, d j.Value)
+		check   func(t *testing.T, d p.Value)
 	}{
 		{
 			name:  "empty-message-noop",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "   "}},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "noop" || p.S(d.Get("reason")) != "empty-message" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -65,7 +64,7 @@ func TestPurePolicyContracts(t *testing.T) {
 		{
 			name:  "explicit-noop-intent",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "hello", ExplicitIntent: optJSON(`"noop"`)}},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "noop" || p.S(d.Get("reason")) != "explicit-noop-intent" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -74,7 +73,7 @@ func TestPurePolicyContracts(t *testing.T) {
 		{
 			name:  "explicit-read-only-direct",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "Inspect status", ExplicitIntent: optJSON(`"read-only"`)}},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "direct" || p.S(d.Get("routeHint")) != "direct" || p.S(d.Get("persistence")) != "none" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -83,7 +82,7 @@ func TestPurePolicyContracts(t *testing.T) {
 		{
 			name:  "resume-reuses-active-plan",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "继续"}, Plan: optPlan(activePlan)},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "direct" || p.S(d.Get("continuation")) != "explicit-resume" || p.S(d.Get("persistence")) != "reuse" || p.S(d.Get("executionHost")) != "single" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -92,7 +91,7 @@ func TestPurePolicyContracts(t *testing.T) {
 		{
 			name:  "resume-team-plan-preserves-execution-host",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "resume"}, Plan: optPlan(teamPlan)},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("executionHost")) != "team" || p.S(d.Get("routeHint")) != "implement" || p.S(d.Get("persistence")) != "reuse" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -101,7 +100,7 @@ func TestPurePolicyContracts(t *testing.T) {
 		{
 			name:  "resume-without-usable-plan-reports-missing",
 			input: workflow.PolicyInput{Turn: workflow.DeclaredTurn{Message: "resume"}, Plan: optPlan(donePlan)},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "direct" || p.S(d.Get("continuation")) != "missing" || p.S(d.Get("reason")) != "resume-without-active-plan" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -113,7 +112,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn: workflow.DeclaredTurn{Message: "确认", Client: "opencode", SessionID: "sess-1"},
 				Plan: optPlan(activePlan),
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("continuation")) != "same-session-ack" || p.S(d.Get("persistence")) != "reuse" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -125,7 +124,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn: workflow.DeclaredTurn{Message: "ok", Client: "opencode", SessionID: "other-session"},
 				Plan: optPlan(activePlan),
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("continuation")) != "missing" || p.S(d.Get("reason")) != "acknowledgement-without-same-session-plan" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -142,7 +141,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Proceed", ExplicitIntent: optJSON(`"implement"`)},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(blockedEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "blocked" || p.S(d.Get("reason")) != "missing-readiness" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -154,7 +153,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Clarify scope", ExplicitIntent: optJSON(`"grill"`)},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(skillEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				skills := p.List(d.Get("requiredSkills"))
 				if p.S(d.Get("disposition")) != "planned" || p.S(d.Get("persistence")) != "create" || p.S(d.Get("verificationScope")) != "full" || len(skills) != 1 || p.S(skills[0]) != "rex-requirements" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
@@ -168,7 +167,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Plan:          optPlan(activePlan),
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(skillEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "planned" || p.S(d.Get("persistence")) != "reuse" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -181,7 +180,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Plan:          optPlan(activePlan),
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(skillEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "planned" || p.S(d.Get("persistence")) != "create" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -193,7 +192,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Fix small bug", ExplicitIntent: optJSON(`"implement"`), PolicyMode: "adaptive"},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(implEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "guarded" || p.S(d.Get("persistence")) != "none" || p.S(d.Get("verificationScope")) != "focused" || !d.Get("requiresPreEditSafety").Truthy() {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -205,7 +204,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Fix small bug", ExplicitIntent: optJSON(`"implement"`), PolicyMode: "strict"},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(implEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "planned" || p.S(d.Get("persistence")) != "create" || p.S(d.Get("verificationScope")) != "full" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -217,7 +216,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Security review", ExplicitIntent: optJSON(`"review"`)},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(agentEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("requiredAgent")) != "rex-security-reviewer" || len(p.List(d.Get("requiredSkills"))) != 0 {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -229,7 +228,7 @@ func TestPurePolicyContracts(t *testing.T) {
 				Turn:          workflow.DeclaredTurn{Message: "Coordinate parallel slices", ExplicitIntent: optJSON(`"implement"`)},
 				RexEvaluation: workflow.Optional[workflow.Object]{Present: true, Value: p.Bytes(teamEval, 0)},
 			},
-			check: func(t *testing.T, d j.Value) {
+			check: func(t *testing.T, d p.Value) {
 				if p.S(d.Get("disposition")) != "planned" || p.S(d.Get("executionHost")) != "team" {
 					t.Fatalf("got %s", p.Bytes(d, 0))
 				}
@@ -249,7 +248,7 @@ func TestPurePolicyContracts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parsed, err := j.Parse(actual)
+			parsed, err := p.Parse(actual)
 			if err != nil {
 				t.Fatal(err)
 			}

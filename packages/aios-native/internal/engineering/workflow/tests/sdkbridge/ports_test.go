@@ -9,7 +9,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -92,7 +91,7 @@ type testIO struct {
 }
 
 func (s testIO) consume() bool { return os.Remove(s.state.spec.Once) == nil }
-func (s testIO) observe(value j.Value) error {
+func (s testIO) observe(value p.Value) error {
 	file, err := os.OpenFile(s.state.spec.Observations, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
 	if err != nil {
 		return err
@@ -100,7 +99,7 @@ func (s testIO) observe(value j.Value) error {
 	_, err = file.Write(append(p.Bytes(value, 0), '\n'))
 	return errors.Join(err, file.Close())
 }
-func (s testIO) PublishPlanImage(value j.Value) error {
+func (s testIO) PublishPlanImage(value p.Value) error {
 	if s.state.spec.Mode == "mirror-eio" && s.consume() {
 		fault := &os.PathError{Op: "rename", Path: filepath.Join(s.state.spec.Root, ".aios/planning/active.json"), Err: syscall.EIO}
 		if err := s.observe(p.Object("operation", "PublicationIO.PublishPlanImage", "typedErrno", "EIO", "before", value.Get("beforeHash"), "actualHost", true)); err != nil {
@@ -110,15 +109,15 @@ func (s testIO) PublishPlanImage(value j.Value) error {
 	}
 	return s.PublicationIO.PublishPlanImage(value)
 }
-func (s testIO) SaveJournal(id string, value j.Value) error {
+func (s testIO) SaveJournal(id string, value p.Value) error {
 	if s.state.spec.Mode == "nested-writer" && p.S(value.Get("operation")) == "hosted-evidence" && p.S(value.Get("phase")) == "prepared" && s.consume() {
 		_, err := s.state.host.StoredCapability(s.ctx, "manual", s.state.spec.Nested)
 		observed := p.Object("accepted", err == nil)
 		if err != nil {
-			observed.Set("message", j.Str(err.Error()))
+			observed.Set("message", p.Str(err.Error()))
 			var code interface{ Code() string }
 			if errors.As(err, &code) {
-				observed.Set("code", j.Str(code.Code()))
+				observed.Set("code", p.Str(code.Code()))
 			}
 		}
 		if writeErr := os.WriteFile(s.state.spec.NestedResult, p.Bytes(observed, 0), 0600); writeErr != nil {

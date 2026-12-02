@@ -25,8 +25,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application/phase"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func runFiniteCollaborationFixture() bool {
@@ -193,20 +191,25 @@ func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 	if err = os.WriteFile(pidFile, []byte(strconv.Itoa(pid)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	observe := func() j.Value {
+	type watchdogSignal struct {
+		CommitAgeMinutes float64   `json:"commitAgeMinutes"`
+		CPUState         string    `json:"cpuState"`
+		WorkerPIDs       []float64 `json:"workerPids"`
+	}
+	observe := func() watchdogSignal {
 		request := `{"schemaVersion":1,"op":"team-watchdog-signals","inputs":{"sessionId":"watchdog-default","nowMs":946692180000}}`
 		var output bytes.Buffer
 		if err := teamcli.SDK(context.Background(), strings.NewReader(request), &output, app.Team); err != nil {
 			t.Fatal(err)
 		}
-		actual, err := j.Parse(output.Bytes())
-		if err != nil {
+		var actual watchdogSignal
+		if err := json.Unmarshal(output.Bytes(), &actual); err != nil {
 			t.Fatal(err)
 		}
 		return actual
 	}
 	active := observe()
-	if active.Get("commitAgeMinutes").Num != 123 || active.Get("cpuState").Text != "active" || len(active.Get("workerPids").Items) != 1 || active.Get("workerPids").Items[0].Num != float64(pid) {
+	if active.CommitAgeMinutes != 123 || active.CPUState != "active" || len(active.WorkerPIDs) != 1 || active.WorkerPIDs[0] != float64(pid) {
 		t.Fatalf("default SDK lost original Git/liveness observations: %+v", active)
 	}
 	if err = child.CloseInput(); err != nil {
@@ -219,7 +222,7 @@ func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	dead := observe()
-	if dead.Get("cpuState").Text != "dead" {
+	if dead.CPUState != "dead" {
 		t.Fatal("joined owned child still reported alive", dead)
 	}
 	if _, err = foreign.Write([]byte("alive-after-observation\n")); err != nil {
@@ -329,7 +332,7 @@ func TestPublicLocalExecutorMatchesOriginalNodeFullJobsAndManifest(t *testing.T)
 	}
 	for k, wantV := range wantRuntime {
 		if !reflect.DeepEqual(rt[k], wantV) {
-			encoded, _ := text16.Marshal(rt)
+			encoded, _ := json.Marshal(rt)
 			t.Fatalf("runtime[%q]=%v want %v (full=%s)", k, rt[k], wantV, encoded)
 		}
 	}

@@ -7,12 +7,11 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type vector struct {
@@ -22,7 +21,7 @@ type vector struct {
 	wantErr  bool
 }
 
-func BeginAgent(t *testing.T, h *workflow.Host) j.Value {
+func BeginAgent(t *testing.T, h *workflow.Host) p.Value {
 	t.Helper()
 	turn := workflow.DeclaredTurn{
 		Message:               "Review the explicitly recorded security scope",
@@ -39,7 +38,7 @@ func BeginAgent(t *testing.T, h *workflow.Host) j.Value {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := j.Parse(result)
+	value, err := p.Parse(result)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +52,7 @@ func BeginAgent(t *testing.T, h *workflow.Host) j.Value {
 func sizedSkillEnvelope(activationJSON string, targetUnits int) string {
 	prefix := `{"schemaVersion":1,"activationId":` + activationJSON + `,"evidence":[{"kind":"acceptance-criteria-recorded","refs":["artifact:`
 	suffix := `"]}]}`
-	fill := targetUnits - len(text16.Units(prefix)) - len(text16.Units(suffix))
+	fill := targetUnits - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
 	if fill < 1 {
 		fill = 1
 	}
@@ -114,7 +113,7 @@ func Run(t *testing.T, protocolFilter string) {
 		t.Run(row.id, func(t *testing.T) {
 			h, peer := fixture.Observed(t)
 			root := peer.Root
-			command := j.Value{}
+			command := p.Value{}
 			if row.protocol == "agent" && row.id != "AG-skill-kind" {
 				command = BeginAgent(t, h)
 			} else {
@@ -146,7 +145,7 @@ func Run(t *testing.T, protocolFilter string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			view, err := j.Parse(result)
+			view, err := p.Parse(result)
 			if err != nil {
 				t.Fatal(err)
 			}

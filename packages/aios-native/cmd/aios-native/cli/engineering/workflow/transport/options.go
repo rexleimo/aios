@@ -3,7 +3,6 @@ package transport
 import (
 	"fmt"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"strings"
 )
 
@@ -12,7 +11,7 @@ var valueFlags = map[string]string{
 }
 var boolFlags = map[string]string{"dry-run": "dryRun", "new-work-item": "newWorkItem", "force": "force", "propose-context": "proposeContext", "confirm-context-candidates": "confirmContextCandidates", "html": "html", "json": "json"}
 
-func Parse(args []string) (string, j.Value, bool, error) {
+func Parse(args []string) (string, p.Value, bool, error) {
 	sub := "status"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		sub, args = args[0], args[1:]
@@ -24,7 +23,7 @@ func Parse(args []string) (string, j.Value, bool, error) {
 		}
 	}
 	if sub == "task" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		v.Set("taskId", j.Str(args[0]))
+		v.Set("taskId", p.Str(args[0]))
 		args = args[1:]
 	}
 	for i := 0; i < len(args); i++ {
@@ -40,7 +39,7 @@ func Parse(args []string) (string, j.Value, bool, error) {
 			if present {
 				return sub, v, false, fmt.Errorf("option '--%s' does not take a value", name)
 			}
-			v.Set(key, j.Bool(true))
+			v.Set(key, p.Bool(true))
 			continue
 		}
 		key, ok := valueFlags[name]
@@ -57,13 +56,13 @@ func Parse(args []string) (string, j.Value, bool, error) {
 		}
 		if p.Includes("contextRequirements|targets|allowedWrites|candidateRefs", key) {
 			list := v.Get(key)
-			if list.Kind != j.Array {
-				list = j.Arr()
+			if list.Kind != p.ArrayKind {
+				list = p.Arr()
 			}
-			list.Items = append(list.Items, j.Str(value))
+			list.Items = append(list.Items, p.Str(value))
 			v.Set(key, list)
 		} else {
-			v.Set(key, j.Str(value))
+			v.Set(key, p.Str(value))
 		}
 	}
 	if v.Get("title").Truthy() {
@@ -76,12 +75,12 @@ func Parse(args []string) (string, j.Value, bool, error) {
 		v.Set("message", v.Get("task"))
 	}
 	if v.Get("json").Truthy() && !v.Get("format").Truthy() {
-		v.Set("format", j.Str("json"))
+		v.Set("format", p.Str("json"))
 	}
 	return sub, v, false, nil
 }
-func Declarations(v j.Value) (j.Value, error) {
-	options := j.Obj()
+func Declarations(v p.Value) (p.Value, error) {
+	options := p.Obj()
 	for _, key := range v.Keys() {
 		if !p.Includes("contextRequirements|targets|allowedWrites", key) {
 			options.Set(key, v.Get(key))
@@ -89,7 +88,7 @@ func Declarations(v j.Value) (j.Value, error) {
 	}
 	for _, entry := range []struct{ key, label string }{{"contextRequirements", "--context"}, {"targets", "--target"}, {"allowedWrites", "--allow-write"}} {
 		raw := v.Get(entry.key)
-		if raw.Kind != j.Array {
+		if raw.Kind != p.ArrayKind {
 			continue
 		}
 		for _, x := range raw.Items {
@@ -102,7 +101,7 @@ func Declarations(v j.Value) (j.Value, error) {
 			continue
 		}
 		if entry.key == "contextRequirements" {
-			out := j.Arr()
+			out := p.Arr()
 			for _, x := range raw.Items {
 				start := 0
 				if len(x.Text) > 2 && x.Text[1] == ':' {

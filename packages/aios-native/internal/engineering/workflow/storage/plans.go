@@ -13,20 +13,18 @@ import (
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Store struct{ Root string }
 
-func (s *Store) WriteReview(content string) (j.Value, error) {
+func (s *Store) WriteReview(content string) (p.Value, error) {
 	relative := ".aios/planning/review.html"
 	absolute := s.Path(relative)
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if err := os.WriteFile(absolute, []byte(content), 0600); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	return p.Object("relativePath", relative, "absolutePath", absolute), nil
 }
@@ -40,23 +38,18 @@ func New(root string) (*Store, error) {
 func (s *Store) Path(parts ...string) string {
 	return filepath.Join(append([]string{s.Root}, parts...)...)
 }
-func (s *Store) Read() j.Value {
+func (s *Store) Read() p.Value {
 	raw, err := os.ReadFile(s.Path(".aios", "planning", "active.json"))
 	if err != nil {
-		return p.Of(nil)
+		return p.Null()
 	}
-	v, err := j.Parse(raw)
-	if err != nil || v.Kind != j.Object && v.Kind != j.Array {
-		return p.Of(nil)
+	v, err := p.Parse(raw)
+	if err != nil || v.Kind != p.ObjectKind && v.Kind != p.ArrayKind {
+		return p.Null()
 	}
-	if v.Get("schemaVersion").Truthy() {
-		if err := v.Get("schemaVersion").CheckCoercion(); err != nil {
-			return p.Of(nil)
-		}
-	}
-	if !v.Get("schemaVersion").Truthy() || v.Get("schemaVersion").JSNumber() < 2 {
+	if !v.Get("schemaVersion").Truthy() || v.Get("schemaVersion").Number() < 2 {
 		if err := p.ValidateBuild(v); err != nil {
-			return p.Of(nil)
+			return p.Null()
 		}
 		if !v.Get("objective").Truthy() {
 			v.Set("objective", v.Get("title"))
@@ -110,11 +103,8 @@ func Atomic(target string, raw []byte) error {
 	}
 	return syncDirectory(filepath.Dir(target))
 }
-func (s *Store) Write(v j.Value) (j.Value, error) {
+func (s *Store) Write(v p.Value) (p.Value, error) {
 	if err := p.ValidateTasks(v); err != nil {
-		return v, err
-	}
-	if err := v.Get("schemaVersion").CheckCoercion(); err != nil {
 		return v, err
 	}
 	v = p.NormalizeWrite(v)
@@ -133,8 +123,8 @@ func (s *Store) Write(v j.Value) (j.Value, error) {
 	}
 	return v, nil
 }
-func (s *Store) Start(options j.Value) (state j.Value, err error) {
-	title := p.Trim(j.First(options.Get("title"), options.Get("objective"), j.Str("Untitled plan")))
+func (s *Store) Start(options p.Value) (state p.Value, err error) {
+	title := p.Trim(p.First(options.Get("title"), options.Get("objective"), p.Str("Untitled plan")))
 	if title == "" {
 		title = "Untitled plan"
 	}
@@ -149,7 +139,7 @@ func (s *Store) Start(options j.Value) (state j.Value, err error) {
 	if options.Get("createdAt").Truthy() {
 		now = p.S(options.Get("createdAt"))
 	}
-	name := now[:10] + "-" + p.Slug(p.S(j.First(j.Str(id), j.Str(title)))) + ".md"
+	name := now[:10] + "-" + p.Slug(p.S(p.First(p.Str(id), p.Str(title)))) + ".md"
 	dir := s.Path("docs", "plans")
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return state, err
@@ -180,14 +170,14 @@ func (s *Store) Start(options j.Value) (state j.Value, err error) {
 			_ = os.Remove(absolute)
 		}
 	}()
-	options.Set("title", j.Str(title))
+	options.Set("title", p.Str(title))
 	options.Set("objective", p.Or(options.Get("objective"), title))
-	options.Set("workItemId", j.Str(id))
-	options.Set("relativePath", j.Str(relative))
-	options.Set("absolutePath", j.Str(absolute))
-	options.Set("createdAt", j.Str(now))
+	options.Set("workItemId", p.Str(id))
+	options.Set("relativePath", p.Str(relative))
+	options.Set("absolutePath", p.Str(absolute))
+	options.Set("createdAt", p.Str(now))
 	state = p.Build(options)
-	if _, err = file.WriteString(text16.UTF8(p.Markdown(state))); err != nil {
+	if _, err = file.WriteString(p.Markdown(state)); err != nil {
 		return state, err
 	}
 	if err = file.Close(); err != nil {
@@ -195,18 +185,18 @@ func (s *Store) Start(options j.Value) (state j.Value, err error) {
 	}
 	return s.Write(state)
 }
-func (s *Store) Open(options j.Value) (j.Value, bool, bool, error) {
+func (s *Store) Open(options p.Value) (p.Value, bool, bool, error) {
 	id, err := p.Canonical(p.S(options.Get("workItemId")))
 	if err != nil {
-		return j.Value{}, false, false, err
+		return p.Value{}, false, false, err
 	}
-	options.Set("workItemId", j.Str(id))
+	options.Set("workItemId", p.Str(id))
 	raw, err := os.ReadFile(s.Path(".aios", "planning", "plans", id+".json"))
 	if err == nil {
-		stored, e := j.Parse(raw)
+		stored, e := p.Parse(raw)
 		if e == nil && stored.Get("relativePath").Truthy() {
 			if _, e = os.Stat(s.Path(p.S(stored.Get("relativePath")))); e == nil {
-				stored.Set("updatedAt", j.Str(p.Now()))
+				stored.Set("updatedAt", p.Str(p.Now()))
 				v, e := s.Write(stored)
 				return v, false, false, e
 			}
@@ -222,8 +212,8 @@ func (s *Store) Open(options j.Value) (j.Value, bool, bool, error) {
 	sort.Strings(names)
 	if len(names) > 0 {
 		relative := "docs/plans/" + names[len(names)-1]
-		options.Set("relativePath", j.Str(relative))
-		options.Set("absolutePath", j.Str(s.Path(relative)))
+		options.Set("relativePath", p.Str(relative))
+		options.Set("absolutePath", p.Str(s.Path(relative)))
 		options.Set("source", p.Or(options.Get("source"), "aios plan start"))
 		v, e := s.Write(p.Build(options))
 		return v, false, true, e
@@ -231,7 +221,7 @@ func (s *Store) Open(options j.Value) (j.Value, bool, bool, error) {
 	v, e := s.Start(options)
 	return v, true, false, e
 }
-func (s *Store) Status(status, note string, force bool) (j.Value, error) {
+func (s *Store) Status(status, note string, force bool) (p.Value, error) {
 	v := s.Read()
 	if v.Nullish() {
 		return v, fmt.Errorf("no active plan")
@@ -249,12 +239,12 @@ func (s *Store) Status(status, note string, force bool) (j.Value, error) {
 			return v, fmt.Errorf("cannot mark plan done: %s", strings.Join(parts, "; "))
 		}
 	}
-	v.Set("status", j.Str(status))
-	v.Set("note", j.First(j.Str(note), v.Get("note"), j.Str("")))
-	v.Set("updatedAt", j.Str(p.Now()))
+	v.Set("status", p.Str(status))
+	v.Set("note", p.First(p.Str(note), v.Get("note"), p.Str("")))
+	v.Set("updatedAt", p.Str(p.Now()))
 	return s.Write(v)
 }
-func (s *Store) Task(id string, options j.Value) (j.Value, error) {
+func (s *Store) Task(id string, options p.Value) (p.Value, error) {
 	v := s.Read()
 	if v.Nullish() {
 		return v, fmt.Errorf("no active plan")
@@ -262,7 +252,7 @@ func (s *Store) Task(id string, options j.Value) (j.Value, error) {
 	if err := p.ValidateTasks(v); err != nil {
 		return v, err
 	}
-	tasks := j.Arr()
+	tasks := p.Arr()
 	found := false
 	allDone := true
 	for i, t := range p.List(v.Get("tasks")) {
@@ -271,11 +261,11 @@ func (s *Store) Task(id string, options j.Value) (j.Value, error) {
 			found = true
 			for _, key := range []string{"status", "title", "acceptance", "targets", "allowedWrites", "contextRequirements", "contextCandidateConfirmationId"} {
 				value := options.Get(key)
-				if value.Kind != j.Undefined && (key != "status" && key != "title" || value.Truthy()) {
+				if value.Kind != p.Missing && (key != "status" && key != "title" || value.Truthy()) {
 					t.Set(key, value)
 				}
 			}
-			t.Set("updatedAt", j.Str(p.Now()))
+			t.Set("updatedAt", p.Str(p.Now()))
 			t = p.NormalizeTask(t, i)
 		}
 		if !p.Includes("done|skipped", p.S(t.Get("status"))) {
@@ -288,12 +278,12 @@ func (s *Store) Task(id string, options j.Value) (j.Value, error) {
 	}
 	v.Set("tasks", tasks)
 	if p.S(v.Get("status")) != "done" && (allDone || p.S(v.Get("status")) == "active") {
-		v.Set("status", j.Str("executing"))
+		v.Set("status", p.Str("executing"))
 	}
-	v.Set("updatedAt", j.Str(p.Now()))
+	v.Set("updatedAt", p.Str(p.Now()))
 	return s.Write(v)
 }
-func (s *Store) Evidence(kind, value string) (j.Value, error) {
+func (s *Store) Evidence(kind, value string) (p.Value, error) {
 	v := s.Read()
 	if v.Nullish() {
 		return v, fmt.Errorf("no active plan")
@@ -302,9 +292,9 @@ func (s *Store) Evidence(kind, value string) (j.Value, error) {
 	if !item.Get("value").Truthy() {
 		return v, fmt.Errorf("evidence value is required")
 	}
-	evidence := j.Arr(p.List(v.Get("evidence"))...)
+	evidence := p.Arr(p.List(v.Get("evidence"))...)
 	evidence.Items = append(evidence.Items, item)
 	v.Set("evidence", evidence)
-	v.Set("updatedAt", j.Str(p.Now()))
+	v.Set("updatedAt", p.Str(p.Now()))
 	return s.Write(v)
 }

@@ -7,7 +7,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestCatalogueAndRecipePreviewContracts(t *testing.T) {
@@ -19,7 +18,7 @@ func TestCatalogueAndRecipePreviewContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalogue, err := j.Parse(raw)
+	catalogue, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +45,7 @@ func TestCatalogueAndRecipePreviewContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipes, err := j.Parse(raw)
+	recipes, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,7 @@ func TestCatalogueAndRecipePreviewContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	preview, err := j.Parse(raw)
+	preview, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

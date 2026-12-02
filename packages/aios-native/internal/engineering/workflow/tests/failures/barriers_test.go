@@ -8,7 +8,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +22,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 		command := fixture.BeginSkill(t, h)
 		before := fixture.Authority(t, peer.Root, command)
 		persist := peer.Count("workflow.persist")
-		state.Before = func(op string, v j.Value) error {
+		state.Before = func(op string, v p.Value) error {
 			if op == "SaveJournal" && p.S(v.Get("phase")) == "prepared" {
 				return syscall.EIO
 			}
@@ -45,7 +44,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 	t.Run("C04-projected-response-lost", func(t *testing.T) {
 		h, peer, state := fixture.Coordinated(t)
 		command := fixture.BeginSkill(t, h)
-		state.After = func(op string, v j.Value) error {
+		state.After = func(op string, v p.Value) error {
 			if op == "SaveJournal" && p.S(v.Get("operation")) == "hosted-evidence" && p.S(v.Get("phase")) == "projected" {
 				return syscall.EIO
 			}
@@ -67,8 +66,8 @@ func TestActualHostDurableBarriers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, _ := j.Parse(first)
-		b, _ := j.Parse(second)
+		a, _ := p.Parse(first)
+		b, _ := p.Parse(second)
 		peer.Assert(t, "C04", p.Equal(a, b) && bytes.Equal(before, fixture.Authority(t, peer.Root, command)) && advance == peer.Count("workflow.advance") && persist == peer.Count("workflow.persist"), p.Object("sameResult", p.Equal(a, b), "transactionId", failure.TransactionID))
 	})
 	for _, id := range []string{"C05", "C06"} {
@@ -81,14 +80,14 @@ func TestActualHostDurableBarriers(t *testing.T) {
 			}
 			fixture.Plan(t, h, "task", p.Object("taskId", taskID, "targets", []string{"owned.go"}, "proposeContext", true))
 			if id == "C05" {
-				state.Before = func(op string, v j.Value) error {
+				state.Before = func(op string, v p.Value) error {
 					if op == "Task" && v.Get("contextCandidateConfirmationId").Truthy() {
 						return syscall.EIO
 					}
 					return nil
 				}
 			} else {
-				state.Before = func(op string, v j.Value) error {
+				state.Before = func(op string, v p.Value) error {
 					if op == "PublishContext" && p.S(v.Get("status")) == "confirmed" {
 						return syscall.EIO
 					}
@@ -103,7 +102,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proposal, _ := j.Parse(raw)
+			proposal, _ := p.Parse(raw)
 			confirmationID := p.S(proposal.Get("confirmation").Get("confirmationId"))
 			refs := proposal.Get("confirmation").Get("selectedRefs")
 			state.Before = nil
@@ -162,7 +161,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 			t.Fatal(err)
 		}
 		peer.Before = nil
-		peer.Invoke(t, "workflow.submit", p.Object("activationId", command.Get("activationId"), "commandToken", command.Get("executionToken"), "evidence", j.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:independent-concurrent-evidence"}))))
+		peer.Invoke(t, "workflow.submit", p.Object("activationId", command.Get("activationId"), "commandToken", command.Get("executionToken"), "evidence", p.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:independent-concurrent-evidence"}))))
 		before := fixture.Authority(t, peer.Root, command)
 		persist := peer.Count("workflow.persist")
 		_, err = h.RecoverProjection(ctx, workflow.TransactionID(failure.TransactionID))
@@ -172,7 +171,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			h, peer, state := fixture.Coordinated(t)
 			command := fixture.BeginSkill(t, h)
-			state.Before = func(op string, _ j.Value) error {
+			state.Before = func(op string, _ p.Value) error {
 				if op == "Publish:artifacts" {
 					return syscall.EIO
 				}
@@ -199,7 +198,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			value, _ := j.Parse(raw)
+			value, _ := p.Parse(raw)
 			planAfter, err := os.ReadFile(filepath.Join(peer.Root, ".aios/planning/active.json"))
 			if err != nil {
 				t.Fatal(err)
@@ -212,7 +211,7 @@ func TestActualHostDurableBarriers(t *testing.T) {
 		command := fixture.BeginSkill(t, h)
 		before := fixture.Authority(t, peer.Root, command)
 		persist := peer.Count("workflow.persist")
-		state.After = func(op string, v j.Value) error {
+		state.After = func(op string, v p.Value) error {
 			if op == "SaveJournal" && p.S(v.Get("child").Get("state")) == "spawning" {
 				return syscall.EIO
 			}
@@ -239,7 +238,7 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		command := fixture.BeginSkill(t, h)
 		var nested error
 		triggered := false
-		state.Before = func(op string, v j.Value) error {
+		state.Before = func(op string, v p.Value) error {
 			if !triggered && op == "SaveJournal" && p.S(v.Get("operation")) == "hosted-evidence" {
 				triggered = true
 				_, nested = h.IngestProviderOutput(ctx, completion(command))
@@ -250,7 +249,7 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value, _ := j.Parse(outer.Result)
+		value, _ := p.Parse(outer.Result)
 		var coded interface{ Code() string }
 		peer.Assert(t, "SDK-FS-token-race", p.S(value.Get("outcome")) == "blocked" && errors.As(nested, &coded) && coded.Code() == "AIOS_REX_STORE_BUSY", p.Object("outer", value, "nestedBusy", errors.As(nested, &coded)))
 		stored := peer.Invoke(t, "workflow.find", p.Object("activationId", command.Get("activationId")))
@@ -259,7 +258,7 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 	t.Run("AIOS reports plan evidence mirror failures without hiding committed Rex state", func(t *testing.T) {
 		h, peer, state := fixture.Coordinated(t)
 		command := fixture.BeginSkill(t, h)
-		state.Before = func(op string, _ j.Value) error {
+		state.Before = func(op string, _ p.Value) error {
 			if op == "PublishPlanImage" {
 				return &os.PathError{Op: "rename", Path: filepath.Join(peer.Root, ".aios/planning/active.json"), Err: syscall.EIO}
 			}
@@ -269,7 +268,7 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value, _ := j.Parse(accepted.Result)
+		value, _ := p.Parse(accepted.Result)
 		stored := peer.Invoke(t, "workflow.find", p.Object("activationId", command.Get("activationId")))
 		peer.Assert(t, "SDK-FS-mirror", p.S(value.Get("outcome")) == "blocked" && p.S(value.Get("planEvidence").Get("status")) == "failed" && p.S(value.Get("planEvidence").Get("error").Get("code")) == "EIO" && len(stored.Get("workflow").Get("currentActivation").Get("evidence").Items) == 1, p.Object("result", value, "authority", stored))
 	})
@@ -277,8 +276,8 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 		h, peer, state := fixture.Coordinated(t)
 		command := fixture.BeginSkill(t, h)
 		triggered := false
-		var nested j.Value
-		state.Before = func(op string, v j.Value) error {
+		var nested p.Value
+		state.Before = func(op string, v p.Value) error {
 			if !triggered && op == "SaveJournal" && p.S(v.Get("operation")) == "hosted-evidence" {
 				triggered = true
 				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCooperativeWriterHelper$")
@@ -293,7 +292,7 @@ func TestSetupOnlyNativeFilesystemCases(t *testing.T) {
 				for _, line := range bytes.Split(out, []byte("\n")) {
 					line = bytes.TrimSpace(line)
 					if bytes.HasPrefix(line, []byte("{")) {
-						if parsed, parseErr := j.Parse(line); parseErr == nil {
+						if parsed, parseErr := p.Parse(line); parseErr == nil {
 							nested = parsed
 						}
 					}
@@ -321,7 +320,7 @@ func TestCooperativeWriterHelper(t *testing.T) {
 	params := p.Object(
 		"activationId", os.Getenv("AIOS_TEST_COOP_ACTIVATION"),
 		"commandToken", os.Getenv("AIOS_TEST_COOP_TOKEN"),
-		"evidence", j.Arr(p.Object("kind", "non-goals-recorded", "refs", []string{"artifact:cooperative-writer"})),
+		"evidence", p.Arr(p.Object("kind", "non-goals-recorded", "refs", []string{"artifact:cooperative-writer"})),
 	)
 	_, err = h.Plan(context.Background(), workflow.PlanOperation{Kind: "capability-evidence", Parameters: p.Bytes(params, 0)})
 	if err == nil {

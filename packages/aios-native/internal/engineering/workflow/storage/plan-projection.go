@@ -5,10 +5,9 @@ import (
 	"os"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
-func (s *Store) KeyedSnapshot(state j.Value) j.Value {
+func (s *Store) KeyedSnapshot(state p.Value) p.Value {
 	if !state.Get("workItemId").Truthy() {
 		return p.Object("state", "unkeyed")
 	}
@@ -39,7 +38,7 @@ func (s *Store) KeyedSnapshot(state j.Value) j.Value {
 
 // PublishPlanImage checks both current images before changing either one. A
 // failed keyed write keeps the original source-compatible active partial write.
-func (s *Store) PublishPlanImage(step j.Value) error {
+func (s *Store) PublishPlanImage(step p.Value) error {
 	before, after := step.Get("before"), step.Get("after")
 	raw, err := s.Raw()
 	if err != nil {
@@ -47,7 +46,7 @@ func (s *Store) PublishPlanImage(step j.Value) error {
 	}
 	currentHash := p.Hash(raw)
 	beforeHash := p.Hash(append(p.Bytes(before, 2), '\n'))
-	if step.Get("beforeHash").Kind == j.String {
+	if step.Get("beforeHash").Kind == p.StringKind {
 		beforeHash = step.Get("beforeHash").Text
 	}
 	afterBytes := append(p.Bytes(after, 2), '\n')

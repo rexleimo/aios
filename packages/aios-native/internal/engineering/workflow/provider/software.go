@@ -4,13 +4,12 @@ import (
 	"context"
 	"fmt"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
-type PublicCall func(context.Context, string, j.Value) (j.Value, error)
+type PublicCall func(context.Context, string, p.Value) (p.Value, error)
 
-func fields(v j.Value, keys ...string) j.Value {
-	out := j.Obj()
+func fields(v p.Value, keys ...string) p.Value {
+	out := p.Obj()
 	for _, key := range keys {
 		if p.Has(v, key) {
 			out.Set(key, v.Get(key))
@@ -18,22 +17,22 @@ func fields(v j.Value, keys ...string) j.Value {
 	}
 	return out
 }
-func requestFields(v j.Value) j.Value {
+func requestFields(v p.Value) p.Value {
 	return fields(v, "message", "explicitIntent", "observations", "completedCapabilities", "testabilityDecision", "requirementsDecision", "profile")
 }
 
 // Software adapts the existing AIOS executable bindings around unchanged Rex
 // APIs. It does not persist workflows or implement semantic transitions.
-func Software(ctx context.Context, operation string, input j.Value, call PublicCall) (j.Value, error) {
+func Software(ctx context.Context, operation string, input p.Value, call PublicCall) (p.Value, error) {
 	if operation == "delivery.advance" {
 		return call(ctx, "delivery.advance", p.Object("ledger", input.Get("ledger"), "evidence", input.Get("evidence")))
 	}
 	if operation == "activation.advance" {
-		return j.Value{}, fmt.Errorf("advanceAiosCapabilityActivation was removed: evidence must pass validateCommandEvidence first; use the rex-activation-store submit path")
+		return p.Value{}, fmt.Errorf("advanceAiosCapabilityActivation was removed: evidence must pass validateCommandEvidence first; use the rex-activation-store submit path")
 	}
-	catalog, err := call(ctx, "catalog.get", j.Obj())
+	catalog, err := call(ctx, "catalog.get", p.Obj())
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	bindings := catalog.Get("rexNativeProviderBindings")
 	options := input.Get("options")
@@ -50,7 +49,7 @@ func Software(ctx context.Context, operation string, input j.Value, call PublicC
 		request := requestFields(input.Get("request"))
 		result, err := call(ctx, "request.evaluate", p.Object("request", request))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		return BindDecision(result, bindings)
 	case "activation.start":
@@ -58,18 +57,18 @@ func Software(ctx context.Context, operation string, input j.Value, call PublicC
 		opts := fields(options, "activationId", "profile")
 		activation, err := call(ctx, "activation.start", p.Object("decision", decision, "options", opts))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		list := j.Arr(append(p.List(bindings), p.Object("capabilityId", decision.Get("capabilityId"), "provider", decision.Get("provider")))...)
+		list := p.Arr(append(p.List(bindings), p.Object("capabilityId", decision.Get("capabilityId"), "provider", decision.Get("provider")))...)
 		commandOptions := fields(options, "profile")
 		commandOptions.Set("providerBindings", list)
 		command, err := call(ctx, "activation.command", p.Object("activation", activation, "options", commandOptions))
 		return p.Object("activation", activation, "command", command), err
 	case "workflow.start":
-		request := p.Or(options.Get("request"), j.Obj())
-		evaluation := p.Of(nil)
+		request := p.Or(options.Get("request"), p.Obj())
+		evaluation := p.Null()
 		if options.Get("decision").Truthy() {
-			evaluation, err = BindDecision(p.Object("facts", j.Arr(), "decision", options.Get("decision"), "promotion", nil, "requirementsDecision", j.First(options.Get("requirementsDecision"), request.Get("requirementsDecision"), p.Of(nil))), bindings)
+			evaluation, err = BindDecision(p.Object("facts", p.Arr(), "decision", options.Get("decision"), "promotion", nil, "requirementsDecision", p.First(options.Get("requirementsDecision"), request.Get("requirementsDecision"), p.Null())), bindings)
 		} else {
 			evaluation, err = call(ctx, "request.evaluate", p.Object("request", requestFields(request)))
 			if err == nil {
@@ -77,7 +76,7 @@ func Software(ctx context.Context, operation string, input j.Value, call PublicC
 			}
 		}
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		params := fields(options, "workflowActivationId", "workItemKey", "profile", "activationIds", "now")
 		params.Set("request", request)
@@ -85,17 +84,17 @@ func Software(ctx context.Context, operation string, input j.Value, call PublicC
 		params.Set("providerBindings", bindings)
 		workflow, err := call(ctx, "workflow.start", params)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		return BindWorkflow(workflow, bindings)
 	case "workflow.advance":
 		opts := fields(options, "testabilityDecision", "requirementsDecision", "activationIds", "now")
 		opts.Set("providerBindings", bindings)
-		advanced, err := call(ctx, "workflow.advance", p.Object("workflow", input.Get("workflow"), "evidence", p.Default(input.Get("evidence"), j.Arr()), "options", opts))
+		advanced, err := call(ctx, "workflow.advance", p.Object("workflow", input.Get("workflow"), "evidence", p.Default(input.Get("evidence"), p.Arr()), "options", opts))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		return BindAdvance(advanced, bindings)
 	}
-	return j.Value{}, fmt.Errorf("unknown AIOS software adapter operation: %s", operation)
+	return p.Value{}, fmt.Errorf("unknown AIOS software adapter operation: %s", operation)
 }

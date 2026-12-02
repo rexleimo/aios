@@ -3,7 +3,6 @@ package surface
 
 import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,28 +87,28 @@ func inside(parent, target string) bool {
 	relative, err := filepath.Rel(parent, target)
 	return err == nil && !filepath.IsAbs(relative) && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
-func report(status string) j.Value {
-	return p.Object("kind", "aios.rex-workflow-surface-reconciliation.v1", "status", status, "removed", j.Arr(), "conflicts", j.Arr())
+func report(status string) p.Value {
+	return p.Object("kind", "aios.rex-workflow-surface-reconciliation.v1", "status", status, "removed", p.Arr(), "conflicts", p.Arr())
 }
-func conflict(target, reason string, inspection bool) j.Value {
+func conflict(target, reason string, inspection bool) p.Value {
 	status := "legacy-workflow-conflict"
 	if inspection {
 		status = "inspection-failed"
 	}
 	v := report(status)
-	v.Set("conflicts", j.Arr(p.Object("path", target, "reason", reason)))
+	v.Set("conflicts", p.Arr(p.Object("path", target, "reason", reason)))
 	return v
 }
-func removed(target string, dry bool) j.Value {
+func removed(target string, dry bool) p.Value {
 	status := "removed"
 	if dry {
 		status = "would-remove"
 	}
 	v := report(status)
-	v.Set("removed", j.Arr(j.Str(target)))
+	v.Set("removed", p.Arr(p.Str(target)))
 	return v
 }
-func combine(reports []j.Value, conflicts []j.Value) j.Value {
+func combine(reports []p.Value, conflicts []p.Value) p.Value {
 	out := report("already-converged")
 	status := "already-converged"
 	for _, v := range reports {
@@ -117,7 +116,7 @@ func combine(reports []j.Value, conflicts []j.Value) j.Value {
 			if len(p.List(v.Get(key))) == 0 {
 				continue
 			}
-			items := j.Arr(append(p.List(out.Get(key)), p.List(v.Get(key))...)...)
+			items := p.Arr(append(p.List(out.Get(key)), p.List(v.Get(key))...)...)
 			out.Set(key, items)
 		}
 		if p.S(v.Get("status")) == "inspection-failed" {
@@ -126,7 +125,7 @@ func combine(reports []j.Value, conflicts []j.Value) j.Value {
 			status = "would-remove"
 		}
 	}
-	out.Set("conflicts", j.Arr(append(p.List(out.Get("conflicts")), conflicts...)...))
+	out.Set("conflicts", p.Arr(append(p.List(out.Get("conflicts")), conflicts...)...))
 	for _, c := range conflicts {
 		if strings.HasSuffix(p.S(c.Get("reason")), "inspection-failed") {
 			status = "inspection-failed"
@@ -139,6 +138,6 @@ func combine(reports []j.Value, conflicts []j.Value) j.Value {
 			status = "removed"
 		}
 	}
-	out.Set("status", j.Str(status))
+	out.Set("status", p.Str(status))
 	return out
 }

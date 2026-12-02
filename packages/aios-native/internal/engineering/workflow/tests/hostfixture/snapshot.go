@@ -2,7 +2,6 @@ package hostfixture
 
 import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,9 +9,9 @@ import (
 )
 
 // ProjectionSnapshot reads only AIOS-owned accepted views, never Rex state files.
-func ProjectionSnapshot(t *testing.T, root string) j.Value {
+func ProjectionSnapshot(t *testing.T, root string) p.Value {
 	t.Helper()
-	snapshot := j.Obj()
+	snapshot := p.Obj()
 	for _, relative := range []string{".aios/planning/active.json", ".aios/planning/plans", ".aios/evidence", ".rex-harness/artifacts"} {
 		target := filepath.Join(root, relative)
 		if _, err := os.Stat(target); os.IsNotExist(err) {
@@ -33,7 +32,7 @@ func ProjectionSnapshot(t *testing.T, root string) j.Value {
 			if err != nil {
 				return err
 			}
-			snapshot.Set(filepath.ToSlash(name), j.Str(p.Hash(raw)))
+			snapshot.Set(filepath.ToSlash(name), p.Str(p.Hash(raw)))
 			return nil
 		})
 		if err != nil {

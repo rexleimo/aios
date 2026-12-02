@@ -2,8 +2,10 @@ package collaboration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
@@ -13,11 +15,57 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
+	wfplan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/catalogue"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+const contextRedaction = "[REDACTED_ORCHESTRATOR_CONTEXT]"
+
+func redactionTerms(executionContext map[string]any) []string {
+	raw, _ := executionContext["redactionTexts"].([]any)
+	out := []string{}
+	seen := map[string]bool{}
+	for _, item := range raw {
+		if item == nil {
+			continue
+		}
+		s := mcpString(item)
+		if s != "" && !seen[s] {
+			out = append(out, s)
+			seen[s] = true
+		}
+	}
+	sort.SliceStable(out, func(a, b int) bool { return len(out[a]) > len(out[b]) })
+	return out
+}
+
+func redactExecutionText(value string, terms []string) string {
+	for _, term := range terms {
+		value = strings.ReplaceAll(value, term, contextRedaction)
+	}
+	return value
+}
+
+func redactExecutionValue(v any, terms []string) any {
+	switch x := v.(type) {
+	case string:
+		return redactExecutionText(x, terms)
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = redactExecutionValue(item, terms)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, item := range x {
+			out[k] = redactExecutionValue(item, terms)
+		}
+		return out
+	default:
+		return v
+	}
+}
 
 // GroupchatRuntime consumes an actual managed speaker supplied at composition.
 // Conversation scheduling and source report projection stay separate from the
@@ -48,14 +96,13 @@ func (g *defaultGroupchat) ExecuteDispatch(ctx context.Context, plan dag.Plan, d
 	if err != nil {
 		return nil, nil, err
 	}
-	contextValue := j.Obj()
+	contextValue := map[string]any{}
 	if len(plan.ExecutionContext) > 0 {
-		contextValue, err = j.Parse(plan.ExecutionContext)
-		if err != nil {
+		if err = json.Unmarshal(plan.ExecutionContext, &contextValue); err != nil {
 			return nil, nil, err
 		}
 	}
-	speaker := &defaultGroupchatSpeaker{execution: g.Execution, profiles: g.Ports.Profiles, routing: g.Ports.Routing, materials: g.Ports.Materials, compression: g.Ports.Compression, client: client, cards: cards, plan: plan, dispatch: dispatch, context: contextValue}
+	speaker := &defaultGroupchatSpeaker{execution: g.Execution, profiles: g.Ports.Profiles, routing: g.Ports.Routing, materials: g.Ports.Materials, compression: g.Ports.Compression, client: client, cards: cards, context: contextValue, plan: plan, dispatch: dispatch}
 	if speaker.compression == nil {
 		speaker.compression = bindings.OuterCompression{CWD: g.root}
 	}
@@ -64,15 +111,16 @@ func (g *defaultGroupchat) ExecuteDispatch(ctx context.Context, plan dag.Plan, d
 }
 
 type defaultGroupchatSpeaker struct {
-	execution      groupchat.InvocationExecutionPort
-	profiles       phase.ProfilePort
-	routing        phase.RoutingPort
-	materials      phase.PromptMaterials
-	compression    turn.CompressionPort
-	client         string
-	cards, context j.Value
-	plan           dag.Plan
-	dispatch       dag.Dispatch
+	execution   groupchat.InvocationExecutionPort
+	profiles    phase.ProfilePort
+	routing     phase.RoutingPort
+	materials   phase.PromptMaterials
+	compression turn.CompressionPort
+	client      string
+	cards       wfplan.Value
+	context     map[string]any
+	plan        dag.Plan
+	dispatch    dag.Dispatch
 }
 
 func (s *defaultGroupchatSpeaker) Speak(ctx context.Context, request groupchat.Request) (response groupchat.Response, err error) {
@@ -124,27 +172,29 @@ func (s *defaultGroupchatSpeaker) Speak(ctx context.Context, request groupchat.R
 	if resources, ok := s.profiles.(phase.ProfileResources); ok {
 		defer func() { err = errors.Join(err, resources.ReleaseInvocation(input)) }()
 	}
+	terms := redactionTerms(s.context)
 	redactHandoff := func(value dag.Handoff) dag.Handoff {
-		raw, marshalErr := text16.Marshal(value)
+		raw, marshalErr := json.Marshal(value)
 		if marshalErr != nil {
 			return value
 		}
-		parsed, parseErr := j.Parse(raw)
-		if parseErr != nil {
+		var parsed any
+		if parseErr := json.Unmarshal(raw, &parsed); parseErr != nil {
 			return value
 		}
-		raw, _ = j.Stringify(state.RedactValue(parsed, s.context), 0)
+		raw, _ = json.Marshal(redactExecutionValue(parsed, terms))
 		var result dag.Handoff
-		if text16.Unmarshal(raw, &result) != nil {
+		if json.Unmarshal(raw, &result) != nil {
 			return value
 		}
 		return result
 	}
-	actual := groupchat.InvocationSpeaker{Execution: s.execution, Compression: s.compression, Input: input, System: system, Items: s.plan.WorkItems, Delivered: s.context.Get("text").Text, RedactText: func(text string) string { return state.RedactText(text, s.context) }, RedactHandoff: redactHandoff}
+	delivered, _ := s.context["text"].(string)
+	actual := groupchat.InvocationSpeaker{Execution: s.execution, Compression: s.compression, Input: input, System: system, Items: s.plan.WorkItems, Delivered: delivered, RedactText: func(text string) string { return redactExecutionText(text, terms) }, RedactHandoff: redactHandoff}
 	response, err = actual.Speak(ctx, request)
 	if len(job.Launch.ModelRouting) > 0 && string(job.Launch.ModelRouting) != "null" {
 		var route any
-		if decodeErr := text16.Unmarshal(job.Launch.ModelRouting, &route); decodeErr != nil {
+		if decodeErr := json.Unmarshal(job.Launch.ModelRouting, &route); decodeErr != nil {
 			return response, errors.Join(err, decodeErr)
 		}
 		response.Routing = route
@@ -179,7 +229,7 @@ func (g GroupchatRuntime) ExecuteDispatch(ctx context.Context, plan dag.Plan, _ 
 		}
 		run := dag.Run{ID: fmt.Sprintf("gc-%d", entry.Turn), Type: "phase", Role: entry.Role, Executor: entry.Speaker, Label: entry.Speaker, Depends: []string{}, Status: status, Input: dag.InputSummary{Count: 0, Types: []string{}}, Output: dag.Output{Type: "handoff", Payload: &handoff}}
 		if entry.Routing != nil {
-			raw, err := text16.Marshal(entry.Routing)
+			raw, err := json.Marshal(entry.Routing)
 			if err != nil {
 				return nil, nil, err
 			}

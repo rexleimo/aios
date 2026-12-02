@@ -7,7 +7,6 @@ import (
 	host "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
 	"path/filepath"
 	"strings"
@@ -33,9 +32,9 @@ func RunWorkflow(ctx context.Context, args []string, config Config) error {
 		_, err = fmt.Fprintln(config.Output, "Usage: aios workflow list | run <workflow-id> --dry-run [--json]")
 		return err
 	}
-	options.Set("subcommand", j.Str(sub))
+	options.Set("subcommand", p.Str(sub))
 	if id != "" {
-		options.Set("workflowId", j.Str(id))
+		options.Set("workflowId", p.Str(id))
 	}
 	return renderWorkflow(ctx, options, config)
 }
@@ -44,36 +43,36 @@ func RunParsedWorkflow(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	v, err := j.Parse(raw)
+	v, err := p.Parse(raw)
 	if err != nil {
 		return err
 	}
 	return renderWorkflow(ctx, v.Get("options"), config)
 }
-func workflowCommand(ctx context.Context, options j.Value, config Config, override j.Value) (j.Value, error) {
+func workflowCommand(ctx context.Context, options p.Value, config Config, override p.Value) (p.Value, error) {
 	root := config.WorkspaceRoot
 	if options.Get("workspaceRoot").Truthy() {
 		root = p.S(options.Get("workspaceRoot"))
 	}
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	dry := options.Get("dryRun").Truthy() || p.S(options.Get("executionMode")) == "dry-run"
 	prepared := override
-	if prepared.Kind == j.Undefined {
+	if prepared.Kind == p.Missing {
 		prepared, err = surface.Prepare(ctx, surface.Preparation{Root: root, Fix: !dry, Surface: surface.Config{DryRun: dry}})
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	}
 	if prepared.Get("runtime").Truthy() && !prepared.Get("rex").Get("ready").Truthy() {
-		return j.Value{}, fmt.Errorf("rex-harness is required for AIOS intelligent planning: %s", p.S(prepared.Get("rex").Get("fixHint")))
+		return p.Value{}, fmt.Errorf("rex-harness is required for AIOS intelligent planning: %s", p.S(prepared.Get("rex").Get("fixHint")))
 	}
 	sub := strings.ToLower(p.Trim(p.Or(options.Get("subcommand"), "list")))
 	h, err := host.Default(root, installationRoot(config))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	request := host.RecipeRequest{SourceRoot: root, EvidenceRoot: root}
 	var raw []byte
@@ -82,20 +81,20 @@ func workflowCommand(ctx context.Context, options j.Value, config Config, overri
 		raw, err = h.ListWorkflowRecipes(ctx, request)
 	case "run":
 		if !dry {
-			return j.Value{}, fmt.Errorf("workflow run currently requires --dry-run until managed live execution evidence gates are implemented")
+			return p.Value{}, fmt.Errorf("workflow run currently requires --dry-run until managed live execution evidence gates are implemented")
 		}
 		request.WorkflowID = host.Text(p.S(p.Default(options.Get("workflowId"), "adaptive-software-delivery")))
 		request.Task = host.Text(p.S(p.Default(options.Get("task"), "")))
 		raw, err = h.PreviewWorkflow(ctx, request)
 	default:
-		return j.Value{}, fmt.Errorf("workflow requires subcommand: list or run")
+		return p.Value{}, fmt.Errorf("workflow requires subcommand: list or run")
 	}
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	value.Set("workflowSurface", prepared)
 	code := 0
@@ -110,8 +109,8 @@ func workflowCommand(ctx context.Context, options j.Value, config Config, overri
 	}
 	return p.Object("exitCode", code, "report", value), nil
 }
-func renderWorkflow(ctx context.Context, options j.Value, config Config) error {
-	result, err := workflowCommand(ctx, options, config, j.Value{})
+func renderWorkflow(ctx context.Context, options p.Value, config Config) error {
+	result, err := workflowCommand(ctx, options, config, p.Value{})
 	if err != nil {
 		return fail(config.Error, err)
 	}

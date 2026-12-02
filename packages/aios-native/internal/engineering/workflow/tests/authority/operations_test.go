@@ -7,14 +7,13 @@ import (
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestMain(m *testing.M) { fixture.Main(m) }
-func requirements(t *testing.T) j.Value {
+func requirements(t *testing.T) p.Value {
 	t.Helper()
 	raw := []byte(`{"schemaVersion":1,"kind":"rex.requirements-decision.v1","decisionRef":"artifact:requirements-decision-test","acceptanceCriteria":["the public checkout entry returns an observable success response"],"nonGoals":["do not change the checkout page layout"],"firstSlice":{"outcome":"the public checkout entry handles the requested behavior","verification":"run the focused checkout behavior test"},"readiness":{"status":"ready","decisions":[{"id":"checkout-scope","dependsOn":[],"status":"resolved","impact":"critical","rationale":"The accepted request fixes the public entry and observable behavior","evidenceRefs":["artifact:requirements-decision-test"]}],"walkthroughs":{"happyPath":["artifact:checkout-happy-path"],"failurePath":["artifact:checkout-failure-path"]},"feasibility":{"status":"supported","evidenceRefs":["artifact:checkout-code-inspection"]},"alignment":{"status":"confirmed","evidenceRefs":["intent:accepted-checkout-scope"]}},"observations":[{"kind":"change.behavior-requested","evidenceRefs":["artifact:requirements-decision-test"]}]}`)
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,9 +21,9 @@ func requirements(t *testing.T) j.Value {
 }
 func TestPublicRexOperationMatrix(t *testing.T) {
 	_, peer := fixture.Observed(t)
-	invoke := func(operation string, params j.Value) j.Value { return peer.Invoke(t, operation, params) }
-	check := func(id string, condition bool, value j.Value) { peer.Assert(t, id, condition, value) }
-	var evaluated, workflow, advanced, activation, standalone, submitted, green, scenario, delivery j.Value
+	invoke := func(operation string, params p.Value) p.Value { return peer.Invoke(t, operation, params) }
+	check := func(id string, condition bool, value p.Value) { peer.Assert(t, id, condition, value) }
+	var evaluated, workflow, advanced, activation, standalone, submitted, green, scenario, delivery p.Value
 	t.Run("R01-request.evaluate", func(t *testing.T) {
 		evaluated = invoke("request.evaluate", p.Object("request", p.Object("explicitIntent", "grill")))
 		check("R01", p.S(evaluated.Get("decision").Get("capabilityId")) == "software.requirements.clarify", evaluated)
@@ -50,7 +49,7 @@ func TestPublicRexOperationMatrix(t *testing.T) {
 		check("R14", p.S(value.Get("readiness").Get("status")) == "ready", value)
 	})
 	t.Run("R04-workflow.advance", func(t *testing.T) {
-		evidence := j.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}), p.Object("kind", "first-slice-identified", "refs", []string{"artifact:first-slice"}), p.Object("kind", "requirements-decision-recorded", "refs", []string{"artifact:requirements-decision-test"}))
+		evidence := p.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}), p.Object("kind", "first-slice-identified", "refs", []string{"artifact:first-slice"}), p.Object("kind", "requirements-decision-recorded", "refs", []string{"artifact:requirements-decision-test"}))
 		advanced = invoke("workflow.advance", p.Object("workflow", workflow, "evidence", evidence, "options", p.Object("requirementsDecision", requirements(t), "activationIds", []string{"owned-test-design"})))
 		check("R04", p.S(advanced.Get("workflow").Get("requirementsDecision").Get("readiness").Get("status")) == "ready" && p.S(advanced.Get("workflow").Get("currentActivation").Get("activationId")) == "owned-test-design", advanced)
 	})
@@ -71,9 +70,9 @@ func TestPublicRexOperationMatrix(t *testing.T) {
 		check("R08", p.Trim(standalone.Get("command").Get("executionToken")) != "", standalone)
 	})
 	t.Run("R09-workflow.submit", func(t *testing.T) {
-		submitted = invoke("workflow.submit", p.Object("activationId", standalone.Get("command").Get("activationId"), "commandToken", standalone.Get("command").Get("executionToken"), "evidence", j.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}))))
+		submitted = invoke("workflow.submit", p.Object("activationId", standalone.Get("command").Get("activationId"), "commandToken", standalone.Get("command").Get("executionToken"), "evidence", p.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}))))
 		check("R09", p.S(submitted.Get("command").Get("executionToken")) != p.S(standalone.Get("command").Get("executionToken")), submitted)
-		_, err := peer.Call(context.Background(), "workflow.submit", p.Bytes(p.Object("activationId", standalone.Get("command").Get("activationId"), "commandToken", standalone.Get("command").Get("executionToken"), "evidence", j.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}))), 0))
+		_, err := peer.Call(context.Background(), "workflow.submit", p.Bytes(p.Object("activationId", standalone.Get("command").Get("activationId"), "commandToken", standalone.Get("command").Get("executionToken"), "evidence", p.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}))), 0))
 		check("R09-stale-token", err != nil, p.Object("rejected", err != nil))
 	})
 	t.Run("R10-workflow.reconcile", func(t *testing.T) {
@@ -84,19 +83,19 @@ func TestPublicRexOperationMatrix(t *testing.T) {
 		red, passing := peer.ReceiptPair(t)
 		green = passing
 		command := p.Object("expectedEvidence", []string{"passing-test-observed"})
-		params := p.Object("command", command, "evidence", j.Arr(p.Object("kind", "passing-test-observed", "refs", j.Arr(green.Get("ref")))), "expectedScenarioCommand", green.Get("receipt").Get("command"))
+		params := p.Object("command", command, "evidence", p.Arr(p.Object("kind", "passing-test-observed", "refs", p.Arr(green.Get("ref")))), "expectedScenarioCommand", green.Get("receipt").Get("command"))
 		value := invoke("evidence.validate", params)
 		check("R13", len(value.Items) == 1, value)
-		params.Set("evidence", j.Arr(p.Object("kind", "passing-test-observed", "refs", j.Arr(red.Get("ref")))))
+		params.Set("evidence", p.Arr(p.Object("kind", "passing-test-observed", "refs", p.Arr(red.Get("ref")))))
 		_, err := peer.Call(context.Background(), "evidence.validate", p.Bytes(params, 0))
 		check("R13-wrong-polarity", err != nil, p.Object("rejected", err != nil))
-		params.Set("evidence", j.Arr(p.Object("kind", "passing-test-observed", "refs", []string{"receipt:does-not-exist"})))
+		params.Set("evidence", p.Arr(p.Object("kind", "passing-test-observed", "refs", []string{"receipt:does-not-exist"})))
 		_, err = peer.Call(context.Background(), "evidence.validate", p.Bytes(params, 0))
 		check("R13-fabricated-receipt", err != nil, p.Object("rejected", err != nil))
 	})
 	t.Run("R15-delivery.start", func(t *testing.T) {
 		scenario = p.Object("publicEntry", "Owned inert scenario", "setup", "green marker", "command", green.Get("receipt").Get("command"), "expected", "exit zero", "observed", "exit zero", "receiptRef", green.Get("ref"))
-		delivery = invoke("delivery.start", p.Object("input", p.Object("workItemKey", "owned-feature", "baseline", scenario, "features", j.Arr(p.Object("id", "feature", "acceptance", "exit zero", "verificationScenario", scenario)))))
+		delivery = invoke("delivery.start", p.Object("input", p.Object("workItemKey", "owned-feature", "baseline", scenario, "features", p.Arr(p.Object("id", "feature", "acceptance", "exit zero", "verificationScenario", scenario)))))
 		check("R15", p.S(delivery.Get("ledger").Get("kind")) == "rex.long-running-delivery.v1", delivery)
 	})
 	t.Run("R16-delivery.advance", func(t *testing.T) {
@@ -104,11 +103,11 @@ func TestPublicRexOperationMatrix(t *testing.T) {
 		check("R16", p.S(value.Get("decision").Get("kind")) != "blocked", value)
 	})
 	t.Run("R17-manifest.get", func(t *testing.T) {
-		value := invoke("manifest.get", j.Obj())
+		value := invoke("manifest.get", p.Obj())
 		check("R17", len(value.Get("capabilities").Items) > 0 && len(value.Get("providerBindings").Items) > 0, value)
 	})
 	t.Run("R18-catalog.get", func(t *testing.T) {
-		value := invoke("catalog.get", j.Obj())
+		value := invoke("catalog.get", p.Obj())
 		check("R18", len(value.Get("workflowRecipes").Items) > 0 && len(value.Get("rexNativeProviderBindings").Items) > 0, value)
 	})
 	t.Run("R19-projection.install", func(t *testing.T) {
@@ -118,11 +117,11 @@ func TestPublicRexOperationMatrix(t *testing.T) {
 		check("R19", p.S(first.Get("skillRoot")) == target && p.Equal(first.Get("installed"), second.Get("skipped")), second)
 	})
 	t.Run("R20-standards.measure", func(t *testing.T) {
-		value := invoke("standards.measure", p.Object("metric", "fileLines", "fileReads", j.Arr(p.Object("path", "owned.go", "content", "one\ntwo\n"))))
+		value := invoke("standards.measure", p.Object("metric", "fileLines", "fileReads", p.Arr(p.Object("path", "owned.go", "content", "one\ntwo\n"))))
 		check("R20", p.S(value.Get("kind")) == "rex.api-map.v1" && len(value.Get("entries").Items) == 1, value)
 	})
 	t.Run("R21-standards.config", func(t *testing.T) {
-		value := invoke("standards.config", j.Obj())
-		check("R21", value.Get("configFound").Kind == j.Boolean && !value.Get("configFound").Bool && value.Get("ok").Truthy(), value)
+		value := invoke("standards.config", p.Obj())
+		check("R21", value.Get("configFound").Kind == p.BoolKind && !value.Get("configFound").Bool && value.Get("ok").Truthy(), value)
 	})
 }

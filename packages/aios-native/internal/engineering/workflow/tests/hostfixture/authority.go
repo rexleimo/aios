@@ -10,7 +10,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Peer struct {
@@ -19,9 +18,9 @@ type Peer struct {
 	Runtime    string
 	Entry      string
 	Client     *rex.Client
-	Calls      []j.Value
-	Processes  []j.Value
-	Assertions []j.Value
+	Calls      []p.Value
+	Processes  []p.Value
+	Assertions []p.Value
 	After      func(string, json.RawMessage) error
 	Before     func(string, json.RawMessage) error
 }
@@ -80,14 +79,14 @@ func (peer *Peer) Call(ctx context.Context, operation string, params json.RawMes
 		}
 	}
 	raw, err := peer.Client.Call(ctx, operation, params)
-	parameters, _ := j.Parse(params)
-	result, _ := j.Parse(raw)
+	parameters, _ := p.Parse(params)
+	result, _ := p.Parse(raw)
 	record := p.Object("operation", operation, "root", peer.Root, "params", parameters, "result", result, "joined", true)
 	if len(raw) == 0 {
-		record.Set("result", p.Of(nil))
+		record.Set("result", p.Null())
 	}
 	if err != nil {
-		record.Set("error", j.Str(err.Error()))
+		record.Set("error", p.Str(err.Error()))
 	}
 	peer.Calls = append(peer.Calls, record)
 	if err == nil && peer.After != nil {
@@ -100,25 +99,25 @@ func (peer *Peer) Call(ctx context.Context, operation string, params json.RawMes
 
 func (peer *Peer) WorkItemStatus(ctx context.Context, input workflow.WorkItemSelector) (workflow.RexLookup, error) {
 	raw, found, err := receipt.Status(ctx, receipt.Config{Runtime: peer.Runtime, Entry: peer.Entry, Root: peer.Root}, input.WorkItemKey)
-	result := p.Of(nil)
+	result := p.Null()
 	if len(raw) > 0 {
-		result, _ = j.Parse(raw)
+		result, _ = p.Parse(raw)
 	}
 	record := p.Object("argv", []string{"status", "--root", peer.Root, "--work-item", input.WorkItemKey, "--full"}, "root", peer.Root, "result", result, "found", found, "joined", true)
 	if err != nil {
-		record.Set("error", j.Str(err.Error()))
+		record.Set("error", p.Str(err.Error()))
 	}
 	peer.Calls = append(peer.Calls, record)
 	return workflow.RexLookup{Found: found, Presented: raw}, err
 }
 
-func (peer *Peer) Invoke(t *testing.T, operation string, params j.Value) j.Value {
+func (peer *Peer) Invoke(t *testing.T, operation string, params p.Value) p.Value {
 	t.Helper()
 	raw, err := peer.Call(context.Background(), operation, p.Bytes(params, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +134,7 @@ func (peer *Peer) Count(operation string) int {
 	return count
 }
 
-func (peer *Peer) Assert(t *testing.T, id string, condition bool, observed j.Value) {
+func (peer *Peer) Assert(t *testing.T, id string, condition bool, observed p.Value) {
 	t.Helper()
 	peer.Assertions = append(peer.Assertions, p.Object("id", id, "passed", condition, "observed", observed))
 	if !condition {

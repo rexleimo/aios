@@ -5,13 +5,12 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface/fsidentity"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-func retire(paths paths, dry bool) j.Value {
+func retire(paths paths, dry bool) p.Value {
 	target := paths.source
 	info, err := os.Lstat(target)
 	if os.IsNotExist(err) {
@@ -33,7 +32,7 @@ func retire(paths paths, dry bool) j.Value {
 	recoveryRoot := filepath.Join(paths.aios, "workflow-surfaces", "retired-superpowers")
 	recovery := filepath.Join(recoveryRoot, "superpowers-"+strings.NewReplacer(":", "-", ".", "-").Replace(p.Now())+"-"+lease.Token())
 	v := report("would-remove")
-	v.Set("retired", j.Arr(j.Str(recovery)))
+	v.Set("retired", p.Arr(p.Str(recovery)))
 	if dry {
 		return v
 	}
@@ -50,20 +49,20 @@ func retire(paths paths, dry bool) j.Value {
 	if err != nil {
 		return conflict(target, "legacy-source-retirement-failed", true)
 	}
-	v.Set("status", j.Str("removed"))
+	v.Set("status", p.Str("removed"))
 	return v
 }
-func Reconcile(ctx context.Context, config Config) (j.Value, error) {
+func Reconcile(ctx context.Context, config Config) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	paths := resolve(config)
-	reports := []j.Value{reconcileLink(config, paths.ledger, projection{filepath.Join(paths.agents, "skills", "superpowers"), filepath.Join(paths.source, "skills"), false})}
+	reports := []p.Value{reconcileLink(config, paths.ledger, projection{filepath.Join(paths.agents, "skills", "superpowers"), filepath.Join(paths.source, "skills"), false})}
 	native, nativeConflicts := discover(paths, false)
 	shared, sharedConflicts := discover(paths, true)
 	for _, item := range append(native, shared...) {
 		if err := ctx.Err(); err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		reports = append(reports, reconcileLink(config, paths.ledger, item))
 	}

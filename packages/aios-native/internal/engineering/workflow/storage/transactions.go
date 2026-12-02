@@ -3,7 +3,6 @@ package storage
 import (
 	"fmt"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,35 +10,35 @@ import (
 
 var safeID = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 
-func (s *Store) Journal(id string) (j.Value, error) {
+func (s *Store) Journal(id string) (p.Value, error) {
 	if !safeID.MatchString(id) {
-		return j.Value{}, fmt.Errorf("invalid transaction id")
+		return p.Value{}, fmt.Errorf("invalid transaction id")
 	}
 	raw, err := os.ReadFile(s.Path(".aios", "workflow-activations", "host-transactions", id+".json"))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	v, err := j.Parse(raw)
+	v, err := p.Parse(raw)
 	if err != nil {
 		return v, err
 	}
 	for _, key := range []string{"before", "candidate"} {
 		if p.S(v.Get(key+"Hash")) != p.Hash(p.Bytes(v.Get(key), 0)) {
-			return j.Value{}, fmt.Errorf("workflow transaction payload hash mismatch: %s", key)
+			return p.Value{}, fmt.Errorf("workflow transaction payload hash mismatch: %s", key)
 		}
 	}
 	return v, nil
 }
-func (s *Store) SaveJournal(id string, value j.Value) error {
+func (s *Store) SaveJournal(id string, value p.Value) error {
 	if !safeID.MatchString(id) {
 		return fmt.Errorf("invalid transaction id")
 	}
 	for _, key := range []string{"before", "candidate"} {
-		value.Set(key+"Hash", j.Str(p.Hash(p.Bytes(value.Get(key), 0))))
+		value.Set(key+"Hash", p.Str(p.Hash(p.Bytes(value.Get(key), 0))))
 	}
 	return Atomic(s.Path(".aios", "workflow-activations", "host-transactions", id+".json"), append(p.Bytes(value, 2), '\n'))
 }
-func (s *Store) CheckReplay(command j.Value) error {
+func (s *Store) CheckReplay(command p.Value) error {
 	if err := s.CheckPending(); err != nil {
 		return err
 	}
@@ -90,7 +89,7 @@ func (s *Store) CheckPending() error {
 	}
 	return nil
 }
-func (s *Store) Publish(id, kind string, value j.Value) (string, error) {
+func (s *Store) Publish(id, kind string, value p.Value) (string, error) {
 	if !safeID.MatchString(id) {
 		return "", fmt.Errorf("invalid activationId: %s", id)
 	}
@@ -106,16 +105,16 @@ func (s *Store) Publish(id, kind string, value j.Value) (string, error) {
 	err := Atomic(s.Path(relative), append(p.Bytes(value, 2), '\n'))
 	return "artifact:" + filepath.ToSlash(relative), err
 }
-func (s *Store) ReadArtifact(id string) (j.Value, error) {
+func (s *Store) ReadArtifact(id string) (p.Value, error) {
 	if !safeID.MatchString(id) {
-		return j.Value{}, fmt.Errorf("invalid activationId")
+		return p.Value{}, fmt.Errorf("invalid activationId")
 	}
 	raw, err := os.ReadFile(s.Path(".rex-harness", "artifacts", id+".json"))
 	if os.IsNotExist(err) {
-		return p.Of(nil), nil
+		return p.Null(), nil
 	}
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	return j.Parse(raw)
+	return p.Parse(raw)
 }

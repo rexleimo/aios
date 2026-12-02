@@ -15,11 +15,9 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/projection"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/catalogue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-type Text = text16.String
+type Text = string
 type Value = json.RawMessage
 type Object = json.RawMessage
 type Array = json.RawMessage
@@ -128,7 +126,7 @@ func (r providerResolver) Prepare(ctx context.Context, current Object, directive
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	command, err := j.Parse(current)
+	command, err := p.Parse(current)
 	if err != nil {
 		return nil, err
 	}
@@ -160,9 +158,9 @@ type DeliveryRunner func(context.Context, DeliveryIteration) (Object, error)
 func (h *Host) StoredCapability(ctx context.Context, operation Text, input Object) (Object, error) {
 	options := decode(input)
 	if p.Includes("find|continue", string(operation)) && p.Trim(p.Or(options.Get("workItemKey"), "")) == "" {
-		return p.Bytes(p.Of(nil), 0), nil
+		return p.Bytes(p.Null(), 0), nil
 	}
-	var value j.Value
+	var value p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		engine := h.engine(session)
 		engine.RecordedAt = p.S(options.Get("recordedAt"))
@@ -187,10 +185,10 @@ func (h *Host) ReadDelivery(ctx context.Context, id Text) (Object, error) {
 	return p.Bytes(value, 0), nil
 }
 func (h *Host) PersistDelivery(ctx context.Context, id Text, result Object) (Object, error) {
-	var value j.Value
+	var value p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
-		raw, e := j.Parse(result)
+		raw, e := p.Parse(result)
 		if e != nil {
 			return e
 		}
@@ -203,10 +201,10 @@ func (h *Host) PersistDelivery(ctx context.Context, id Text, result Object) (Obj
 	return p.Bytes(value, 0), nil
 }
 func (h *Host) StartDelivery(ctx context.Context, id Text, input Object) (Object, error) {
-	var value j.Value
+	var value p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
-		raw, e := j.Parse(input)
+		raw, e := p.Parse(input)
 		if e != nil {
 			return e
 		}
@@ -222,15 +220,15 @@ func (h *Host) RunDeliveryIteration(ctx context.Context, id Text, run DeliveryRu
 	if run == nil {
 		return nil, fmt.Errorf("long-running delivery iteration requires runIteration")
 	}
-	var value j.Value
+	var value p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
-		value, e = h.engine(session).DeliveryIteration(ctx, string(id), func(ctx context.Context, input j.Value) (j.Value, error) {
+		value, e = h.engine(session).DeliveryIteration(ctx, string(id), func(ctx context.Context, input p.Value) (p.Value, error) {
 			raw, err := run(ctx, DeliveryIteration{DeliveryID: Text(p.S(input.Get("deliveryId"))), Decision: p.Bytes(input.Get("decision"), 0)})
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
-			return j.Parse(raw)
+			return p.Parse(raw)
 		})
 		return e
 	})
@@ -315,12 +313,12 @@ func (s statePort) InspectPlan(ctx context.Context) (PlanInspection, error) {
 		inspection.Raw = Optional[Object]{Present: true, Value: raw}
 		inspection.RawSHA256 = Digest(p.Hash(raw))
 		inspection.State = PlanValid
-		original, parseErr := j.Parse(raw)
-		if parseErr != nil || original.Kind != j.Object && original.Kind != j.Array {
+		original, parseErr := p.Parse(raw)
+		if parseErr != nil || original.Kind != p.ObjectKind && original.Kind != p.ArrayKind {
 			inspection.State = PlanCorrupt
 		}
 		if p.Has(original, "schemaVersion") {
-			inspection.SourceVersion = Optional[Value]{Present: true, Null: original.Get("schemaVersion").Kind == j.Null, Value: p.Bytes(original.Get("schemaVersion"), 0)}
+			inspection.SourceVersion = Optional[Value]{Present: true, Null: original.Get("schemaVersion").Kind == p.NullKind, Value: p.Bytes(original.Get("schemaVersion"), 0)}
 		}
 	} else if !os.IsNotExist(err) {
 		inspection.State = PlanInaccessible
@@ -379,16 +377,16 @@ func Default(root, installation string) (*Host, error) {
 	installation = rex.ResolveRoot(installation, state.Root)
 	return New(HostConfig{Workspace: WorkspaceIdentity{Root: state.Root}, State: statePort{state}, Rex: externalRex{state.Root, installation, os.Getenv("AIOS_REX_RUNTIME")}, Providers: providerResolver{installation: installation}})
 }
-func decode(raw []byte) j.Value {
+func decode(raw []byte) p.Value {
 	if len(raw) == 0 {
-		return p.Of(nil)
+		return p.Null()
 	}
-	v, err := j.Parse(raw)
+	v, err := p.Parse(raw)
 	if err != nil {
-		return p.Of(nil)
+		return p.Null()
 	}
 	return v
 }
-func request(turn DeclaredTurn) j.Value {
+func request(turn DeclaredTurn) p.Value {
 	return policy.Request(turn)
 }

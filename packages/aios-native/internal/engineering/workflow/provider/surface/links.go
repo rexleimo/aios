@@ -2,7 +2,6 @@ package surface
 
 import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 )
@@ -12,7 +11,7 @@ type projection struct {
 	skill          bool
 }
 
-func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
+func reconcileLink(config Config, ledgerPath string, item projection) p.Value {
 	target, source := item.target, item.source
 	initial := inspectLink(target)
 	if initial.kind == "absent" {
@@ -29,7 +28,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 		if len(entries(l.value, target)) == 0 {
 			return report("already-converged")
 		}
-		if owned(l.value, target, source, p.Of(nil)).Nullish() {
+		if owned(l.value, target, source, p.Null()).Nullish() {
 			return conflict(target, "ownership-ledger-does-not-match-missing-projection", false)
 		}
 		if config.DryRun {
@@ -54,7 +53,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 	if os.IsNotExist(statErr) {
 		if !config.AdoptLegacySuperpowers {
 			v := report("inert-dangling-legacy-projection")
-			v.Set("inert", j.Arr(j.Str(target)))
+			v.Set("inert", p.Arr(p.Str(target)))
 			return v
 		}
 		if !sameLink(initial, inspectLink(target)) {
@@ -70,7 +69,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 		if l.kind == "valid" && len(entries(l.value, target)) > 0 {
 			if err := removeEntries(ledgerPath, l.value, target); err != nil {
 				v := conflict(target, "ownership-ledger-update-failed", true)
-				v.Set("removed", j.Arr(j.Str(target)))
+				v.Set("removed", p.Arr(p.Str(target)))
 				return v
 			}
 		}
@@ -83,7 +82,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 	if l.kind == "invalid" {
 		return conflict(target, "unproven-legacy-superpowers-projection", false)
 	}
-	entry := p.Of(nil)
+	entry := p.Null()
 	if l.kind == "valid" {
 		entry = owned(l.value, target, source, initial.identity)
 	}
@@ -98,7 +97,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 			return conflict(target, "ownership-ledger-inspection-failed", true)
 		}
 		if l.kind == "absent" {
-			l = ledger{"valid", p.Object("schemaVersion", 1, "entries", j.Arr())}
+			l = ledger{"valid", p.Object("schemaVersion", 1, "entries", p.Arr())}
 		}
 		if len(entries(l.value, target)) > 0 {
 			return conflict(target, "ownership-ledger-does-not-match-projection", false)
@@ -114,7 +113,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 			return conflict(target, "projection-changed-before-adoption", false)
 		}
 		entry = newEntry(target, source, initial.identity)
-		l.value.Set("entries", j.Arr(append(p.List(l.value.Get("entries")), entry)...))
+		l.value.Set("entries", p.Arr(append(p.List(l.value.Get("entries")), entry)...))
 		if !config.DryRun {
 			if err := writeLedger(ledgerPath, l.value); err != nil {
 				return conflict(target, "ownership-ledger-update-failed", true)
@@ -142,7 +141,7 @@ func reconcileLink(config Config, ledgerPath string, item projection) j.Value {
 	}
 	if err := removeEntries(ledgerPath, l.value, target); err != nil {
 		v := conflict(target, "ownership-ledger-update-failed", true)
-		v.Set("removed", j.Arr(j.Str(target)))
+		v.Set("removed", p.Arr(p.Str(target)))
 		return v
 	}
 	return removed(target, false)

@@ -10,7 +10,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/catalogue"
 	candidates "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/context"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 )
 
@@ -22,11 +21,11 @@ func Evaluate(input PolicyInput) (Decision, error) {
 	return p.Bytes(v, 0), nil
 }
 func (h *Host) ListWorkflowRecipes(ctx context.Context, input RecipeRequest) (Object, error) {
-	raw, err := h.config.Rex.Call(ctx, "catalog.get", p.Bytes(j.Obj(), 0))
+	raw, err := h.config.Rex.Call(ctx, "catalog.get", p.Bytes(p.Obj(), 0))
 	if err != nil {
 		return nil, err
 	}
-	external, err := j.Parse(raw)
+	external, err := p.Parse(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -58,11 +57,11 @@ func (h *Host) ParseSkillOutput(ctx context.Context, output Text, activationID, 
 	return p.Bytes(v, 0), nil
 }
 func (h *Host) Software(ctx context.Context, operation Text, input Object) (Object, error) {
-	var v j.Value
+	var v p.Value
 	var err error
 	options := decode(input)
 	if operation == "definitions" || operation == "registry" {
-		params := j.Obj()
+		params := p.Obj()
 		if p.Has(options.Get("options"), "profile") {
 			params.Set("profile", options.Get("options").Get("profile"))
 		}
@@ -89,7 +88,7 @@ func (h *Host) prepare(ctx context.Context, current Object, directive, user Text
 	if h.config.Providers == nil {
 		return nil, fmt.Errorf("native Provider catalogue adapter is required")
 	}
-	command, err := j.Parse(current)
+	command, err := p.Parse(current)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +112,7 @@ func (h *Host) PrepareAgent(ctx context.Context, current Object, directive, user
 	if err != nil {
 		return PreparedAgent{}, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return PreparedAgent{}, err
 	}
@@ -132,22 +131,22 @@ func (h *Host) IngestProviderOutput(ctx context.Context, input ProviderOutput) (
 func (h *Host) EvaluateApply(ctx context.Context, input AutoGateRequest) (AutoGateView, error) {
 	options := request(input.Turn)
 	if input.Turn.WorkItem.Present {
-		options.Set("workItem", j.Str(string(input.Turn.WorkItem.Value)))
+		options.Set("workItem", p.Str(string(input.Turn.WorkItem.Value)))
 	}
-	options.Set("dryRun", j.Bool(input.DryRun))
-	options.Set("source", j.Str(string(input.Source)))
+	options.Set("dryRun", p.Bool(input.DryRun))
+	options.Set("source", p.Str(string(input.Source)))
 	raw, err := h.Plan(ctx, PlanOperation{Kind: "auto-gate", Parameters: p.Bytes(options, 0)})
 	if err != nil {
 		return AutoGateView{}, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return AutoGateView{}, err
 	}
 	return AutoGateView{Disposition: Text(p.S(value.Get("decision").Get("disposition"))), ExecutionHost: Text(p.S(value.Get("decision").Get("executionHost"))), Directive: Text(p.S(value.Get("injection"))), Command: p.Bytes(p.Or(value.Get("capabilityCommand"), nil), 0), Result: raw}, nil
 }
 func (h *Host) CompleteProvider(ctx context.Context, current Object, output Text, exit int) (ProviderOutcome, error) {
-	command, err := j.Parse(current)
+	command, err := p.Parse(current)
 	if err != nil {
 		return ProviderOutcome{}, err
 	}
@@ -163,7 +162,7 @@ func (h *Host) CompleteProvider(ctx context.Context, current Object, output Text
 	if err != nil {
 		return outcome, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return outcome, err
 	}
@@ -185,8 +184,8 @@ func (h *Host) Evaluate(ctx context.Context, turn DeclaredTurn) (Decision, error
 func (h *Host) EvaluatePolicy(ctx context.Context, input PolicyInput) (Decision, error) {
 	return h.evaluatePolicy(ctx, request(input.Turn), decode(input.Plan.LegacyView.Value))
 }
-func (h *Host) evaluatePolicy(ctx context.Context, raw, active j.Value) (Decision, error) {
-	value, err := policy.Evaluate(raw, active, p.Of(nil))
+func (h *Host) evaluatePolicy(ctx context.Context, raw, active p.Value) (Decision, error) {
+	value, err := policy.Evaluate(raw, active, p.Null())
 	if err == policy.ErrRexRequired {
 		source := p.Object("message", raw.Get("message"), "explicitIntent", raw.Get("explicitIntent"))
 		for _, key := range []string{"observations", "completedCapabilities"} {
@@ -210,18 +209,18 @@ func (h *Host) evaluatePolicy(ctx context.Context, raw, active j.Value) (Decisio
 	return p.Bytes(value, 0), nil
 }
 func (h *Host) engine(state WriteSession) projection.Engine {
-	return projection.Engine{Root: h.config.Workspace.Root, State: state, Call: func(ctx context.Context, operation string, params j.Value) (j.Value, error) {
+	return projection.Engine{Root: h.config.Workspace.Root, State: state, Call: func(ctx context.Context, operation string, params p.Value) (p.Value, error) {
 		raw, err := h.config.Rex.Call(ctx, operation, p.Bytes(params, 0))
 		if err != nil {
-			return j.Value{}, fmt.Errorf("%s: %w", operation, err)
+			return p.Value{}, fmt.Errorf("%s: %w", operation, err)
 		}
-		return j.Parse(raw)
-	}, Lookup: func(ctx context.Context, key string) (j.Value, bool, error) {
+		return p.Parse(raw)
+	}, Lookup: func(ctx context.Context, key string) (p.Value, bool, error) {
 		result, err := h.config.Rex.WorkItemStatus(ctx, WorkItemSelector{key})
 		if err != nil || !result.Found {
-			return j.Value{}, result.Found, err
+			return p.Value{}, result.Found, err
 		}
-		v, e := j.Parse(result.Presented)
+		v, e := p.Parse(result.Presented)
 		return v, true, e
 	}}
 }
@@ -235,7 +234,7 @@ func (h *Host) Plan(ctx context.Context, operation PlanOperation) (PlanResult, e
 	}
 	switch kind {
 	case "auto-gate", "always-on":
-		if options.Get("workItem").Kind == j.String {
+		if options.Get("workItem").Kind == p.StringKind {
 			if options.Get("newWorkItem").Truthy() {
 				return nil, fmt.Errorf("plan auto-gate cannot combine --new-work-item with --work-item: the id names one ledger, --new-work-item declares another")
 			}
@@ -268,16 +267,16 @@ func (h *Host) Plan(ctx context.Context, operation PlanOperation) (PlanResult, e
 			return nil, err
 		}
 		d := decode(decision)
-		active := p.Of(nil)
+		active := p.Null()
 		if p.S(d.Get("persistence")) == "reuse" {
 			active = d.Get("plan")
 		}
-		return p.Bytes(p.Object("text", policy.Directive(d, active, p.Of(nil), p.S(options.Get("mode")))), 0), nil
+		return p.Bytes(p.Object("text", policy.Directive(d, active, p.Null(), p.S(options.Get("mode")))), 0), nil
 	case "statusline":
 		return p.Bytes(p.Object("text", Statusline(h.state.Read())), 0), nil
 	case "task":
 		if options.Get("proposeContext").Truthy() || options.Get("confirmContextCandidates").Truthy() {
-			var result j.Value
+			var result p.Value
 			err := withPlanWriter(ctx, h.config.State, func(ctx context.Context, session WriteSession) error {
 				var err error
 				result, err = (candidates.Candidates{Store: session}).Run(ctx, options)
@@ -289,7 +288,7 @@ func (h *Host) Plan(ctx context.Context, operation PlanOperation) (PlanResult, e
 			return p.Bytes(result, 0), nil
 		}
 	}
-	var value j.Value
+	var value p.Value
 	var err error
 	if p.Includes("start|set-status|task|add-evidence", kind) || p.Includes("show|review", kind) && (options.Get("html").Truthy() || p.Includes("html|both", p.S(options.Get("format")))) {
 		err = withPlanWriter(ctx, h.config.State, func(ctx context.Context, session WriteSession) error {
@@ -306,7 +305,7 @@ func (h *Host) Plan(ctx context.Context, operation PlanOperation) (PlanResult, e
 	return p.Bytes(value, 0), nil
 }
 func (h *Host) Apply(ctx context.Context, input ApplyInput) (ApplyResult, error) {
-	var result j.Value
+	var result p.Value
 	run := func(ctx context.Context, session WriteSession) error {
 		var err error
 		if input.ExpectedPlanFingerprint != "" {
@@ -337,7 +336,7 @@ func (h *Host) Apply(ctx context.Context, input ApplyInput) (ApplyResult, error)
 	return p.Bytes(result, 0), nil
 }
 func (h *Host) Ingest(ctx context.Context, input ProviderCompletion) (CapabilityResult, error) {
-	var result j.Value
+	var result p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
 		engine := h.engine(session)
@@ -351,7 +350,7 @@ func (h *Host) Ingest(ctx context.Context, input ProviderCompletion) (Capability
 	return p.Bytes(result, 0), nil
 }
 func (h *Host) RecoverProjection(ctx context.Context, id TransactionID) (ProjectionResult, error) {
-	var result j.Value
+	var result p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
 		result, e = h.engine(session).Recover(ctx, string(id))
@@ -362,8 +361,8 @@ func (h *Host) RecoverProjection(ctx context.Context, id TransactionID) (Project
 	}
 	return p.Bytes(result, 0), nil
 }
-func (h *Host) manual(ctx context.Context, options j.Value) (CapabilityResult, error) {
-	var result j.Value
+func (h *Host) manual(ctx context.Context, options p.Value) (CapabilityResult, error) {
+	var result p.Value
 	err := h.config.State.WithWriter(ctx, func(ctx context.Context, session WriteSession) error {
 		var e error
 		result, e = h.engine(session).Manual(ctx, options)
@@ -374,14 +373,14 @@ func (h *Host) manual(ctx context.Context, options j.Value) (CapabilityResult, e
 	}
 	return p.Bytes(result, 0), nil
 }
-func ParseWorkflowCommand(message string) (string, j.Value) { return policy.ParseCommand(message) }
+func ParseWorkflowCommand(message string) (string, p.Value) { return policy.ParseCommand(message) }
 func ParseDeclaredTurn(options Object) DeclaredTurn         { return turnFrom(decode(options)) }
-func Directive(decision, active, command j.Value, mode string) string {
+func Directive(decision, active, command p.Value, mode string) string {
 	return policy.Directive(decision, active, command, mode)
 }
-func turnFrom(options j.Value) DeclaredTurn {
+func turnFrom(options p.Value) DeclaredTurn {
 	return policy.ParseDeclaredTurn(options)
 }
-func Statusline(active j.Value) string {
+func Statusline(active p.Value) string {
 	return policy.Statusline(active)
 }

@@ -29,12 +29,12 @@ func ShowText(v Value) string {
 	if !gate.Get("ok").Bool {
 		gateText = "NOT READY — " + join(gate.Get("reasons"), "; ")
 	}
-	lines := []string{"╔══════════════════════════════════════════╗", "║         AIOS PLAN REVIEW (v2)            ║", "╚══════════════════════════════════════════╝", "", "Title:    " + S(v.Get("title")), "Status:   " + S(v.Get("status")), "Route:    " + S(Or(v.Get("route"), "unknown")), "Path:     " + S(Or(v.Get("relativePath"), "(none)")), fmt.Sprintf("Progress: %s/%s tasks · evidence=%s", progress.Get("tasksDone").JSString(), progress.Get("tasksTotal").JSString(), progress.Get("evidenceCount").JSString()), "Gate:     " + gateText, "", "Skills:"}
-	if v.Get("skills").Kind == 0 {
+	lines := []string{"╔══════════════════════════════════════════╗", "║         AIOS PLAN REVIEW (v2)            ║", "╚══════════════════════════════════════════╝", "", "Title:    " + S(v.Get("title")), "Status:   " + S(v.Get("status")), "Route:    " + S(Or(v.Get("route"), "unknown")), "Path:     " + S(Or(v.Get("relativePath"), "(none)")), fmt.Sprintf("Progress: %s/%s tasks · evidence=%s", progress.Get("tasksDone").String(), progress.Get("tasksTotal").String(), progress.Get("evidenceCount").String()), "Gate:     " + gateText, "", "Skills:"}
+	if v.Get("skills").Kind == Missing {
 		lines = append(lines, "  · (none)")
 	} else {
 		for _, s := range List(v.Get("skills")) {
-			lines = append(lines, "  · "+s.JSString())
+			lines = append(lines, "  · "+s.String())
 		}
 	}
 	lines = append(lines, "", "Tasks:")
@@ -55,7 +55,7 @@ func ShowText(v Value) string {
 	for _, e := range evidence {
 		at := ""
 		if e.Get("at").Truthy() {
-			at = " @ " + e.Get("at").JSString()
+			at = " @ " + e.Get("at").String()
 		}
 		lines = append(lines, "  · ["+S(e.Get("kind"))+"] "+S(e.Get("value"))+at)
 	}
@@ -139,11 +139,11 @@ func HTML(v Value) string {
   <ul>%s</ul>
   %s
 </body>
-</html>`, escape(v.Get("title")), escape(v.Get("title")), escape(v.Get("status")), escape(Or(v.Get("route"), "unknown")), progress.Get("tasksDone").JSString(), progress.Get("tasksTotal").JSString(), progress.Get("evidenceCount").JSString(), badge, label, escape(v.Get("objective")), escape(v.Get("relativePath")), warning, tasks, evidence, next)
+</html>`, escape(v.Get("title")), escape(v.Get("title")), escape(v.Get("status")), escape(Or(v.Get("route"), "unknown")), progress.Get("tasksDone").String(), progress.Get("tasksTotal").String(), progress.Get("evidenceCount").String(), badge, label, escape(v.Get("objective")), escape(v.Get("relativePath")), warning, tasks, evidence, next)
 }
 func Injection(v Value) Value {
 	if v.Nullish() || S(v.Get("status")) == "done" {
-		return Of(nil)
+		return Null()
 	}
 	progress := Progress(v)
 	next := progress.Get("nextTask")
@@ -157,7 +157,7 @@ func Injection(v Value) Value {
 	}
 	parts := []string{}
 	for _, x := range skills {
-		parts = append(parts, x.JSString())
+		parts = append(parts, x.String())
 	}
-	return Of(strings.Join([]string{fmt.Sprintf("## AIOS active plan (v%s)", Or(v.Get("schemaVersion"), 2).JSString()), "", "- title: " + S(v.Get("title")), "- status: " + S(v.Get("status")) + " route=" + S(Or(v.Get("route"), "unknown")), "- path: " + S(v.Get("relativePath")), fmt.Sprintf("- progress: %s/%s tasks, evidence=%s", progress.Get("tasksDone").JSString(), progress.Get("tasksTotal").JSString(), progress.Get("evidenceCount").JSString()), nextText, "- skills: " + strings.Join(parts, ", "), "- Update tasks via `aios plan task <id> --status done`; attach evidence before plan done.", ""}, "\n"))
+	return Str(strings.Join([]string{fmt.Sprintf("## AIOS active plan (v%s)", Or(v.Get("schemaVersion"), 2).String()), "", "- title: " + S(v.Get("title")), "- status: " + S(v.Get("status")) + " route=" + S(Or(v.Get("route"), "unknown")), "- path: " + S(v.Get("relativePath")), fmt.Sprintf("- progress: %s/%s tasks, evidence=%s", progress.Get("tasksDone").String(), progress.Get("tasksTotal").String(), progress.Get("evidenceCount").String()), nextText, "- skills: " + strings.Join(parts, ", "), "- Update tasks via `aios plan task <id> --status done`; attach evidence before plan done.", ""}, "\n"))
 }

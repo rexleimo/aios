@@ -12,12 +12,11 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/projection"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // RunSDK transports only this closed operation set. It never accepts a Rex
@@ -27,7 +26,7 @@ func RunSDK(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	input, err := j.Parse(raw)
+	input, err := p.Parse(raw)
 	if err != nil {
 		return err
 	}
@@ -37,18 +36,18 @@ func RunSDK(ctx context.Context, config Config) error {
 		failure := p.Object("message", err.Error())
 		var remote *rex.RemoteError
 		if errors.As(err, &remote) {
-			fields, parseErr := j.Parse(remote.Fields)
-			if parseErr == nil && fields.Kind == j.Object {
+			fields, parseErr := p.Parse(remote.Fields)
+			if parseErr == nil && fields.Kind == p.ObjectKind {
 				failure.Set("message", fields.Get("message"))
 				failure.Set("name", fields.Get("name"))
 				if p.Has(fields, "code") {
 					failure.Set("code", fields.Get("code"))
 				}
 			} else {
-				failure.Set("message", j.Str(remote.Message))
-				failure.Set("name", j.Str(remote.Name))
+				failure.Set("message", p.Str(remote.Message))
+				failure.Set("name", p.Str(remote.Name))
 				if len(remote.Code) > 0 {
-					code, e := j.Parse(remote.Code)
+					code, e := p.Parse(remote.Code)
 					if e == nil {
 						failure.Set("code", code)
 					}
@@ -57,23 +56,23 @@ func RunSDK(ctx context.Context, config Config) error {
 		}
 		var classified interface{ JSClass() string }
 		if errors.As(err, &classified) {
-			failure.Set("name", j.Str(classified.JSClass()))
+			failure.Set("name", p.Str(classified.JSClass()))
 		}
 		var publication *host.PublicationError
 		if errors.As(err, &publication) {
-			failure.Set("transactionId", j.Str(publication.TransactionID))
+			failure.Set("transactionId", p.Str(publication.TransactionID))
 		}
 		var code interface{ Code() string }
 		if errors.As(err, &code) {
-			failure.Set("code", j.Str(code.Code()))
+			failure.Set("code", p.Str(code.Code()))
 		}
 		response.Set("error", failure)
 	}
 	return write(config.Output, string(p.Bytes(response, 0))+"\n")
 }
-func surfaceConfig(v j.Value) surface.Config {
+func surfaceConfig(v p.Value) surface.Config {
 	out := surface.Config{Home: p.S(v.Get("homeDir")), DryRun: v.Get("dryRun").Truthy(), AdoptLegacySuperpowers: v.Get("adoptLegacySuperpowers").Truthy()}
-	if v.Get("env").Kind == j.Object {
+	if v.Get("env").Kind == p.ObjectKind {
 		out.Env = map[string]string{}
 		for _, key := range v.Get("env").Keys() {
 			out.Env[key] = p.S(v.Get("env").Get(key))
@@ -81,7 +80,7 @@ func surfaceConfig(v j.Value) surface.Config {
 	}
 	return out
 }
-func sdk(ctx context.Context, operation string, input j.Value, config Config) (j.Value, error) {
+func sdk(ctx context.Context, operation string, input p.Value, config Config) (p.Value, error) {
 	root := config.WorkspaceRoot
 	if input.Get("rootDir").Truthy() {
 		root = p.S(input.Get("rootDir"))
@@ -89,36 +88,36 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 	var err error
 	root, err = filepath.Abs(root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	switch operation {
 	case "hook.client":
 		env := input.Get("env")
-		if env.Kind == j.Undefined {
+		if env.Kind == p.Missing {
 			env = hookEnvironment()
 		}
-		return j.Str(hookClient(input.Get("payload"), env)), nil
+		return p.Str(hookClient(input.Get("payload"), env)), nil
 	case "hook.claude", "hook.user":
-		payload, e := j.Parse([]byte(p.S(p.Default(input.Get("stdinText"), ""))))
+		payload, e := p.Parse([]byte(p.S(p.Default(input.Get("stdinText"), ""))))
 		if e != nil {
-			payload = j.Obj()
+			payload = p.Obj()
 		}
 		options := p.Object("client", p.Default(input.Get("client"), "claude"))
 		if operation == "hook.user" {
 			client := input.Get("client")
 			if client.Truthy() && p.S(client) != "all" {
-				options.Set("client", j.Str(strings.ToLower(p.Trim(client))))
+				options.Set("client", p.Str(strings.ToLower(p.Trim(client))))
 			} else {
 				env := input.Get("env")
-				if env.Kind == j.Undefined {
+				if env.Kind == p.Missing {
 					env = hookEnvironment()
 				}
-				options.Set("client", j.Str(hookClient(payload, env)))
+				options.Set("client", p.Str(hookClient(payload, env)))
 			}
 		}
 		view, e := hookView(ctx, root, installationRoot(config), options, payload, operation == "hook.user")
 		if e != nil {
-			return j.Value{}, e
+			return p.Value{}, e
 		}
 		out := p.Object("exitCode", view.Get("exitCode"), "output", view.Get("output"))
 		if operation == "hook.user" {
@@ -132,7 +131,7 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 	case "surface.inspect":
 		return surface.Inspect(root), nil
 	case "surface.isRuntime":
-		return j.Bool(surface.IsRuntime(root)), nil
+		return p.Bool(surface.IsRuntime(root)), nil
 	case "surface.prepare":
 		return surface.Prepare(ctx, surface.Preparation{Root: root, Fix: input.Get("fix").Truthy(), Surface: surfaceConfig(input)})
 	case "surface.ensure":
@@ -145,9 +144,9 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 	}
 	state, err := storage.New(root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	var value j.Value
+	var value p.Value
 	if p.Includes("runtime.ensure|runtime.mark|runtime.sync|runtime.verify", operation) {
 		kind := operation[len("runtime."):]
 		runtimeRoot := root
@@ -172,11 +171,11 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 	case "plan.start", "plan.open", "plan.status", "plan.task", "plan.evidence", "plan.replaceTasks", "plan.review":
 		if operation == "plan.start" || operation == "plan.open" {
 			if operation == "plan.start" && !input.Get("rootDir").Truthy() {
-				return j.Value{}, fmt.Errorf("startPlan requires rootDir")
+				return p.Value{}, fmt.Errorf("startPlan requires rootDir")
 			}
 			if operation == "plan.open" || input.Get("workItemId").Truthy() {
 				if _, e := p.Canonical(p.S(input.Get("workItemId"))); e != nil {
-					return j.Value{}, e
+					return p.Value{}, e
 				}
 			}
 		}
@@ -190,7 +189,7 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 				value, e = session.Start(input)
 			case "plan.open":
 				var created, recovered bool
-				var plan j.Value
+				var plan p.Value
 				plan, created, recovered, e = session.Open(input)
 				value = p.Object("plan", plan, "created", created, "recovered", recovered)
 			case "plan.status":
@@ -205,7 +204,7 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 					return fmt.Errorf("no active plan")
 				}
 				value.Set("tasks", input.Get("tasks"))
-				value.Set("updatedAt", j.Str(p.Now()))
+				value.Set("updatedAt", p.Str(p.Now()))
 				value, e = session.Write(value)
 			case "plan.review":
 				value, e = session.WriteReview(p.HTML(input.Get("plan")))
@@ -220,7 +219,7 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 	}
 	h, err := newHost(root, installationRoot(config))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	var raw []byte
 	switch operation {
@@ -232,40 +231,40 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 		raw, err = h.Plan(ctx, host.PlanOperation{Kind: host.PlanOperationKind(p.S(input.Get("kind"))), Parameters: p.Bytes(input.Get("options"), 0)})
 	case "host.evaluate":
 		if !p.Has(input, "policyMode") {
-			input.Set("policyMode", j.Str(os.Getenv("AIOS_WORKFLOW_POLICY_MODE")))
+			input.Set("policyMode", p.Str(os.Getenv("AIOS_WORKFLOW_POLICY_MODE")))
 		}
 		raw, err = h.Evaluate(ctx, host.ParseDeclaredTurn(p.Bytes(input, 0)))
 	case "gate.run", "gate.ensure":
 		if operation == "gate.ensure" && input.Get("forceNew").Truthy() {
-			input.Set("explicitIntent", j.Str("plan"))
+			input.Set("explicitIntent", p.Str("plan"))
 		}
 		raw, err = h.Plan(ctx, host.PlanOperation{Kind: "auto-gate", Parameters: p.Bytes(input, 0)})
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		v, e := j.Parse(raw)
+		v, e := p.Parse(raw)
 		if e != nil {
-			return j.Value{}, e
+			return p.Value{}, e
 		}
-		v.Set("json", j.Bool(input.Get("json").Truthy()))
+		v.Set("json", p.Bool(input.Get("json").Truthy()))
 		if operation == "gate.ensure" {
 			return p.Object("action", v.Get("action"), "state", v.Get("plan"), "created", v.Get("created"), "decision", v.Get("decision")), nil
 		}
 		return v, nil
 	case "gate.apply":
 		decision := input.Get("decision")
-		if decision.Kind != j.Object && decision.Kind != j.Array {
+		if decision.Kind != p.ObjectKind && decision.Kind != p.ArrayKind {
 			return p.Object("action", "none", "created", false, "plan", nil, "state", nil, "capabilityActivation", nil, "capabilityCommand", nil), nil
 		}
 		raw, err = h.Apply(ctx, host.ApplyInput{Turn: host.ParseDeclaredTurn(p.Bytes(input, 0)), Decision: p.Bytes(decision, 0), DryRun: input.Get("dryRun").Truthy(), Source: host.Text(p.S(p.Default(input.Get("source"), "auto-gate")))})
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		value, e := j.Parse(raw)
+		value, e := p.Parse(raw)
 		if e != nil {
-			return j.Value{}, e
+			return p.Value{}, e
 		}
-		out := j.Obj()
+		out := p.Obj()
 		for _, key := range []string{"action", "created", "plan", "state", "capabilityActivation", "capabilityCommand"} {
 			out.Set(key, value.Get(key))
 		}
@@ -276,11 +275,11 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 		if !decision.Truthy() {
 			decisionRaw, e := h.Evaluate(ctx, host.ParseDeclaredTurn(p.Bytes(input, 0)))
 			if e != nil {
-				return j.Value{}, e
+				return p.Value{}, e
 			}
-			decision, e = j.Parse(decisionRaw)
+			decision, e = p.Parse(decisionRaw)
 			if e != nil {
-				return j.Value{}, e
+				return p.Value{}, e
 			}
 		}
 		plan := p.Or(gate.Get("plan"), nil)
@@ -293,7 +292,7 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 			mode = "full"
 		}
 		text := policy.Directive(decision, plan, command, mode)
-		return p.Object("text", text, "plan", plan, "capabilityCommand", command, "decision", decision, "action", decision.Get("action"), "created", false, "mode", mode, "chars", len(text16.Units(text))), nil
+		return p.Object("text", text, "plan", plan, "capabilityCommand", command, "decision", decision, "action", decision.Get("action"), "created", false, "mode", mode, "chars", utf8.RuneCountInString(text)), nil
 	case "host.apply":
 		raw, err = h.Apply(ctx, host.ApplyInput{Turn: host.ParseDeclaredTurn(p.Bytes(input, 0)), Decision: p.Bytes(input.Get("decision"), 0), DryRun: input.Get("dryRun").Truthy(), Source: host.Text(p.S(input.Get("source")))})
 	case "host.ingest":
@@ -305,14 +304,14 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 		}
 		raw, err = h.Ingest(ctx, host.ProviderCompletion{ExpectedCommand: p.Bytes(input.Get("command"), 0), Output: host.Text(p.S(input.Get("output"))), Origin: host.ProviderOrigin(origin), RecordedAt: host.Text(p.S(input.Get("recordedAt")))})
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		v, e := j.Parse(raw)
+		v, e := p.Parse(raw)
 		if e != nil {
-			return j.Value{}, e
+			return p.Value{}, e
 		}
 		if operation == "host.ingest-skill" {
-			out := j.Obj()
+			out := p.Obj()
 			for _, key := range []string{"ingested", "reason", "envelope", "result"} {
 				out.Set(key, v.Get(key))
 			}
@@ -323,25 +322,25 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 		kind := strings.TrimPrefix(operation, "stored.")
 		if !input.Get("rootDir").Truthy() {
 			if kind == "find" || kind == "continue" {
-				return p.Of(nil), nil
+				return p.Null(), nil
 			}
-			return j.Value{}, fmt.Errorf("activation store requires rootDir")
+			return p.Value{}, fmt.Errorf("activation store requires rootDir")
 		}
 		raw, err = h.StoredCapability(ctx, host.Text(kind), p.Bytes(input, 0))
 	case "delivery.read":
 		raw, err = h.ReadDelivery(ctx, host.Text(p.S(input.Get("deliveryId"))))
 	case "delivery.persist":
 		if !input.Get("rootDir").Truthy() {
-			return j.Value{}, fmt.Errorf("long-running delivery store requires rootDir")
+			return p.Value{}, fmt.Errorf("long-running delivery store requires rootDir")
 		}
 		raw, err = h.PersistDelivery(ctx, host.Text(p.S(input.Get("deliveryId"))), p.Bytes(input.Get("result"), 0))
 	case "host.prepare":
 		prepared, e := h.PrepareAgentCommand(ctx, host.AgentPreparationRequest{Command: p.Bytes(input.Get("command"), 0), SourceRoot: p.S(input.Get("sourceRoot")), EvidenceRoot: p.S(input.Get("evidenceRoot")), WorkflowDirective: host.Text(p.S(input.Get("workflowDirective"))), UserRequest: host.Text(p.S(input.Get("userRequest")))})
 		if e != nil {
-			return j.Value{}, e
+			return p.Value{}, e
 		}
-		a, _ := j.Parse(prepared.Command)
-		b, _ := j.Parse(prepared.Agent)
+		a, _ := p.Parse(prepared.Command)
+		b, _ := p.Parse(prepared.Agent)
 		return p.Object("command", a, "agent", b, "roleCard", string(prepared.RoleCard), "prompt", string(prepared.Prompt)), nil
 	case "recipes.list", "recipes.preview":
 		request := host.RecipeRequest{SourceRoot: root, EvidenceRoot: p.S(input.Get("evidenceRoot")), GeneratedAt: p.S(input.Get("generatedAt")), WorkflowID: host.Text(p.S(p.Default(input.Get("workflowId"), "adaptive-software-delivery"))), Task: host.Text(p.S(p.Default(input.Get("task"), "")))}
@@ -354,10 +353,10 @@ func sdk(ctx context.Context, operation string, input j.Value, config Config) (j
 			raw, err = h.PreviewWorkflow(ctx, request)
 		}
 	default:
-		return j.Value{}, fmt.Errorf("unknown native Workflow SDK operation: %s", operation)
+		return p.Value{}, fmt.Errorf("unknown native Workflow SDK operation: %s", operation)
 	}
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	return j.Parse(raw)
+	return p.Parse(raw)
 }

@@ -4,7 +4,6 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface/fsidentity"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
 	"os"
 	"regexp"
@@ -12,11 +11,11 @@ import (
 
 type link struct {
 	kind, target string
-	identity     j.Value
+	identity     p.Value
 	info         os.FileInfo
 }
 
-func identityValue(v map[string]string) j.Value {
+func identityValue(v map[string]string) p.Value {
 	return p.Object("device", v["device"], "inode", v["inode"], "mode", v["mode"])
 }
 
@@ -47,7 +46,7 @@ func sameLink(a, b link) bool {
 
 type ledger struct {
 	kind  string
-	value j.Value
+	value p.Value
 }
 
 func readLedger(target string) ledger {
@@ -58,73 +57,73 @@ func readLedger(target string) ledger {
 	if err != nil {
 		return ledger{kind: "error"}
 	}
-	v, err := j.Parse(raw)
+	v, err := p.Parse(raw)
 	if err != nil {
 		return ledger{kind: "error"}
 	}
-	if v.Get("schemaVersion").Kind != j.Number || v.Get("schemaVersion").Num != 1 || v.Get("entries").Kind != j.Array {
+	if v.Get("schemaVersion").Kind != p.NumberKind || v.Get("schemaVersion").Num != 1 || v.Get("entries").Kind != p.ArrayKind {
 		return ledger{kind: "invalid"}
 	}
 	return ledger{"valid", v}
 }
-func entries(v j.Value, target string) []j.Value {
-	out := []j.Value{}
+func entries(v p.Value, target string) []p.Value {
+	out := []p.Value{}
 	for _, entry := range p.List(v.Get("entries")) {
-		if entry.Get("projectionPath").Kind == j.String && entry.Get("projectionPath").Text == target {
+		if entry.Get("projectionPath").Kind == p.StringKind && entry.Get("projectionPath").Text == target {
 			out = append(out, entry)
 		}
 	}
 	return out
 }
-func fingerprint(entry j.Value) string {
+func fingerprint(entry p.Value) string {
 	v := p.Object("schemaVersion", 1)
 	for _, key := range []string{"projectionPath", "sourcePath", "entryType", "linkTarget", "createdAt", "linkIdentity"} {
-		if entry.Get(key).Kind != j.Undefined {
+		if entry.Get(key).Kind != p.Missing {
 			v.Set(key, entry.Get(key))
 		}
 	}
 	return p.Hash(p.Bytes(v, 0))
 }
-func timestamp(v j.Value) bool {
-	if v.Kind != j.String || p.Trim(v) == "" {
+func timestamp(v p.Value) bool {
+	if v.Kind != p.StringKind || p.Trim(v) == "" {
 		return false
 	}
 	_, ok := dates.Parse(v.Text)
 	return ok
 }
-func validIdentity(v j.Value) bool {
-	if v.Kind != j.Object {
+func validIdentity(v p.Value) bool {
+	if v.Kind != p.ObjectKind {
 		return false
 	}
 	for _, key := range []string{"device", "inode", "mode"} {
 		raw := v.Get(key)
-		if raw.Kind != j.String || !regexp.MustCompile(`^(0|[1-9][0-9]*)$`).MatchString(raw.Text) {
+		if raw.Kind != p.StringKind || !regexp.MustCompile(`^(0|[1-9][0-9]*)$`).MatchString(raw.Text) {
 			return false
 		}
 	}
 	return true
 }
-func owned(v j.Value, target, source string, identity j.Value) j.Value {
+func owned(v p.Value, target, source string, identity p.Value) p.Value {
 	rows := entries(v, target)
 	if len(rows) != 1 {
-		return p.Of(nil)
+		return p.Null()
 	}
 	e := rows[0]
-	if p.S(e.Get("ownership")) != "aios" || e.Get("ownershipVersion").Kind != j.Number || e.Get("ownershipVersion").Num != 1 || p.S(e.Get("sourcePath")) != source || p.S(e.Get("entryType")) != "symlink" || p.S(e.Get("linkTarget")) != source || !timestamp(e.Get("createdAt")) || !validIdentity(e.Get("linkIdentity")) || !identity.Nullish() && !p.Equal(e.Get("linkIdentity"), identity) || p.S(e.Get("fingerprint")) != fingerprint(e) {
-		return p.Of(nil)
+	if p.S(e.Get("ownership")) != "aios" || e.Get("ownershipVersion").Kind != p.NumberKind || e.Get("ownershipVersion").Num != 1 || p.S(e.Get("sourcePath")) != source || p.S(e.Get("entryType")) != "symlink" || p.S(e.Get("linkTarget")) != source || !timestamp(e.Get("createdAt")) || !validIdentity(e.Get("linkIdentity")) || !identity.Nullish() && !p.Equal(e.Get("linkIdentity"), identity) || p.S(e.Get("fingerprint")) != fingerprint(e) {
+		return p.Null()
 	}
 	return e
 }
-func newEntry(target, source string, identity j.Value) j.Value {
+func newEntry(target, source string, identity p.Value) p.Value {
 	v := p.Object("projectionPath", target, "sourcePath", source, "entryType", "symlink", "linkTarget", source, "ownership", "aios", "ownershipVersion", 1, "createdAt", p.Now(), "linkIdentity", identity)
-	v.Set("fingerprint", j.Str(fingerprint(v)))
+	v.Set("fingerprint", p.Str(fingerprint(v)))
 	return v
 }
-func writeLedger(target string, v j.Value) error {
+func writeLedger(target string, v p.Value) error {
 	return storage.Atomic(target, append(p.Bytes(v, 2), '\n'))
 }
-func removeEntries(target string, v j.Value, projection string) error {
-	next := j.Arr()
+func removeEntries(target string, v p.Value, projection string) error {
+	next := p.Arr()
 	for _, entry := range p.List(v.Get("entries")) {
 		if p.S(entry.Get("projectionPath")) != projection {
 			next.Items = append(next.Items, entry)

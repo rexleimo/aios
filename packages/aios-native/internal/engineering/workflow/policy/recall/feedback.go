@@ -8,12 +8,11 @@ import (
 	contextstore "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	search "github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func slice(value string, length int) string {
-	units := text16.Units(value)
-	return text16.FromUnits(units[:min(length, len(units))])
+	runes := []rune(value)
+	return string(runes[:min(length, len(runes))])
 }
 
 // 中文注释：impression 是 hook 的派生遥测；根路径由 ContextDB owner 解析，失败不阻塞用户回合。
@@ -31,7 +30,7 @@ func impressions(input Request, rows []search.Result, query string) {
 			continue
 		}
 		seen[row.EventID] = true
-		record := p.Object("schemaVersion", 1, "kind", "aios.memory-recall-feedback", "at", p.Now(), "signal", "impression", "query", slice(query, 300), "sessionId", slice(input.SessionID, 120), "agent", slice(text16.RootLower(input.Agent), 60), "eventId", row.EventID)
+		record := p.Object("schemaVersion", 1, "kind", "aios.memory-recall-feedback", "at", p.Now(), "signal", "impression", "query", slice(query, 300), "sessionId", slice(input.SessionID, 120), "agent", slice(strings.ToLower(input.Agent), 60), "eventId", row.EventID)
 		data = append(data, append(p.Bytes(record, 0), '\n')...)
 	}
 	if len(data) == 0 {

@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	_ "modernc.org/sqlite"
 )
@@ -22,9 +21,9 @@ type node struct {
 	test      bool
 }
 
-func (c Candidates) graph(targets j.Value) ([]candidate, j.Value) {
+func (c Candidates) graph(targets p.Value) ([]candidate, p.Value) {
 	relative := ".code-review-graph/graph.db"
-	unavailable := func(reason string) ([]candidate, j.Value) {
+	unavailable := func(reason string) ([]candidate, p.Value) {
 		return nil, p.Object("status", "unavailable", "reason", reason, "databasePath", relative)
 	}
 	filename := c.Store.Path(relative)
@@ -126,7 +125,7 @@ func (c Candidates) graph(targets j.Value) ([]candidate, j.Value) {
 	}
 	return out, p.Object("status", "available", "databasePath", relative, "updatedAt", updated, "matchedTargetNodes", len(names))
 }
-func (c Candidates) derive(targets j.Value, limit int) (j.Value, j.Value, error) {
+func (c Candidates) derive(targets p.Value, limit int) (p.Value, p.Value, error) {
 	byRef := map[string]candidate{}
 	add := func(x candidate) {
 		if x.ref == "" || !c.readable(x.ref) {
@@ -150,7 +149,7 @@ func (c Candidates) derive(targets j.Value, limit int) (j.Value, j.Value, error)
 	}
 	collator, err := icu.New()
 	if err != nil {
-		return j.Value{}, j.Value{}, err
+		return p.Value{}, p.Value{}, err
 	}
 	defer collator.Close()
 	sort.SliceStable(ordered, func(i, k int) bool {
@@ -176,10 +175,10 @@ func (c Candidates) derive(targets j.Value, limit int) (j.Value, j.Value, error)
 		}
 		selected[x.ref] = true
 	}
-	out := j.Arr()
+	out := p.Arr()
 	for _, x := range ordered {
 		if selected[x.ref] {
-			out.Items = append(out.Items, p.Object("ref", x.ref, "reason", x.reason, "required", true, "verification", j.Arr(), "source", x.source, "relation", x.relation))
+			out.Items = append(out.Items, p.Object("ref", x.ref, "reason", x.reason, "required", true, "verification", p.Arr(), "source", x.source, "relation", x.relation))
 		}
 	}
 	return out, metadata, nil

@@ -19,7 +19,6 @@ import (
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/routing"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
 )
 
@@ -210,7 +209,7 @@ func TestMCPInwardCanonicalFactoryWithExplicitClientPortMatchesOriginalReports(t
 			env := []string{"AIOS_NO_WORKSPACE_REGISTRY=1", "AIOS_PROJECT_ROOT=" + root, "AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios"), "HOME=" + root, "USERPROFILE=" + root}
 			explicit := collaboration.NewMCP(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: env}, ModelClients: clients, Output: io.Discard, Error: io.Discard})
 			defaultOwner := collaboration.NewMCP(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: env}, Output: io.Discard, Error: io.Discard})
-			arguments, err := text16.Marshal(c.args)
+			arguments, err := json.Marshal(c.args)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -226,7 +225,7 @@ func TestMCPInwardCanonicalFactoryWithExplicitClientPortMatchesOriginalReports(t
 				Content []struct{ Type, Text string }
 				IsError bool
 			}
-			if text16.Unmarshal(rawExplicit, &resExplicit) != nil || text16.Unmarshal(rawDefault, &resDefault) != nil {
+			if json.Unmarshal(rawExplicit, &resExplicit) != nil || json.Unmarshal(rawDefault, &resDefault) != nil {
 				t.Fatal("failed to unmarshal MCP responses", string(rawExplicit), string(rawDefault))
 			}
 			if resExplicit.IsError || len(resExplicit.Content) != 1 || resExplicit.Content[0].Type != "text" || len(resDefault.Content) != 1 {
@@ -238,7 +237,7 @@ func TestMCPInwardCanonicalFactoryWithExplicitClientPortMatchesOriginalReports(t
 				t.Fatalf("explicit client port differs from default factory\nexplicit=%s\ndefault=%s", gotExplicit, gotDefault)
 			}
 			var actual map[string]any
-			if err = text16.Unmarshal([]byte(resExplicit.Content[0].Text), &actual); err != nil {
+			if err = json.Unmarshal([]byte(resExplicit.Content[0].Text), &actual); err != nil {
 				t.Fatal(err, resExplicit.Content[0].Text)
 			}
 			if actual["taskTitle"] != c.args["task"] || actual["dispatchRun"].(map[string]any)["mode"] != "dry-run" {
@@ -336,7 +335,7 @@ func TestMCPHostContextSelectsCanonicalWorkspaceAndStateWithoutGlobalEnvWrites(t
 	callerEnv := []string{"AIOS_NO_WORKSPACE_REGISTRY=1", "AIOS_PROJECT_ROOT=" + root}
 	owner := collaboration.NewMCP(collaboration.Config{Workspace: filepath.Join(root, "unselected"), Installation: install, Caller: execution.LaunchContext{Env: callerEnv}})
 	callerEnv[0] = "AIOS_PROJECT_STATE_DIR=incorrect"
-	host, err := text16.Marshal(map[string]any{"workspace": root, "env": map[string]string{"AIOS_PROJECT_STATE_DIR": state}})
+	host, err := json.Marshal(map[string]any{"workspace": root, "env": map[string]string{"AIOS_PROJECT_STATE_DIR": state}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,11 +354,11 @@ func TestMCPHostContextSelectsCanonicalWorkspaceAndStateWithoutGlobalEnvWrites(t
 		t.Fatal(err)
 	}
 	var successful struct{ Content []struct{ Text string } }
-	if err = text16.Unmarshal(success, &successful); err != nil {
+	if err = json.Unmarshal(success, &successful); err != nil {
 		t.Fatal(err)
 	}
 	var report map[string]any
-	if err = text16.Unmarshal([]byte(successful.Content[0].Text), &report); err != nil {
+	if err = json.Unmarshal([]byte(successful.Content[0].Text), &report); err != nil {
 		t.Fatal("host context could not reach its canonical session", string(success))
 	}
 	if report["learnEvalOverlay"].(map[string]any)["sourceSessionId"] != "host-fixture" {
@@ -370,7 +369,7 @@ func TestMCPHostContextSelectsCanonicalWorkspaceAndStateWithoutGlobalEnvWrites(t
 		t.Fatal(err)
 	}
 	var result struct{ Content []struct{ Text string } }
-	if err = text16.Unmarshal(raw, &result); err != nil {
+	if err = json.Unmarshal(raw, &result); err != nil {
 		t.Fatal(err)
 	}
 	if len(result.Content) != 1 || !strings.HasPrefix(result.Content[0].Text, "aios_orchestrate failed: ") {

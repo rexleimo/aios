@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 	"os"
 	"os/exec"
@@ -32,18 +31,18 @@ func IsRuntime(root string) bool {
 	}
 	return false
 }
-func Inspect(root string) j.Value {
+func Inspect(root string) p.Value {
 	root, _ = filepath.Abs(root)
 	rex := filepath.Join(root, "rex-harness")
-	missing := j.Arr()
+	missing := p.Arr()
 	for _, name := range required {
 		if !exists(filepath.Join(rex, name)) {
-			missing.Items = append(missing.Items, j.Str(name))
+			missing.Items = append(missing.Items, p.Str(name))
 		}
 	}
 	version := ""
 	if raw, err := os.ReadFile(filepath.Join(rex, "package.json")); err == nil {
-		if v, e := j.Parse(raw); e == nil && v.Get("version").Kind == j.String {
+		if v, e := p.Parse(raw); e == nil && v.Get("version").Kind == p.StringKind {
 			version = v.Get("version").Text
 		}
 	}
@@ -66,10 +65,10 @@ func runGit(ctx context.Context, executable string, args []string, root string) 
 	}
 	return status, stderr.String(), nil
 }
-func Ensure(ctx context.Context, input Preparation) (j.Value, error) {
+func Ensure(ctx context.Context, input Preparation) (p.Value, error) {
 	current := Inspect(input.Root)
-	current.Set("attemptedFix", j.Bool(false))
-	current.Set("fixHint", j.Str(""))
+	current.Set("attemptedFix", p.Bool(false))
+	current.Set("fixHint", p.Str(""))
 	if current.Get("ready").Bool {
 		return current, nil
 	}
@@ -79,13 +78,13 @@ func Ensure(ctx context.Context, input Preparation) (j.Value, error) {
 	if modules {
 		hint = fmt.Sprintf("Run: git -C \"%s\" submodule update --init --recursive -- rex-harness", root)
 	}
-	current.Set("fixHint", j.Str(hint))
+	current.Set("fixHint", p.Str(hint))
 	if !input.Fix || !modules {
 		return current, nil
 	}
 	git, err := exec.LookPath("git")
 	if err != nil {
-		current.Set("fixHint", j.Str("Git is required to initialize the rex-harness submodule. Install Git and rerun AIOS setup."))
+		current.Set("fixHint", p.Str("Git is required to initialize the rex-harness submodule. Install Git and rerun AIOS setup."))
 		return current, nil
 	}
 	if input.Log != nil {
@@ -97,24 +96,24 @@ func Ensure(ctx context.Context, input Preparation) (j.Value, error) {
 	}
 	status, stderr, err := runner(ctx, git, []string{"submodule", "update", "--init", "--recursive", "--", "rex-harness"}, root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if status == 0 {
 		current = Inspect(root)
 	}
-	current.Set("attemptedFix", j.Bool(true))
+	current.Set("attemptedFix", p.Bool(true))
 	if current.Get("ready").Bool {
 		hint = ""
 	} else if stderr != "" {
 		hint += " (" + strings.TrimSpace(stderr) + ")"
 	}
-	current.Set("fixHint", j.Str(hint))
+	current.Set("fixHint", p.Str(hint))
 	return current, nil
 }
-func Prepare(ctx context.Context, input Preparation) (j.Value, error) {
+func Prepare(ctx context.Context, input Preparation) (p.Value, error) {
 	root, err := filepath.Abs(input.Root)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if !IsRuntime(root) {
 		return p.Object("runtime", false, "rex", nil, "reconciliation", nil), nil
@@ -122,7 +121,7 @@ func Prepare(ctx context.Context, input Preparation) (j.Value, error) {
 	input.Root = root
 	rex, err := Ensure(ctx, input)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	result := p.Object("runtime", true, "rex", rex, "reconciliation", nil)
 	if !rex.Get("ready").Bool {

@@ -7,16 +7,14 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/policy"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-func writable(plan j.Value) j.Value {
+func writable(plan p.Value) p.Value {
 	for _, status := range []string{"in_progress", "pending"} {
 		for _, task := range p.List(plan.Get("tasks")) {
 			if p.S(task.Get("status")) == status {
@@ -24,9 +22,9 @@ func writable(plan j.Value) j.Value {
 			}
 		}
 	}
-	return p.Of(nil)
+	return p.Null()
 }
-func targetChanges(ctx context.Context, root string, targets j.Value) bool {
+func targetChanges(ctx context.Context, root string, targets p.Value) bool {
 	targets = p.StringList(targets)
 	if len(targets.Items) == 0 {
 		return true
@@ -66,7 +64,7 @@ func targetChanges(ctx context.Context, root string, targets j.Value) bool {
 	}
 	return false
 }
-func meaningful(v j.Value) bool {
+func meaningful(v p.Value) bool {
 	for _, key := range []string{"evidence", "keyChanges"} {
 		for _, item := range p.List(v.Get(key)) {
 			if p.Trim(p.Or(item, "")) != "" {
@@ -76,9 +74,9 @@ func meaningful(v j.Value) bool {
 	}
 	return p.Trim(p.Or(v.Get("summary"), "")) != ""
 }
-func Runtime(ctx context.Context, root, operation string, input j.Value, state storage.PublicationIO) (result j.Value, logs []string) {
+func Runtime(ctx context.Context, root, operation string, input p.Value, state storage.PublicationIO) (result p.Value, logs []string) {
 	logs = []string{}
-	failed := func(err error, prefix string) (j.Value, []string) {
+	failed := func(err error, prefix string) (p.Value, []string) {
 		logs = append(logs, prefix+err.Error())
 		return p.Object("ok", false, "reason", err.Error()), logs
 	}
@@ -86,7 +84,7 @@ func Runtime(ctx context.Context, root, operation string, input j.Value, state s
 	valid := policy.Usable(plan)
 	if operation == "ensure" {
 		if root == "" {
-			return p.Of(nil), logs
+			return p.Null(), logs
 		}
 		if valid {
 			return p.Object("action", "reuse", "plan", plan), logs
@@ -137,7 +135,7 @@ func Runtime(ctx context.Context, root, operation string, input j.Value, state s
 			return failed(err, "[plan-runtime] verification evidence skipped: ")
 		}
 		if report.Truthy() && report.Get("ok").Truthy() {
-			task := p.Of(nil)
+			task := p.Null()
 			for _, item := range p.List(state.Read().Get("tasks")) {
 				if p.S(item.Get("status")) == "in_progress" {
 					task = item
@@ -156,11 +154,11 @@ func Runtime(ctx context.Context, root, operation string, input j.Value, state s
 		return p.Object("ok", true, "plan", state.Read(), "progress", p.Progress(state.Read())), logs
 	case "sync":
 		outcome := input.Get("outcome")
-		name := p.S(p.Or(j.Str(p.Trim(p.Or(outcome.Get("outcome"), ""))), "unknown"))
+		name := p.S(p.Or(p.Str(p.Trim(p.Or(outcome.Get("outcome"), ""))), "unknown"))
 		hard := p.Includes("failed|blocked", name) || p.Includes("runtime-error|safety-gate|no-progress|tool-error", p.S(outcome.Get("failureClass")))
-		success := !hard && (outcome.Get("ok").Kind == j.Boolean && outcome.Get("ok").Bool || p.Includes("success|completed|done|progress|continue", name) || outcome.Get("shouldStop").Kind == j.Boolean && outcome.Get("shouldStop").Bool && !outcome.Get("failureClass").Truthy() && name != "stopped")
+		success := !hard && (outcome.Get("ok").Kind == p.BoolKind && outcome.Get("ok").Bool || p.Includes("success|completed|done|progress|continue", name) || outcome.Get("shouldStop").Kind == p.BoolKind && outcome.Get("shouldStop").Bool && !outcome.Get("failureClass").Truthy() && name != "stopped")
 		taskID := p.Trim(p.Or(input.Get("taskId"), p.Or(outcome.Get("taskId"), "")))
-		iteration := p.Default(input.Get("iteration"), 0).JSString()
+		iteration := p.Default(input.Get("iteration"), 0).String()
 		lines := []string{}
 		for _, item := range p.List(outcome.Get("evidence")) {
 			if text := p.Trim(p.Or(item, "")); text != "" {
@@ -168,9 +166,9 @@ func Runtime(ctx context.Context, root, operation string, input j.Value, state s
 			}
 		}
 		if text := p.Trim(p.Or(outcome.Get("summary"), "")); text != "" {
-			units := text16.Units(text)
-			if len(units) > 240 {
-				text = text16.FromUnits(units[:240])
+			runes := []rune(text)
+			if len(runes) > 240 {
+				text = string(runes[:240])
 			}
 			lines = append(lines, "iter="+iteration+" outcome="+name+": "+text)
 		}
@@ -180,7 +178,7 @@ func Runtime(ctx context.Context, root, operation string, input j.Value, state s
 			}
 			_, _ = state.Evidence("note", line)
 		}
-		task := p.Of(nil)
+		task := p.Null()
 		for _, item := range p.List(plan.Get("tasks")) {
 			if p.S(item.Get("id")) == taskID {
 				task = item

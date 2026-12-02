@@ -3,8 +3,8 @@ package hostfixture
 import (
 	"context"
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"testing"
 )
 
@@ -13,8 +13,8 @@ import (
 type Coordinator struct {
 	Baseline *workflow.Host
 	Store    *storage.Store
-	Before   func(string, j.Value) error
-	After    func(string, j.Value) error
+	Before   func(string, p.Value) error
+	After    func(string, p.Value) error
 }
 
 func Coordinated(t *testing.T) (*workflow.Host, *Peer, *Coordinator) {
@@ -46,7 +46,7 @@ type coordinatedIO struct {
 	owner *Coordinator
 }
 
-func (s coordinatedIO) call(op string, value j.Value, run func() error) error {
+func (s coordinatedIO) call(op string, value p.Value, run func() error) error {
 	if s.owner.Before != nil {
 		if err := s.owner.Before(op, value); err != nil {
 			return err
@@ -60,20 +60,20 @@ func (s coordinatedIO) call(op string, value j.Value, run func() error) error {
 	}
 	return nil
 }
-func (s coordinatedIO) SaveJournal(id string, value j.Value) error {
+func (s coordinatedIO) SaveJournal(id string, value p.Value) error {
 	return s.call("SaveJournal", value, func() error { return s.PublicationIO.SaveJournal(id, value) })
 }
-func (s coordinatedIO) PublishPlanImage(value j.Value) error {
+func (s coordinatedIO) PublishPlanImage(value p.Value) error {
 	return s.call("PublishPlanImage", value, func() error { return s.PublicationIO.PublishPlanImage(value) })
 }
-func (s coordinatedIO) PublishContext(id string, value j.Value) error {
+func (s coordinatedIO) PublishContext(id string, value p.Value) error {
 	return s.call("PublishContext", value, func() error { return s.PublicationIO.PublishContext(id, value) })
 }
-func (s coordinatedIO) Task(id string, value j.Value) (out j.Value, err error) {
+func (s coordinatedIO) Task(id string, value p.Value) (out p.Value, err error) {
 	err = s.call("Task", value, func() error { var e error; out, e = s.PublicationIO.Task(id, value); return e })
 	return
 }
-func (s coordinatedIO) Publish(id, kind string, value j.Value) (out string, err error) {
+func (s coordinatedIO) Publish(id, kind string, value p.Value) (out string, err error) {
 	err = s.call("Publish:"+kind, value, func() error { var e error; out, e = s.PublicationIO.Publish(id, kind, value); return e })
 	return
 }

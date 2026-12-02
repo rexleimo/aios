@@ -3,18 +3,17 @@ package workflow
 import (
 	"fmt"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
 	"strings"
 )
 
-func display(sub string, options, v j.Value, output io.Writer) error {
+func display(sub string, options, v p.Value, output io.Writer) error {
 	json := options.Get("json").Truthy() || p.S(options.Get("format")) == "json"
 	code := 0
 	text := ""
 	switch sub {
 	case "status":
-		if v.Get("active").Kind == j.Null {
+		if v.Get("active").Kind == p.NullKind {
 			text = "no active plan\n"
 		} else {
 			text = "active plan [" + p.S(v.Get("status")) + "]: " + p.S(v.Get("relativePath")) + "\n"
@@ -22,7 +21,7 @@ func display(sub string, options, v j.Value, output io.Writer) error {
 	case "start":
 		label := "started"
 		ledger := v.Get("ledger")
-		if ledger.Kind == j.Object && !ledger.Get("created").Truthy() {
+		if ledger.Kind == p.ObjectKind && !ledger.Get("created").Truthy() {
 			label = "reused"
 			if ledger.Get("recovered").Truthy() {
 				label = "recovered"
@@ -37,7 +36,7 @@ func display(sub string, options, v j.Value, output io.Writer) error {
 		if v.Get("htmlPath").Get("relativePath").Truthy() {
 			text += "\nHTML review: " + p.S(v.Get("htmlPath").Get("relativePath")) + "\n"
 		}
-		projected := j.Obj()
+		projected := p.Obj()
 		for _, key := range []string{"ok", "progress", "gate", "htmlPath", "plan"} {
 			projected.Set(key, v.Get(key))
 		}
@@ -48,18 +47,18 @@ func display(sub string, options, v j.Value, output io.Writer) error {
 		if options.Get("proposeContext").Truthy() {
 			text = "context candidates proposed; confirm the reviewed proposal with aios plan task <task-id> --confirm-context-candidates\n"
 		} else {
-			label := "task " + p.S(j.First(options.Get("taskId"), options.Get("title"))) + " updated"
+			label := "task " + p.S(p.First(options.Get("taskId"), options.Get("title"))) + " updated"
 			if options.Get("confirmContextCandidates").Truthy() {
-				label = "context candidates confirmed for " + p.S(j.First(options.Get("taskId"), options.Get("title")))
+				label = "context candidates confirmed for " + p.S(p.First(options.Get("taskId"), options.Get("title")))
 			}
-			text = fmt.Sprintf("%s; progress %s/%s\n", label, v.Get("progress").Get("tasksDone").JSString(), v.Get("progress").Get("tasksTotal").JSString())
+			text = fmt.Sprintf("%s; progress %s/%s\n", label, v.Get("progress").Get("tasksDone").String(), v.Get("progress").Get("tasksTotal").String())
 		}
 	case "add-evidence":
 		text = fmt.Sprintf("evidence added (%d total)\n", len(p.List(v.Get("evidence"))))
 	case "gate", "check-done":
 		if v.Get("ok").Truthy() {
 			progress := v.Get("progress")
-			text = fmt.Sprintf("plan ready for done (tasks %s/%s, evidence=%s)\n", progress.Get("tasksDone").JSString(), progress.Get("tasksTotal").JSString(), progress.Get("evidenceCount").JSString())
+			text = fmt.Sprintf("plan ready for done (tasks %s/%s, evidence=%s)\n", progress.Get("tasksDone").String(), progress.Get("tasksTotal").String(), progress.Get("evidenceCount").String())
 		} else {
 			code = 1
 			parts := []string{}

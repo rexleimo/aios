@@ -36,7 +36,7 @@ func TestHookRecallUsesCanonicalGoMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer.Assert(t, "hook-recall-query-ladder", len(queries) > 0 && strings.Contains(queries[0], "workflow"), p.Of(queries))
+	peer.Assert(t, "hook-recall-query-ladder", len(queries) > 0 && strings.Contains(queries[0], "workflow"), p.From(queries))
 
 	native := hookrecall.Collect(ctx, hookrecall.Request{
 		Root:     peer.Root,

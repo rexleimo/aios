@@ -10,7 +10,6 @@ import (
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestLegacyLockWireAndSameProcessBusy(t *testing.T) {
@@ -24,7 +23,7 @@ func TestLegacyLockWireAndSameProcessBusy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata, err := j.Parse(raw)
+	metadata, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

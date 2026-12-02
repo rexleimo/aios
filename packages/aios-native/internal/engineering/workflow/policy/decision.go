@@ -7,41 +7,40 @@ import (
 	"strings"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var ErrRexRequired = errors.New("public Rex evaluation is required")
 var resume = regexp.MustCompile(`(?i)^(?:(?:please\s+)?(?:resume|continue|pick\s+up|carry\s+on|keep\s+going|go\s+on|next\s+step)|继续|接着|恢复|续上|往下做|接着做|接着改|下一步)[\s,;:!?。、，！？-]*`)
 var ack = regexp.MustCompile(`(?i)^(?:ok(?:ay)?|yes|y|sure|approve[d]?|confirm(?:ed)?|go\s+ahead|sounds\s+good|可以的?|好的?|收到|同意|认可|确认|没问题)[\s,;:!?。、，！？-]*`)
 
-func Text(v j.Value) string { return strings.Join(strings.FieldsFunc(p.S(v), text16.IsSpace), " ") }
-func Intent(raw j.Value) string {
-	if raw.Kind == j.Object {
-		raw = j.First(raw.Get("intent"), raw.Get("kind"), raw.Get("route"), raw.Get("disposition"), raw.Get("action"))
+func Text(v p.Value) string { return strings.Join(strings.Fields(p.S(v)), " ") }
+func Intent(raw p.Value) string {
+	if raw.Kind == p.ObjectKind {
+		raw = p.First(raw.Get("intent"), raw.Get("kind"), raw.Get("route"), raw.Get("disposition"), raw.Get("action"))
 	}
 	return strings.ToLower(Text(raw))
 }
 func Mode(raw string) string {
-	if strings.ToLower(text16.TrimSpace(raw)) == "strict" {
+	if strings.ToLower(strings.TrimSpace(raw)) == "strict" {
 		return "strict"
 	}
 	return "adaptive"
 }
-func Usable(plan j.Value) bool {
-	return plan.Kind == j.Object && !p.Includes("done|blocked|cancelled|canceled|completed|failed|abandoned", strings.ToLower(Text(plan.Get("status"))))
+func Usable(raw any) bool {
+	plan := p.From(raw)
+	return plan.Kind == p.ObjectKind && !p.Includes("done|blocked|cancelled|canceled|completed|failed|abandoned", strings.ToLower(Text(plan.Get("status"))))
 }
-func decision(disposition, reason string) j.Value {
-	return p.Object("disposition", disposition, "continuation", "none", "persistence", "none", "requiredSkills", j.Arr(), "requiredAgent", nil, "requiresPreEditSafety", false, "verificationScope", "none", "routeHint", "none", "executionHost", "single", "reason", reason, "plan", nil, "capabilityDecision", nil, "action", "none")
+func decision(disposition, reason string) p.Value {
+	return p.Object("disposition", disposition, "continuation", "none", "persistence", "none", "requiredSkills", p.Arr(), "requiredAgent", nil, "requiresPreEditSafety", false, "verificationScope", "none", "routeHint", "none", "executionHost", "single", "reason", reason, "plan", nil, "capabilityDecision", nil, "action", "none")
 }
-func routeFromPlan(plan j.Value) string {
+func routeFromPlan(plan p.Value) string {
 	route := strings.ToLower(Text(plan.Get("route")))
 	if p.Includes("implement|debug|design|verify|ops|team|harness", route) {
 		return route
 	}
 	return "implement"
 }
-func sameSession(plan, request j.Value) bool {
+func sameSession(plan, request p.Value) bool {
 	pc, rc := strings.ToLower(Text(plan.Get("client"))), strings.ToLower(Text(request.Get("client")))
 	if !Usable(plan) || pc == "" || rc == "" || pc == "unknown" || rc == "unknown" || pc != rc {
 		return false
@@ -49,7 +48,7 @@ func sameSession(plan, request j.Value) bool {
 	ps, rs := strings.ToLower(Text(plan.Get("sessionId"))), strings.ToLower(Text(request.Get("sessionId")))
 	return ps == rs
 }
-func Evaluate(request, active, evaluation j.Value) (j.Value, error) {
+func Evaluate(request, active, evaluation p.Value) (p.Value, error) {
 	message := Text(request.Get("message"))
 	intent := Intent(request.Get("explicitIntent"))
 	if message == "" {
@@ -70,8 +69,8 @@ func Evaluate(request, active, evaluation j.Value) (j.Value, error) {
 		}
 		if !valid {
 			v := decision("direct", missing)
-			v.Set("continuation", j.Str("missing"))
-			v.Set("routeHint", j.Str("direct"))
+			v.Set("continuation", p.Str("missing"))
+			v.Set("routeHint", p.Str("direct"))
 			return v, nil
 		}
 		route := routeFromPlan(active)
@@ -81,11 +80,11 @@ func Evaluate(request, active, evaluation j.Value) (j.Value, error) {
 			route = "implement"
 		}
 		v := decision("direct", why)
-		v.Set("continuation", j.Str(continuation))
-		v.Set("persistence", j.Str("reuse"))
-		v.Set("action", j.Str("reuse"))
-		v.Set("routeHint", j.Str(route))
-		v.Set("executionHost", j.Str(host))
+		v.Set("continuation", p.Str(continuation))
+		v.Set("persistence", p.Str("reuse"))
+		v.Set("action", p.Str("reuse"))
+		v.Set("routeHint", p.Str(route))
+		v.Set("executionHost", p.Str(host))
 		v.Set("plan", active)
 		return v, nil
 	}
@@ -94,16 +93,16 @@ func Evaluate(request, active, evaluation j.Value) (j.Value, error) {
 	}
 	if p.Includes("direct|read-only|readonly|analysis|status|explain", intent) {
 		v := decision("direct", "explicit-direct-intent")
-		v.Set("routeHint", j.Str("direct"))
+		v.Set("routeHint", p.Str("direct"))
 		return v, nil
 	}
 	if evaluation.Nullish() {
-		return j.Value{}, ErrRexRequired
+		return p.Value{}, ErrRexRequired
 	}
 	capability := evaluation.Get("decision")
 	if capability.Get("blocked").Truthy() {
 		v := decision("blocked", p.S(p.Or(capability.Get("blockedReason"), "rex-capability-blocked")))
-		v.Set("routeHint", j.Str("blocked"))
+		v.Set("routeHint", p.Str("blocked"))
 		v.Set("capabilityDecision", capability)
 		return v, nil
 	}
@@ -176,23 +175,23 @@ func Evaluate(request, active, evaluation j.Value) (j.Value, error) {
 		}
 	}
 	v := decision(disposition, reason)
-	v.Set("persistence", j.Str(persistence))
+	v.Set("persistence", p.Str(persistence))
 	action := persistence
 	if persistence == "create" {
 		action = "started"
 	}
-	v.Set("action", j.Str(action))
-	v.Set("verificationScope", j.Str(verification))
-	v.Set("routeHint", j.Str(route))
-	v.Set("executionHost", j.Str(host))
+	v.Set("action", p.Str(action))
+	v.Set("verificationScope", p.Str(verification))
+	v.Set("routeHint", p.Str(route))
+	v.Set("executionHost", p.Str(host))
 	v.Set("capabilityDecision", capability)
-	v.Set("requiresPreEditSafety", j.Bool(mayEdit))
+	v.Set("requiresPreEditSafety", p.Bool(mayEdit))
 	if reuse {
 		v.Set("plan", active)
 	}
 	provider := capability.Get("provider")
 	if p.S(provider.Get("kind")) == "skill" && provider.Get("id").Truthy() {
-		v.Set("requiredSkills", j.Arr(provider.Get("id")))
+		v.Set("requiredSkills", p.Arr(provider.Get("id")))
 	}
 	if p.S(provider.Get("kind")) == "agent" {
 		v.Set("requiredAgent", p.Or(provider.Get("id"), nil))

@@ -3,7 +3,6 @@ package surface
 import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface/fsidentity"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,8 +20,8 @@ func signature(content string) bool {
 	return true
 }
 func exactMetadata(raw []byte) bool {
-	v, err := j.Parse(raw)
-	if err != nil || v.Kind != j.Object {
+	v, err := p.Parse(raw)
+	if err != nil || v.Kind != p.ObjectKind {
 		return false
 	}
 	keys := v.Keys()
@@ -30,7 +29,7 @@ func exactMetadata(raw []byte) bool {
 	if !slices.Equal(keys, []string{"catalogSource", "client", "generatedAt", "installMode", "kind", "managedBy", "relativeSkillPath", "schemaVersion", "scope", "skillName"}) {
 		return false
 	}
-	return v.Get("schemaVersion").Kind == j.Number && v.Get("schemaVersion").Num == 1 && p.S(v.Get("managedBy")) == "aios" && p.S(v.Get("kind")) == "installed-skill" && p.S(v.Get("skillName")) == "aios-workflow-router" && p.S(v.Get("relativeSkillPath")) == "aios-workflow-router" && p.Includes("codex|claude|gemini|opencode|hermes|grok", p.S(v.Get("client"))) && p.S(v.Get("scope")) == "global" && p.S(v.Get("installMode")) == "copy" && p.S(v.Get("catalogSource")) == "skill-sources/aios-workflow-router" && timestamp(v.Get("generatedAt"))
+	return v.Get("schemaVersion").Kind == p.NumberKind && v.Get("schemaVersion").Num == 1 && p.S(v.Get("managedBy")) == "aios" && p.S(v.Get("kind")) == "installed-skill" && p.S(v.Get("skillName")) == "aios-workflow-router" && p.S(v.Get("relativeSkillPath")) == "aios-workflow-router" && p.Includes("codex|claude|gemini|opencode|hermes|grok", p.S(v.Get("client"))) && p.S(v.Get("scope")) == "global" && p.S(v.Get("installMode")) == "copy" && p.S(v.Get("catalogSource")) == "skill-sources/aios-workflow-router" && timestamp(v.Get("generatedAt"))
 }
 func routerSnapshot(target string) (string, bool, error) {
 	items, err := os.ReadDir(target)
@@ -67,7 +66,7 @@ func routerSnapshot(target string) (string, bool, error) {
 	meta, err := os.ReadFile(filepath.Join(target, ".aios-skill-install.json"))
 	return string(raw), err == nil && exactMetadata(meta), err
 }
-func reconcileRouter(paths paths, dry bool) j.Value {
+func reconcileRouter(paths paths, dry bool) p.Value {
 	target := filepath.Join(paths.agents, "skills", "aios-workflow-router")
 	info, err := os.Lstat(target)
 	if os.IsNotExist(err) {

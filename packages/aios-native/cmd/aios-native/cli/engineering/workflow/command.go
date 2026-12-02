@@ -8,8 +8,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 	host "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 	"os"
 	"path/filepath"
@@ -51,7 +49,7 @@ func RunParsedPlan(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return err
 	}
@@ -60,7 +58,7 @@ func RunParsedPlan(ctx context.Context, config Config) error {
 	config.Input = strings.NewReader(p.S(value.Get("stdinText")))
 	return runParsed(ctx, sub, options, config)
 }
-func runParsed(ctx context.Context, sub string, options j.Value, config Config) error {
+func runParsed(ctx context.Context, sub string, options p.Value, config Config) error {
 	var err error
 	root := config.WorkspaceRoot
 	if value := p.Trim(options.Get("workspaceRoot")); value != "" {
@@ -87,7 +85,7 @@ func runParsed(ctx context.Context, sub string, options j.Value, config Config) 
 		}
 	}
 	if !options.Get("policyMode").Truthy() {
-		options.Set("policyMode", p.Of(os.Getenv("AIOS_WORKFLOW_POLICY_MODE")))
+		options.Set("policyMode", p.From(os.Getenv("AIOS_WORKFLOW_POLICY_MODE")))
 	}
 	h, err := host.Default(root, installation)
 	if err != nil {
@@ -97,12 +95,12 @@ func runParsed(ctx context.Context, sub string, options j.Value, config Config) 
 	if err != nil {
 		return fail(config.Error, err)
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return fail(config.Error, err)
 	}
 	if p.Includes("auto-gate|always-on", sub) {
-		value.Set("json", j.Bool(options.Get("json").Truthy() || p.S(options.Get("format")) == "json"))
+		value.Set("json", p.Bool(options.Get("json").Truthy() || p.S(options.Get("format")) == "json"))
 	}
 	return display(sub, options, value, config.Output)
 }
@@ -114,7 +112,7 @@ func fail(output io.Writer, err error) error {
 	}
 	return &statusError{1}
 }
-func artifacts(root string, options j.Value) (j.Value, error) {
+func artifacts(root string, options p.Value) (p.Value, error) {
 	for _, entry := range []struct{ flag, field string }{{"testability", "testabilityDecision"}, {"requirements", "requirementsDecision"}, {"wayfinder", "wayfinderArtifact"}, {"planning", "planningArtifact"}} {
 		source := p.Trim(options.Get(entry.flag + "File"))
 		if source == "" {
@@ -149,7 +147,7 @@ func artifacts(root string, options j.Value) (j.Value, error) {
 		if err != nil || verified != target {
 			return options, fmt.Errorf("invalid --%s-file: testability file must resolve inside the selected workspace", entry.flag)
 		}
-		value, err := j.Parse(raw)
+		value, err := p.Parse(raw)
 		if err != nil {
 			return options, fmt.Errorf("invalid --%s-file: %s: %w", entry.flag, target, err)
 		}
@@ -158,6 +156,6 @@ func artifacts(root string, options j.Value) (j.Value, error) {
 	return options, nil
 }
 func write(output io.Writer, text string) error {
-	_, err := io.WriteString(output, text16.UTF8(text))
+	_, err := io.WriteString(output, text)
 	return err
 }

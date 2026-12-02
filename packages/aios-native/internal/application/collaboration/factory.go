@@ -33,7 +33,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/catalogue"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Config struct {
@@ -43,7 +42,6 @@ type Config struct {
 	Preparation             orchestration.PreparationPort
 	Registry                learning.Registry
 	OperationRegistry       views.Registry
-	WatchdogObservations    func(context.Context, j.Value) (j.Value, error)
 	ModelClients            routing.ClientRegistry
 	Actions                 orchestration.ActionPort
 	ContextDelivery         orchestration.ContextPort
@@ -95,9 +93,7 @@ func New(config Config) (*Application, error) {
 	if config.OperationRegistry == nil {
 		config.OperationRegistry, _ = config.Registry.(views.Registry)
 	}
-	if config.WatchdogObservations == nil {
-		config.WatchdogObservations = (probes.Native{Caller: config.Caller}).Observe
-	}
+	watchdogObservations := (probes.Native{Caller: config.Caller}).Observe
 	owner, err := workflow.Default(config.Workspace, config.Installation)
 	if err != nil {
 		return nil, err
@@ -154,7 +150,7 @@ func New(config Config) (*Application, error) {
 		if registry == nil {
 			registry, _ = config.Registry.(views.Registry)
 		}
-		operations := &views.Operations{Context: data, Registry: registry, WatchdogObservations: config.WatchdogObservations, EnforcerOutput: config.Error, WatchLoop: status.NativeLoop{Output: config.Output, Error: config.Error, Env: data.Env}}
+		operations := &views.Operations{Context: data, Registry: registry, WatchdogObservations: watchdogObservations, EnforcerOutput: config.Error, WatchLoop: status.NativeLoop{Output: config.Output, Error: config.Error, Env: data.Env}}
 		operations.Watchdog = operations.WatchdogState
 		app.Operations = operations
 	}

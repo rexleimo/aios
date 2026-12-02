@@ -11,7 +11,6 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestWriteSessionExpiresAndRetainsExactStagedImages(t *testing.T) {
@@ -31,10 +30,10 @@ func TestWriteSessionExpiresAndRetainsExactStagedImages(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		after, _ := j.Parse(p.Bytes(first, 0))
-		after.Set("note", j.Str("exact staged image"))
+		after, _ := p.Parse(p.Bytes(first, 0))
+		after.Set("note", p.Str("exact staged image"))
 		step := p.Object("before", first, "beforeHash", p.Hash(raw), "after", after, "keyedBefore", session.KeyedSnapshot(first))
-		payload := p.Object("transactionId", "session-proof", "before", p.Of(nil), "candidate", p.Object("opaque", true), "phase", "prepared", "planSteps", j.Arr(step))
+		payload := p.Object("transactionId", "session-proof", "before", p.Null(), "candidate", p.Object("opaque", true), "phase", "prepared", "planSteps", p.Arr(step))
 		if e = session.SaveJournal("session-proof", payload); e != nil {
 			return e
 		}
@@ -67,10 +66,10 @@ func TestWriteSessionExpiresAndRetainsExactStagedImages(t *testing.T) {
 	if _, err = escaped.Raw(); !errors.Is(err, storage.ErrSessionClosed) {
 		t.Fatalf("escaped read: %v", err)
 	}
-	if err = escaped.SaveJournal("late", j.Obj()); !errors.Is(err, storage.ErrSessionClosed) {
+	if err = escaped.SaveJournal("late", p.Obj()); !errors.Is(err, storage.ErrSessionClosed) {
 		t.Fatalf("escaped barrier: %v", err)
 	}
-	if err = escaped.PublishContext("late", j.Obj()); !errors.Is(err, storage.ErrSessionClosed) {
+	if err = escaped.PublishContext("late", p.Obj()); !errors.Is(err, storage.ErrSessionClosed) {
 		t.Fatalf("escaped sidecar: %v", err)
 	}
 	if _, err = os.Stat(store.ContextPath("late")); !os.IsNotExist(err) {
@@ -95,7 +94,7 @@ type stoppedBarrier struct {
 	owner *boundedState
 }
 
-func (s stoppedBarrier) SaveJournal(id string, v j.Value) error {
+func (s stoppedBarrier) SaveJournal(id string, v p.Value) error {
 	s.owner.barriers++
 	return errors.New("actual staged payload publication refused")
 }
@@ -119,5 +118,5 @@ func TestHostUsesInjectedSessionBeforeRealAuthorityPersistence(t *testing.T) {
 	}
 	_, err = host.EvaluateApply(context.Background(), workflow.AutoGateRequest{Turn: workflow.DeclaredTurn{Message: "Bounded actual authority", ExplicitIntent: workflow.Optional[workflow.Value]{Present: true, Value: []byte(`"grill"`)}}})
 	peer.Assert(t, "writer-session-controls-staged-publication", err != nil && state.sessions == 1 && state.barriers == 1 && peer.Count("workflow.start") == 1 && peer.Count("workflow.persist") == 0, p.Object("sessions", state.sessions, "barriers", state.barriers, "persistCalls", peer.Count("workflow.persist")))
-	peer.Assert(t, "writer-session-released-on-error", errors.Is(state.escaped.CheckPending(), storage.ErrSessionClosed), j.Obj())
+	peer.Assert(t, "writer-session-released-on-error", errors.Is(state.escaped.CheckPending(), storage.ErrSessionClosed), p.Obj())
 }

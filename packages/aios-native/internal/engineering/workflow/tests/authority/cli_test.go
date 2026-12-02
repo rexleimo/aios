@@ -10,14 +10,13 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
-func planCLI(t *testing.T, root string, args ...string) (j.Value, error, string) {
+func planCLI(t *testing.T, root string, args ...string) (p.Value, error, string) {
 	t.Helper()
 	var out, stderr bytes.Buffer
 	err := cli.Run(context.Background(), args, cli.Config{WorkspaceRoot: root, InstallationRoot: fixture.RepoRoot(t), Input: bytes.NewReader(nil), Output: &out, Error: &stderr})
-	value, _ := j.Parse(out.Bytes())
+	value, _ := p.Parse(out.Bytes())
 	return value, err, stderr.String()
 }
 func TestDeclaredCLIFlagsProduceObservableNativeBehavior(t *testing.T) {

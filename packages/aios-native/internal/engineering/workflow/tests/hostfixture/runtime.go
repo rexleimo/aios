@@ -14,7 +14,6 @@ import (
 	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
@@ -67,20 +66,20 @@ func New(t *testing.T) (*workflow.Host, string) {
 	return host, root
 }
 
-func Plan(t *testing.T, host *workflow.Host, kind string, options j.Value) j.Value {
+func Plan(t *testing.T, host *workflow.Host, kind string, options p.Value) p.Value {
 	t.Helper()
 	raw, err := host.Plan(context.Background(), workflow.PlanOperation{Kind: workflow.PlanOperationKind(kind), Parameters: p.Bytes(options, 0)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return value
 }
 
-func Authority(t *testing.T, root string, command j.Value) json.RawMessage {
+func Authority(t *testing.T, root string, command p.Value) json.RawMessage {
 	t.Helper()
 	node, entry := RexRuntime(t)
 	client, err := rex.NewClient(rex.Config{Executable: node, Args: []string{entry}, Root: root})
@@ -94,7 +93,7 @@ func Authority(t *testing.T, root string, command j.Value) json.RawMessage {
 	return raw
 }
 
-func BeginSkill(t *testing.T, host *workflow.Host) j.Value {
+func BeginSkill(t *testing.T, host *workflow.Host) p.Value {
 	t.Helper()
 	return Plan(t, host, "auto-gate", p.Object("message", "Record observable acceptance in the owned fixture", "explicitIntent", "grill", "client", "opencode", "sessionId", "sdk", "workItem", "sdk-scope")).Get("capabilityCommand")
 }

@@ -7,7 +7,6 @@ import (
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 // PublicationError preserves the public failure message while exposing the
@@ -20,7 +19,7 @@ type PublicationError struct {
 func (e *PublicationError) Error() string { return e.Cause.Error() }
 func (e *PublicationError) Unwrap() error { return e.Cause }
 
-func (e Engine) observe(ctx context.Context, journal j.Value) error {
+func (e Engine) observe(ctx context.Context, journal p.Value) error {
 	candidate := journal.Get("candidate")
 	byID, err := e.Call(ctx, "workflow.read", p.Object("workflowActivationId", candidate.Get("workflowActivationId")))
 	if err != nil {
@@ -38,46 +37,46 @@ func (e Engine) observe(ctx context.Context, journal j.Value) error {
 	}
 	return nil
 }
-func (e Engine) persist(ctx context.Context, operation string, before, candidate, extra j.Value) (_ j.Value, err error) {
+func (e Engine) persist(ctx context.Context, operation string, before, candidate, extra p.Value) (_ p.Value, err error) {
 	id := lease.Token()
 	identity, alive, err := lease.Identity(os.Getpid())
 	if err != nil || !alive {
-		return j.Value{}, fmt.Errorf("workflow publisher identity unavailable")
+		return p.Value{}, fmt.Errorf("workflow publisher identity unavailable")
 	}
 	journal := p.Object("schemaVersion", 1, "kind", "aios.workflow-host.transaction.v1", "operation", operation, "transactionId", id, "phase", "prepared", "workItemKey", candidate.Get("workItemKey"), "workflowActivationId", candidate.Get("workflowActivationId"), "before", before, "candidate", candidate, "childJoined", true, "child", p.Object("state", "not-started"), "publisher", p.Object("pid", os.Getpid(), "creationIdentity", identity, "nonce", lease.Token()), "createdAt", p.Now())
 	for _, key := range extra.Keys() {
 		journal.Set(key, extra.Get(key))
 	}
 	if err = e.State.SaveJournal(id, journal); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	defer func() {
 		if err != nil {
 			err = &PublicationError{TransactionID: id, Cause: err}
 		}
 	}()
-	journal.Set("phase", j.Str("persist-issued"))
-	journal.Set("childJoined", j.Bool(false))
+	journal.Set("phase", p.Str("persist-issued"))
+	journal.Set("childJoined", p.Bool(false))
 	journal.Set("child", p.Object("state", "spawning"))
 	if err = e.State.SaveJournal(id, journal); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	_, persistErr := e.Call(ctx, "workflow.persist", p.Object("workflow", candidate))
-	journal.Set("childJoined", j.Bool(true))
+	journal.Set("childJoined", p.Bool(true))
 	journal.Set("child", p.Object("state", "exited"))
 	if err = e.State.SaveJournal(id, journal); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if persistErr != nil {
-		return j.Value{}, persistErr
+		return p.Value{}, persistErr
 	}
 	if err = e.observe(ctx, journal); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	journal.Set("phase", j.Str("committed"))
-	journal.Set("observedAuthorityHash", j.Str(p.Hash(p.Bytes(candidate, 0))))
+	journal.Set("phase", p.Str("committed"))
+	journal.Set("observedAuthorityHash", p.Str(p.Hash(p.Bytes(candidate, 0))))
 	if err = e.State.SaveJournal(id, journal); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	return journal, nil
 }

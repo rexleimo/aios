@@ -12,7 +12,6 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
 	providers "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestExecutionFacingWorkflowAPIsUseRealHost(t *testing.T) {
@@ -25,7 +24,7 @@ func TestExecutionFacingWorkflowAPIsUseRealHost(t *testing.T) {
 	if view.Disposition != "planned" || view.ExecutionHost != "single" || view.Directive == "" {
 		t.Fatalf("real policy projection incomplete: %+v", view)
 	}
-	command, err := j.Parse(view.Command)
+	command, err := p.Parse(view.Command)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,12 +33,12 @@ func TestExecutionFacingWorkflowAPIsUseRealHost(t *testing.T) {
 	if err != nil || !outcome.Required || outcome.Ingested || outcome.Reason != "provider-exit-nonzero" || !bytes.Equal(before, fixture.Authority(t, root, command)) {
 		t.Fatalf("nonzero process outcome changed authority: %+v %v", outcome, err)
 	}
-	envelope := p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", j.Arr(p.Object("kind", "acceptance-criteria-recorded", "refs", j.Arr(j.Str("artifact:execution-api-scope")))))
+	envelope := p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", p.Arr(p.Object("kind", "acceptance-criteria-recorded", "refs", p.Arr(p.Str("artifact:execution-api-scope")))))
 	outcome, err = h.CompleteProvider(ctx, view.Command, workflow.Text("AIOS_REX_EVIDENCE="+string(p.Bytes(envelope, 0))), 0)
 	if err != nil || !outcome.Ingested {
 		t.Fatalf("typed completion did not delegate to real host: %+v %v", outcome, err)
 	}
-	result, err := j.Parse(outcome.Result)
+	result, err := p.Parse(outcome.Result)
 	if err != nil || p.S(result.Get("kind")) != "aios.rex-capability-result.v1" || p.S(result.Get("outcome")) != "blocked" {
 		t.Fatalf("wrong hosted projection: %s %v", outcome.Result, err)
 	}

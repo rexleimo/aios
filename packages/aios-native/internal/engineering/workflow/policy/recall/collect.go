@@ -5,37 +5,38 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	search "github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Request struct {
 	Root, Message, SessionID, Agent string
-	Decision                        j.Value
+	Decision                        p.Value
 	DeferGraph                      bool
 }
 type Result struct {
 	Text, Block, Status, Reason string
 	Hits                        int
 	Rows                        []search.Result
-	Graph                       j.Value
+	Graph                       p.Value
 }
 
 func compact(value string) string {
-	return strings.Join(strings.FieldsFunc(value, text16.IsSpace), " ")
+	return strings.Join(strings.Fields(value), " ")
 }
 func clip(value string, maximum int) string {
 	value = compact(value)
-	units := text16.Units(value)
-	if len(units) <= maximum {
+	runes := []rune(value)
+	if len(runes) <= maximum {
 		return value
 	}
-	return strings.TrimRightFunc(text16.FromUnits(units[:max(0, maximum-1)]), text16.IsSpace) + "..."
+	return strings.TrimRightFunc(string(runes[:max(0, maximum-1)]), unicode.IsSpace) + "..."
 }
 func Queries(raw string) ([]string, error) {
 	raw = compact(raw)
@@ -50,25 +51,26 @@ func Queries(raw string) ([]string, error) {
 			out = append(out, value)
 		}
 	}
-	unicode, err := icu.New()
+	segmenter, err := icu.New()
 	if err != nil {
 		return nil, err
 	}
-	defer unicode.Close()
-	segments, err := unicode.Words(text16.RootLower(raw))
+	defer segmenter.Close()
+	lower := strings.ToLower(raw)
+	segments, err := segmenter.Words(lower)
 	if err != nil {
 		return nil, err
 	}
 	words := []string{}
 	unique := map[string]bool{}
 	for _, word := range segments {
-		if len(text16.Units(word)) >= 2 && !unique[word] {
+		if utf8.RuneCountInString(word) >= 2 && !unique[word] {
 			unique[word] = true
 			words = append(words, word)
 		}
 	}
 	add(strings.Join(words, " "))
-	tokens, err := search.TokenizeForMatch(text16.RootLower(raw))
+	tokens, err := search.TokenizeForMatch(lower)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +140,7 @@ func Collect(ctx context.Context, input Request) Result {
 			}
 			text := row.Text
 			if row.TextUTF16 != nil {
-				text = text16.FromUnits(row.TextUTF16)
+				text = string(utf16.Decode(row.TextUTF16))
 			}
 			lines = append(lines, "- ["+source+"] "+clip(title, 260)+suffix+": "+clip(text, 260))
 		}
@@ -148,7 +150,7 @@ func Collect(ctx context.Context, input Request) Result {
 		lines = append(lines, "contextdb: no hits under current budget")
 	}
 	if input.DeferGraph {
-		result.Graph = j.Obj()
+		result.Graph = p.Obj()
 	} else {
 		result.Graph = QueryGraph(ctx, input.Root, query)
 		lines = append(lines, graphLines(result.Graph)...)

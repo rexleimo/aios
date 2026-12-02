@@ -2,15 +2,21 @@ package plan
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 )
+
+func truncateRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
 
 func Slug(raw string) string {
 	var b strings.Builder
 	dash := false
-	for _, r := range text16.RootLower(text16.TrimSpace(raw)) {
+	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r >= 0x4e00 && r <= 0x9fff || r == 'ſ' {
 			if dash && b.Len() > 0 {
 				b.WriteByte('-')
@@ -21,20 +27,14 @@ func Slug(raw string) string {
 			dash = true
 		}
 	}
-	s := text16.FromUnits(slice(text16.Units(b.String()), 64))
+	s := truncateRunes(b.String(), 64)
 	if s == "" {
 		s = "plan"
 	}
 	return s
 }
-func slice[T any](values []T, n int) []T {
-	if len(values) > n {
-		return values[:n]
-	}
-	return values
-}
 func Canonical(raw string) (string, error) {
-	s := text16.TrimSpace(raw)
+	s := strings.TrimSpace(raw)
 	if s == "" {
 		return "", fmt.Errorf("work item id must not be empty")
 	}
@@ -50,12 +50,12 @@ func Canonical(raw string) (string, error) {
 }
 func Seed(objective, route string) []Value {
 	title := strings.Split(strings.ReplaceAll(objective, "\r\n", "\n"), "\n")[0]
-	title = strings.Join(strings.FieldsFunc(title, text16.IsSpace), " ")
+	title = strings.Join(strings.Fields(title), " ")
 	if title == "" {
 		title = "user request"
 	}
-	title = text16.FromUnits(slice(text16.Units(title), 72))
-	tasks := []Value{Object("id", "t1-understand", "title", "Clarify objective: "+title, "status", "pending", "acceptance", "Objective restated; constraints listed", "dependsOn", j.Arr())}
+	title = truncateRunes(title, 72)
+	tasks := []Value{Object("id", "t1-understand", "title", "Clarify objective: "+title, "status", "pending", "acceptance", "Objective restated; constraints listed", "dependsOn", Arr())}
 	type row struct{ id, title, acceptance string }
 	var rows []row
 	switch route {
@@ -70,27 +70,27 @@ func Seed(objective, route string) []Value {
 	}
 	previous := "t1-understand"
 	for _, r := range rows {
-		tasks = append(tasks, Object("id", r.id, "title", r.title, "status", "pending", "acceptance", r.acceptance, "dependsOn", j.Arr(j.Str(previous))))
+		tasks = append(tasks, Object("id", r.id, "title", r.title, "status", "pending", "acceptance", r.acceptance, "dependsOn", Arr(Str(previous))))
 		previous = r.id
 	}
 	return tasks
 }
 func Markdown(v Value) string {
-	lines := []string{"# " + Default(v.Get("title"), "Untitled plan").JSString(), "", fmt.Sprintf("> AIOS Planning Contract (schema v%s)", Default(v.Get("schemaVersion"), 3).JSString()), "> created: " + Default(v.Get("createdAt"), Now()).JSString(), "> client: " + Default(v.Get("client"), "unknown").JSString()}
+	lines := []string{"# " + Default(v.Get("title"), "Untitled plan").String(), "", fmt.Sprintf("> AIOS Planning Contract (schema v%s)", Default(v.Get("schemaVersion"), 3).String()), "> created: " + Default(v.Get("createdAt"), Now()).String(), "> client: " + Default(v.Get("client"), "unknown").String()}
 	if v.Get("sessionId").Truthy() {
 		lines = append(lines, "> session: "+S(v.Get("sessionId")))
 	}
-	lines = append(lines, "> source: "+Default(v.Get("source"), "aios-plan").JSString(), "> route: "+Default(v.Get("route"), "unknown").JSString())
+	lines = append(lines, "> source: "+Default(v.Get("source"), "aios-plan").String(), "> route: "+Default(v.Get("route"), "unknown").String())
 	if v.Get("workItemId").Truthy() {
 		lines = append(lines, "> work-item: "+S(v.Get("workItemId")))
 	}
 	lines = append(lines, "", "## Objective", "", S(Or(v.Get("objective"), "(fill in objective)")), "", "## Route skills", "")
 	skills := List(v.Get("skills"))
 	if len(skills) == 0 {
-		skills = []Value{j.Str("Rex selects the current provider")}
+		skills = []Value{Str("Rex selects the current provider")}
 	}
 	for i, s := range skills {
-		lines = append(lines, fmt.Sprintf("%d. `%s`", i+1, s.JSString()))
+		lines = append(lines, fmt.Sprintf("%d. `%s`", i+1, s.String()))
 	}
 	lines = append(lines, "", "## Tasks", "")
 	tasks := List(v.Get("tasks"))
@@ -118,7 +118,7 @@ func Markdown(v Value) string {
 		}
 		for _, r := range List(t.Get("contextRequirements")) {
 			mode := "required"
-			if r.Get("required").Kind == j.Boolean && !r.Get("required").Bool {
+			if r.Get("required").Kind == BoolKind && !r.Get("required").Bool {
 				mode = "optional"
 			}
 			lines = append(lines, fmt.Sprintf("  - context (%s): %s — %s", mode, S(r.Get("ref")), S(r.Get("reason"))))
@@ -133,7 +133,7 @@ func Markdown(v Value) string {
 func join(v Value, separator string) string {
 	parts := []string{}
 	for _, x := range List(v) {
-		parts = append(parts, x.JSString())
+		parts = append(parts, x.String())
 	}
 	return strings.Join(parts, separator)
 }

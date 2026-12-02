@@ -1,20 +1,22 @@
 package collaboration
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // MCP supplies the inward, stdlib-only consumer contract. Surfaces owns protocol
@@ -39,30 +41,89 @@ type mcpRequestError struct{ message string }
 func (e *mcpRequestError) Error() string             { return e.message }
 func (e *mcpRequestError) MCPFailure() (int, string) { return -32602, e.message }
 
-func mcpInput(raw []byte, label string) (j.Value, error) {
+func mcpInput(raw []byte, label string) (map[string]any, error) {
 	if len(raw) == 0 {
-		return j.Obj(), nil
+		return map[string]any{}, nil
 	}
-	value, err := j.Parse(raw)
-	if err != nil || value.Kind != j.Object {
-		return j.Value{}, &mcpRequestError{label + " must be a JSON object"}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, &mcpRequestError{label + " must be a JSON object"}
 	}
-	return value, nil
+	obj, ok := value.(map[string]any)
+	if !ok {
+		return nil, &mcpRequestError{label + " must be a JSON object"}
+	}
+	return obj, nil
 }
-func mcpText(values ...j.Value) string {
-	values = append(values, j.Str(""))
-	return text16.TrimSpace(j.First(values...).JSString())
+func mcpTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case string:
+		return x != ""
+	default:
+		return true
+	}
 }
-func mcpOptions(params j.Value) application.Options {
-	task := mcpText(params.Get("context_task"), params.Get("contextTaskId"))
-	title := mcpText(params.Get("task"), params.Get("taskTitle"))
+func mcpString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	case float64:
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+func mcpText(values ...any) string {
+	for _, v := range values {
+		if mcpTruthy(v) {
+			return strings.TrimSpace(mcpString(v))
+		}
+	}
+	return ""
+}
+func mcpNumber(values ...any) float64 {
+	var selected any
+	for _, v := range values {
+		if mcpTruthy(v) {
+			selected = v
+			break
+		}
+	}
+	switch x := selected.(type) {
+	case float64:
+		return x
+	case int:
+		return float64(x)
+	case string:
+		n, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		if err != nil {
+			return math.NaN()
+		}
+		return n
+	default:
+		return math.NaN()
+	}
+}
+func mcpOptions(params map[string]any) application.Options {
+	task := mcpText(params["context_task"], params["contextTaskId"])
+	title := mcpText(params["task"], params["taskTitle"])
 	if title == "" {
 		title = "MCP orchestration"
 		if task != "" {
 			title = "Structured task " + task
 		}
 	}
-	budget := j.First(params.Get("context_budget"), params.Get("contextBudget"), j.Num(12000)).JSNumber()
+	budget := mcpNumber(params["context_budget"], params["contextBudget"], float64(12000))
 	if math.IsNaN(budget) || math.IsInf(budget, 0) || budget <= 0 {
 		budget = 12000
 	}
@@ -72,20 +133,26 @@ func mcpOptions(params j.Value) application.Options {
 		units = int(budget)
 	}
 	preflight := "none"
-	if value := params.Get("preflight"); value.Kind == j.String && value.Text == "auto" {
+	if value, ok := params["preflight"].(string); ok && value == "auto" {
 		preflight = "auto"
 	}
-	return application.Options{Task: title, ContextTask: task, ContextBudget: units, Session: mcpText(params.Get("sessionId"), params.Get("session_id")), PlanPath: mcpText(params.Get("plan_path"), params.Get("planPath")), Preflight: preflight, Dispatch: "local", Mode: "dry-run", Format: "json"}
+	return application.Options{Task: title, ContextTask: task, ContextBudget: units, Session: mcpText(params["sessionId"], params["session_id"]), PlanPath: mcpText(params["plan_path"], params["planPath"]), Preflight: preflight, Dispatch: "local", Mode: "dry-run", Format: "json"}
 }
 
 // Host context accepts workspace, installation, and env (string-valued overrides).
 // Arguments can select workspace but cannot override host installation or env.
 // Every call owns one canonical factory/store, closed before returning its result.
-func (m *MCP) configuration(params, host j.Value) (Config, error) {
+func (m *MCP) configuration(params, host map[string]any) (Config, error) {
 	config := m.config
-	workspace := j.First(params.Get("workspace"), host.Get("workspace"), j.Str(config.Workspace))
-	root := workspace.JSString()
-	if !workspace.Truthy() {
+	var workspace any
+	for _, candidate := range []any{params["workspace"], host["workspace"], config.Workspace} {
+		if mcpTruthy(candidate) {
+			workspace = candidate
+			break
+		}
+	}
+	root := mcpString(workspace)
+	if !mcpTruthy(workspace) {
 		var err error
 		root, err = os.Getwd()
 		if err != nil {
@@ -97,28 +164,30 @@ func (m *MCP) configuration(params, host j.Value) (Config, error) {
 		return config, err
 	}
 	config.Workspace = root
-	if installation := host.Get("installation"); installation.Truthy() {
-		if installation.Kind != j.String {
+	if installation := host["installation"]; mcpTruthy(installation) {
+		text, ok := installation.(string)
+		if !ok {
 			return config, &mcpRequestError{"host installation must be a string"}
 		}
-		config.Installation = installation.Text
+		config.Installation = text
 	}
-	if value := host.Get("env"); value.Kind != j.Undefined {
-		if value.Kind != j.Object {
+	if value, present := host["env"]; present {
+		obj, ok := value.(map[string]any)
+		if !ok {
 			return config, &mcpRequestError{"host env must be a string-valued object"}
 		}
 		env := map[string]string{}
 		for _, entry := range config.Caller.Env {
-			if key, value, ok := strings.Cut(entry, "="); ok {
-				env[key] = value
+			if key, val, ok := strings.Cut(entry, "="); ok {
+				env[key] = val
 			}
 		}
-		for _, key := range value.Keys() {
-			item := value.Get(key)
-			if item.Kind != j.String {
+		for key, item := range obj {
+			text, ok := item.(string)
+			if !ok {
 				return config, &mcpRequestError{"host env must be a string-valued object"}
 			}
-			env[key] = item.Text
+			env[key] = text
 		}
 		keys := []string{}
 		for key := range env {
@@ -174,5 +243,11 @@ func (m *MCP) MCPOrchestrate(ctx context.Context, arguments, callContext []byte)
 		}
 		text = string(raw)
 	}
-	return j.Stringify(j.Obj(j.Field("content", j.Arr(j.Obj(j.Field("type", j.Str("text")), j.Field("text", j.Str(text)))))), 0)
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(map[string]any{"content": []map[string]string{{"type": "text", "text": text}}}); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }

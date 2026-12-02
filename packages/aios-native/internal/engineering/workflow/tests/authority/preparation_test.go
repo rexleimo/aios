@@ -11,7 +11,6 @@ import (
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
 	providers "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/providers"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 // Synthetic read-side inputs copied from the accepted source test seam. They do
@@ -23,7 +22,7 @@ func promotionFixture(t *testing.T, root, id string) {
 	provenance := p.Object("schemaVersion", 2, "kind", "aios.live-execution-provenance.v2", "status", "verified", "clientId", "test-client", "agentId", id, "sessionId", "test-session", "receiptId", "test-receipt")
 	for _, item := range []struct {
 		file  string
-		value j.Value
+		value p.Value
 	}{{filepath.Join("agents", "smoke", id+".json"), smoke}, {filepath.Join("agents", "provenance", id+".json"), provenance}} {
 		target := filepath.Join(root, ".aios", item.file)
 		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
@@ -88,9 +87,9 @@ func TestPrepareAgentCommandValidatesPromotionAndRejectsTampering(t *testing.T) 
 	peer.Assert(t, "tampered-promotion-input-refused", err != nil && strings.Contains(err.Error(), "not workflow-enabled"), p.Object("rejected", err != nil))
 }
 
-func mustParse(t *testing.T, raw []byte) j.Value {
+func mustParse(t *testing.T, raw []byte) p.Value {
 	t.Helper()
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

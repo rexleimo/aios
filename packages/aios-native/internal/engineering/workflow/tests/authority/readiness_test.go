@@ -7,7 +7,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func TestHostedReadinessComesFromIndependentRex(t *testing.T) {
@@ -15,14 +14,14 @@ func TestHostedReadinessComesFromIndependentRex(t *testing.T) {
 	command := fixture.BeginSkill(t, h)
 	decision := requirements(t)
 	readiness := decision.Get("readiness")
-	readiness.Set("status", j.Str("blocked"))
+	readiness.Set("status", p.Str("blocked"))
 	decisions := readiness.Get("decisions")
 	open := decisions.Items[0]
-	open.Set("status", j.Str("open"))
+	open.Set("status", p.Str("open"))
 	decisions.Items[0] = open
 	readiness.Set("decisions", decisions)
 	decision.Set("readiness", readiness)
-	evidence := j.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}), p.Object("kind", "first-slice-identified", "refs", []string{"artifact:first-slice"}), p.Object("kind", "requirements-decision-recorded", "refs", []string{"artifact:requirements-decision-test"}))
+	evidence := p.Arr(p.Object("kind", "assumptions-recorded", "refs", []string{"artifact:defaults"}), p.Object("kind", "first-slice-identified", "refs", []string{"artifact:first-slice"}), p.Object("kind", "requirements-decision-recorded", "refs", []string{"artifact:requirements-decision-test"}))
 	envelope := p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", evidence, "requirementsDecision", decision)
 	input := workflow.ProviderOutput{Command: p.Bytes(command, 0), Output: workflow.Text("AIOS_REX_EVIDENCE=" + string(p.Bytes(envelope, 0)))}
 	blocked, err := h.IngestProviderOutput(context.Background(), input)

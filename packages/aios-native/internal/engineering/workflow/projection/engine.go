@@ -9,8 +9,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 )
 
@@ -20,11 +18,11 @@ type Engine struct {
 	Root       string
 	RecordedAt string
 	State      storage.PublicationIO
-	Call       func(context.Context, string, j.Value) (j.Value, error)
-	Lookup     func(context.Context, string) (j.Value, bool, error)
+	Call       func(context.Context, string, p.Value) (p.Value, error)
+	Lookup     func(context.Context, string) (p.Value, bool, error)
 }
 
-func (e Engine) locked(ctx context.Context, operation func() (j.Value, error)) (result j.Value, err error) {
+func (e Engine) locked(ctx context.Context, operation func() (p.Value, error)) (result p.Value, err error) {
 	release, err := lease.LegacyRex(ctx, e.Root)
 	if err != nil {
 		return result, err
@@ -36,51 +34,51 @@ func (e Engine) locked(ctx context.Context, operation func() (j.Value, error)) (
 	}()
 	return operation()
 }
-func seal(workflow j.Value) j.Value {
+func seal(workflow p.Value) p.Value {
 	command := workflow.Get("currentCommand")
 	if !command.Nullish() {
-		command.Set("executionToken", j.Str(lease.Token()))
+		command.Set("executionToken", p.Str(lease.Token()))
 		workflow.Set("currentCommand", command)
 	}
-	workflow.Set("aiosProviderMode", j.Str("rex-native"))
+	workflow.Set("aiosProviderMode", p.Str("rex-native"))
 	return workflow
 }
-func (e Engine) start(ctx context.Context, decision, request j.Value, key string, options j.Value) (j.Value, error) {
-	return e.locked(ctx, func() (j.Value, error) {
+func (e Engine) start(ctx context.Context, decision, request p.Value, key string, options p.Value) (p.Value, error) {
+	return e.locked(ctx, func() (p.Value, error) {
 		if err := e.State.CheckPending(); err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		presented, found, err := e.Lookup(ctx, key)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		if found && p.S(presented.Get("workflow").Get("status")) == "active" {
 			return e.project(presented, request)
 		}
-		catalog, err := e.Call(ctx, "catalog.get", j.Obj())
+		catalog, err := e.Call(ctx, "catalog.get", p.Obj())
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		params := p.Object("workflowActivationId", p.Default(options.Get("workflowActivationId"), "aios-"+lease.Token()), "workItemKey", key, "request", p.Or(request, j.Obj()), "decision", decision, "providerBindings", catalog.Get("rexNativeProviderBindings"), "activationIds", j.Arr(p.Default(options.Get("activationId"), lease.Token())))
+		params := p.Object("workflowActivationId", p.Default(options.Get("workflowActivationId"), "aios-"+lease.Token()), "workItemKey", key, "request", p.Or(request, p.Obj()), "decision", decision, "providerBindings", catalog.Get("rexNativeProviderBindings"), "activationIds", p.Arr(p.Default(options.Get("activationId"), lease.Token())))
 		if e.RecordedAt != "" {
 			params.Set("now", e.date())
 		}
 		workflow, err := e.Call(ctx, "workflow.start", params)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		workflow, err = provider.BindWorkflow(workflow, catalog.Get("rexNativeProviderBindings"))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		workflow = seal(workflow)
-		if _, err = e.persist(ctx, "hosted-start", p.Of(nil), workflow, j.Obj()); err != nil {
-			return j.Value{}, err
+		if _, err = e.persist(ctx, "hosted-start", p.Null(), workflow, p.Obj()); err != nil {
+			return p.Value{}, err
 		}
-		return e.project(p.Object("outcome", "started", "workflow", workflow, "command", workflow.Get("currentCommand"), "missingEvidence", j.Arr(), "stateRoot", e.State.Path(".rex-harness")), request)
+		return e.project(p.Object("outcome", "started", "workflow", workflow, "command", workflow.Get("currentCommand"), "missingEvidence", p.Arr(), "stateRoot", e.State.Path(".rex-harness")), request)
 	})
 }
-func (e Engine) project(presented, request j.Value) (j.Value, error) {
+func (e Engine) project(presented, request p.Value) (p.Value, error) {
 	workflow := presented.Get("workflow")
 	activation := workflow.Get("currentActivation")
 	id := p.S(activation.Get("activationId"))
@@ -92,27 +90,27 @@ func (e Engine) project(presented, request j.Value) (j.Value, error) {
 	}
 	artifacts, err := e.State.ReadArtifact(id)
 	if id == "" {
-		artifacts = p.Of(nil)
+		artifacts = p.Null()
 		err = nil
 	}
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	return p.Object("schemaVersion", 1, "kind", "aios.rex-activation.v1", "outcome", presented.Get("outcome"), "activation", activation, "command", presented.Get("command"), "workflowActivationId", workflow.Get("workflowActivationId"), "missingEvidence", p.Or(presented.Get("missingEvidence"), j.Arr()), "artifacts", artifacts, "workItemKey", workflow.Get("workItemKey"), "request", request, "updatedAt", workflow.Get("updatedAt"), "workflow", workflow, "stateRoot", presented.Get("stateRoot")), nil
+	return p.Object("schemaVersion", 1, "kind", "aios.rex-activation.v1", "outcome", presented.Get("outcome"), "activation", activation, "command", presented.Get("command"), "workflowActivationId", workflow.Get("workflowActivationId"), "missingEvidence", p.Or(presented.Get("missingEvidence"), p.Arr()), "artifacts", artifacts, "workItemKey", workflow.Get("workItemKey"), "request", request, "updatedAt", workflow.Get("updatedAt"), "workflow", workflow, "stateRoot", presented.Get("stateRoot")), nil
 }
-func (e Engine) Apply(ctx context.Context, request, decision j.Value, source string, dry bool) (j.Value, error) {
-	active, capability := p.Of(nil), p.Of(nil)
+func (e Engine) Apply(ctx context.Context, request, decision p.Value, source string, dry bool) (p.Value, error) {
+	active, capability := p.Null(), p.Null()
 	created := false
 	persistence := p.S(decision.Get("persistence"))
 	message := p.S(request.Get("message"))
 	declared := p.Trim(request.Get("workItemId"))
 	if request.Get("newWorkItem").Truthy() && declared != "" {
-		return j.Value{}, fmt.Errorf("plan auto-gate cannot combine --new-work-item with --work-item: the id names one ledger, --new-work-item declares another")
+		return p.Value{}, fmt.Errorf("plan auto-gate cannot combine --new-work-item with --work-item: the id names one ledger, --new-work-item declares another")
 	}
 	if declared != "" {
 		id, err := p.Canonical(declared)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		declared = id
 	}
@@ -121,10 +119,10 @@ func (e Engine) Apply(ctx context.Context, request, decision j.Value, source str
 	}
 	if !dry && persistence == "create" {
 		title, _ := policy.ParseCommand(message)
-		title = policy.Text(j.Str(title))
-		units := text16.Units(title)
-		if len(units) > 72 {
-			title = text16.FromUnits(units[:71]) + "..."
+		title = policy.Text(p.Str(title))
+		runes := []rune(title)
+		if len(runes) > 72 {
+			title = string(runes[:71]) + "..."
 		}
 		if title == "" {
 			title = "user-request"
@@ -140,7 +138,7 @@ func (e Engine) Apply(ctx context.Context, request, decision j.Value, source str
 		var err error
 		active, err = e.State.Start(p.Object("title", title, "objective", objective, "workItemId", declared, "client", p.Or(request.Get("client"), "unknown"), "sessionId", p.Or(request.Get("sessionId"), ""), "source", source, "route", route, "skills", decision.Get("requiredSkills")))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		created = true
 	}
@@ -152,12 +150,12 @@ func (e Engine) Apply(ctx context.Context, request, decision j.Value, source str
 		if key == "" {
 			intent := request.Get("explicitIntent")
 			normalized := "null"
-			if intent.Kind == j.String {
-				normalized = strings.ToLower(text16.TrimSpace(intent.Text))
+			if intent.Kind == p.StringKind {
+				normalized = strings.ToLower(strings.TrimSpace(intent.Text))
 			} else if !intent.Nullish() {
 				normalized = string(p.Bytes(intent, 0))
 			}
-			encoded := p.Bytes(p.Object("message", policy.Text(j.Str(message)), "explicitIntent", normalized), 0)
+			encoded := p.Bytes(p.Object("message", policy.Text(p.Str(message)), "explicitIntent", normalized), 0)
 			key = "turn:" + p.S(p.Or(request.Get("client"), "unknown")) + ":" + p.S(p.Or(request.Get("sessionId"), "anonymous")) + ":" + p.Hash(encoded)[:16]
 		}
 		if persistence == "reuse" {
@@ -167,12 +165,12 @@ func (e Engine) Apply(ctx context.Context, request, decision j.Value, source str
 				}
 				presented, found, err := e.Lookup(ctx, candidate)
 				if err != nil {
-					return j.Value{}, err
+					return p.Value{}, err
 				}
 				if found && p.S(presented.Get("workflow").Get("status")) == "active" && !presented.Get("command").Nullish() {
-					capability, err = e.project(presented, p.Of(nil))
+					capability, err = e.project(presented, p.Null())
 					if err != nil {
-						return j.Value{}, err
+						return p.Value{}, err
 					}
 					break
 				}
@@ -184,9 +182,9 @@ func (e Engine) Apply(ctx context.Context, request, decision j.Value, source str
 				input.Set("observations", request.Get("observations"))
 			}
 			var err error
-			capability, err = e.start(ctx, decision.Get("capabilityDecision"), input, key, j.Obj())
+			capability, err = e.start(ctx, decision.Get("capabilityDecision"), input, key, p.Obj())
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 		}
 	}

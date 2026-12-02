@@ -8,7 +8,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -38,7 +37,7 @@ func TestC12PublicReadFailuresRemainErrors(t *testing.T) {
 			peer.Before = nil
 			record := journal(t, peer.Root)
 			target := filepath.Join(peer.Root, ".rex-harness/activations", p.S(record.Get("workflowActivationId"))+".json")
-			source := "import fs from 'node:fs';import path from 'node:path';const target=" + string(p.Bytes(j.Str(target), 0)) + ",original=fs.readFileSync;fs.readFileSync=(file,options)=>{if(typeof file==='string'&&path.resolve(file)===target){"
+			source := "import fs from 'node:fs';import path from 'node:path';const target=" + string(p.Bytes(p.Str(target), 0)) + ",original=fs.readFileSync;fs.readFileSync=(file,options)=>{if(typeof file==='string'&&path.resolve(file)===target){"
 			if mode == "corrupt-read" {
 				source += "return typeof options==='string'||options?.encoding?'{not-json':Buffer.from('{not-json');"
 			} else {
