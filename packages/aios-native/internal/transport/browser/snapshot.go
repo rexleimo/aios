@@ -46,7 +46,7 @@ type AxInteractiveItem struct {
 	SelectorHint string `json:"selectorHint,omitempty"`
 }
 
-// AxSnapshotModel matches mcp-server/src/browser/actions/snapshot.ts.
+// AxSnapshotModel represents the accessibility snapshot payload for browser_snapshot.
 type AxSnapshotModel struct {
 	Mode        string              `json:"mode"`
 	MaxLines    int                 `json:"maxLines"`

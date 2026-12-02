@@ -167,8 +167,8 @@ func (x *searcher) listFiles(root string, output *[]string) error {
 func (x *searcher) references(query, source string, limit int) ([]Result, error) {
 	roots := map[string][]string{
 		"plans": {"docs/plans", "docs/superpowers/plans"},
-		"docs":  {"README.md", "README-zh.md", "AGENTS.md", "docs", "docs-site", "mcp-server/README.md"},
-		"code":  {"scripts", "mcp-server/src", "mcp-server/tests", "packages", "config"},
+		"docs":  {"README.md", "README-zh.md", "AGENTS.md", "docs", "docs-site"},
+		"code":  {"scripts", "packages", "config"},
 	}
 	files := []string{}
 	for _, root := range roots[source] {

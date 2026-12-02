@@ -154,14 +154,14 @@ if ! npm --prefix "$ROOT_DIR" run test:scripts; then
   exit 1
 fi
 
-if ! (
-  cd "$ROOT_DIR/mcp-server"
-  npm run typecheck
-  npm test
-  npm run build
-); then
-  echo "MCP-server verification failed: typecheck, test, or build" >&2
-  exit 1
+if [[ -f "$ROOT_DIR/packages/aios-native/go.mod" ]]; then
+  if ! (
+    cd "$ROOT_DIR/packages/aios-native"
+    CGO_ENABLED=0 go test -count=1 ./internal/transport/browser/...
+  ); then
+    echo "Pure-Go browser MCP verification failed: go test ./internal/transport/browser/..." >&2
+    exit 1
+  fi
 fi
 
 if ! git -C "$ROOT_DIR" rev-parse --verify --quiet HEAD^ >/dev/null; then

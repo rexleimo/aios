@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { runCommand } from '../../../../foundation/platform/process.mjs';
+import { resolveNativeRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { migrateBrowserMcpConfig, printSnippet } from '../mcp/mcp-config.mjs';
 import {
   resolveDefaultCdpUrl,
@@ -97,9 +97,9 @@ export async function installBrowserMcp({
     return null;
   });
 
-  // 只有选 Playwright 才装配仓库内 Node/Playwright 运行期并投放 launch snippet。
+  // 只有选 Playwright/browser 模式才检查并投放纯 Go `aios-native browser` 运行期配置。
   if (!browserModeAppliesPlaywright(resolvedMode)) {
-    io.log(`[info] browser mode=${resolvedMode}; skipping repository-local Playwright MCP.`);
+    io.log(`[info] browser mode=${resolvedMode}; skipping repository-local browser MCP.`);
     return {
       launcherPath: null,
       cdpUrl: null,
@@ -109,19 +109,24 @@ export async function installBrowserMcp({
     };
   }
 
+  const nativeBinary = resolveNativeRuntime(rootDir, { service: 'browser' });
   const localMcpScript = resolveLocalBrowserMcpScript(rootDir);
-  const localMcpAvailable = fs.existsSync(localMcpScript)
-    && fs.existsSync(path.join(rootDir, 'mcp-server', 'package.json'));
-  if (!localMcpAvailable) {
+  if (!nativeBinary && !fs.existsSync(localMcpScript)) {
     throw new Error(`repository-local browser MCP is unavailable: ${localMcpScript}`);
   }
+  if (!nativeBinary) {
+    if (dryRun) {
+      io.log('[info] dry-run: native pure-Go browser MCP binary not yet built; run: node packages/aios-native/build.mjs');
+    } else {
+      throw new Error('native browser MCP binary is unavailable; build with: node packages/aios-native/build.mjs');
+    }
+  } else {
+    io.log(`[info] using native pure-Go browser MCP runtime: ${nativeBinary}`);
+  }
 
-  io.log('[info] using repository-local Node/Playwright MCP.');
-  installLocalBrowserMcpRuntime({ rootDir, skipPlaywrightInstall, dryRun, io });
-
-  const launcherPath = dryRun
-    ? `<ABSOLUTE_PATH_TO_REPO>/scripts/${path.basename(localMcpScript)}`
-    : path.resolve(localMcpScript);
+  const launcherPath = nativeBinary
+    ? (dryRun ? '<ABSOLUTE_PATH_TO_REPO>/dist/native/aios-native' : path.resolve(nativeBinary))
+    : (dryRun ? `<ABSOLUTE_PATH_TO_REPO>/scripts/${path.basename(localMcpScript)}` : path.resolve(localMcpScript));
   const cdpUrl = resolveDefaultCdpUrl(rootDir);
   printSnippet(io, launcherPath, cdpUrl);
 
@@ -170,38 +175,5 @@ export async function ensurePiBrowserMcpServer({
     const reason = formatErrorMessage(error);
     io?.log?.(`[warn] Pi browser MCP wiring skipped: ${reason}`);
     return { status: 'error', reason };
-  }
-}
-
-function installLocalBrowserMcpRuntime({ rootDir, skipPlaywrightInstall, dryRun, io }) {
-  const mcpServerDir = path.join(rootDir, 'mcp-server');
-  const packageLock = path.join(mcpServerDir, 'package-lock.json');
-  const dependencyMarker = path.join(mcpServerDir, 'node_modules', 'playwright', 'package.json');
-  if (!fs.existsSync(dependencyMarker)) {
-    requireCommand('npm');
-    const installArgs = fs.existsSync(packageLock) ? ['ci'] : ['install'];
-    io.log(`+ (cd ${mcpServerDir} && npm ${installArgs.join(' ')})`);
-    if (!dryRun) {
-      runCommand('npm', installArgs, { cwd: mcpServerDir });
-    }
-  } else {
-    io.log(`[ok] local browser MCP dependencies found: ${dependencyMarker}`);
-  }
-
-  if (!skipPlaywrightInstall) {
-    const playwrightCli = path.join(mcpServerDir, 'node_modules', 'playwright', 'cli.js');
-    io.log(`+ (cd ${mcpServerDir} && node ${playwrightCli} install chromium)`);
-    if (!dryRun) {
-      if (!fs.existsSync(playwrightCli)) {
-        throw new Error(`Playwright CLI missing after local MCP dependency install: ${playwrightCli}`);
-      }
-      runCommand('node', [playwrightCli, 'install', 'chromium'], { cwd: mcpServerDir });
-    }
-  }
-
-  requireCommand('npm');
-  io.log(`+ (cd ${mcpServerDir} && npm run build)`);
-  if (!dryRun) {
-    runCommand('npm', ['run', 'build'], { cwd: mcpServerDir });
   }
 }

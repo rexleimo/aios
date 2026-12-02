@@ -126,3 +126,20 @@ func TestResolveWorkspaceRootFromTargetedBinaryLayout(t *testing.T) {
 		t.Fatalf("expected %q for dist/native/<platform>-<arch>/aios-native.exe layout, got %q", installRoot, got)
 	}
 }
+
+func TestResolveExecutablePathPrecedence(t *testing.T) {
+	profPath := filepath.Join(t.TempDir(), "custom-chrome")
+	envPath := filepath.Join(t.TempDir(), "env-chrome")
+	envFn := func(key string) string {
+		if key == "BROWSER_EXECUTABLE_PATH" {
+			return envPath
+		}
+		return ""
+	}
+	if got := browser.ResolveExecutablePath(browser.BrowserProfile{ExecutablePath: profPath}, envFn); got != profPath {
+		t.Fatalf("profile executablePath should take precedence, got %q", got)
+	}
+	if got := browser.ResolveExecutablePath(browser.BrowserProfile{}, envFn); got != envPath {
+		t.Fatalf("BROWSER_EXECUTABLE_PATH should take precedence over system scan, got %q", got)
+	}
+}

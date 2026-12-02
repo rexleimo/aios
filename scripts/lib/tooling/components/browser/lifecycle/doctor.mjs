@@ -90,8 +90,6 @@ export async function doctorBrowserMcp({ rootDir, io = console, fix = false, dry
   const nativeBrowserBinary = resolveNativeRuntime(rootDir, { service: 'browser' });
   const localBrowserMcpScript = resolveLocalBrowserMcpScript(rootDir);
   const localBrowserMcpAvailable = fs.existsSync(localBrowserMcpScript);
-  const localMcpPackage = path.join(rootDir, 'mcp-server', 'package.json');
-  const localMcpDependency = path.join(rootDir, 'mcp-server', 'node_modules', 'playwright', 'package.json');
   const profileConfig = path.join(rootDir, 'config', 'browser-profiles.json');
 
   let warnings = 0;
@@ -130,18 +128,14 @@ export async function doctorBrowserMcp({ rootDir, io = console, fix = false, dry
   if (nativeBrowserBinary) {
     ok(`native browser MCP binary found: ${nativeBrowserBinary} (primary: aios-native browser)`);
     if (localBrowserMcpAvailable) {
-      ok(`legacy browser MCP launcher found (fallback): ${localBrowserMcpScript}`);
+      ok(`compat browser MCP launcher found: ${localBrowserMcpScript}`);
     }
   } else {
-    if (!localBrowserMcpAvailable) {
+    err('native browser MCP binary missing; build with: node packages/aios-native/build.mjs');
+    if (localBrowserMcpAvailable) {
+      ok(`compat browser MCP launcher found: ${localBrowserMcpScript}`);
+    } else {
       err(`missing local browser MCP launcher: ${localBrowserMcpScript}`);
-    } else {
-      ok(`local browser MCP launcher found (fallback): ${localBrowserMcpScript}`);
-    }
-    if (fs.existsSync(localMcpPackage)) {
-      ok(`local browser MCP package found: ${localMcpPackage}`);
-    } else {
-      err(`local browser MCP package missing: ${localMcpPackage}`);
     }
   }
 
@@ -149,10 +143,8 @@ export async function doctorBrowserMcp({ rootDir, io = console, fix = false, dry
   io.log('[3/6] local browser runtime');
   if (nativeBrowserBinary) {
     ok(`native browser MCP runtime ready: ${nativeBrowserBinary} (pure-Go CDP)`);
-  } else if (fs.existsSync(localMcpDependency)) {
-    ok(`local browser MCP dependencies found: ${localMcpDependency}`);
   } else {
-    warn(`local browser MCP dependencies missing: ${localMcpDependency}; build native runtime (node packages/aios-native/build.mjs) or run internal browser install`);
+    warn('native browser MCP runtime not built; run: node packages/aios-native/build.mjs');
   }
 
   io.log('');
@@ -236,15 +228,9 @@ export async function doctorBrowserMcp({ rootDir, io = console, fix = false, dry
   if (nativeBrowserBinary) {
     io.log('- Native pure-Go browser MCP runtime is active:');
     io.log(`  ${nativeBrowserBinary} browser`);
-  } else if (localBrowserMcpAvailable) {
-    io.log('- Local browser MCP install/update:');
-    io.log('  node packages/aios-native/build.mjs');
-    io.log('  aios internal browser install');
-    io.log('  npm --prefix mcp-server run build');
   } else {
-    io.log('- Build native runtime or restore the repository-local browser MCP launcher:');
+    io.log('- Build native pure-Go browser MCP runtime:');
     io.log('  node packages/aios-native/build.mjs');
-    io.log(`  ${localBrowserMcpScript}`);
   }
   io.log('- Browser doctor auto-heal (macOS CDP service only):');
   io.log('  aios internal browser doctor --fix');

@@ -225,8 +225,6 @@ test('switch 到 bsk：落盘 + 产出 BSK 引导；切回 playwright 不带引�
   const launcher = resolveLocalBrowserMcpScript(rootDir);
   await mkdir(path.dirname(launcher), { recursive: true });
   await writeFile(launcher, '// Selector fixture only; never launched.\n');
-  await mkdir(path.join(rootDir, 'mcp-server'), { recursive: true });
-  await writeFile(path.join(rootDir, 'mcp-server', 'package.json'), '{"name":"owned-browser-selector-fixture"}\n');
 
   const bskLogs = [];
   const switchBsk = await switchBrowserMcpMode({

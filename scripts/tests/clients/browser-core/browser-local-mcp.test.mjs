@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -70,16 +71,13 @@ test('preferred browser MCP ignores retired external checkouts', async () => {
   assert.equal(entry.env.AIOS_BROWSER_USE_REPO, undefined);
 });
 
-test('browser install uses local MCP when external browser-use is absent', async () => {
+test('browser install uses pure-Go native browser MCP when available without mcp-server/', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-browser-install-local-'));
-  installSelectorArtifact(rootDir);
+  const artifact = installSelectorArtifact(rootDir, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
   const localScript = resolveLocalBrowserMcpScript(rootDir);
   await mkdir(path.dirname(localScript), { recursive: true });
-  await mkdir(path.join(rootDir, 'mcp-server', 'node_modules', 'playwright'), { recursive: true });
   await mkdir(path.join(rootDir, 'config'), { recursive: true });
   await writeFile(localScript, '#!/usr/bin/env node\n');
-  await writeFile(path.join(rootDir, 'mcp-server', 'package.json'), '{"name":"local-test","scripts":{"build":"node --version"}}\n');
-  await writeFile(path.join(rootDir, 'mcp-server', 'node_modules', 'playwright', 'package.json'), '{}\n');
   await writeFile(path.join(rootDir, 'config', 'browser-profiles.json'), '{"profiles":{}}\n');
 
   const logs = [];
@@ -93,12 +91,11 @@ test('browser install uses local MCP when external browser-use is absent', async
 
   assert.equal(result.piBridge.status, 'skipped', 'injected empty homes must not touch the real Pi config');
   assert.equal(result.browserUseProjectDir, null);
-  assert.equal(result.launcherPath, localScript);
-  assert.equal(logs.some((line) => line.includes('using repository-local Node/Playwright MCP')), true);
-  assert.equal(logs.some((line) => line.includes('"command": "node"')), true);
+  assert.equal(result.launcherPath, path.resolve(artifact.binary));
+  assert.equal(logs.some((line) => line.includes('using native pure-Go browser MCP runtime')), true);
 });
 
-test('browser runtime readiness needs the launcher, package, and Playwright', () => {
+test('browser runtime readiness checks native browser binary or injected launcher probe', () => {
   const probed = [];
   const exists = (target) => {
     probed.push(target);
@@ -107,11 +104,35 @@ test('browser runtime readiness needs the launcher, package, and Playwright', ()
   assert.equal(isBrowserMcpRuntimeInstalled({ rootDir: '/aios', existsSync: exists }), true);
   assert.deepEqual(probed, [
     resolveLocalBrowserMcpScript('/aios'),
-    path.join('/aios', 'mcp-server', 'package.json'),
-    path.join('/aios', 'mcp-server', 'node_modules', 'playwright', 'package.json'),
   ]);
   assert.equal(isBrowserMcpRuntimeInstalled({ rootDir: '/aios', existsSync: () => false }), false);
   assert.equal(isBrowserMcpRuntimeInstalled({ rootDir: '', existsSync: () => true }), false);
+});
+
+test('run-local-browser-mcp fails fast with build instructions when native browser binary is absent', async () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..');
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'aios-browser-launcher-failfast-'));
+  await mkdir(path.join(tempRoot, 'scripts', 'lib', 'foundation', 'platform'), { recursive: true });
+  await copyFile(
+    path.join(repoRoot, 'scripts', 'run-local-browser-mcp.mjs'),
+    path.join(tempRoot, 'scripts', 'run-local-browser-mcp.mjs'),
+  );
+  await copyFile(
+    path.join(repoRoot, 'scripts', 'lib', 'foundation', 'platform', 'aios-runtime-root.mjs'),
+    path.join(tempRoot, 'scripts', 'lib', 'foundation', 'platform', 'aios-runtime-root.mjs'),
+  );
+  await copyFile(
+    path.join(repoRoot, 'scripts', 'lib', 'foundation', 'platform', 'native-runtime.mjs'),
+    path.join(tempRoot, 'scripts', 'lib', 'foundation', 'platform', 'native-runtime.mjs'),
+  );
+
+  const result = spawnSync(process.execPath, [path.join(tempRoot, 'scripts', 'run-local-browser-mcp.mjs')], {
+    cwd: tempRoot,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /node packages\/aios-native\/build\.mjs/u);
 });
 
 test('browser install advertises the browser server in the Pi-global mcp.json', async () => {

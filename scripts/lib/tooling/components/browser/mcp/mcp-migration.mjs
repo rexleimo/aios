@@ -160,15 +160,11 @@ export async function migrateBrowserMcpConfig({ rootDir, mode = null, io = conso
     io.log('[info] existing browser entry found with no explicit mode; preserving as playwright (direct) instead of dropping to none.');
   }
 
-  // 只有选 Playwright 且原生 Go `aios-native browser` 未构建时，才要求仓库内 Node/Playwright 兼容运行期；none/bsk 无需它。
+  // 只有选 Playwright/browser 且原生 Go `aios-native browser` 未构建时，才要求仓库内兼容启动器；none/bsk 无需它。
   if (browserModeAppliesPlaywright(resolvedMode) && !resolveNativeRuntime(rootDir, { service: 'browser' })) {
     const localMcpScript = resolveLocalBrowserMcpScript(rootDir);
-    const localMcpPackage = path.join(rootDir, 'mcp-server', 'package.json');
     if (!fs.existsSync(localMcpScript)) {
       throw new Error(`repository-local browser MCP launcher not found: ${localMcpScript}`);
-    }
-    if (!fs.existsSync(localMcpPackage)) {
-      throw new Error(`repository-local browser MCP package not found: ${localMcpPackage}`);
     }
   }
 

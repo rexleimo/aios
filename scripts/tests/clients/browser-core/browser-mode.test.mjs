@@ -163,7 +163,6 @@ test('Hermes YAML writer：none 不写 browser 段', async () => {
 async function makeMigrateRoot(rootDir, { withRuntime } = {}) {
   installSelectorArtifact(rootDir);
   await mkdir(path.join(rootDir, 'scripts'), { recursive: true });
-  await mkdir(path.join(rootDir, 'mcp-server'), { recursive: true });
   await mkdir(path.join(rootDir, 'config'), { recursive: true });
   await writeFile(path.join(rootDir, 'config', 'browser-profiles.json'),
     JSON.stringify({ profiles: { default: { cdpPort: 9333 } } }), 'utf8');
@@ -173,7 +172,6 @@ async function makeMigrateRoot(rootDir, { withRuntime } = {}) {
     await writeFile(path.join(rootDir, 'config', 'settings.json'),
       JSON.stringify({ browser: { mcp: 'playwright' } }), 'utf8');
     await writeFile(resolveLocalBrowserMcpScript(rootDir), '#!/usr/bin/env node\n', 'utf8');
-    await writeFile(path.join(rootDir, 'mcp-server', 'package.json'), '{"name":"local-mcp"}\n', 'utf8');
   }
 }
 
@@ -200,12 +198,10 @@ test('migrate 默认 none：client .mcp.json 有 auth/shell、无 browser（默�
   const p2 = await makeTemp('aios-browser-migrate-pw-');
   installSelectorArtifact(p2);
   await mkdir(path.join(p2, 'scripts'), { recursive: true });
-  await mkdir(path.join(p2, 'mcp-server'), { recursive: true });
   await mkdir(path.join(p2, 'config'), { recursive: true });
   await writeFile(path.join(p2, 'config', 'browser-profiles.json'), JSON.stringify({ profiles: {} }), 'utf8');
   await writeFile(path.join(p2, 'config', 'settings.json'), JSON.stringify({ browser: { mcp: 'playwright' } }), 'utf8');
   await writeFile(resolveLocalBrowserMcpScript(p2), '#!/usr/bin/env node\n', 'utf8');
-  await writeFile(path.join(p2, 'mcp-server', 'package.json'), '{"name":"local-mcp"}\n', 'utf8');
   const codexHome2 = await makeTemp('aios-browser-migrate-codex2-');
   await mkdir(codexHome2, { recursive: true });
   await writeFile(path.join(codexHome2, 'config.toml'), 'model = "gpt"\n', 'utf8');

@@ -181,10 +181,23 @@ Invoke-NpmCheck `
   -Arguments @("run", "test:scripts") `
   -FailureMessage "root release test suite failed: npm run test:scripts"
 
-$McpServerDir = Join-Path $RootDir "mcp-server"
-Invoke-NpmCheck -WorkingDirectory $McpServerDir -Arguments @("run", "typecheck") -FailureMessage "MCP-server typecheck failed"
-Invoke-NpmCheck -WorkingDirectory $McpServerDir -Arguments @("test") -FailureMessage "MCP-server test suite failed"
-Invoke-NpmCheck -WorkingDirectory $McpServerDir -Arguments @("run", "build") -FailureMessage "MCP-server build failed"
+$NativeGoMod = Join-Path $RootDir "packages/aios-native/go.mod"
+if (Test-Path -LiteralPath $NativeGoMod) {
+  $NativeDir = Join-Path $RootDir "packages/aios-native"
+  Push-Location $NativeDir
+  try {
+    $prevCgo = $env:CGO_ENABLED
+    $env:CGO_ENABLED = "0"
+    & go test -count=1 ./internal/transport/browser/...
+    $goExit = $LASTEXITCODE
+  } finally {
+    if ($null -eq $prevCgo) { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue } else { $env:CGO_ENABLED = $prevCgo }
+    Pop-Location
+  }
+  if ($goExit -ne 0) {
+    throw "Pure-Go browser MCP verification failed: go test ./internal/transport/browser/..."
+  }
+}
 
 & git -C $RootDir rev-parse --verify --quiet HEAD^ *> $null
 if ($LASTEXITCODE -ne 0) {

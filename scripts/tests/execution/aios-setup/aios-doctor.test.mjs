@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { doctorBrowserMcp } from '../../../lib/tooling/components/browser/browser.mjs';
 import { countEffectiveWarnLines, runDoctorSuite } from '../../../lib/environment/doctor/aggregate.mjs';
+import { installSelectorArtifact } from '../../foundation/platform/native/compat/auth/fixtures/artifact.mjs';
 
 test('countEffectiveWarnLines ignores missing codex/claude/gemini path warnings', () => {
   const count = countEffectiveWarnLines([
@@ -157,17 +158,12 @@ test('doctor-security-config scans Codex TOML agent roles', async () => {
 
 test('doctorBrowserMcp --fix auto-heals default cdpPort when service start succeeds', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-browser-doctor-fix-root-'));
+  installSelectorArtifact(rootDir, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
   const scriptsDir = path.join(rootDir, 'scripts');
   const configDir = path.join(rootDir, 'config');
-  const mcpServerDir = path.join(rootDir, 'mcp-server');
-  const dependencyDir = path.join(mcpServerDir, 'node_modules', 'playwright');
   await mkdir(scriptsDir, { recursive: true });
-  await mkdir(mcpServerDir, { recursive: true });
-  await mkdir(dependencyDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
   await writeFile(path.join(scriptsDir, 'run-local-browser-mcp.mjs'), '#!/usr/bin/env node\n', 'utf8');
-  await writeFile(path.join(mcpServerDir, 'package.json'), '{"name":"local-mcp"}\n', 'utf8');
-  await writeFile(path.join(dependencyDir, 'package.json'), '{"name":"playwright"}\n', 'utf8');
   await writeFile(path.join(configDir, 'browser-profiles.json'), JSON.stringify({
     profiles: {
       default: { cdpPort: 9333 },
@@ -210,17 +206,12 @@ test('doctorBrowserMcp --fix auto-heals default cdpPort when service start succe
 
 test('doctorBrowserMcp --fix --dry-run reports plan without starting CDP service', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-browser-doctor-dry-run-root-'));
+  installSelectorArtifact(rootDir, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
   const scriptsDir = path.join(rootDir, 'scripts');
   const configDir = path.join(rootDir, 'config');
-  const mcpServerDir = path.join(rootDir, 'mcp-server');
-  const dependencyDir = path.join(mcpServerDir, 'node_modules', 'playwright');
   await mkdir(scriptsDir, { recursive: true });
-  await mkdir(mcpServerDir, { recursive: true });
-  await mkdir(dependencyDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
   await writeFile(path.join(scriptsDir, 'run-local-browser-mcp.mjs'), '#!/usr/bin/env node\n', 'utf8');
-  await writeFile(path.join(mcpServerDir, 'package.json'), '{"name":"local-mcp"}\n', 'utf8');
-  await writeFile(path.join(dependencyDir, 'package.json'), '{"name":"playwright"}\n', 'utf8');
   await writeFile(path.join(configDir, 'browser-profiles.json'), JSON.stringify({
     profiles: {
       default: { cdpPort: 9333 },

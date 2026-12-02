@@ -45,10 +45,10 @@ export function collectClientMcpTargets({ projectRoot, clientHomes = {} } = {}) 
   return targets;
 }
 
-/* 中文注释：迁移顺序先仓库内 mcp-server 自带配置，再各客户端落点。 */
+/* 中文注释：若遗留 mcp-server/.mcp.json 仍在盘上则顺带迁移，不再新建已退役目录。 */
 export function collectBrowserMcpMigrationTargets({ rootDir, clientHomes = {} } = {}) {
   const candidates = [
-    { path: path.join(rootDir, 'mcp-server', '.mcp.json'), createIfMissing: true, format: 'json', namespace: 'mcpServers', client: 'mcp-server' },
+    { path: path.join(rootDir, 'mcp-server', '.mcp.json'), createIfMissing: false, format: 'json', namespace: 'mcpServers', client: 'mcp-server' },
     ...collectClientMcpTargets({ projectRoot: rootDir, clientHomes }),
   ];
 

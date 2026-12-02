@@ -185,7 +185,7 @@ type ScreenshotOptions struct {
 	PrivacyPreset string
 }
 
-// PrivacyOverlayResult matches mcp-server/src/browser/capture/privacy-overlay.ts.
+// PrivacyOverlayResult reports the outcome of browser_privacy_overlay.
 type PrivacyOverlayResult struct {
 	Applied         bool     `json:"applied"`
 	Preset          string   `json:"preset"`

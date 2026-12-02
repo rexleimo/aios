@@ -40,9 +40,6 @@ jobs:
           cache-dependency-path: packages/aios-native/go.sum
       - name: Install repository dependencies
         run: npm ci
-      - name: Install TypeScript oracle dependencies
-        working-directory: mcp-server
-        run: npm ci
       # Packages under test resolve the Go runtime, so the native binary must
       # exist before the suites run. `npm run test:native` only builds a
       # --check dry run, which is why this step is explicit.
@@ -94,20 +91,12 @@ jobs:
       - name: Audit root prod dependencies
         run: npm audit --omit=dev --audit-level=critical
 
-      - name: Install mcp-server deps
-        working-directory: mcp-server
-        run: npm ci
-
       # Console browser/hydration tests bundle the real UI modules. Root deps do
       # not include this separate package, so CI must materialize it explicitly
       # (the release workflow already does the same).
       - name: Install shell UI deps
         working-directory: apps/shell/ui
         run: npm ci
-
-      - name: Audit mcp-server prod dependencies
-        working-directory: mcp-server
-        run: npm audit --omit=dev --audit-level=critical
 
       - name: Install test CLI shims
         run: |
@@ -222,15 +211,13 @@ jobs:
             unit-tests.log
           if-no-files-found: ignore
 
-  mcp-server-quality:
+  native-browser-quality:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os:
-          # 中文注释：本作业会 `playwright install chromium`，而 Playwright 1.58 只支持到
-          # ubuntu24.04-x64；`ubuntu-latest` 已是 26.04，会直接 “does not support chromium” 失败。
           - ubuntu-24.04
           - macos-latest
           - windows-latest
@@ -240,33 +227,17 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
-          node-version: "24"
-          cache: "npm"
-          cache-dependency-path: mcp-server/package-lock.json
+          go-version: "1.25.x"
+          cache-dependency-path: packages/aios-native/go.sum
 
-      - name: Install mcp-server deps
-        working-directory: mcp-server
-        run: npm ci
-
-      - name: Install Playwright browsers (Linux)
-        if: runner.os == 'Linux'
-        working-directory: mcp-server
-        run: npx playwright install --with-deps chromium
-
-      - name: Install Playwright browsers
-        if: runner.os != 'Linux'
-        working-directory: mcp-server
-        run: npx playwright install chromium
-
-      - name: Typecheck + test + build mcp-server
-        working-directory: mcp-server
-        run: |
-          npm run typecheck
-          npm run test
-          npm run build
+      - name: Test pure-Go browser MCP
+        working-directory: packages/aios-native
+        env:
+          CGO_ENABLED: "0"
+        run: go test -count=1 ./internal/transport/browser/...
 
   performance-smoke:
     runs-on: ubuntu-latest
@@ -282,11 +253,7 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: mcp-server/package-lock.json
-
-      - name: Install mcp-server deps
-        working-directory: mcp-server
-        run: npm ci
+          cache-dependency-path: package-lock.json
 
       - name: Install repo script deps
         run: npm ci

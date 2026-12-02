@@ -13,7 +13,7 @@ import test from 'node:test';
    所以规则是：本仓运行时代码里的每一个子进程启动点，都必须看得见 windowsHide。 */
 
 const rootDir = path.resolve(import.meta.dirname, '..', '..', '..', '..');
-const SCAN_ROOTS = ['scripts', 'packages', 'mcp-server/src', 'apps/shell'];
+const SCAN_ROOTS = ['scripts', 'packages', 'apps/shell'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'tests', '__tests__', 'test', 'coverage', '.turbo', 'target', '.git']);
 const SKIP_FILE = /\.(test|spec)\.(mjs|js|ts|cjs)$/;
 const SOURCE_FILE = /\.(mjs|js|ts|cjs)$/;

@@ -29,11 +29,14 @@ async function importVendored(root) {
 // dependency and this must not add one. The search order is reported so a
 // failing run says where it looked instead of "cannot find module".
 async function resolvePlaywright(root) {
-  const candidates = [
+  const candidates = [];
+  if (process.env.AIOS_PLAYWRIGHT_CORE_PATH) {
+    candidates.push(path.resolve(process.env.AIOS_PLAYWRIGHT_CORE_PATH));
+  }
+  candidates.push(
     path.join(root, 'node_modules', 'playwright-core'),
-    path.join(root, 'mcp-server', 'node_modules', 'playwright-core'),
     'playwright-core',
-  ];
+  );
   const tried = [];
   for (const candidate of candidates) {
     try {

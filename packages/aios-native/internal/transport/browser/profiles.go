@@ -313,6 +313,7 @@ func osBrowserCandidates(getenv func(string) string) []string {
 			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 			"/Applications/Chromium.app/Contents/MacOS/Chromium",
 			"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+			"/Applications/Arc.app/Contents/MacOS/Arc",
 			"/opt/homebrew/bin/chromium", "/usr/local/bin/chromium",
 		}
 	case "windows":
@@ -332,6 +333,7 @@ func osBrowserCandidates(getenv func(string) string) []string {
 		if localApp := getenv("LOCALAPPDATA"); localApp != "" {
 			list = append(list,
 				filepath.Join(localApp, `Google\Chrome\Application\chrome.exe`),
+				filepath.Join(localApp, `Google\Chrome SxS\Application\chrome.exe`),
 				filepath.Join(localApp, `Chromium\Application\chrome.exe`),
 				filepath.Join(localApp, `BraveSoftware\Brave-Browser\Application\brave.exe`),
 			)
@@ -341,7 +343,12 @@ func osBrowserCandidates(getenv func(string) string) []string {
 		return []string{
 			"/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
 			"/usr/bin/chromium", "/usr/bin/chromium-browser",
-			"/usr/bin/microsoft-edge", "/usr/bin/brave-browser", "/snap/bin/chromium",
+			"/usr/bin/microsoft-edge", "/usr/bin/brave-browser",
+			"/usr/bin/vivaldi", "/usr/bin/vivaldi-stable",
+			"/snap/bin/chromium",
+			"/var/lib/flatpak/exports/bin/com.google.Chrome",
+			"/var/lib/flatpak/exports/bin/org.chromium.Chromium",
+			"/var/lib/flatpak/exports/bin/com.brave.Browser",
 		}
 	}
 }

@@ -25,7 +25,7 @@ import test from 'node:test';
  * Parsing is intentionally shallow (no evaluation, no dependency resolution).
  */
 
-const ROOTS = ['scripts', 'src', 'packages', 'mcp-server/src'];
+const ROOTS = ['scripts', 'src', 'packages'];
 
 /**
  * Produce a "code view" of a module: comment bodies removed and string/template

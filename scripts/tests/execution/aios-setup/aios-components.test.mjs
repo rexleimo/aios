@@ -740,21 +740,15 @@ test('browser installer runtime files use only repository-local paths', async ()
   }
 });
 
-test('browser install uses only the repository-local Node runtime', async () => {
+test('browser install uses pure-Go native browser runtime when available', async () => {
   const rootDir = await makeTemp('aios-browser-install-local-root-');
-  installSelectorArtifact(rootDir);
+  const artifact = installSelectorArtifact(rootDir, { services: ['auth', 'browser', 'shell'], commands: ['cred'] });
   const scriptsDir = path.join(rootDir, 'scripts');
-  const mcpServerDir = path.join(rootDir, 'mcp-server');
   const configDir = path.join(rootDir, 'config');
-  const dependencyDir = path.join(mcpServerDir, 'node_modules', 'playwright');
   const logs = [];
   await mkdir(scriptsDir, { recursive: true });
-  await mkdir(mcpServerDir, { recursive: true });
   await mkdir(configDir, { recursive: true });
-  await mkdir(dependencyDir, { recursive: true });
   await writeFile(path.join(scriptsDir, 'run-local-browser-mcp.mjs'), '#!/usr/bin/env node\n', 'utf8');
-  await writeFile(path.join(mcpServerDir, 'package.json'), '{"name":"local-mcp","scripts":{"build":"node --version"}}\n', 'utf8');
-  await writeFile(path.join(dependencyDir, 'package.json'), '{"name":"playwright"}\n', 'utf8');
   await writeFile(path.join(configDir, 'browser-profiles.json'), JSON.stringify({
     profiles: { default: { cdpPort: 9222 } },
   }, null, 2), 'utf8');
@@ -767,14 +761,14 @@ test('browser install uses only the repository-local Node runtime', async () => 
   });
 
   assert.equal(result.browserUseProjectDir, null);
-  assert.equal(result.launcherPath, path.join(scriptsDir, 'run-local-browser-mcp.mjs'));
+  assert.equal(result.launcherPath, path.resolve(artifact.binary));
   assert.equal(result.migrationResult.errors, 0);
-  assert.match(logs.join('\n'), /repository-local Node\/Playwright MCP/u);
+  assert.match(logs.join('\n'), /native pure-Go browser MCP runtime/u);
 
   const parsed = JSON.parse(await readFile(path.join(rootDir, '.mcp.json'), 'utf8'));
   const browser = parsed.mcpServers[PRIMARY_BROWSER_ALIAS];
-  assert.equal(browser.command, 'node');
-  assertSamePath(browser.args[0], path.join(rootDir, 'scripts', 'run-local-browser-mcp.mjs'));
+  assertSamePath(browser.command, artifact.binary);
+  assert.deepEqual(browser.args, ['browser']);
   assert.equal(browser.env.AIOS_BROWSER_USE_REPO, undefined);
 });
 

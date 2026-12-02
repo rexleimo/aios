@@ -19,7 +19,7 @@ func toolSchema(name, desc string, props map[string]any, required ...string) map
 	return map[string]any{"name": name, "description": desc, "inputSchema": schema}
 }
 
-// Tools returns the complete browser_* MCP tool schemas matching mcp-server/src/index.ts.
+// Tools returns the complete browser_* MCP tool schemas.
 func Tools() []any {
 	return []any{
 		toolSchema("browser_health", "Report MCP, profile, CDP, and active browser health without launching a browser.", map[string]any{}),

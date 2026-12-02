@@ -106,37 +106,33 @@ for (const [label, mutate] of [
 
 function browserGate() {
   const steps = workflow.jobs['windows-release-quality'].steps;
-  const index = steps.findIndex(row => row.name === 'Install and verify required Chromium');
-  assert.ok(index >= 0, 'verified Chromium prerequisite gate missing');
-  assert.ok(index < steps.findIndex(row => row.name === 'Full release preflight'), 'Chromium must precede original preflight consumers');
+  const index = steps.findIndex(row => row.name === 'Verify pure-Go browser MCP runtime');
+  assert.ok(index >= 0, 'verified pure-Go browser prerequisite gate missing');
+  assert.ok(index < steps.findIndex(row => row.name === 'Full release preflight'), 'Go browser verification must precede preflight consumers');
   for (const consumer of ['Validate and build Windows native target', 'Verify Windows publication contracts']) {
-    assert.ok(index < steps.findIndex(row => row.name === consumer), 'Chromium must precede browser consumer: ' + consumer);
+    assert.ok(index < steps.findIndex(row => row.name === consumer), 'Go browser verification must precede consumer: ' + consumer);
   }
-  assert.equal(steps[index]['working-directory'], 'mcp-server');
+  assert.equal(steps[index]['working-directory'], 'packages/aios-native');
   const source = steps[index].run.match(/node --input-type=module <<'NODE'\r?\n([\s\S]*?)\r?\nNODE/);
   assert.ok(source, 'executable browser qualification gate missing');
   return source[1];
 }
 
-test('WINPUB-SPEC-02: empty browser cache is a failing prerequisite, not skip-green', t => {
-  const missing = path.join(temp(t), 'absent-browser-cache');
-  const result = run(process.execPath, ['--input-type=module', '-e', browserGate()], path.join(root, 'mcp-server'), { PLAYWRIGHT_BROWSERS_PATH: missing }, 45000);
-  assert.notEqual(result.status, 0); assert.match(result.stderr, /Required Chromium executable missing/);
+test('WINPUB-SPEC-02: unavailable Go browser verifier is a failing prerequisite, not skip-green', t => {
+  const missingGo = path.join(temp(t), 'missing-go-binary');
+  const result = run(process.execPath, ['--input-type=module', '-e', browserGate()], path.join(root, 'packages', 'aios-native'), { AIOS_GO_BIN: missingGo }, 45000);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Required Go browser runtime verifier unavailable/);
 });
 
-test('verified Chromium launches/closes and all original browser assertions execute with typed zero-skip evidence', t => {
-  // CI installs the exact Playwright browser revision this gate requires.
-  // A local machine usually has a different revision, so report the skip
-  // explicitly instead of pinning an obsolete revision number here.
-  const result = run(process.execPath, ['--input-type=module', '-e', browserGate()], path.join(root, 'mcp-server'), {}, 60000);
-  if (/Required Chromium executable missing/u.test(result.stderr || '')) {
-    t.skip('Playwright Chromium for this mcp-server revision is not installed locally; CI installs it before this gate');
-    return;
-  }
+test('pure-Go browser MCP assertions execute with typed zero-skip evidence', () => {
+  const result = run(process.execPath, ['--input-type=module', '-e', browserGate()], path.join(root, 'packages', 'aios-native'), {}, 60000);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const report = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
   assert.equal(report.event, 'windows-browser-qualified');
-  assert.ok(report.counts.tests > 0, 'every declared browser assertion must execute');
+  assert.equal(report.runtime, 'aios-native-browser');
+  assert.ok(report.counts.tests > 0, 'every declared Go browser assertion must execute');
   assert.equal(report.counts.passed, report.counts.tests);
-  assert.equal(report.counts.failed, 0); assert.equal(report.counts.skipped, 0);
+  assert.equal(report.counts.failed, 0);
+  assert.equal(report.counts.skipped, 0);
 });

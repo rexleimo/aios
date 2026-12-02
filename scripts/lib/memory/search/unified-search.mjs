@@ -385,7 +385,7 @@ export async function searchAiosProject(workspaceRoot, options = {}) {
     results.push(...await searchReferenceFiles(root, {
       query,
       source: 'docs',
-      roots: ['README.md', 'README-zh.md', 'AGENTS.md', 'docs', 'docs-site', 'mcp-server/README.md'],
+      roots: ['README.md', 'README-zh.md', 'AGENTS.md', 'docs', 'docs-site'],
       limit: perSourceLimit,
     }));
   }
@@ -393,7 +393,7 @@ export async function searchAiosProject(workspaceRoot, options = {}) {
     results.push(...await searchReferenceFiles(root, {
       query,
       source: 'code',
-      roots: ['scripts', 'mcp-server/src', 'mcp-server/tests', 'packages', 'config'],
+      roots: ['scripts', 'packages', 'config'],
       limit: perSourceLimit,
     }));
   }

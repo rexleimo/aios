@@ -1,4 +1,4 @@
-export const LOG_AUDIT_TARGETS = ['scripts', 'mcp-server/src'];
+export const LOG_AUDIT_TARGETS = ['scripts'];
 
 export const LOG_AUDIT_EXCLUDE_GLOBS = [
   '!scripts/tests/**',

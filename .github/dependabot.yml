@@ -23,15 +23,3 @@ updates:
     labels:
       - "dependencies"
       - "npm"
-
-  - package-ecosystem: "npm"
-    directory: "/mcp-server"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:20"
-      timezone: "Asia/Shanghai"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "npm"

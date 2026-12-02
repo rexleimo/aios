@@ -343,18 +343,6 @@
         "count": 53044
       },
       {
-        "path": "mcp-server/src/browser/actions/snapshot.ts",
-        "count": 973
-      },
-      {
-        "path": "mcp-server/src/browser/session/launcher.ts",
-        "count": 520
-      },
-      {
-        "path": "mcp-server/src/index.ts",
-        "count": 422
-      },
-      {
         "path": "packages/debug-hub/src/storage.ts",
         "count": 602
       },

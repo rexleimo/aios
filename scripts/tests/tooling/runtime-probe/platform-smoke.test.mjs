@@ -44,9 +44,9 @@ describe('MCP Server Config - Local Runtime (static analysis)', () => {
     assert.ok(!browserRuntimePathsSrc.includes('ai-browser-book'));
   });
 
-  it('doctor checks the local package and launcher instead of an external checkout', () => {
-    assert.ok(browserDoctorSrc.includes('localMcpPackage'));
-    assert.ok(browserDoctorSrc.includes('localMcpDependency'));
+  it('doctor checks the native browser binary and local launcher instead of an external checkout', () => {
+    assert.ok(browserDoctorSrc.includes('nativeBrowserBinary'));
+    assert.ok(browserDoctorSrc.includes('localBrowserMcpScript'));
     assert.ok(!browserDoctorSrc.includes('browserUseProjectDir'));
     assert.ok(!browserDoctorSrc.includes('browser-use bootstrap'));
   });
@@ -71,12 +71,15 @@ describe('Local Browser MCP Launcher Files', () => {
 });
 
 describe('Browser Executable Paths — Multi-Platform (static analysis)', () => {
-  const launcherSrc = fs.readFileSync(path.join(rootDir, 'mcp-server', 'src', 'browser', 'session', 'launcher.ts'), 'utf8');
+  const profilesSrc = fs.readFileSync(
+    path.join(rootDir, 'packages', 'aios-native', 'internal', 'transport', 'browser', 'profiles.go'),
+    'utf8',
+  );
 
   it('macOS has Brave and Arc candidates', () => {
-    const macSection = launcherSrc.slice(
-      launcherSrc.indexOf("platform === 'darwin'"),
-      launcherSrc.indexOf("platform === 'win32'")
+    const macSection = profilesSrc.slice(
+      profilesSrc.indexOf('case "darwin":'),
+      profilesSrc.indexOf('case "windows":'),
     );
     assert.ok(macSection.includes('Brave Browser'), 'missing Brave');
     assert.ok(macSection.includes('Arc.app'), 'missing Arc');
@@ -84,19 +87,17 @@ describe('Browser Executable Paths — Multi-Platform (static analysis)', () => 
   });
 
   it('Windows has Brave and Chrome Canary', () => {
-    const winSection = launcherSrc.slice(
-      launcherSrc.indexOf("platform === 'win32'"),
-      launcherSrc.indexOf("platform === 'linux'")
+    const winSection = profilesSrc.slice(
+      profilesSrc.indexOf('case "windows":'),
+      profilesSrc.indexOf('default:', profilesSrc.indexOf('case "windows":')),
     );
     assert.ok(winSection.includes('BraveSoftware'), 'missing Brave');
     assert.ok(winSection.includes('Chrome SxS'), 'missing Chrome Canary');
   });
 
   it('Linux has Brave, Vivaldi, Flatpak', () => {
-    const linuxSection = launcherSrc.slice(
-      launcherSrc.indexOf("platform === 'linux'"),
-      launcherSrc.lastIndexOf('return undefined')
-    );
+    const defaultStart = profilesSrc.indexOf('default:', profilesSrc.indexOf('case "windows":'));
+    const linuxSection = profilesSrc.slice(defaultStart);
     assert.ok(linuxSection.includes('brave-browser'), 'missing Brave');
     assert.ok(linuxSection.includes('vivaldi'), 'missing Vivaldi');
     assert.ok(linuxSection.includes('flatpak'), 'missing Flatpak paths');
@@ -171,10 +172,17 @@ describe('REQUIRED: py/py3 — Cross-Platform Safety', () => {
 
 describe('Shell Script Parity — MCP & ContextDB (static analysis)', () => {
   it('contextdb genealogy server has cross-platform browser open', () => {
-    const content = fs.readFileSync(path.join(rootDir, 'mcp-server', 'src', 'contextdb', 'shell', 'cli', 'genealogy-server.ts'), 'utf8');
-    assert.ok(content.includes("platform === 'darwin'"), 'should check darwin');
-    assert.ok(content.includes("platform === 'win32'"), 'should check win32');
-    assert.ok(content.includes('xdg-open'), 'should have Linux fallback');
+    const otherContent = fs.readFileSync(
+      path.join(rootDir, 'packages', 'aios-native', 'internal', 'contextdb', 'galaxy', 'open_other.go'),
+      'utf8',
+    );
+    const winContent = fs.readFileSync(
+      path.join(rootDir, 'packages', 'aios-native', 'internal', 'contextdb', 'galaxy', 'open_windows.go'),
+      'utf8',
+    );
+    assert.ok(otherContent.includes('runtime.GOOS == "darwin"'), 'should check darwin');
+    assert.ok(otherContent.includes('xdg-open'), 'should have Linux fallback');
+    assert.ok(winContent.includes('HideWindow: true'), 'should hide Windows cmd window');
   });
 
   it('shell.mjs buildPowerShellBlock exists alongside buildPosixBlock', () => {

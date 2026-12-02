@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// AuthCheckResult matches mcp-server/src/browser/session/auth.ts.
+// AuthCheckResult reports the browser_auth_check result schema.
 type AuthCheckResult struct {
 	RequiresHumanLogin bool     `json:"requiresHumanLogin"`
 	Reason             string   `json:"reason"`
@@ -20,7 +20,7 @@ type AuthCheckResult struct {
 	HumanActionHint    string   `json:"humanActionHint,omitempty"`
 }
 
-// ChallengeCheckResult matches mcp-server/src/browser/session/auth.ts.
+// ChallengeCheckResult reports the browser_challenge_check result schema.
 type ChallengeCheckResult struct {
 	ChallengeDetected         bool     `json:"challengeDetected"`
 	ChallengeType             string   `json:"challengeType"`
