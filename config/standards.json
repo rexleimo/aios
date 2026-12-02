@@ -645,16 +645,8 @@
         "count": 9
       },
       {
-        "path": "scripts/tests/learning/model/gateway",
-        "count": 13
-      },
-      {
         "path": "scripts/tests/learning/model",
         "count": 20
-      },
-      {
-        "path": "scripts/tests/tooling/plugins",
-        "count": 9
       },
       {
         "path": "scripts/tests/tooling/shell/data",
