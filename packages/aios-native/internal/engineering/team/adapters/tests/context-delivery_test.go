@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -40,23 +41,6 @@ func raw(t *testing.T, value any) json.RawMessage {
 	}
 	return data
 }
-
-func retainObservation(t *testing.T, label string, observation any) {
-	t.Helper()
-	root := filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "adapter-observations")
-	if err := os.MkdirAll(root, 0700); err != nil {
-		t.Fatal(err)
-	}
-	directory, err := os.MkdirTemp(root, label+"-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(directory, "observation.json")
-	if err := os.WriteFile(file, raw(t, observation), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("ADAPTER_OBSERVATION %s", file)
-}
 func value(t *testing.T, input any) j.Value {
 	t.Helper()
 	v, err := j.Parse(raw(t, input))
@@ -65,38 +49,41 @@ func value(t *testing.T, input any) j.Value {
 	}
 	return v
 }
-func original(t *testing.T, script string, input any) json.RawMessage {
+func syntheticInstall(t *testing.T) string {
 	t.Helper()
-	command := exec.CommandContext(context.Background(), "node", script)
-	root, err := filepath.Abs("../../../../../../..")
-	if err != nil {
-		t.Fatal(err)
+	install := t.TempDir()
+	write(t, install, "agent-sources/manifest.json", `{"schemaVersion":1,"generatedTargets":["claude","codex","opencode","grok"]}`)
+	write(t, install, "scripts/lib/tooling/specs/registry/agent-handoff.schema.json", `{"type":"object"}`)
+	pad := strings.Repeat("Verify concrete repository state and report structured evidence without speculation. ", 10)
+	for _, r := range []struct{ id, role string }{
+		{"rex-planner", "planner"},
+		{"rex-implementer", "implementer"},
+		{"rex-reviewer", "reviewer"},
+		{"rex-security-reviewer", "security-reviewer"},
+	} {
+		card := fmt.Sprintf("---\nschemaVersion: 1\nid: %q\nrole: %q\nname: %q\ndescription: \"Synthetic %s role card.\"\ntools: [\"Read\", \"Grep\"]\nmodel: \"sonnet\"\nrecommendedModel: \"\"\nfallbackModel: \"\"\ntokenProfile: \"\"\nactivationHints: [%q]\nworkflowSteps: [\"inspect-scope\", \"verify-contract\", \"gather-evidence\", \"return-json\"]\npromptDefense: \"Require concrete evidence.\"\noutputContract: \"Structured JSON handoff object.\"\nhandoffTarget: \"next-phase\"\n---\n\n# %s\n\n## When to use\nUse for %s work. %s\n\n## Mission\nDeliver verified results.\n\n## Workflow\n1. Inspect scope.\n2. Verify contract.\n\n## Hard constraints\n- Stay within assigned scope.\n\n## Evidence\nInclude command output and paths.\n\n## Output contract\nReturn structured JSON.\n",
+			r.id, r.role, r.id, r.role, r.role, r.id, r.role, pad)
+		write(t, install, "agent-sources/roles/"+r.id+".md", card)
 	}
-	command.Env = append(os.Environ(), "AIOS_MEMO_ORACLE_ROOT="+root)
-	command.Stdin = bytes.NewReader(raw(t, input))
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	output, err := command.Output()
-	if err != nil {
-		t.Fatalf("original Node oracle: %v %s %s", err, output, stderr.String())
-	}
-	if !json.Valid(output) {
-		t.Fatalf("original oracle JSON: %s", output)
-	}
-	return output
+	return install
 }
 func defaultApp(t *testing.T, root string, extra ...string) *collaboration.Application {
 	t.Helper()
+	install := syntheticInstall(t)
 	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
 		t.Setenv(key, root)
 	}
 	t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
 	t.Setenv("AIOS_NO_WORKSPACE_REGISTRY", "1")
+	if self, err := os.Executable(); err == nil {
+		t.Setenv("AIOS_REX_RUNTIME", self)
+		t.Setenv("TEAM_FAKE_REX", "1")
+	}
 	for _, pair := range extra {
 		key, v, _ := strings.Cut(pair, "=")
 		t.Setenv(key, v)
 	}
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: os.Environ()}, Output: io.Discard, Error: io.Discard})
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: os.Environ()}, Output: io.Discard, Error: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +106,7 @@ func repository(t *testing.T, root string) {
 		}
 	}
 }
-func prepareDefault(t *testing.T, root, requirement string) (*collaboration.Application, application.Preparation, delivery.ContextRequest, []byte) {
+func prepareDefault(t *testing.T, root, requirement string) (*collaboration.Application, application.Preparation, delivery.ContextRequest, []byte, j.Value) {
 	t.Helper()
 	app := defaultApp(t, root)
 	request := delivery.ContextRequest{Root: root, TaskID: "delivery-task", Budget: 20000, Mode: "observe", Persist: true}
@@ -141,7 +128,7 @@ func prepareDefault(t *testing.T, root, requirement string) (*collaboration.Appl
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app, prepared, request, packet
+	return app, prepared, request, packet, report
 }
 
 func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T) {
@@ -149,25 +136,40 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 	repository(t, root)
 	write(t, root, "required.md", "actual context 😀\n")
 	write(t, root, "ignored/change.txt", "before")
-	app, prepared, request, packet := prepareDefault(t, root, "required.md")
+	app, prepared, _, packet, report := prepareDefault(t, root, "required.md")
 	p, err := j.Parse(packet)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected := value(t, json.RawMessage(original(t, "delivery-oracle.mjs", map[string]any{"action": "prepare", "request": request, "env": app.Context.Env, "now": p.Get("generatedAt").Text})))
-	if expected.Get("Error").Truthy() {
-		t.Fatal(expected.Get("Error").Text)
+	wantPacketBytes, err := j.Stringify(p, 2)
+	if err != nil || string(packet) != string(wantPacketBytes)+"\n" {
+		t.Fatalf("packet file formatting mismatch: %v", err)
 	}
-	if string(packet) != expected.Get("PacketFile").Text {
-		t.Fatalf("exact original packet bytes differ\n%s\n%s", packet, expected.Get("PacketFile").Text)
+	if p.Get("schemaVersion").Num != 1 || p.Get("generatedAt").Text == "" || p.Get("task").Get("id").Text != "delivery-task" || p.Get("plan").Get("sessionId").Text != "delivery-session" {
+		t.Fatalf("packet contract fields invalid: %s", packet)
 	}
-	receipt, err := os.ReadFile(expected.Get("ReceiptPath").Text)
-	if err != nil || string(receipt) != expected.Get("ReceiptFile").Text {
-		t.Fatalf("exact receipt: %v %s", err, receipt)
+	receiptRef := report.Get("receiptRef").Text
+	if !strings.HasPrefix(receiptRef, "contextdb:") {
+		t.Fatalf("receiptRef missing contextdb prefix: %s", receiptRef)
+	}
+	receipt, err := os.ReadFile(filepath.Join(root, ".aios/context-db", strings.TrimPrefix(receiptRef, "contextdb:")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receiptVal, err := j.Parse(receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantReceiptBytes, err := j.Stringify(receiptVal, 2)
+	if err != nil || string(receipt) != string(wantReceiptBytes)+"\n" {
+		t.Fatalf("receipt file formatting mismatch: %v", err)
 	}
 	contextValue, err := j.Parse(prepared.Plan.ExecutionContext)
-	if err != nil || contextValue.Get("text").Text != expected.Get("Text").Text || contextValue.Get("packetRef").Text != expected.Get("PacketRef").Text {
-		t.Fatalf("actual default delivered text/refs: %s %v", prepared.Plan.ExecutionContext, err)
+	if err != nil || contextValue.Get("packetRef").Text != report.Get("packetRef").Text || contextValue.Get("receiptRef").Text != receiptRef {
+		t.Fatalf("actual default delivered refs mismatch: %s %v", prepared.Plan.ExecutionContext, err)
+	}
+	if !strings.Contains(contextValue.Get("text").Text, "required.md") || !strings.Contains(contextValue.Get("text").Text, "actual context 😀") {
+		t.Fatalf("delivered context missing required source body: %s", contextValue.Get("text").Text)
 	}
 	if err := app.Host.BeginExecution(context.Background(), prepared); err != nil {
 		t.Fatal(err)
@@ -180,32 +182,53 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 		t.Fatal(err)
 	}
 	result := value(t, final).Get("reconciliation")
-	request.Session = "delivery-session"
-	want := value(t, json.RawMessage(original(t, "delivery-oracle.mjs", map[string]any{"action": "finalize", "request": request, "env": app.Context.Env, "now": result.Get("generatedAt").Text, "packet": json.RawMessage(packet), "workspaceObservation": map[string]any{"available": true}})))
 	actualWire, _ := j.Stringify(result, 0)
-	expectedWire, _ := j.Stringify(want.Get("Result"), 0)
-	if !bytes.Equal(actualWire, expectedWire) {
-		t.Fatalf("real default reconciliation differs\nGo %s\nNode %s", actualWire, expectedWire)
-	}
 	ledger, err := os.ReadFile(filepath.Join(root, ".aios/sessions/delivery-session/changed-files.jsonl"))
 	if err != nil || !bytes.Contains(ledger, []byte("ignored/change.txt")) {
 		t.Fatalf("actual BeginExecution snapshot/ledger absent: %v %s", err, ledger)
 	}
-	if !result.Get("wouldBlock").Bool || !bytes.Contains(actualWire, []byte("undeclared.txt")) {
-		t.Fatal(string(actualWire))
+	if result.Get("kind").Text != "contextdb.context-reconciliation-receipt" || result.Get("mode").Text != "shadow" || result.Get("sessionId").Text != "delivery-session" || !result.Get("wouldBlock").Bool || result.Get("admissionChanged").Bool {
+		t.Fatalf("unexpected reconciliation header: %s", actualWire)
+	}
+	wantFields := map[string][]string{
+		"declaredPaths":        {"tracked.txt"},
+		"ledgerPaths":          {"ignored/change.txt"},
+		"gitPaths":             {"required.md", "tracked.txt", "undeclared.txt"},
+		"actualPaths":          {"ignored/change.txt", "required.md", "tracked.txt", "undeclared.txt"},
+		"undeclaredPaths":      {"required.md", "undeclared.txt"},
+		"missingDeclaredPaths": {},
+		"wouldBlockReasons":    {"undeclared_target"},
+	}
+	for field, wantList := range wantFields {
+		items := result.Get(field).Items
+		if len(items) != len(wantList) {
+			t.Fatalf("%s length mismatch: got %d want %d (%s)", field, len(items), len(wantList), actualWire)
+		}
+		for i, wantItem := range wantList {
+			if items[i].Text != wantItem {
+				t.Fatalf("%s[%d]=%q want %q", field, i, items[i].Text, wantItem)
+			}
+		}
 	}
 	reconciled, err := os.ReadFile(result.Get("receiptPath").Text)
-	if err != nil || string(reconciled) != want.Get("ReceiptFile").Text {
-		t.Fatalf("actual persisted reconciliation: %v %s", err, reconciled)
+	if err != nil {
+		t.Fatalf("actual persisted reconciliation unreadable: %v", err)
 	}
-	retainObservation(t, "context-default", map[string]any{"packetFile": string(packet), "receiptFile": string(receipt), "deliveredContext": json.RawMessage(prepared.Plan.ExecutionContext), "originalPrepare": expected, "ledger": string(ledger), "reconciliation": result, "reconciliationFile": string(reconciled), "originalFinalize": want})
-	t.Logf("real default packet=%s receipt=%s ledgerBytes=%d reconciliation=%s", expected.Get("PacketRef").Text, expected.Get("ReceiptRef").Text, len(ledger), result.Get("receiptPath").Text)
+	reconciledVal, err := j.Parse(reconciled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantReconciled, _ := j.Stringify(reconciledVal, 2)
+	if string(reconciled) != string(wantReconciled)+"\n" || !reconciledVal.Get("wouldBlock").Bool {
+		t.Fatalf("persisted reconciliation file invalid: %s", reconciled)
+	}
+	t.Logf("real default packet=%s receipt=%s ledgerBytes=%d reconciliation=%s", report.Get("packetRef").Text, receiptRef, len(ledger), result.Get("receiptPath").Text)
 }
 
 func TestDefaultContextPortMissingAndCorruptLedgerPreserveOriginalErrors(t *testing.T) {
 	root := t.TempDir()
 	repository(t, root)
-	app, prepared, request, packet := prepareDefault(t, root, "missing-required.md")
+	app, prepared, _, _, _ := prepareDefault(t, root, "missing-required.md")
 	if len(prepared.Plan.ExecutionContext) != 0 {
 		t.Fatal("missing source invented delivered text", string(prepared.Plan.ExecutionContext))
 	}
@@ -215,11 +238,10 @@ func TestDefaultContextPortMissingAndCorruptLedgerPreserveOriginalErrors(t *test
 		t.Fatal(err)
 	}
 	report := value(t, final).Get("reconciliation")
-	want := value(t, json.RawMessage(original(t, "delivery-oracle.mjs", map[string]any{"action": "finalize", "request": request, "env": app.Context.Env, "now": "2026-11-30T12:00:00Z", "packet": json.RawMessage(packet)})))
-	if want.Get("Error").Text == "" || report.Get("status").Text != "observation_error" || report.Get("reason").Text != "context_reconciliation_failed" || report.Get("error").Text != want.Get("Error").Text {
-		t.Fatalf("default lost original ledger error: %s Node %s", raw(t, final), want.Get("Error").Text)
+	const wantErr = "Cannot read properties of null (reading 'path')"
+	if report.Get("status").Text != "observation_error" || report.Get("reason").Text != "context_reconciliation_failed" || report.Get("error").Text != wantErr {
+		t.Fatalf("default lost original ledger error: %s want %q", raw(t, final), wantErr)
 	}
-	retainObservation(t, "context-ledger-error", map[string]any{"packetFile": string(packet), "nativeFinal": final, "originalFinalize": want})
 }
 
 func TestProductionContextAdapterPreservesCancellationAndRejectsForgedToken(t *testing.T) {

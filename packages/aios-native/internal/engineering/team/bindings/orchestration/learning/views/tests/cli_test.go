@@ -14,61 +14,112 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestCandidateCLIOriginalDefaultsNumericPrefixesAndProviderErrors(t *testing.T) {
-	base := os.Getenv("TEAM_COMPLETION_SANDBOX")
-	raw, err := os.ReadFile(filepath.Join(base, "candidate-cli-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
+	registry := defaultRegistry()
+	fields := []string{"action", "provider", "sessionId", "resumeSessionId", "skillCandidateLimit", "draftId", "outputPath", "json"}
+
+	cases := []struct {
+		name     string
+		args     []string
+		help     bool
+		expected string
+		errMsg   string
+	}{
+		{
+			name:     "defaults",
+			args:     []string{},
+			expected: `{"action":"export","provider":"codex","sessionId":"","resumeSessionId":"","skillCandidateLimit":0,"draftId":"","outputPath":"","json":false}`,
+		},
+		{
+			name:     "list-with-numeric-prefix-and-uppercase-provider",
+			args:     []string{"LIST", "--provider", "CLAUDE", "--session", "s-1", "--resume", "s-0", "--draft-id", "d-1", "--skill-candidate-limit", "5px", "--json"},
+			expected: `{"action":"list","provider":"claude","sessionId":"s-1","resumeSessionId":"s-0","skillCandidateLimit":5,"draftId":"d-1","outputPath":"","json":true}`,
+		},
+		{
+			name:     "export-with-equals-syntax",
+			args:     []string{"export", "--provider=gemini", "--output=reports/out.md", "--skill-candidate-limit=12abc"},
+			expected: `{"action":"export","provider":"gemini","sessionId":"","resumeSessionId":"","skillCandidateLimit":12,"draftId":"","outputPath":"reports/out.md","json":false}`,
+		},
+		{
+			name:     "help-flag",
+			args:     []string{"--help"},
+			help:     true,
+			expected: `{"action":"export","provider":"codex","sessionId":"","resumeSessionId":"","skillCandidateLimit":0,"draftId":"","outputPath":"","json":false}`,
+		},
+		{
+			name:     "missing-provider-value-triggers-help",
+			args:     []string{"list", "--provider"},
+			help:     true,
+			expected: `{"action":"list","provider":"codex","sessionId":"","resumeSessionId":"","skillCandidateLimit":0,"draftId":"","outputPath":"","json":false}`,
+		},
+		{
+			name:   "invalid-action",
+			args:   []string{"promote"},
+			errMsg: "team skill-candidates action must be one of: list, export",
+		},
+		{
+			name:   "zero-skill-candidate-limit",
+			args:   []string{"list", "--skill-candidate-limit", "0"},
+			errMsg: "--skill-candidate-limit must be a positive integer",
+		},
+		{
+			name:   "non-numeric-skill-candidate-limit",
+			args:   []string{"list", "--skill-candidate-limit", "abc"},
+			errMsg: "--skill-candidate-limit must be a positive integer",
+		},
+		{
+			name:   "list-with-output-flag",
+			args:   []string{"list", "--output", "reports/out.md"},
+			errMsg: "--output is only supported by team skill-candidates export",
+		},
+		{
+			name:   "unknown-provider",
+			args:   []string{"list", "--provider", "unknown"},
+			errMsg: "--provider must be one of: codex, claude, gemini",
+		},
+		{
+			name:   "unsupported-team-provider",
+			args:   []string{"list", "--provider", "opencode"},
+			errMsg: "--provider must be one of: codex, claude, gemini",
+		},
 	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var registry providerFixture
-	original, err := os.ReadFile(filepath.Join(base, "candidate-public-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = text16.Unmarshal(original, &registry); err != nil {
-		t.Fatal(err)
-	}
-	for _, choice := range fixture.Get("choices").Items {
-		registry.Choices = append(registry.Choices, choice.Text)
-	}
-	for index, row := range fixture.Get("cases").Items {
-		t.Run(j.Num(float64(index)).JSString(), func(t *testing.T) {
-			args := []string{}
-			for _, arg := range row.Get("args").Items {
-				args = append(args, arg.Text)
-			}
-			if message := row.Get("error"); message.Kind == j.String {
+
+	for _, row := range cases {
+		t.Run(row.name, func(t *testing.T) {
+			if row.errMsg != "" {
 				root := t.TempDir()
+				install := t.TempDir()
 				var output bytes.Buffer
 				owner := &views.Operations{Registry: registry}
-				err := cli.Run(context.Background(), "team", append([]string{"skill-candidates"}, args...), bytes.NewReader(nil), cli.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Application: team.Application{Operations: owner}, Output: &output, Error: io.Discard})
-				if err == nil || err.Error() != message.Text {
-					t.Fatal("original parser/provider error changed", err, message.Text)
+				err := cli.Run(context.Background(), "team", append([]string{"skill-candidates"}, row.args...), bytes.NewReader(nil), cli.Config{
+					Workspace:    root,
+					Installation: install,
+					Application:  team.Application{Operations: owner},
+					Output:       &output,
+					Error:        io.Discard,
+				})
+				if err == nil || err.Error() != row.errMsg {
+					t.Fatalf("original parser/provider error changed: got %v want %q", err, row.errMsg)
 				}
 				if output.Len() != 0 {
 					t.Fatal("failed CLI emitted an operation result", output.String())
 				}
 				return
 			}
-			value, help, err := cli.ParseCandidates(args)
-			if err != nil || help != row.Get("help").Bool {
-				t.Fatal(value, help, err)
+			value, help, err := cli.ParseCandidates(row.args)
+			if err != nil || help != row.help {
+				t.Fatalf("ParseCandidates(%v) = (%v, %v, %v), want help=%v err=nil", row.args, value, help, err, row.help)
 			}
 			selected := j.Obj()
-			for _, field := range fixture.Get("fields").Items {
-				selected.Set(field.Text, value.Get(field.Text))
+			for _, field := range fields {
+				selected.Set(field, value.Get(field))
 			}
 			actual, _ := j.Stringify(selected, 0)
-			expected, _ := j.Stringify(row.Get("expected"), 0)
+			expected, _ := j.Stringify(parseJSON(t, row.expected), 0)
 			if !bytes.Equal(actual, expected) {
-				t.Fatalf("source declared CLI options native=%s source=%s", actual, expected)
+				t.Fatalf("source declared CLI options\nnative=%s\nsource=%s", actual, expected)
 			}
 		})
 	}
@@ -76,9 +127,16 @@ func TestCandidateCLIOriginalDefaultsNumericPrefixesAndProviderErrors(t *testing
 
 func TestDefaultCandidateOperationsRefuseMissingRegistryBeforeStateEffects(t *testing.T) {
 	root := t.TempDir()
+	install := t.TempDir()
 	// Explicit missing-registry assembly remains fail-closed. The normal factory
 	// now supplies the actual canonical Execution catalogue by default.
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Subagent: team.Application{Operations: &views.Operations{}}, Output: io.Discard, Error: io.Discard})
+	app, err := collaboration.New(collaboration.Config{
+		Workspace:    root,
+		Installation: install,
+		Subagent:     team.Application{Operations: &views.Operations{}},
+		Output:       io.Discard,
+		Error:        io.Discard,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +164,7 @@ func (f failingRegistry) Provider(context.Context, string) (views.ProviderInfo, 
 func (f failingRegistry) FromRuntime(context.Context, string) (string, bool, error) {
 	return "", false, f.err
 }
+
 func TestCandidateRegistryAndCancellationKeepOriginalErrors(t *testing.T) {
 	failure := errors.New("original registry owner failure")
 	owner := &views.Operations{Registry: failingRegistry{failure}}

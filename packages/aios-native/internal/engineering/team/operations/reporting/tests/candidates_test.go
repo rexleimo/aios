@@ -3,7 +3,6 @@ package reporting_test
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -16,17 +15,181 @@ import (
 )
 
 func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "candidate-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
+	baseState := `{
+		"selection":{"sessionId":"sess-42"},
+		"latestSkillCandidate":{"skillId":"fixture-skill","scope":"repo","failureClass":"timeout","lessonKind":"repeat-blocked","lessonCount":3,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","artifactPath":".aios/cand-1.json","patchHint":"Avoid external fixtures"},
+		"recentSkillCandidates":[
+			{"skillId":"fixture-skill","scope":"repo","failureClass":"timeout","lessonKind":"repeat-blocked","lessonCount":3,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","artifactPath":".aios/cand-1.json","patchHint":"Avoid external fixtures"},
+			{"skillId":"other-skill","scope":"cli","failureClass":"lint","lessonKind":"regression","lessonCount":1,"reviewMode":"draft","reviewStatus":"pending","sourceDraftTargetId":"draft-2","artifactPath":".aios/cand-2.json","patchHint":"Check formatting"}
+		]
+	}`
+
+	cases := []struct {
+		name     string
+		op       string
+		inputs   string
+		expected j.Value
+	}{
+		{
+			name:     "filter-by-draft-id",
+			op:       "skill-candidates-filter",
+			inputs:   `{"state":` + baseState + `,"options":{"draftId":"draft-2"}}`,
+			expected: mustJSON(t, `{"selection":{"sessionId":"sess-42"},"latestSkillCandidate":{"skillId":"other-skill","scope":"cli","failureClass":"lint","lessonKind":"regression","lessonCount":1,"reviewMode":"draft","reviewStatus":"pending","sourceDraftTargetId":"draft-2","artifactPath":".aios/cand-2.json","patchHint":"Check formatting"},"recentSkillCandidates":[{"skillId":"other-skill","scope":"cli","failureClass":"lint","lessonKind":"regression","lessonCount":1,"reviewMode":"draft","reviewStatus":"pending","sourceDraftTargetId":"draft-2","artifactPath":".aios/cand-2.json","patchHint":"Check formatting"}]}`),
+		},
+		{
+			name:     "filter-missing-draft-returns-empty-and-null-latest",
+			op:       "skill-candidates-filter",
+			inputs:   `{"state":` + baseState + `,"options":{"draftId":"draft-missing"}}`,
+			expected: mustJSON(t, `{"selection":{"sessionId":"sess-42"},"latestSkillCandidate":null,"recentSkillCandidates":[]}`),
+		},
+		{
+			name:     "details-standalone-with-limit",
+			op:       "skill-candidates-details",
+			inputs:   `{"state":` + baseState + `,"options":{"standalone":true,"limit":1}}`,
+			expected: j.Str("Skill Candidates:\n- skill=fixture-skill scope=repo failure=timeout lessons=3 review=manual/candidate draft=draft-1 artifact=.aios/cand-1.json hint=\"Avoid external fixtures\""),
+		},
+		{
+			name:     "details-embedded-empty-state",
+			op:       "skill-candidates-details",
+			inputs:   `{"state":{},"options":{}}`,
+			expected: j.Str("\nSkill Candidates:\n- (none)"),
+		},
+		{
+			name:   "template-single-candidate",
+			op:     "skill-candidates-template",
+			inputs: `{"state":` + baseState + `,"options":{"draftId":"draft-1","generatedAt":"2026-04-01T12:00:00.000Z"}}`,
+			expected: j.Str("# Skill Candidate Patch Templates\n\n" +
+				"- generatedAt: 2026-04-01T12:00:00.000Z\n" +
+				"- sessionId: sess-42\n" +
+				"- candidateCount: 1\n\n" +
+				"## Candidate 1: fixture-skill / timeout\n" +
+				"- scope: repo\n" +
+				"- lesson: repeat-blocked x3\n" +
+				"- sourceDraftTargetId: draft-1\n" +
+				"- artifactPath: .aios/cand-1.json\n" +
+				"- suggestedSkillFile: .codex/skills/fixture-skill/SKILL.md\n" +
+				"- patchHint: Avoid external fixtures\n\n" +
+				"```diff\n" +
+				"*** Begin Patch\n" +
+				"*** Update File: .codex/skills/fixture-skill/SKILL.md\n" +
+				"@@\n" +
+				"+## Candidate: timeout (repo) [manual-review]\n" +
+				"+- Trigger: repeat-blocked x3\n" +
+				"+- Patch hint: Avoid external fixtures\n" +
+				"+- Evidence artifact: .aios/cand-1.json\n" +
+				"+- Source draft target: draft-1\n" +
+				"+- Session: sess-42\n" +
+				"*** End Patch\n" +
+				"```"),
+		},
+		{
+			name:   "template-empty-candidates",
+			op:     "skill-candidates-template",
+			inputs: `{"state":{"selection":{"sessionId":"sess-42"}},"options":{"generatedAt":"2026-04-01T12:00:00.000Z"}}`,
+			expected: j.Str("# Skill Candidate Patch Templates\n\n" +
+				"- generatedAt: 2026-04-01T12:00:00.000Z\n" +
+				"- sessionId: sess-42\n" +
+				"- candidateCount: 0\n\n" +
+				"No skill-candidate artifacts were available for patch-template export."),
+		},
+		{
+			name: "artifact-valid-learn-eval",
+			op:   "skill-candidate-artifact",
+			inputs: `{
+				"rootDir":"/workspace",
+				"absPath":"/workspace/.aios/artifacts/cand-1.json",
+				"artifact":{
+					"kind":"learn-eval.skill-candidate",
+					"persistedAt":"2026-04-01T12:00:00.000Z",
+					"generatedAt":"2026-04-01T11:59:00.000Z",
+					"candidate":{"skillId":"fixture-skill","scope":"repo","patchHint":"  Keep   hermetic  "},
+					"lessonCluster":{"failureClass":"timeout","kind":"repeat-blocked","count":3.9},
+					"evidence":{"sourceArtifactPath":".aios/dispatch.json"},
+					"review":{"sourceDraftTargetId":"draft-1","status":"candidate","mode":"manual"}
+				}
+			}`,
+			expected: mustJSON(t, `{
+				"artifactPath":".aios/artifacts/cand-1.json",
+				"persistedAt":"2026-04-01T12:00:00.000Z",
+				"generatedAt":"2026-04-01T11:59:00.000Z",
+				"kind":"learn-eval.skill-candidate",
+				"skillId":"fixture-skill",
+				"scope":"repo",
+				"failureClass":"timeout",
+				"lessonKind":"repeat-blocked",
+				"lessonCount":3,
+				"patchHint":"Keep hermetic",
+				"sourceArtifactPath":".aios/dispatch.json",
+				"sourceDraftTargetId":"draft-1",
+				"reviewStatus":"candidate",
+				"reviewMode":"manual",
+				"raw":{
+					"kind":"learn-eval.skill-candidate",
+					"persistedAt":"2026-04-01T12:00:00.000Z",
+					"generatedAt":"2026-04-01T11:59:00.000Z",
+					"candidate":{"skillId":"fixture-skill","scope":"repo","patchHint":"  Keep   hermetic  "},
+					"lessonCluster":{"failureClass":"timeout","kind":"repeat-blocked","count":3.9},
+					"evidence":{"sourceArtifactPath":".aios/dispatch.json"},
+					"review":{"sourceDraftTargetId":"draft-1","status":"candidate","mode":"manual"}
+				},
+				"parseError":""
+			}`),
+		},
+		{
+			name:   "artifact-kind-mismatch",
+			op:     "skill-candidate-artifact",
+			inputs: `{"rootDir":"/workspace","absPath":"/workspace/.aios/other.json","artifact":{"kind":"other.kind"}}`,
+			expected: mustJSON(t, `{
+				"artifactPath":".aios/other.json",
+				"persistedAt":"",
+				"generatedAt":"",
+				"kind":"other.kind",
+				"skillId":"",
+				"scope":"",
+				"failureClass":"",
+				"lessonKind":"",
+				"lessonCount":0,
+				"patchHint":"",
+				"sourceArtifactPath":"",
+				"sourceDraftTargetId":"",
+				"reviewStatus":"",
+				"reviewMode":"",
+				"raw":{"kind":"other.kind"},
+				"parseError":"kind-mismatch"
+			}`),
+		},
+		{
+			name:   "artifact-invalid-json-null",
+			op:     "skill-candidate-artifact",
+			inputs: `{"rootDir":"/workspace","absPath":"/workspace/.aios/bad.json","artifact":null}`,
+			expected: mustJSON(t, `{
+				"artifactPath":".aios/bad.json",
+				"persistedAt":"",
+				"generatedAt":"",
+				"kind":"",
+				"skillId":"",
+				"scope":"",
+				"failureClass":"",
+				"lessonKind":"",
+				"lessonCount":0,
+				"patchHint":"",
+				"sourceArtifactPath":"",
+				"sourceDraftTargetId":"",
+				"reviewStatus":"",
+				"reviewMode":"",
+				"raw":null,
+				"parseError":"invalid-json"
+			}`),
+		},
 	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range fixture.Get("cases").Items {
-		t.Run(row.Get("name").Text, func(t *testing.T) {
-			request, err := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", row.Get("op")), j.Field("inputs", row.Get("inputs"))), 0)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			request, err := j.Stringify(j.Obj(
+				j.Field("schemaVersion", j.Num(1)),
+				j.Field("op", j.Str(tc.op)),
+				j.Field("inputs", mustJSON(t, tc.inputs)),
+			), 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,7 +205,7 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := j.Stringify(row.Get("expected"), 0)
+			want, err := j.Stringify(tc.expected, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,17 +217,86 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 }
 
 func TestCandidateTemplateExportOriginalPathAndActualUTF8Bytes(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "candidate-export-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
+	expectedDoc := "# Skill Candidate Patch Templates\n\n" +
+		"- generatedAt: 2026-04-01T12:34:56.000Z\n" +
+		"- sessionId: sess-export\n" +
+		"- candidateCount: 1\n\n" +
+		"## Candidate 1: fixture-skill / timeout\n" +
+		"- scope: repo\n" +
+		"- lesson: repeat-blocked x2\n" +
+		"- sourceDraftTargetId: draft-9\n" +
+		"- artifactPath: .aios/cand-9.json\n" +
+		"- suggestedSkillFile: .claude/skills/fixture-skill/SKILL.md\n" +
+		"- patchHint: Keep export read-only\n\n" +
+		"```diff\n" +
+		"*** Begin Patch\n" +
+		"*** Update File: .claude/skills/fixture-skill/SKILL.md\n" +
+		"@@\n" +
+		"+## Candidate: timeout (repo) [manual-review]\n" +
+		"+- Trigger: repeat-blocked x2\n" +
+		"+- Patch hint: Keep export read-only\n" +
+		"+- Evidence artifact: .aios/cand-9.json\n" +
+		"+- Source draft target: draft-9\n" +
+		"+- Session: sess-export\n" +
+		"*** End Patch\n" +
+		"```\n"
+
+	cases := []struct {
+		name         string
+		state        string
+		options      string
+		expected     string
+		expectedFile string
+	}{
+		{
+			name: "default-legacy-artifact-path-resolves-claude-skill",
+			state: `{
+				"selection":{"sessionId":"sess-export"},
+				"latestSkillCandidate":{"skillId":"fixture-skill","scope":"repo","failureClass":"timeout","lessonKind":"repeat-blocked","lessonCount":2,"sourceDraftTargetId":"draft-9","artifactPath":".aios/cand-9.json","patchHint":"Keep export read-only"}
+			}`,
+			options:      `{}`,
+			expected:     `{"artifactPath":"memory/context-db/sessions/sess-export/artifacts/skill-candidate-patch-template-20260401T123456Z.md","generatedAt":"2026-04-01T12:34:56.000Z"}`,
+			expectedFile: expectedDoc,
+		},
+		{
+			name: "explicit-output-path-override",
+			state: `{
+				"selection":{"sessionId":"sess-export"},
+				"latestSkillCandidate":{"skillId":"fixture-skill","scope":"repo","failureClass":"timeout","lessonKind":"repeat-blocked","lessonCount":2,"sourceDraftTargetId":"draft-9","artifactPath":".aios/cand-9.json","patchHint":"Keep export read-only"}
+			}`,
+			options:      `{"outputPath":"reports/custom-template.md"}`,
+			expected:     `{"artifactPath":"reports/custom-template.md","generatedAt":"2026-04-01T12:34:56.000Z"}`,
+			expectedFile: expectedDoc,
+		},
+		{
+			name:     "missing-session-returns-null",
+			state:    `{"latestSkillCandidate":{"skillId":"fixture-skill"}}`,
+			options:  `{}`,
+			expected: `null`,
+		},
 	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range fixture.Get("cases").Items {
-		t.Run(row.Get("name").Text, func(t *testing.T) {
-			request, err := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("skill-candidates-template-export")), j.Field("inputs", row.Get("inputs"))), 0)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			skillPath := filepath.Join(root, ".claude", "skills", "fixture-skill", "SKILL.md")
+			if err := os.MkdirAll(filepath.Dir(skillPath), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(skillPath, []byte("Unmodified fixture skill.\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			inputs := j.Obj(
+				j.Field("rootDir", j.Str(root)),
+				j.Field("now", j.Str("2026-04-01T12:34:56.000Z")),
+				j.Field("state", mustJSON(t, tc.state)),
+				j.Field("options", mustJSON(t, tc.options)),
+			)
+			request, err := j.Stringify(j.Obj(
+				j.Field("schemaVersion", j.Num(1)),
+				j.Field("op", j.Str("skill-candidates-template-export")),
+				j.Field("inputs", inputs),
+			), 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,25 +309,20 @@ func TestCandidateTemplateExportOriginalPathAndActualUTF8Bytes(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, _ := j.Stringify(actual, 0)
-			want, _ := j.Stringify(row.Get("expected"), 0)
+			want, _ := j.Stringify(mustJSON(t, tc.expected), 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("source export return native=%s source=%s", got, want)
 			}
-			root := row.Get("nativeRoot").Text
 			if !actual.Nullish() {
 				content, err := os.ReadFile(filepath.Join(root, actual.Get("artifactPath").Text))
 				if err != nil {
 					t.Fatal(err)
 				}
-				expected, err := base64.StdEncoding.DecodeString(row.Get("bytes").Text)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !bytes.Equal(content, expected) {
-					t.Fatalf("template file bytes differ\nnative=%q\nsource=%q", content, expected)
+				if !bytes.Equal(content, []byte(tc.expectedFile)) {
+					t.Fatalf("template file bytes differ\nnative=%q\nsource=%q", content, tc.expectedFile)
 				}
 			}
-			skill, err := os.ReadFile(filepath.Join(root, ".claude/skills/fixture-skill/SKILL.md"))
+			skill, err := os.ReadFile(skillPath)
 			if err != nil || string(skill) != "Unmodified fixture skill.\n" {
 				t.Fatal("export changed existing skill", err, string(skill))
 			}

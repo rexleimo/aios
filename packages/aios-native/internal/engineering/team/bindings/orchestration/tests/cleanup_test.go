@@ -2,7 +2,6 @@ package orchestration_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -37,31 +36,9 @@ func TestMain(m *testing.M) {
 }
 
 func TestPublicRetryRequiresActualSealedExecutionJoinBeforeProfilePort(t *testing.T) {
-	fixturePath := os.Getenv("TEAM_COMPLETION_PREPARATION_FIXTURES")
-	if fixturePath == "" {
-		t.Fatal("fresh replay source fixture required")
-	}
-	raw, err := os.ReadFile(fixturePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixtures struct {
-		Cases []struct{ Name, NativeRoot string }
-	}
-	if err = json.Unmarshal(raw, &fixtures); err != nil {
-		t.Fatal(err)
-	}
-	seed := ""
-	for _, c := range fixtures.Cases {
-		if c.Name == "retry-real-artifact" {
-			seed = c.NativeRoot
-		}
-	}
-	if seed == "" {
-		t.Fatal("actual replay artifact fixture missing")
-	}
 	root := t.TempDir()
-	copyFixture(t, seed, root)
+	install := testInstallRoot(t)
+	seedSession(t, root, "synthetic", retryBlockedSessionSeed())
 	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
 		t.Setenv(key, root)
 	}
@@ -70,8 +47,8 @@ func TestPublicRetryRequiresActualSealedExecutionJoinBeforeProfilePort(t *testin
 	t.Setenv("AIOS_SUBAGENT_CLIENT", "")
 	t.Setenv("AIOS_EXECUTE_LIVE", "1")
 	t.Setenv("AIOS_SUBAGENT_SIMULATE", "0")
-	caller := execution.LaunchContext{CWD: root, InstallRoot: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Env: os.Environ()}
-	owner, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: caller, Output: io.Discard, Error: io.Discard})
+	caller := execution.LaunchContext{CWD: root, InstallRoot: install, Env: os.Environ()}
+	owner, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: caller, Output: io.Discard, Error: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,11 +57,13 @@ func TestPublicRetryRequiresActualSealedExecutionJoinBeforeProfilePort(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: caller, Cleanup: ledger, Output: io.Discard, Error: io.Discard})
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: caller, Cleanup: ledger, Output: io.Discard, Error: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer app.Close()
+	// Isolate the sealed-cleanup -> ExecutionPort boundary without running default phase profiles.
+	app.Team.Phases = nil
 	options := application.Options{Session: "synthetic", Retry: true, Force: true, Mode: "live", Dispatch: "local", Format: "json"}
 	if _, err = app.Team.Orchestrate(context.Background(), options); err == nil || !strings.Contains(err.Error(), "no sealed live-owner cleanup permit") {
 		t.Fatal("stored report authorized replay", err)
@@ -119,7 +98,7 @@ func TestPublicRetryRequiresActualSealedExecutionJoinBeforeProfilePort(t *testin
 		environment = append(environment, "SystemRoot="+system)
 	}
 	artifact := ".aios/context-db/sessions/synthetic/artifacts/dispatch-run-2026-11-28T00-00-00-000Z.json"
-	result, err := ledger.Invoke(context.Background(), artifact, execution.InvocationInput{Client: "claude-code", Prompt: "owned fixture only", Caller: execution.LaunchContext{CWD: root, InstallRoot: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Env: environment}})
+	result, err := ledger.Invoke(context.Background(), artifact, execution.InvocationInput{Client: "claude-code", Prompt: "owned fixture only", Caller: execution.LaunchContext{CWD: root, InstallRoot: install, Env: environment}})
 	if err != nil {
 		t.Fatal(err)
 	}

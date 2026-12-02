@@ -64,24 +64,56 @@ func TestMain(m *testing.M) {
 }
 
 // Every row crosses the actual default factory, canonical profile, executable
-// resolution and owned child capture. Expected argv comes from frozen Node.
+// resolution and owned child capture.
 func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
-	var oracle struct {
-		Rows []struct {
-			ClientID string
-			Plan     struct {
-				Runner     string
-				Args       []string
-				FullPrompt string
-			}
-		}
-	}
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COHORT05_FIXTURES"), "eight-profile-oracle.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = json.Unmarshal(raw, &oracle); err != nil || len(oracle.Rows) != 8 {
-		t.Fatal(err, len(oracle.Rows))
+	const systemPrompt = "SYSTEM Unicode\u2028\u2029"
+	const userPrompt = "USER request"
+	const fullPrompt = systemPrompt + "\n\n## New User Request\n" + userPrompt
+	rows := []struct {
+		clientID string
+		args     []string
+		stdin    string
+	}{
+		{
+			clientID: "claude-code",
+			args:     []string{"--dangerously-skip-permissions", "--print", "--append-system-prompt", systemPrompt, userPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "gemini-cli",
+			args:     []string{"--yolo", "-p", fullPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "opencode-cli",
+			args:     []string{"run", "--agent", "aios-build", fullPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "codex-cli",
+			args:     []string{"exec", "--dangerously-bypass-approvals-and-sandbox", "-c", "mcp_servers={}", "-c", "features.rmcp_client=false", "--output-schema", "<SCHEMA>", "--output-last-message", "<LAST>", "--color", "never", "-"},
+			stdin:    fullPrompt,
+		},
+		{
+			clientID: "grok-build",
+			args:     []string{"--always-approve", "-p", fullPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "pi-coding-agent",
+			args:     []string{"-p", fullPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "zcode-cli",
+			args:     []string{"--mode", "yolo", "-p", fullPrompt},
+			stdin:    "",
+		},
+		{
+			clientID: "qoder-cli",
+			args:     []string{"--yolo", "-p", fullPrompt},
+			stdin:    "",
+		},
 	}
 	bin, err := os.Executable()
 	if err != nil {
@@ -91,14 +123,22 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range oracle.Rows {
-		t.Run(row.ClientID, func(t *testing.T) {
+	for _, row := range rows {
+		t.Run(row.clientID, func(t *testing.T) {
 			root := t.TempDir()
+			install := filepath.Join(root, "install")
+			schemaPath := filepath.Join(install, "scripts", "lib", "tooling", "specs", "registry", "agent-handoff.schema.json")
+			if err := os.MkdirAll(filepath.Dir(schemaPath), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(schemaPath, []byte(`{"type":"object"}`), 0600); err != nil {
+				t.Fatal(err)
+			}
 			for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"} {
 				t.Setenv(key, root)
 			}
 			t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
-			provider, _, err := (clients.Catalogue{}).Runtime(context.Background(), row.ClientID)
+			provider, _, err := (clients.Catalogue{}).Runtime(context.Background(), row.clientID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,7 +150,6 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 				t.Fatal(err)
 			}
 			observation := filepath.Join(root, "observation.json")
-			env := append(os.Environ(), "PATH="+root, "TEAM_PROFILE_FIXTURE=1", "TEAM_PROFILE_OBSERVATION="+observation, "AIOS_OPENCODE_CLI_GENERATION=2")
 			// Replace existing keys so Windows's first-match environment semantics
 			// cannot accidentally resolve a real client installed on the machine.
 			filtered := []string{}
@@ -120,8 +159,8 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 					filtered = append(filtered, pair)
 				}
 			}
-			env = append(filtered, "PATH="+root, "TEAM_PROFILE_FIXTURE=1", "TEAM_PROFILE_OBSERVATION="+observation, "AIOS_OPENCODE_CLI_GENERATION=2")
-			app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: env}})
+			env := append(filtered, "PATH="+root, "TEAM_PROFILE_FIXTURE=1", "TEAM_PROFILE_OBSERVATION="+observation, "AIOS_OPENCODE_CLI_GENERATION=2")
+			app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: env}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -130,7 +169,7 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 			if !ok || runner.Profiles == nil {
 				t.Fatal("default profiles unbound")
 			}
-			in, err := runner.Profiles.Invocation(context.Background(), row.ClientID, phase.Prepared{System: "SYSTEM Unicode\u2028\u2029", User: "USER request"}, dag.Job{})
+			in, err := runner.Profiles.Invocation(context.Background(), row.clientID, phase.Prepared{System: systemPrompt, User: userPrompt}, dag.Job{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -151,14 +190,14 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 				Args  []string
 				Stdin string
 			}
-			raw, err = os.ReadFile(observation)
+			raw, err := os.ReadFile(observation)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err = json.Unmarshal(raw, &actual); err != nil {
 				t.Fatal(err)
 			}
-			want := append([]string{}, row.Plan.Args...)
+			want := append([]string{}, row.args...)
 			for i, arg := range want {
 				if arg == "<SCHEMA>" {
 					want[i] = in.Profile.CodexOutput.SchemaPath
@@ -168,10 +207,10 @@ func TestDefaultFactoryEightProfilesLaunchOriginalArgvAndInput(t *testing.T) {
 				}
 			}
 			if !reflect.DeepEqual(actual.Args, want) {
-				t.Fatalf("actual argv=%q frozen Node=%q", actual.Args, want)
+				t.Fatalf("actual argv=%q want=%q", actual.Args, want)
 			}
-			if actual.Stdin != row.Plan.FullPrompt {
-				t.Fatalf("stdin=%q source=%q", actual.Stdin, row.Plan.FullPrompt)
+			if actual.Stdin != row.stdin {
+				t.Fatalf("stdin=%q want=%q", actual.Stdin, row.stdin)
 			}
 			if last := in.Profile.CodexOutput.LastMessagePath; last != "" {
 				if _, err = os.Stat(last); err != nil {

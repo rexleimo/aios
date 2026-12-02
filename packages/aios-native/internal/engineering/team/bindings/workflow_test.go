@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
+	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
@@ -25,23 +27,20 @@ func TestMain(m *testing.M) {
 
 func fixture(t *testing.T) (string, string) {
 	t.Helper()
-	installation := os.Getenv("TEAM_COMPLETION_INSTALLATION")
-	parent := os.Getenv("TEAM_COMPLETION_SANDBOX")
-	if installation == "" || parent == "" {
-		t.Fatal("owned completion installation and sandbox required")
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot resolve bindings test path")
 	}
-	if _, err := os.Stat(filepath.Join(parent, ".owner.json")); err != nil {
-		t.Fatal(err)
+	checkout := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../../.."))
+	installation := rex.ResolveRoot("", checkout)
+	if !rex.HasPublicAPI(installation) {
+		t.Fatalf("rex-harness public API not found from repository root %q", checkout)
 	}
-	root, err := os.MkdirTemp(parent, "workflow-binding-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := t.TempDir()
 	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"} {
 		t.Setenv(key, root)
 	}
 	t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
-	t.Logf("retained owned fixture=%s; realRootTouched=false", root)
 	return root, installation
 }
 func object(t *testing.T, raw []byte) map[string]any {

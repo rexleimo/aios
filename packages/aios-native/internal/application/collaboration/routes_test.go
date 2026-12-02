@@ -33,6 +33,9 @@ func TestMain(m *testing.M) {
 	if process.Worker() {
 		return
 	}
+	if runFakeRexAPI() {
+		return
+	}
 	if runFiniteCollaborationFixture() {
 		return
 	}
@@ -114,33 +117,43 @@ func (fixtureChecks) DryRun(context.Context, harness.Options) (map[string]any, e
 }
 func (fixtureChecks) Loop(context.Context, lifecycle.TurnInput) ([]string, error) { return nil, nil }
 
+func syntheticRoutePrep(readOnly bool, fail error) (sourcePreparation, fixtureMaterials) {
+	plan := dag.Plan{
+		Title:         "Synthetic route plan",
+		Blueprint:     "feature",
+		RuntimeClient: "claude-code",
+		WorkItems:     []dag.WorkItem{},
+		Phases: []dag.Phase{
+			{ID: "plan", Label: "Plan", Role: "planner", Mode: "sequential", Responsibility: "Plan scope"},
+			{ID: "implement", Label: "Implement", Role: "implementer", Mode: "sequential", Responsibility: "Implement change", Editable: true, Prefixes: []string{"src/"}},
+			{ID: "review", Label: "Review", Role: "reviewer", Mode: "sequential", Responsibility: "Review change"},
+		},
+	}
+	report := map[string]any{
+		"readiness":               map[string]any{"verdict": "ready"},
+		"learnEvalOverlay":        map[string]any{"applied": false},
+		"dispatchPolicy":          map[string]any{"mode": "none"},
+		"dispatchPreflight":       map[string]any{"mode": "none"},
+		"effectiveDispatchPolicy": map[string]any{"mode": "none"},
+		"contextLifecycle":        map[string]any{"status": "skipped"},
+	}
+	briefs := map[string]struct{ Output string }{
+		"phase.plan":      {Output: "## Dispatch Brief\nPlan scope."},
+		"phase.implement": {Output: "## Dispatch Brief\nImplement change."},
+		"phase.review":    {Output: "## Dispatch Brief\nReview change."},
+	}
+	return sourcePreparation{plan: plan, report: report, readOnly: readOnly, fail: fail}, fixtureMaterials{briefs: briefs}
+}
+
 func assembly(t *testing.T, readOnly bool, fail error) (*collaboration.Application, *harnessbindings.Host, sourcePreparation, fixtureMaterials, execution.InvocationInput, string) {
 	t.Helper()
 	root := t.TempDir()
-	install := os.Getenv("TEAM_COMPLETION_INSTALLATION")
+	install := syntheticInstall(t)
 	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"} {
 		t.Setenv(key, root)
 	}
 	t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "route-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		Result struct{ Report json.RawMessage }
-		Briefs map[string]struct{ Output string }
-	}
-	if err = json.Unmarshal(raw, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	var prep sourcePreparation
-	if err = json.Unmarshal(fixture.Result.Report, &prep.plan); err != nil {
-		t.Fatal(err)
-	}
-	if err = json.Unmarshal(fixture.Result.Report, &prep.report); err != nil {
-		t.Fatal(err)
-	}
-	prep.readOnly, prep.fail = readOnly, fail
+	prep, materials := syntheticRoutePrep(readOnly, fail)
 	name := "claude"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
@@ -193,7 +206,7 @@ func assembly(t *testing.T, readOnly bool, fail error) (*collaboration.Applicati
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app, host, prep, fixtureMaterials{briefs: fixture.Briefs}, execution.InvocationInput{Client: "claude-code", Caller: caller}, observation
+	return app, host, prep, materials, execution.InvocationInput{Client: "claude-code", Caller: caller}, observation
 }
 
 func TestEnabledTeamAndHarnessRoutesUseActualApplicationsStoresAndExecutable(t *testing.T) {

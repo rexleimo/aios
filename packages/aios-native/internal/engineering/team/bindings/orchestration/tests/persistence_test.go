@@ -2,7 +2,6 @@ package orchestration_test
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,25 +19,9 @@ import (
 )
 
 func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "learning-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixtures struct{ Cases []struct{ Name, Root string } }
-	if err = json.Unmarshal(raw, &fixtures); err != nil {
-		t.Fatal(err)
-	}
-	seed := ""
-	for _, row := range fixtures.Cases {
-		if row.Name == "auth-retries-cost" {
-			seed = row.Root
-		}
-	}
-	if seed == "" {
-		t.Fatal("real ContextDB source fixture required")
-	}
 	root := t.TempDir()
-	copyFixture(t, seed, root)
+	install := testInstallRoot(t)
+	seedSession(t, root, "synthetic", authRetriesCostSessionSeed())
 	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
 		t.Setenv(key, root)
 	}
@@ -47,7 +30,7 @@ func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *
 	t.Setenv("AIOS_EXECUTE_LIVE", "1")
 	t.Setenv("AIOS_SUBAGENT_SIMULATE", "1")
 	t.Setenv("AIOS_ENTROPY_AUTO", "0")
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, InstallRoot: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Env: os.Environ()}, Output: io.Discard, Error: io.Discard})
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, InstallRoot: install, Env: os.Environ()}, Output: io.Discard, Error: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

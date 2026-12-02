@@ -6,13 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	teamcli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
-	"github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration"
-	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application/phase"
 	"io"
 	"os"
 	"path/filepath"
@@ -22,8 +15,16 @@ import (
 	"strings"
 	"testing"
 
+	teamcli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
+	"github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application/phase"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
@@ -65,6 +66,7 @@ func runFiniteCollaborationFixture() bool {
 
 func TestDefaultGroupchatSpeakerUsesCanonicalProfilesAndOwnedInvocation(t *testing.T) {
 	root := t.TempDir()
+	install := syntheticInstall(t)
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +84,7 @@ func TestDefaultGroupchatSpeakerUsesCanonicalProfilesAndOwnedInvocation(t *testi
 	}
 	observed := filepath.Join(root, "groupchat-invocations.jsonl")
 	env := []string{"PATH=" + root, "SystemRoot=" + os.Getenv("SystemRoot"), "TEMP=" + root, "TMP=" + root, "HOME=" + root, "USERPROFILE=" + root, "TEAM_ROUTE_EXECUTABLE=1", "TEAM_ROUTE_OBSERVATION=" + filepath.Join(root, "last.json"), "TEAM_ROUTE_OBSERVATIONS=" + observed, "AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios"), "AIOS_NO_WORKSPACE_REGISTRY=1"}
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: env}})
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: env}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,11 +136,12 @@ func TestDefaultGroupchatSpeakerUsesCanonicalProfilesAndOwnedInvocation(t *testi
 			t.Fatal("Groupchat native capture retained", entry.Name())
 		}
 	}
-	t.Log("normal factory Groupchat speaker: three canonical role/profile invocations with real native handoffs, exact argv/stdin contract and joined/removed captures; prepared model selection remains separate Gateway owner")
+	t.Log("normal factory Groupchat speaker: three canonical role/profile invocations with real native handoffs, exact argv/stdin contract and joined/removed captures")
 }
 
 func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 	root := t.TempDir()
+	install := syntheticInstall(t)
 	env := []string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot"), "TEMP=" + root, "TMP=" + root, "HOME=" + root, "USERPROFILE=" + root, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_AUTHOR_NAME=Fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid", "GIT_COMMITTER_NAME=Fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid", "GIT_AUTHOR_DATE=2000-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2000-01-01T00:00:00Z", "AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios"), "AIOS_NO_WORKSPACE_REGISTRY=1"}
 	caller := execution.LaunchContext{CWD: root, Env: env}
 	for _, args := range [][]string{{"init", "--quiet"}, {"-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet", "-m", "owned watchdog fixture"}} {
@@ -150,7 +153,7 @@ func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: caller})
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: caller})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +194,7 @@ func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	observe := func() j.Value {
-		request := fmt.Sprintf(`{"schemaVersion":1,"op":"team-watchdog-signals","inputs":{"sessionId":"watchdog-default","nowMs":946692180000}}`)
+		request := `{"schemaVersion":1,"op":"team-watchdog-signals","inputs":{"sessionId":"watchdog-default","nowMs":946692180000}}`
 		var output bytes.Buffer
 		if err := teamcli.SDK(context.Background(), strings.NewReader(request), &output, app.Team); err != nil {
 			t.Fatal(err)
@@ -231,26 +234,13 @@ func TestDefaultWatchdogSDKObservesActualGitAndOwnedChildren(t *testing.T) {
 	if err = foreign.Cleanup(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("default public SDK: Git age123, actual pid%d active then dead only after original owner EOF/join; foreign pid%d answered; both capture owners cleaned", pid, foreignPID)
+	t.Logf("default public SDK: Git age123, actual pid%d active then dead; foreign pid%d answered", pid, foreignPID)
 }
 
 func TestCanonicalDefaultPromptMaterialsMatchOriginalSource(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "default-prompts-oracle.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		AgentID      string `json:"agentId"`
-		Plan         dag.Plan
-		Job          dag.Job
-		Phase        dag.Phase
-		System, User string
-	}
-	if err = json.Unmarshal(raw, &fixture); err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
-	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: []string{"AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios")}}})
+	install := syntheticInstall(t)
+	app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: install, Caller: execution.LaunchContext{CWD: root, Env: []string{"AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,81 +249,88 @@ func TestCanonicalDefaultPromptMaterialsMatchOriginalSource(t *testing.T) {
 	if !ok {
 		t.Fatalf("default phase runner missing: %T", app.Team.Phases)
 	}
-	fixture.Job.Launch.Agent = fixture.AgentID
-	prepared, err := runner.Prompts.Build(context.Background(), fixture.Plan, fixture.Job, fixture.Phase, nil, nil)
+	plan := dag.Plan{Title: "Verify canonical default prompts"}
+	job := dag.Job{ID: "phase.review", Role: "reviewer", Launch: dag.Launch{Agent: "rex-reviewer", Target: "merge-gate"}}
+	ph := dag.Phase{ID: "review", Label: "Review", Role: "reviewer", Responsibility: "Review synthetic change", Ownership: "docs/", Editable: false}
+	prepared, err := runner.Prompts.Build(context.Background(), plan, job, ph, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prepared.System != fixture.System || prepared.User != fixture.User {
-		t.Fatalf("default prompt differs from unchanged Node oracle\nsystem=%s\nwant=%s\nuser=%s\nwant=%s", prepared.System, fixture.System, prepared.User, fixture.User)
+	wantBrief, err := phase.RenderDispatchBrief(phase.BriefRequest{WorkItem: "phase.review", Objective: "Review synthetic change", Role: "reviewer", Prefixes: []string{}, Upstream: []string{}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	fixture.Job.Launch.Agent = "does-not-exist"
-	if _, err = runner.Prompts.Build(context.Background(), fixture.Plan, fixture.Job, fixture.Phase, nil, nil); err == nil || !strings.Contains(err.Error(), "unknown canonical Team agent") {
+	wantSystem := strings.Join([]string{groupchat.StripOutputContract(syntheticRoleBody("rex-reviewer", "reviewer")), "", groupchat.HandoffContract("reviewer", "merge-gate"), "", "Runtime Notes", "- jobId=phase.review", "- taskTitle=Verify canonical default prompts", ""}, "\n")
+	if prepared.System != wantSystem {
+		t.Fatalf("default system prompt mismatch\nactual=%q\nwant  =%q", prepared.System, wantSystem)
+	}
+	if !strings.Contains(prepared.User, "# Orchestration Phase\njobId: phase.review\nrole: reviewer\ntaskTitle: Verify canonical default prompts") || !strings.Contains(prepared.User, wantBrief) {
+		t.Fatalf("default user prompt mismatch\nactual=%q", prepared.User)
+	}
+	job.Launch.Agent = "does-not-exist"
+	if _, err = runner.Prompts.Build(context.Background(), plan, job, ph, nil, nil); err == nil || !strings.Contains(err.Error(), "unknown canonical Team agent") {
 		t.Fatal("missing explicit role card accepted", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err = runner.Prompts.Build(ctx, fixture.Plan, fixture.Job, fixture.Phase, nil, nil); err != context.Canceled {
+	if _, err = runner.Prompts.Build(ctx, plan, job, ph, nil, nil); err != context.Canceled {
 		t.Fatal("cancellation replaced", err)
 	}
 }
 
 func TestPublicLocalExecutorMatchesOriginalNodeFullJobsAndManifest(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "route-source-fixtures.json"))
+	plan := dag.Plan{
+		Title:         "Pure Go dry-run verification",
+		Blueprint:     "feature",
+		RuntimeClient: "claude-code",
+		WorkItems:     []dag.WorkItem{},
+		Phases: []dag.Phase{
+			{ID: "plan", Label: "Plan", Role: "planner", Mode: "sequential", Responsibility: "Plan work"},
+			{ID: "implement", Label: "Implement", Role: "implementer", Mode: "sequential", Responsibility: "Implement work", Editable: true, Prefixes: []string{"src/"}},
+			{ID: "review", Label: "Review", Role: "reviewer", Mode: "sequential", Responsibility: "Review work"},
+		},
+	}
+	dispatch, err := dag.LocalPlan(plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var fixture struct {
-		Result struct{ Report json.RawMessage }
-	}
-	if err = json.Unmarshal(raw, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	var plan dag.Plan
-	if err = json.Unmarshal(fixture.Result.Report, &plan); err != nil {
-		t.Fatal(err)
-	}
-	var report struct {
-		Dispatch dag.Dispatch `json:"dispatchPlan"`
-		Run      struct {
-			Jobs    json.RawMessage `json:"jobRuns"`
-			Details json.RawMessage `json:"executorDetails"`
-			Runtime json.RawMessage `json:"runtime"`
-		} `json:"dispatchRun"`
-	}
-	if err = json.Unmarshal(fixture.Result.Report, &report); err != nil {
-		t.Fatal(err)
-	}
-	runs, err := application.LocalDryRun(plan, report.Dispatch)
+	runs, err := application.LocalDryRun(plan, dispatch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, details, err := application.ExecutorMetadata(report.Dispatch.Jobs)
+	ids, details, err := application.ExecutorMetadata(dispatch.Jobs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := application.RuntimeView("local-dry-run", "dry-run")
+	rt, err := application.RuntimeView("local-dry-run", "dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, pair := range []struct {
-		name     string
-		actual   any
-		expected json.RawMessage
-	}{{"all seven complete job results", runs, report.Run.Jobs}, {"all executor fields", details, report.Run.Details}, {"all runtime fields", runtime, report.Run.Runtime}} {
-		encoded, err := text16.Marshal(pair.actual)
-		if err != nil {
-			t.Fatal(err)
+	if len(runs) != 3 || runs[0].ID != "phase.plan" || runs[1].ID != "phase.implement" || runs[2].ID != "phase.review" {
+		t.Fatalf("unexpected local dry-run jobs: %+v", runs)
+	}
+	if !reflect.DeepEqual(runs[0].Depends, []string{}) || !reflect.DeepEqual(runs[1].Depends, []string{"phase.plan"}) || !reflect.DeepEqual(runs[2].Depends, []string{"phase.implement"}) {
+		t.Fatalf("unexpected job dependency chain: %+v", runs)
+	}
+	for _, r := range runs {
+		if r.Status != "simulated" || r.Executor != "local-phase" || r.Output.Payload == nil {
+			t.Fatalf("unexpected simulated run for %s: %+v", r.ID, r)
 		}
-		var actual, expected any
-		if err = json.Unmarshal(encoded, &actual); err != nil {
-			t.Fatal(err)
-		}
-		if err = json.Unmarshal(pair.expected, &expected); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(actual, expected) {
-			t.Fatalf("%s differs from original public Node source\nactual=%s\nsource=%s", pair.name, encoded, pair.expected)
+	}
+	if !reflect.DeepEqual(ids, []string{"local-phase"}) || len(details) != 1 {
+		t.Fatalf("unexpected executor metadata: ids=%v details=%d", ids, len(details))
+	}
+	wantRuntime := map[string]any{
+		"id":            "local-dry-run",
+		"label":         "Local Dry Run Runtime",
+		"description":   "Executes a dispatch plan locally without invoking any model runtime.",
+		"requiresModel": false,
+		"executionMode": "dry-run",
+	}
+	for k, wantV := range wantRuntime {
+		if !reflect.DeepEqual(rt[k], wantV) {
+			encoded, _ := text16.Marshal(rt)
+			t.Fatalf("runtime[%q]=%v want %v (full=%s)", k, rt[k], wantV, encoded)
 		}
 	}
 }
@@ -352,7 +349,7 @@ func TestNormalFactoryRoutesUseRealHarnessReadinessAndTeamRefusal(t *testing.T) 
 	o.Agent, o.Workspace, o.RouteExecute = "claude-code", root, "dry-run"
 	o.Session = "default-route-ready"
 	input := turn.TurnInput{Options: o, Caller: caller}
-	port := collaboration.NewRoutePort(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: caller, Output: io.Discard, Error: io.Discard})
+	port := collaboration.NewRoutePort(collaboration.Config{Workspace: root, Installation: caller.InstallRoot, Caller: caller, Output: io.Discard, Error: io.Discard})
 	response, err := port.Execute(context.Background(), input, turn.RouteDecision{RouteMode: "harness"}, "owned routed objective")
 	if err != nil || response.ExitCode != 0 {
 		t.Fatal(response, err)

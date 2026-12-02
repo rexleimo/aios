@@ -67,7 +67,7 @@ func TestPublicDefaultActivePlanDeliveryOrderingAndPrivateTextBoundary(t *testin
 			case "reconcile-error":
 				owner.finalError = errors.New("original context owner reconciliation error")
 			}
-			app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), ContextDelivery: owner, Output: io.Discard, Error: io.Discard})
+			app, err := collaboration.New(collaboration.Config{Workspace: root, Installation: testInstallRoot(t), ContextDelivery: owner, Output: io.Discard, Error: io.Discard})
 			if err != nil {
 				t.Fatal(err)
 			}

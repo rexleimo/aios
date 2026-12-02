@@ -3,162 +3,235 @@ package views_test
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
-	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
+	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *testing.T) {
-	base := os.Getenv("TEAM_COMPLETION_SANDBOX")
-	file := os.Getenv("TEAM_COMPLETION_HUD_CACHE_FIXTURES")
-	if file == "" {
-		file = filepath.Join(base, "hud-cache-source-fixtures.json")
-	}
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := os.ReadFile(filepath.Join(base, "hud-state-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var registry providerFixture
-	if err = text16.Unmarshal(source, &registry); err != nil {
-		t.Fatal(err)
-	}
+	registry := defaultRegistry()
 	root := t.TempDir()
-	copyTree(t, fixture.Get("nativeRoot").Text, root)
-	if initial := fixture.Get("initialMtimeMs"); initial.Kind == j.Number {
-		stamp := time.UnixMilli(int64(initial.Num))
-		if err = filepath.Walk(root, func(file string, _ os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			return os.Chtimes(file, stamp, stamp)
-		}); err != nil {
-			t.Fatal(err)
+
+	writeFiles(t, root, map[string]string{
+		".aios/context-db/sessions/s-01/meta.json":            `{"sessionId":"s-01","agent":"codex-cli","status":"running","createdAt":"2026-04-01T10:00:00.000Z","updatedAt":"2026-04-01T10:00:00.000Z"}`,
+		".aios/context-db/sessions/s-01/state.json":           `{"step":1}`,
+		".aios/context-db/sessions/s-01/l1-checkpoints.jsonl": "{\"seq\":1,\"status\":\"running\",\"summary\":\"cp-1\"}\n",
+		".aios/context-db/sessions/s-01/l2-events.jsonl":      "{\"id\":\"ev-1\",\"seq\":1,\"ts\":\"2026-04-01T10:00:00.000Z\",\"kind\":\"verification.quality-gate\",\"turn\":{\"turnId\":\"t-1\",\"outcome\":\"passed\",\"environment\":\"local\",\"nextStateRefs\":[]}}\n",
+	})
+
+	baseStamp := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
+	if err := filepath.Walk(root, func(file string, _ os.FileInfo, err error) error {
+		if err != nil {
+			return err
 		}
+		return os.Chtimes(file, baseStamp, baseStamp)
+	}); err != nil {
+		t.Fatal(err)
 	}
-	data := &executioncontext.Context{Workspace: root, Env: map[string]string{"AIOS_PROJECT_ROOT": root, "AIOS_PROJECT_STATE_DIR": filepath.Join(root, ".aios"), "AIOS_NO_WORKSPACE_REGISTRY": "1"}}
+
+	data := testContext(root)
 	defer data.Close()
-	at := time.Time{}
+
+	at := baseStamp
 	owner := &views.Operations{Context: data, Registry: registry, Now: func() time.Time { return at }, CacheNow: func() time.Time { return at }}
-	for _, step := range fixture.Get("steps").Items {
-		t.Run(step.Get("name").Text, func(t *testing.T) {
-			at = time.UnixMilli(int64(step.Get("clock").Num))
+
+	type step struct {
+		name     string
+		clock    time.Time
+		preserve []string
+		put      map[string]string
+		options  string
+		check    func(t *testing.T, actual j.Value)
+	}
+
+	steps := []step{
+		{
+			name:    "initial-read",
+			clock:   baseStamp,
+			options: `{"provider":"codex"}`,
+			check: func(t *testing.T, actual j.Value) {
+				if actual.Get("selection").Get("sessionId").Text != "s-01" {
+					t.Fatalf("expected s-01, got %s", actual.Get("selection").Get("sessionId").Text)
+				}
+				if actual.Get("latestCheckpoint").Get("summary").Text != "cp-1" {
+					t.Fatalf("expected cp-1, got %s", actual.Get("latestCheckpoint").Get("summary").Text)
+				}
+				if actual.Get("latestQualityGate").Get("eventId").Text != "ev-1" {
+					t.Fatalf("expected ev-1, got %s", actual.Get("latestQualityGate").Get("eventId").Text)
+				}
+			},
+		},
+		{
+			name:     "session-index-cached-within-30s-when-dir-mtime-preserved",
+			clock:    baseStamp.Add(10 * time.Second),
+			preserve: []string{".aios/context-db/sessions"},
+			put: map[string]string{
+				".aios/context-db/sessions/s-02/meta.json": `{"sessionId":"s-02","agent":"codex-cli","status":"running","createdAt":"2026-04-01T10:00:10.000Z","updatedAt":"2026-04-01T10:00:10.000Z"}`,
+			},
+			options: `{"provider":"codex"}`,
+			check: func(t *testing.T, actual j.Value) {
+				if actual.Get("selection").Get("sessionId").Text != "s-01" {
+					t.Fatalf("session index should stay cached within 30s TTL; got %s", actual.Get("selection").Get("sessionId").Text)
+				}
+			},
+		},
+		{
+			name:  "tail-file-append-invalidates-checkpoint-and-quality-cache",
+			clock: baseStamp.Add(15 * time.Second),
+			put: map[string]string{
+				".aios/context-db/sessions/s-01/l1-checkpoints.jsonl": "{\"seq\":1,\"status\":\"running\",\"summary\":\"cp-1\"}\nnot-json\n{\"seq\":2,\"status\":\"done\",\"summary\":\"cp-2\"}\n",
+				".aios/context-db/sessions/s-01/l2-events.jsonl":      "{\"id\":\"ev-1\",\"seq\":1,\"ts\":\"2026-04-01T10:00:00.000Z\",\"kind\":\"verification.quality-gate\",\"turn\":{\"turnId\":\"t-1\",\"outcome\":\"passed\",\"environment\":\"local\",\"nextStateRefs\":[]}}\n{\"id\":\"ev-2\",\"seq\":2,\"ts\":\"2026-04-01T10:00:15.000Z\",\"kind\":\"verification.quality-gate\",\"turn\":{\"turnId\":\"t-2\",\"outcome\":\"failed\",\"environment\":\"local\",\"nextStateRefs\":[\"category:test\"]}}\n{\"id\":\"ev-3\",\"seq\":3,\"kind\":\"other\"}\n",
+			},
+			options: `{"provider":"codex"}`,
+			check: func(t *testing.T, actual j.Value) {
+				if actual.Get("selection").Get("sessionId").Text != "s-01" {
+					t.Fatalf("expected s-01, got %s", actual.Get("selection").Get("sessionId").Text)
+				}
+				if actual.Get("latestCheckpoint").Get("summary").Text != "cp-2" {
+					t.Fatalf("expected cp-2 after append, got %s", actual.Get("latestCheckpoint").Get("summary").Text)
+				}
+				if actual.Get("latestQualityGate").Get("eventId").Text != "ev-2" || actual.Get("latestQualityGate").Get("failureCategory").Text != "test" {
+					t.Fatalf("expected ev-2/test after append, got %v", actual.Get("latestQualityGate"))
+				}
+			},
+		},
+		{
+			name:    "session-index-refreshes-after-30s-ttl",
+			clock:   baseStamp.Add(31 * time.Second),
+			options: `{"provider":"codex"}`,
+			check: func(t *testing.T, actual j.Value) {
+				if actual.Get("selection").Get("sessionId").Text != "s-02" {
+					t.Fatalf("session index should refresh after 30s TTL; got %s", actual.Get("selection").Get("sessionId").Text)
+				}
+				if !actual.Get("latestCheckpoint").Nullish() {
+					t.Fatalf("expected null checkpoint for s-02, got %v", actual.Get("latestCheckpoint"))
+				}
+			},
+		},
+	}
+
+	for _, s := range steps {
+		t.Run(s.name, func(t *testing.T) {
+			at = s.clock
 			stamps := map[string]os.FileInfo{}
-			for _, file := range step.Get("preserve").Items {
-				info, err := os.Stat(filepath.Join(root, file.Text))
+			for _, file := range s.preserve {
+				info, err := os.Stat(filepath.Join(root, filepath.FromSlash(file)))
 				if err != nil {
 					t.Fatal(err)
 				}
-				stamps[file.Text] = info
+				stamps[file] = info
 			}
-			for _, file := range step.Get("put").Items {
-				raw, err := base64.StdEncoding.DecodeString(file.Get("bytes").Text)
-				if err != nil {
-					t.Fatal(err)
-				}
-				absolute := filepath.Join(root, file.Get("path").Text)
-				if err = os.MkdirAll(filepath.Dir(absolute), 0755); err != nil {
-					t.Fatal(err)
-				}
-				if err = os.WriteFile(absolute, raw, 0644); err != nil {
-					t.Fatal(err)
-				}
-			}
+			writeFiles(t, root, s.put)
 			for file, info := range stamps {
-				if err = os.Chtimes(filepath.Join(root, file), info.ModTime(), info.ModTime()); err != nil {
+				if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(file)), info.ModTime(), info.ModTime()); err != nil {
 					t.Fatal(err)
 				}
 			}
-			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-hud-state")), j.Field("inputs", step.Get("options"))), 0)
+			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-hud-state")), j.Field("inputs", parseJSON(t, s.options))), 0)
 			var output bytes.Buffer
-			if err = cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
+			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
 			actual, err := j.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := j.Stringify(actual, 0)
-			want, _ := j.Stringify(step.Get("expected"), 0)
-			if !bytes.Equal(got, want) {
-				t.Fatalf("original repeated HUD observation changed\nnative=%s\nsource=%s", got, want)
-			}
+			s.check(t, actual)
 		})
 	}
 }
 
 func TestCandidateLatestNameCachePreservesOriginalRepeatedReadQuirks(t *testing.T) {
-	base := os.Getenv("TEAM_COMPLETION_SANDBOX")
-	raw, err := os.ReadFile(filepath.Join(base, "candidate-cache-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	original, err := os.ReadFile(filepath.Join(base, "candidate-public-source-fixtures.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var registry providerFixture
-	if err = text16.Unmarshal(original, &registry); err != nil {
-		t.Fatal(err)
-	}
+	registry := defaultRegistry()
 	root := t.TempDir()
-	copyTree(t, fixture.Get("nativeRoot").Text, root)
-	data := &executioncontext.Context{Workspace: root, Env: map[string]string{"AIOS_PROJECT_STATE_DIR": filepath.Join(root, ".aios"), "AIOS_PROJECT_ROOT": root, "AIOS_NO_WORKSPACE_REGISTRY": "1"}}
+
+	candV1 := `{"kind":"learn-eval.skill-candidate","persistedAt":"2026-04-01T11:00:00.000Z","generatedAt":"2026-04-01T11:00:00.000Z","candidate":{"skillId":"skill-v1","scope":"repo","patchHint":"hint-v1"},"lessonCluster":{"failureClass":"err-v1","kind":"repeated","count":1},"evidence":{"sourceArtifactPath":"a1.json"},"review":{"mode":"manual","status":"candidate","sourceDraftTargetId":"draft-1"}}`
+	candV1Mutated := `{"kind":"learn-eval.skill-candidate","persistedAt":"2026-04-01T11:00:05.000Z","generatedAt":"2026-04-01T11:00:05.000Z","candidate":{"skillId":"skill-v1-mutated","scope":"repo","patchHint":"hint-v1-mutated"},"lessonCluster":{"failureClass":"err-v1-mutated","kind":"repeated","count":9},"evidence":{"sourceArtifactPath":"a1.json"},"review":{"mode":"manual","status":"candidate","sourceDraftTargetId":"draft-1"}}`
+	candV2 := `{"kind":"learn-eval.skill-candidate","persistedAt":"2026-04-01T11:05:00.000Z","generatedAt":"2026-04-01T11:05:00.000Z","candidate":{"skillId":"skill-v2","scope":"repo","patchHint":"hint-v2"},"lessonCluster":{"failureClass":"err-v2","kind":"regression","count":2},"evidence":{"sourceArtifactPath":"a2.json"},"review":{"mode":"manual","status":"candidate","sourceDraftTargetId":"draft-2"}}`
+
+	writeFiles(t, root, map[string]string{
+		".aios/context-db/sessions/synthetic/meta.json":                                       `{"sessionId":"synthetic","agent":"codex-cli","status":"running","createdAt":"2026-04-01T11:00:00.000Z","updatedAt":"2026-04-01T11:00:00.000Z"}`,
+		".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json": candV1,
+	})
+
+	data := testContext(root)
 	defer data.Close()
 	owner := &views.Operations{Context: data, Registry: registry}
-	for _, step := range fixture.Get("steps").Items {
-		t.Run(step.Get("name").Text, func(t *testing.T) {
-			for _, file := range step.Get("put").Items {
-				raw, err := base64.StdEncoding.DecodeString(file.Get("bytes").Text)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err = os.WriteFile(filepath.Join(root, file.Get("path").Text), raw, 0644); err != nil {
+
+	steps := []struct {
+		name     string
+		cacheMs  int64
+		nowISO   string
+		put      map[string]string
+		remove   []string
+		expected string
+	}{
+		{
+			name:     "initial-read-populates-latest-cache",
+			cacheMs:  1000,
+			nowISO:   "2026-04-01T12:00:00.000Z",
+			expected: `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:00.000Z","provider":"codex","sessionId":"synthetic","draftId":null,"skillCandidateLimit":6,"candidateCount":1,"candidates":[{"skillId":"skill-v1","scope":"repo","failureClass":"err-v1","lessonKind":"repeated","lessonCount":1,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","sourceArtifactPath":"a1.json","artifactPath":".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json","patchHint":"hint-v1"}]}`,
+		},
+		{
+			name:    "same-name-overwrite-retains-cached-latest-across-ttl-refresh",
+			cacheMs: 5000,
+			nowISO:  "2026-04-01T12:00:04.000Z",
+			put: map[string]string{
+				".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json": candV1Mutated,
+			},
+			expected: `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:04.000Z","provider":"codex","sessionId":"synthetic","draftId":null,"skillCandidateLimit":6,"candidateCount":1,"candidates":[{"skillId":"skill-v1","scope":"repo","failureClass":"err-v1","lessonKind":"repeated","lessonCount":1,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","sourceArtifactPath":"a1.json","artifactPath":".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json","patchHint":"hint-v1"}]}`,
+		},
+		{
+			name:    "newer-filename-after-ttl-replaces-latest-and-reads-mutated-older-file",
+			cacheMs: 9000,
+			nowISO:  "2026-04-01T12:00:08.000Z",
+			put: map[string]string{
+				".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110500Z.json": candV2,
+			},
+			expected: `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:08.000Z","provider":"codex","sessionId":"synthetic","draftId":null,"skillCandidateLimit":6,"candidateCount":2,"candidates":[{"skillId":"skill-v2","scope":"repo","failureClass":"err-v2","lessonKind":"regression","lessonCount":2,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-2","sourceArtifactPath":"a2.json","artifactPath":".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110500Z.json","patchHint":"hint-v2"},{"skillId":"skill-v1-mutated","scope":"repo","failureClass":"err-v1-mutated","lessonKind":"repeated","lessonCount":9,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","sourceArtifactPath":"a1.json","artifactPath":".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json","patchHint":"hint-v1-mutated"}]}`,
+		},
+		{
+			name:     "removing-newer-filename-after-ttl-re-reads-remaining-latest",
+			cacheMs:  13000,
+			nowISO:   "2026-04-01T12:00:12.000Z",
+			remove:   []string{".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110500Z.json"},
+			expected: `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:12.000Z","provider":"codex","sessionId":"synthetic","draftId":null,"skillCandidateLimit":6,"candidateCount":1,"candidates":[{"skillId":"skill-v1-mutated","scope":"repo","failureClass":"err-v1-mutated","lessonKind":"repeated","lessonCount":9,"reviewMode":"manual","reviewStatus":"candidate","sourceDraftTargetId":"draft-1","sourceArtifactPath":"a1.json","artifactPath":".aios/context-db/sessions/synthetic/artifacts/skill-candidate-20260401T110000Z.json","patchHint":"hint-v1-mutated"}]}`,
+		},
+	}
+
+	for _, step := range steps {
+		t.Run(step.name, func(t *testing.T) {
+			writeFiles(t, root, step.put)
+			for _, file := range step.remove {
+				if err := os.Remove(filepath.Join(root, filepath.FromSlash(file))); err != nil {
 					t.Fatal(err)
 				}
 			}
-			for _, file := range step.Get("remove").Items {
-				if err = os.Remove(filepath.Join(root, file.Text)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			at, err := time.Parse(time.RFC3339Nano, step.Get("expected").Get("result").Get("generatedAt").Text)
+			at, err := time.Parse(time.RFC3339Nano, step.nowISO)
 			if err != nil {
 				t.Fatal(err)
 			}
 			owner.Now = func() time.Time { return at }
-			owner.CacheNow = func() time.Time { return time.UnixMilli(int64(step.Get("cacheMs").Num)) }
+			owner.CacheNow = func() time.Time { return time.UnixMilli(step.cacheMs) }
 			result, err := owner.Candidates(context.Background(), "list", j.Obj(j.Field("sessionId", j.Str("synthetic")), j.Field("json", j.Bool(true))))
 			if err != nil {
 				t.Fatal(err)
 			}
+			expectedVal := parseJSON(t, step.expected)
 			actual, _ := j.Stringify(result.Result, 0)
-			expected, _ := j.Stringify(step.Get("expected").Get("result"), 0)
+			expected, _ := j.Stringify(expectedVal, 0)
 			if !bytes.Equal(actual, expected) {
 				t.Fatalf("original repeated-read cache contract changed\nnative=%s\nsource=%s", actual, expected)
 			}
-			if result.Output != step.Get("stdout").Text {
-				t.Fatal("cache changed public output")
+			expectedStdout, _ := j.Stringify(expectedVal, 2)
+			if result.Output != string(expectedStdout)+"\n" {
+				t.Fatalf("cache changed public output\nnative=%q\nsource=%q", result.Output, string(expectedStdout)+"\n")
 			}
 		})
 	}

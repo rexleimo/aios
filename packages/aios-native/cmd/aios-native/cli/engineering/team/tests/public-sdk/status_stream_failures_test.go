@@ -5,41 +5,36 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
-	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
 	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestSDKStatusStreamRejectsMissingContinuationAndJoinsAfterErrorsOrEOF(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(os.Getenv("TEAM_COMPLETION_SANDBOX"), "status-public-source-fixtures.json"))
+	at, err := time.Parse(time.RFC3339Nano, "2026-04-01T10:00:00.000Z")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture, err := j.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var registry statusRegistry
-	if err = text16.Unmarshal(raw, &registry); err != nil {
-		t.Fatal(err)
-	}
-	row := fixture.Get("cases").Items[12]
-	for _, scenario := range []struct{ name, want string }{{"missing-continue", "status frame reply requires an explicit boolean continue"}, {"frame-error", "original stream frame error"}, {"close-error", "original stream close error"}, {"host-eof", "collaboration callback host closed"}} {
+	registry := defaultStatusRegistry()
+
+	for _, scenario := range []struct{ name, want string }{
+		{"missing-continue", "status frame reply requires an explicit boolean continue"},
+		{"frame-error", "original stream frame error"},
+		{"close-error", "original stream close error"},
+		{"host-eof", "collaboration callback host closed"},
+	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			root := t.TempDir()
-			copyStatusFiles(t, row.Get("nativeRoot").Text, root)
-			data := &executioncontext.Context{Workspace: root, Env: map[string]string{"AIOS_PROJECT_ROOT": root, "AIOS_PROJECT_STATE_DIR": filepath.Join(root, ".aios"), "AIOS_NO_WORKSPACE_REGISTRY": "1"}}
+			data, sessionID := seedStatusWorkspace(t, nil)
 			defer data.Close()
-			at, _ := time.Parse(time.RFC3339Nano, row.Get("now").Text)
+			options, err := j.Parse([]byte(`{"sessionId":"` + sessionID + `","provider":"codex","preset":"minimal","watch":true,"intervalMs":"auto"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
 			owner := &views.Operations{Context: data, Registry: registry, Now: func() time.Time { return at }}
 			input, inputWriter := io.Pipe()
 			outputReader, output := io.Pipe()
@@ -60,7 +55,7 @@ func TestSDKStatusStreamRejectsMissingContinuationAndJoinsAfterErrorsOrEOF(t *te
 			done := make(chan error, 1)
 			go func() { done <- cli.SDK(ctx, input, output, team.Application{Operations: owner}); output.Close() }()
 			encoder, decoder := json.NewEncoder(inputWriter), json.NewDecoder(outputReader)
-			if err := encoder.Encode(map[string]any{"schemaVersion": 1, "op": "team-status", "inputs": row.Get("options"), "callbacks": []string{"status"}}); err != nil {
+			if err := encoder.Encode(map[string]any{"schemaVersion": 1, "op": "team-status", "inputs": options, "callbacks": []string{"status"}}); err != nil {
 				t.Fatal(err)
 			}
 			closes := 0
