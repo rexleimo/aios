@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	files "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/console-cache"
+	files "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/console-cache"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	cache "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/console/cache"
+	cache "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/console/cache"
 )
 
 type cacheClock struct{ at int64 }
@@ -46,7 +46,7 @@ func TestOriginalConsoleCache(t *testing.T) {
 			Tabs           int
 		}
 	}
-	if err := json.Unmarshal(mustRead(t, "testdata/original-console-cache-r2.json"), &corpus); err != nil {
+	if err := json.Unmarshal(mustRead(t, "testdata/console/original-console-cache-r2.json"), &corpus); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range corpus.Rows {
@@ -224,4 +224,76 @@ func marshalValue(t *testing.T, value *v.Value) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestParentOriginalCacheAgeCases(t *testing.T) {
+	type cacheAgeCase struct {
+		id     string
+		key    string
+		at     int64
+		now    int64
+		stale  bool
+		ageMs  float64
+		cached bool
+	}
+	ttl := int64(cache.DefaultTTLMillis)
+	maxStale := int64(cache.MaxStaleMillis)
+	cases := []cacheAgeCase{
+		{id: "CACHE-AGE-01-zero", key: "zero", at: 1_700_000_000_000, now: 1_700_000_000_000, cached: true, stale: false, ageMs: 0},
+		{id: "CACHE-AGE-02-ttl-exact", key: "ttl-exact", at: 1_700_000_000_000, now: 1_700_000_000_000 + ttl, cached: true, stale: false, ageMs: float64(ttl)},
+		{id: "CACHE-AGE-03-stale-min", key: "stale-min", at: 1_700_000_000_000, now: 1_700_000_000_000 + ttl + 1, cached: true, stale: true, ageMs: float64(ttl + 1)},
+		{id: "CACHE-AGE-04-max-stale-exact", key: "max-stale", at: 1_700_000_000_000, now: 1_700_000_000_000 + maxStale, cached: true, stale: true, ageMs: float64(maxStale)},
+		{id: "CACHE-AGE-05-clock-skew", key: "skew", at: 1_700_000_010_000, now: 1_700_000_000_000, cached: false, stale: true, ageMs: 0},
+		{id: "CACHE-AGE-06-expired-past-max", key: "expired", at: 1_700_000_000_000, now: 1_700_000_000_000 + maxStale + 1, cached: false, stale: true, ageMs: 0},
+	}
+	for _, c := range cases {
+		t.Run(c.id, func(t *testing.T) {
+			payload := v.NewObject(v.Field("case", v.NewString(c.id)))
+			owner := cache.Store{Files: files.Files{}, TempDir: t.TempDir(), Clock: cacheClock{at: c.now}}
+			entry := v.NewObject(v.Field("at", v.NewNumber(float64(c.at))), v.Field("payload", payload))
+			raw, err := entry.Encode("", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.MkdirAll(owner.Directory(), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err = os.WriteFile(owner.File(c.key), raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.Stat(owner.File(c.key))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var calls atomic.Int32
+			result := owner.WithStale(context.Background(), c.key, func(context.Context) (*v.Value, error) { calls.Add(1); return payload, nil }, cache.DefaultTTLMillis)
+			if calls.Load() != 0 {
+				t.Fatal("cache read triggered immediate collection")
+			}
+			actual, err := result.JSON().Encode("", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded struct {
+				Cached  bool            `json:"cached"`
+				Stale   bool            `json:"stale"`
+				AgeMs   float64         `json:"ageMs"`
+				Payload json.RawMessage `json:"payload"`
+			}
+			if err = json.Unmarshal(actual, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if decoded.Cached != c.cached || decoded.Stale != c.stale || decoded.AgeMs != c.ageMs {
+				t.Fatalf("%s mismatch: got %+v want cached=%t stale=%t ageMs=%v", c.id, decoded, c.cached, c.stale, c.ageMs)
+			}
+			after, err := os.Stat(owner.File(c.key))
+			if err != nil {
+				t.Fatal(err)
+			}
+			current, err := os.ReadFile(owner.File(c.key))
+			if err != nil || string(current) != string(raw) || !before.ModTime().Equal(after.ModTime()) {
+				t.Fatal("cache read mutated cache file", err)
+			}
+		})
+	}
 }

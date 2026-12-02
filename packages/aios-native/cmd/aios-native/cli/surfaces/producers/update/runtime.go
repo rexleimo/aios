@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	process "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/process"
+	process "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/process"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
 )
 

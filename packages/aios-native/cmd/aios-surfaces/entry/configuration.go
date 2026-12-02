@@ -6,11 +6,16 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
+	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	yamldocument "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/formats/yaml"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
+	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/assets"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
@@ -97,4 +102,174 @@ func (port *ConfigurationPort) WriteCheckedWithRevision(ctx context.Context, raw
 		return nil, err
 	}
 	return encoded, commitError
+}
+
+func (port *ConfigurationPort) ResolveTargets(ctx context.Context, raw []byte) ([]byte, error) {
+	result := v.NewObject(v.Field("targets", v.NewArray()), v.Field("skipped", v.NewArray()))
+	request, err := c.ClosedRequest(raw, "targets", "rootDir", "projectRoot", "homeDir", "env", "clientHomeOverrides")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	root, err := c.AbsoluteField(request, "rootDir")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	project, err := c.AbsoluteField(request, "projectRoot")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	home, err := c.AbsoluteField(request, "homeDir")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	env, err := c.StringMap(request, "env")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	overrides, err := c.StringMap(request, "clientHomeOverrides")
+	if err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	if err = ctx.Err(); err != nil {
+		return c.ByteResponse("targets", result, err)
+	}
+	homes := ClientHomes(Invocation{HomeDir: home, Env: env})
+	for client, value := range overrides {
+		value = strings.TrimSpace(value)
+		if value == "~" {
+			value = home
+		} else if strings.HasPrefix(value, "~/") || strings.HasPrefix(value, "~\\") {
+			value = filepath.Join(home, value[2:])
+		} else if value != "" && !filepath.IsAbs(value) {
+			value = filepath.Join(project, value)
+		}
+		homes[client] = value
+	}
+	catalog := port.service.Catalog.(*c.DeclaredCatalog)
+	targets, skipped, err := catalog.BrowserTargets(root, project, homes, filesystem.Exists)
+	if err == nil {
+		result.Set("targets", targets)
+		result.Set("skipped", skipped)
+	}
+	return c.ByteResponse("targets", result, err)
+}
+func (port *ConfigurationPort) IsVolatileRoot(ctx context.Context, raw []byte) ([]byte, error) {
+	result := v.NewObject(v.Field("volatile", v.NewBool(false)), v.Field("reason", v.NewString("")))
+	request, err := c.ClosedRequest(raw, "volatility", "path", "rootDir", "tmpDir", "env")
+	if err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	candidate, err := c.AbsoluteField(request, "path")
+	if err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	if _, err = c.AbsoluteField(request, "rootDir"); err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	tmp, err := c.AbsoluteField(request, "tmpDir")
+	if err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	env, err := c.StringMap(request, "env")
+	if err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	if err = ctx.Err(); err != nil {
+		return c.ByteResponse("volatility", result, err)
+	}
+	volatile := filesystem.IsVolatileRoot(candidate, tmp, env)
+	reason := "persistent-root"
+	if volatile {
+		reason = "volatile-root"
+	}
+	result.Set("volatile", v.NewBool(volatile))
+	result.Set("reason", v.NewString(reason))
+	return c.ByteResponse("volatility", result, nil)
+}
+func (port *ConfigurationPort) NormalizeMCPEntry(ctx context.Context, raw []byte) ([]byte, error) {
+	result := v.NewObject()
+	request, err := c.ClosedRequest(raw, "normalize", "clientId", "entry")
+	if err != nil {
+		return c.ByteResponse("normalize", result, err)
+	}
+	client := request.Get("clientId")
+	if client.Kind != v.String {
+		return c.ByteResponse("normalize", result, c.Failure("INVALID_REQUEST", "clientId must be a canonical string", 400))
+	}
+	if err = ctx.Err(); err == nil {
+		var entry *v.Value
+		entry, err = c.NormalizeBrowserEntry(client.Text, request.Get("entry"))
+		if err == nil {
+			result.Set("entry", entry)
+		}
+	}
+	return c.ByteResponse("normalize", result, err)
+}
+
+func (port *ConfigurationPort) WithRegistryWriter(ctx context.Context, raw []byte, callback func(context.Context) error) ([]byte, error) {
+	result := v.NewObject(v.Field("acquired", v.NewBool(false)), v.Field("released", v.NewBool(false)), v.Field("callbackCompleted", v.NewBool(false)), v.Field("nested", v.NewBool(false)), v.Field("lockPath", v.NewString("")), v.Field("revision", v.NewString("")))
+	request, err := c.ClosedRequest(raw, "registry-writer", "rootDir", "registryPath", "expectedRevision")
+	if err != nil {
+		return c.ByteResponse("registry-writer", result, err)
+	}
+	root, err := c.AbsoluteField(request, "rootDir")
+	if err != nil {
+		return c.ByteResponse("registry-writer", result, err)
+	}
+	file, err := c.AbsoluteField(request, "registryPath")
+	if err != nil {
+		return c.ByteResponse("registry-writer", result, err)
+	}
+	expectedValue := request.Get("expectedRevision")
+	var expected *string
+	if expectedValue.Kind == v.String {
+		expected = &expectedValue.Text
+	} else if expectedValue.Kind != v.Null {
+		return c.ByteResponse("registry-writer", result, c.Failure("INVALID_REQUEST", "expectedRevision must be an explicit string or null", 400))
+	}
+	actual, err := filesystem.WithRegistryWriter(ctx, root, file, expected, callback)
+	result.Set("acquired", v.NewBool(actual.Acquired))
+	result.Set("released", v.NewBool(actual.Released))
+	result.Set("callbackCompleted", v.NewBool(actual.CallbackCompleted))
+	result.Set("nested", v.NewBool(actual.Nested))
+	result.Set("lockPath", v.NewString(actual.LockPath))
+	result.Set("revision", v.NewString(actual.Revision))
+	return c.ByteResponse("registry-writer", result, err)
+}
+func (port *ConfigurationPort) DeleteChecked(ctx context.Context, raw []byte, check func(context.Context) (bool, error)) ([]byte, error) {
+	result := v.NewObject(v.Field("deleted", v.NewBool(false)), v.Field("backupPath", v.NewString("")), v.Field("committedFingerprint", v.NewString("")), v.Field("recoveryPath", v.NewString("")))
+	request, err := c.ClosedRequest(raw, "delete", "filePath", "committedBase64", "committedFingerprint", "backupDir")
+	if err != nil {
+		return c.ByteResponse("delete", result, err)
+	}
+	file, err := c.AbsoluteField(request, "filePath")
+	if err != nil {
+		return c.ByteResponse("delete", result, err)
+	}
+	encoded, fingerprint := request.Get("committedBase64"), request.Get("committedFingerprint")
+	if encoded.Kind != v.String || fingerprint.Kind != v.String || !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(fingerprint.Text) {
+		return c.ByteResponse("delete", result, c.Failure("INVALID_REQUEST", "committedBase64 and lowercase SHA256 fingerprint are required", 400))
+	}
+	committed, err := base64.StdEncoding.Strict().DecodeString(encoded.Text)
+	if err != nil || base64.StdEncoding.EncodeToString(committed) != encoded.Text {
+		return c.ByteResponse("delete", result, c.Failure("INVALID_REQUEST", "committedBase64 must be canonical base64", 400))
+	}
+	backup := ""
+	if value := request.Get("backupDir"); value.Kind == v.String && filepath.IsAbs(value.Text) {
+		backup = value.Text
+	} else if value.Kind != v.Null {
+		return c.ByteResponse("delete", result, c.Failure("INVALID_REQUEST", "backupDir must be an absolute string or null", 400))
+	}
+	store, ok := port.service.Files.(interface {
+		DeleteChecked(context.Context, string, []byte, string, string, func(context.Context) (bool, error)) (filesystem.DeleteResult, error)
+	})
+	if !ok {
+		return c.ByteResponse("delete", result, c.Failure("CONFIGURATION_UNAVAILABLE", "checked deletion is unavailable from the configured filesystem", 503))
+	}
+	actual, err := store.DeleteChecked(ctx, file, committed, fingerprint.Text, backup, check)
+	result.Set("deleted", v.NewBool(actual.Deleted))
+	result.Set("backupPath", v.NewString(actual.BackupPath))
+	result.Set("committedFingerprint", v.NewString(actual.CommittedFingerprint))
+	result.Set("recoveryPath", v.NewString(actual.RecoveryPath))
+	return c.ByteResponse("delete", result, err)
 }

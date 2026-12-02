@@ -12,7 +12,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers"
 	disk "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/distribution"
-	progress "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/install-state"
+	progress "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/install-state"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"

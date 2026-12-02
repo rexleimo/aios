@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
-	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/preflight"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/preflight"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 

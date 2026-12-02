@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
 )
 
 type Identity struct {

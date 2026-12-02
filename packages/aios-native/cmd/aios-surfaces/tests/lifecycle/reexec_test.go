@@ -16,7 +16,7 @@ import (
 	"time"
 
 	disk "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/distribution"
-	commands "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/process"
+	commands "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/process"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
 	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )

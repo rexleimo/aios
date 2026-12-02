@@ -69,8 +69,14 @@ func (f *fixtureTurns) Close() error { f.closed++; return nil }
 func fixtureHost(t *testing.T, turns lifecycle.TurnPort) *Host {
 	t.Helper()
 	installation, parent := os.Getenv("TEAM_COMPLETION_INSTALLATION"), os.Getenv("TEAM_COMPLETION_SANDBOX")
-	if installation == "" || parent == "" {
-		t.Fatal("owned fixture installation required")
+	if parent == "" {
+		parent = t.TempDir()
+	}
+	if installation == "" {
+		installation = filepath.Join(parent, "install")
+		if err := os.MkdirAll(installation, 0700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	root, err := os.MkdirTemp(parent, "harness-command-binding-")
 	if err != nil {
@@ -118,7 +124,11 @@ func TestDefaultReadinessAndFactoryTransportSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{"PATH=" + bin, "AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios")}
-	h, err := New(Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: env}})
+	installation := os.Getenv("TEAM_COMPLETION_INSTALLATION")
+	if installation == "" {
+		installation = root
+	}
+	h, err := New(Config{Workspace: root, Installation: installation, Caller: execution.LaunchContext{CWD: root, Env: env}})
 	if err != nil {
 		t.Fatal(err)
 	}

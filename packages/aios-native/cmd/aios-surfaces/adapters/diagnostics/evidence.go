@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/preflight"
+	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/preflight"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"

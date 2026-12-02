@@ -41,6 +41,14 @@ func TestEXEC_A02_CodexRetriesAndFallbacksMatchActualOriginalNode(t *testing.T) 
 		t.Run(row.Mode, func(t *testing.T) {
 			s := newScenario(t, "record")
 			binary := os.Getenv("EXECUTION_RETRY_FIXTURE_BINARY")
+			if binary == "" {
+				exe, err := os.Executable()
+				if err != nil {
+					t.Fatal(err)
+				}
+				binary = exe
+				s.set("EXEC_CODEX_RETRY_FIXTURE", "1")
+			}
 			bytes, e := os.ReadFile(binary)
 			if e != nil {
 				t.Fatal(e)

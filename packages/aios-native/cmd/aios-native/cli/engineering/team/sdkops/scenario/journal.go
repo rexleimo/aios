@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
+	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
@@ -135,4 +138,115 @@ func (b Bindings) journal(ctx context.Context, request Request, setup Setup) (an
 		result.Record = map[string]any{"persistError": persistErr.Error()}
 	}
 	return result, nil
+}
+
+// cadenceAbortResult carries the actual journal directory and persisted
+// summary of a finite lifecycle run; the observer re-reads that directory.
+type cadenceAbortResult struct {
+	SessionDir string         `json:"sessionDir"`
+	Summary    map[string]any `json:"summary"`
+	Turns      int            `json:"turns"`
+	RunError   string         `json:"runError"`
+}
+
+// cadence drives the canonical scheduling surface for pure calculation inputs
+// and the canonical lifecycle abort path once a retry history reaches the
+// source abort threshold. It never invents an abort from scheduling alone.
+func (b Bindings) cadence(ctx context.Context, request Request, setup Setup) (any, error) {
+	var in fixtures.PacingInput
+	if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+		return nil, err
+	}
+	if in.FailureCount < 5 {
+		return fixtures.Cadence(request.Inputs)
+	}
+	clock := &fixtureClock{now: time.UnixMilli(1700000000000)}
+	trace := []string{}
+	effects := &harnessEffects{trace: &trace}
+	turns := &harnessTurns{effects: effects, outcomes: []string{"infra-retry"}, failureClass: "runtime-error"}
+	dir := filepath.Join(setup.Workspace, ".aios", "synthetic-cadence")
+	store := journal.Store{SessionDir: dir, Session: "synthetic-cadence", WorkspaceRoot: setup.Workspace, Now: clock.Now}
+	deps := lifecycle.Dependencies{Store: store, Turns: turns, Context: effects, Host: effects, Hooks: effects, Clock: clock}
+	max := in.FailureCount
+	if max < 6 {
+		max = 6
+	}
+	_, runErr := lifecycle.Run(ctx, lifecycle.Options{Session: "synthetic-cadence", Objective: "finite cadence abort", MaxIterations: max}, deps)
+	out := cadenceAbortResult{SessionDir: dir, Turns: turns.state.TurnCount}
+	if runErr != nil {
+		out.RunError = runErr.Error()
+	}
+	if summary, err := store.Summary(); err == nil {
+		out.Summary = summary
+	}
+	return out, nil
+}
+
+type enforcerFixtureInput struct {
+	Inputs struct {
+		Root                 string          `json:"rootDir"`
+		Options              json.RawMessage `json:"options"`
+		TelemetryUnavailable bool            `json:"telemetryUnavailable"`
+	} `json:"inputs"`
+}
+
+type finiteEnforcerEffects struct {
+	output        *strings.Builder
+	telemetryFail bool
+}
+
+func (e *finiteEnforcerEffects) Signals(context.Context, j.Value) (j.Value, error) {
+	return j.Parse([]byte(`{"commitAgeMinutes":5,"fileActivityAgeMinutes":5,"logAgeMinutes":5,"cpuState":"idle"}`))
+}
+
+func (e *finiteEnforcerEffects) Log(_ context.Context, line string) error {
+	if e.output != nil {
+		e.output.WriteString(line)
+		e.output.WriteString("\n")
+	}
+	return nil
+}
+
+func (e *finiteEnforcerEffects) Telemetry(context.Context, j.Value) error {
+	if e.telemetryFail {
+		return errors.New("telemetry unavailable")
+	}
+	return nil
+}
+
+func (e *finiteEnforcerEffects) Wait(ctx context.Context, _ time.Duration) error {
+	return ctx.Err()
+}
+
+// runFiniteEnforcer drives the canonical idle/nudge loop with finite signal,
+// log, telemetry and wait effects. The effects surface has no launch method, so
+// no model can be started from this path.
+func runFiniteEnforcer(ctx context.Context, raw json.RawMessage, workspace string) (j.Value, error) {
+	var in enforcerFixtureInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return j.Value{}, err
+	}
+	options, err := j.Parse(in.Inputs.Options)
+	if err != nil {
+		return j.Value{}, err
+	}
+	root := in.Inputs.Root
+	if root == "" {
+		root = workspace
+	}
+	audit := filepath.Join(workspace, ".aios", "synthetic-enforcer")
+	if err = os.MkdirAll(audit, 0700); err != nil {
+		return j.Value{}, err
+	}
+	output := &strings.Builder{}
+	value, err := operations.RunEnforcer(ctx, operations.EnforcerInput{Root: root, Options: options, Now: func() time.Time { return time.UnixMilli(1700000000000) }}, &finiteEnforcerEffects{output: output, telemetryFail: in.Inputs.TelemetryUnavailable})
+	if err != nil {
+		return j.Value{}, err
+	}
+	if output.Len() > 0 {
+		if err = os.WriteFile(filepath.Join(audit, "enforcer.log"), []byte(output.String()), 0600); err != nil {
+			return j.Value{}, err
+		}
+	}
+	return value, nil
 }

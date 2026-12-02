@@ -17,7 +17,7 @@ import (
 
 	u "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/update"
 	a "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/distribution"
-	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/process"
+	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/process"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 	native "github.com/rexleimo/aios/packages/aios-native/internal/process"

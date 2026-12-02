@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
 
 import { changePluginsRegistry, readPluginsRegistry, writePluginsRegistry } from '../../../lib/clients/plugins/core/registry.mjs';
@@ -11,7 +12,7 @@ function memFs() {
 test('core: 文件缺失 = 空数组；disabled 过滤；顺序保留', () => {
   const fs = memFs();
   assert.deepEqual(readPluginsRegistry({ rootDir: '/p', readFileImpl: fs.readFileImpl }).value, []);
-  fs.store['/p/config/plugins.json'] = JSON.stringify({ schemaVersion: 1, plugins: [
+  fs.store[path.join('/p', 'config', 'plugins.json')] = JSON.stringify({ schemaVersion: 1, plugins: [
     { id: 'a', manifest: 'a', enabled: true },
     { id: 'b', manifest: 'b', enabled: false },
     { id: 'c', manifest: 'c', enabled: true },

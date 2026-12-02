@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces"
-	state "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/install-state"
+	state "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/install-state"
 )
 
 // These tests exercise default composition through the public command API.

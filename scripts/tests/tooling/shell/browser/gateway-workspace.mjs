@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { browserRuntime, choose, gatewayFixture, noPageOverflow, visible } from './gateway-fixture.mjs';
-import { runModelSourceBrowserChecks } from './model-source-workspace.mjs';
+import { runModelSourceBrowserChecks } from './helpers/model-source-workspace.mjs';
 import { assign, assignmentRow, runPolicyBrowserChecks } from './routing-policy-workspace.mjs';
 import { runRoutingProfileBrowserChecks } from '../groups/routing-profiles-console.mjs';
 import { runAgentBrowserChecks } from './clients-resources/agent-workspace.mjs';

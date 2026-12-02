@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/diagnostics"
-	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
-	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/preflight"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
+	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/preflight"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 

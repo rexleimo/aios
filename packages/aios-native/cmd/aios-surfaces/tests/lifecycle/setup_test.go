@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	store "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/install-state"
+	store "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/install-state"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
 

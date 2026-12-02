@@ -30,22 +30,11 @@ github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operatio
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/watchdog
 #
 # Owned external interpreter / process fixtures.
-github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/privacy
-github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/update
-github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/clients
 github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/composition
 github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/plugins
 github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/reconstruction
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/authority
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/compatibility
 github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/consumers
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/public
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/routing
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/tests/shared
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/dashboard
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/readiness
-github.com/rexleimo/aios/packages/aios-native/internal/engineering/lifecycle/govern/entropy/tests
 #
 # Host permission semantics: the Windows deny-ACE permission cases cannot be
 # established reliably on every host token; they run on the dedicated

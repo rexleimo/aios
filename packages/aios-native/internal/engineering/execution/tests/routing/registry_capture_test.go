@@ -3,9 +3,11 @@ package routing_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
@@ -16,6 +18,23 @@ import (
 
 func TestMain(m *testing.M) {
 	if process.Worker() {
+		return
+	}
+	if os.Getenv("EXEC_ROUTING_FIXTURE") == "1" {
+		cwd, _ := os.Getwd()
+		if root := os.Getenv("EXEC_FIXTURE_ROOT"); root != "" {
+			raw, _ := json.Marshal(map[string]any{"args": os.Args[1:], "cwd": cwd})
+			if f, err := os.OpenFile(filepath.Join(root, "calls.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); err == nil {
+				_, _ = f.Write(append(raw, '\n'))
+				_ = f.Close()
+			}
+		}
+		fmt.Fprint(os.Stdout, os.Getenv("EXEC_FIXTURE_STDOUT"))
+		fmt.Fprint(os.Stderr, os.Getenv("EXEC_FIXTURE_STDERR"))
+		if raw := os.Getenv("EXEC_FIXTURE_EXIT"); raw != "" {
+			code, _ := strconv.Atoi(raw)
+			os.Exit(code)
+		}
 		return
 	}
 	os.Exit(m.Run())
@@ -54,12 +73,17 @@ func TestCanonicalRuntimeRegistryPreservesOriginalTeacherProjection(t *testing.T
 
 func TestTeacherCaptureKeepsExactArgsExplicitContextAndOriginalLifetime(t *testing.T) {
 	binary := os.Getenv("EXECUTION_FIXTURE_BINARY")
-	if binary == "" {
-		t.Fatal("precompiled owned inert fixture required")
-	}
 	root := t.TempDir()
 	prompt := "teacher prompt with spaces; literal $() and 😀"
 	env := append(os.Environ(), "EXEC_FIXTURE_ROOT="+root, "EXEC_FIXTURE_MODE=plain", "EXEC_FIXTURE_STDOUT=TEACHER_RAW", "EXEC_FIXTURE_STDERR=TEACHER_DIAGNOSTIC", "EXEC_FIXTURE_EXIT=7")
+	if binary == "" {
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		binary = exe
+		env = append(env, "EXEC_ROUTING_FIXTURE=1")
+	}
 	got, err := (clients.NativeProcess{}).Capture(context.Background(), clients.Invocation{Command: binary, Args: []string{"exec", prompt}, Caller: turn.LaunchContext{CWD: root, Env: env}})
 	if err != nil || got.ExitCode != 7 || got.ProtocolOutput != "TEACHER_RAW" || got.Diagnostics != "TEACHER_DIAGNOSTIC" || got.Capture == nil {
 		t.Fatalf("inward capture: %+v %v", got, err)

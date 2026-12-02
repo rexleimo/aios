@@ -62,7 +62,11 @@ func TestNormalFactoryUnattendedReadinessUsesActualVersionOnlyOwner(t *testing.T
 			}
 			observation := filepath.Join(root, "version-observed.json")
 			env := []string{"PATH=" + bin, "SystemRoot=" + os.Getenv("SystemRoot"), "TEMP=" + root, "TMP=" + root, "HOME=" + root, "USERPROFILE=" + root, "HARNESS_VERSION_FIXTURE=1", "HARNESS_VERSION_OUTPUT=" + version, "HARNESS_VERSION_OBSERVATION=" + observation, "AIOS_PROJECT_STATE_DIR=" + filepath.Join(root, ".aios"), "AIOS_NO_WORKSPACE_REGISTRY=1"}
-			h, err := bindings.New(bindings.Config{Workspace: root, Installation: os.Getenv("TEAM_COMPLETION_INSTALLATION"), Caller: execution.LaunchContext{CWD: root, Env: env}})
+			installation := os.Getenv("TEAM_COMPLETION_INSTALLATION")
+			if installation == "" {
+				installation = root
+			}
+			h, err := bindings.New(bindings.Config{Workspace: root, Installation: installation, Caller: execution.LaunchContext{CWD: root, Env: env}})
 			if err != nil {
 				t.Fatal(err)
 			}

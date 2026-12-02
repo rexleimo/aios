@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
+	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
 

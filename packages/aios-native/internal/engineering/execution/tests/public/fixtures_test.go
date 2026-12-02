@@ -3,11 +3,16 @@ package execution_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -28,11 +33,60 @@ func TestMain(m *testing.M) {
 	if process.Worker() {
 		return
 	}
+	if os.Getenv("EXEC_CODEX_RETRY_FIXTURE") == "1" {
+		runCodexRetryFixture()
+		return
+	}
 	code := m.Run()
 	if fixtureDirectory != "" {
 		_ = os.RemoveAll(fixtureDirectory)
 	}
 	os.Exit(code)
+}
+
+func runCodexRetryFixture() {
+	input, _ := io.ReadAll(os.Stdin)
+	sum := sha256.Sum256(input)
+	callsPath := filepath.Join(os.Getenv("EXEC_CASE_ROOT"), "calls.jsonl")
+	index := 1
+	if existing, err := os.ReadFile(callsPath); err == nil {
+		if trimmed := strings.TrimSpace(string(existing)); trimmed != "" {
+			index = len(strings.Split(trimmed, "\n")) + 1
+		}
+	}
+	row, _ := json.Marshal(map[string]any{
+		"args":        os.Args[1:],
+		"index":       index,
+		"stdinBytes":  len(input),
+		"stdinSHA256": hex.EncodeToString(sum[:]),
+	})
+	if f, err := os.OpenFile(callsPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); err == nil {
+		_, _ = f.Write(append(row, '\n'))
+		_ = f.Close()
+	}
+	switch os.Getenv("EXEC_CODEX_MODE") {
+	case "retry":
+		if index == 1 {
+			fmt.Fprint(os.Stderr, "upstream_error")
+			os.Exit(1)
+		}
+		fmt.Fprint(os.Stdout, "CODEX_OK")
+	case "fallback":
+		if slices.Contains(os.Args[1:], "--output-schema") {
+			fmt.Fprint(os.Stderr, "unexpected argument '--output-schema'")
+			os.Exit(2)
+		}
+		if slices.Contains(os.Args[1:], "--output-last-message") {
+			fmt.Fprint(os.Stderr, "unexpected argument '--output-last-message'")
+			os.Exit(2)
+		}
+		fmt.Fprint(os.Stdout, "CODEX_OK")
+	case "fatal":
+		fmt.Fprint(os.Stderr, "permission denied")
+		os.Exit(7)
+	default:
+		fmt.Fprint(os.Stdout, "CODEX_OK")
+	}
 }
 
 type scenario struct {

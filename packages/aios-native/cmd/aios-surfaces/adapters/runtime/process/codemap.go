@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/codemap"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/codemap"
 	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 

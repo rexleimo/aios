@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -12,12 +13,21 @@ import (
 	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
+func gitExecutable(t *testing.T) string {
+	t.Helper()
+	if exe := os.Getenv("LIFECYCLE_GIT_PATH"); exe != "" {
+		return exe
+	}
+	exe, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("git executable not found on PATH: %v", err)
+	}
+	return exe
+}
+
 func git(t *testing.T, root string, args ...string) {
 	t.Helper()
-	exe := os.Getenv("LIFECYCLE_GIT_PATH")
-	if exe == "" {
-		t.Fatal("explicit Git fixture executable required")
-	}
+	exe := gitExecutable(t)
 	var out, stderr bytes.Buffer
 	child, err := native.StartOwned(context.Background(), native.Spec{Path: exe, Args: args, Cwd: root, Env: os.Environ()}, nil, &out, &stderr)
 	if err != nil {
@@ -49,7 +59,7 @@ func TestGitSourceUpdateUsesLocalRemoteAndFreshAuthenticatedRuntime(t *testing.T
 	commit(t, upstream, "upgrade")
 	git(t, upstream, "push", "origin", "main")
 	env := append(os.Environ(), "EXPECT_BOUND_ROOT=1", "AIOS_ROOT_DIR=stale")
-	service := u.New(u.Config{Releases: f.source, Transport: f.source, ProjectRoot: f.root, Environment: env, GitExecutable: os.Getenv("LIFECYCLE_GIT_PATH")})
+	service := u.New(u.Config{Releases: f.source, Transport: f.source, ProjectRoot: f.root, Environment: env, GitExecutable: gitExecutable(t)})
 	if err := service.Apply(context.Background(), f.install, l.Options{Components: []string{"skills"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +79,7 @@ func TestDirtyGitSourceKeepsLocalChangesAndStillUpdatesComponents(t *testing.T) 
 	commit(t, f.install, "initial")
 	write(t, filepath.Join(f.install, "user-note"), []byte("retain this local change\n"))
 	var out bytes.Buffer
-	service := u.New(u.Config{Releases: f.source, Transport: f.source, ProjectRoot: f.root, Environment: append(os.Environ(), "EXPECT_BOUND_ROOT=1"), GitExecutable: os.Getenv("LIFECYCLE_GIT_PATH"), Output: &out})
+	service := u.New(u.Config{Releases: f.source, Transport: f.source, ProjectRoot: f.root, Environment: append(os.Environ(), "EXPECT_BOUND_ROOT=1"), GitExecutable: gitExecutable(t), Output: &out})
 	if err := service.Apply(context.Background(), f.install, l.Options{}); err != nil {
 		t.Fatal(err)
 	}

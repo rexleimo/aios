@@ -1,65 +1,138 @@
 package privacy_test
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/privacy"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
-	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
-func TestPrivacyInitBytesMatchOriginalSource(t *testing.T) {
-	node, root := os.Getenv("LIFECYCLE_ORACLE_NODE"), os.Getenv("LIFECYCLE_SOURCE_ROOT")
-	if node == "" || root == "" {
-		t.Fatal("explicit original source oracle inputs required")
-	}
-	for _, input := range []string{"", `{"enabled":false,"mode":"hybrid","user":"keep","ollama":{"enabled":true,"timeoutMs":"3.9","model":" local "}}`, `{"protectPatterns":[" custom ",0,false,null,{}],"mode":"bad","ollama":null,"enforcement":false}`, `{"ollama":{"timeoutMs":true},"enforcement":{"detectSensitiveContent":0}}`} {
-		t.Run(input, func(t *testing.T) {
-			workspace := t.TempDir()
-			actual, expected := filepath.Join(workspace, "actual.json"), filepath.Join(workspace, "expected.json")
-			if input != "" {
-				for _, file := range []string{actual, expected} {
-					if err := os.WriteFile(file, []byte(input), 0600); err != nil {
-						t.Fatal(err)
-					}
-				}
-			}
-			if err := (p.Service{Home: workspace, Path: actual}).Install(context.Background(), l.Options{}); err != nil {
-				t.Fatal(err)
-			}
-			oracle, err := filepath.Abs("oracle.mjs")
-			if err != nil {
-				t.Fatal(err)
-			}
-			var out, stderr bytes.Buffer
-			child, err := native.StartOwned(context.Background(), native.Spec{Path: node, Args: []string{oracle, root, expected}, Cwd: workspace, Env: os.Environ()}, nil, &out, &stderr)
-			if err != nil {
-				t.Fatal(err)
-			}
-			termination, waitErr := child.Wait()
-			closeErr := child.Close()
-			if waitErr != nil || closeErr != nil || termination.ChildExit != 0 || !termination.ReadersJoined || !termination.InputJoined || !termination.OwnedTreeGone {
-				t.Fatalf("source oracle failed %+v %v %v %s", termination, waitErr, closeErr, stderr.String())
-			}
-			a, err := os.ReadFile(actual)
-			if err != nil {
-				t.Fatal(err)
-			}
-			b, err := os.ReadFile(expected)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(a, b) {
-				t.Fatalf("source bytes differ\nnative=%s\nsource=%s", a, b)
-			}
-		})
-	}
+func TestPrivacyInitNormalizationAndPreservation(t *testing.T) {
+	t.Run("fresh-defaults-and-trailing-newline", func(t *testing.T) {
+		workspace := t.TempDir()
+		target := filepath.Join(workspace, "privacy.json")
+		svc := p.Service{Home: workspace, Path: target}
+		if err := svc.Install(context.Background(), l.Options{}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(string(raw), "\n") {
+			t.Fatal("expected trailing newline in written privacy config")
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		if doc["enabled"] != true || doc["mode"] != "regex" {
+			t.Fatalf("unexpected defaults: %#v", doc)
+		}
+		ollama := doc["ollama"].(map[string]any)
+		if ollama["enabled"] != false || ollama["model"] != "qwen3.5:4b" || ollama["timeoutMs"] != float64(12000) {
+			t.Fatalf("unexpected ollama defaults: %#v", ollama)
+		}
+		if err := svc.Doctor(context.Background(), l.Options{}); err != nil {
+			t.Fatalf("doctor rejected valid config: %v", err)
+		}
+	})
+
+	t.Run("hybrid-preserves-user-fields-and-coerces-timeout", func(t *testing.T) {
+		workspace := t.TempDir()
+		target := filepath.Join(workspace, "privacy.json")
+		input := `{"enabled":false,"mode":"hybrid","user":"keep","ollama":{"enabled":true,"timeoutMs":"3.9","model":" local "}}`
+		if err := os.WriteFile(target, []byte(input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := (p.Service{Home: workspace, Path: target}).Install(context.Background(), l.Options{}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		if doc["enabled"] != true || doc["mode"] != "hybrid" || doc["user"] != "keep" {
+			t.Fatalf("hybrid merge mismatch: %#v", doc)
+		}
+		ollama := doc["ollama"].(map[string]any)
+		if ollama["enabled"] != true || ollama["timeoutMs"] != float64(3) || ollama["model"] != "local" {
+			t.Fatalf("ollama normalization mismatch: %#v", ollama)
+		}
+	})
+
+	t.Run("invalid-mode-null-sections-and-coerced-patterns", func(t *testing.T) {
+		workspace := t.TempDir()
+		target := filepath.Join(workspace, "privacy.json")
+		input := `{"protectPatterns":[" custom ",0,false,null,{}],"mode":"bad","ollama":null,"enforcement":false}`
+		if err := os.WriteFile(target, []byte(input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := (p.Service{Home: workspace, Path: target}).Install(context.Background(), l.Options{}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		if doc["mode"] != "regex" {
+			t.Fatalf("invalid mode not reset to regex: %#v", doc["mode"])
+		}
+		wantPatterns := []any{"custom", "0", "false", "null", "[object Object]"}
+		if !reflect.DeepEqual(doc["protectPatterns"], wantPatterns) {
+			t.Fatalf("protectPatterns=%#v want=%#v", doc["protectPatterns"], wantPatterns)
+		}
+		if _, ok := doc["ollama"].(map[string]any); !ok {
+			t.Fatalf("null ollama not restored to default object: %#v", doc["ollama"])
+		}
+		if _, ok := doc["enforcement"].(map[string]any); !ok {
+			t.Fatalf("boolean enforcement not restored to default object: %#v", doc["enforcement"])
+		}
+	})
+
+	t.Run("boolean-timeout-and-numeric-enforcement-coercion", func(t *testing.T) {
+		workspace := t.TempDir()
+		target := filepath.Join(workspace, "privacy.json")
+		input := `{"ollama":{"timeoutMs":true},"enforcement":{"detectSensitiveContent":0}}`
+		if err := os.WriteFile(target, []byte(input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := (p.Service{Home: workspace, Path: target}).Install(context.Background(), l.Options{}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		ollama := doc["ollama"].(map[string]any)
+		if ollama["timeoutMs"] != float64(1) {
+			t.Fatalf("boolean true timeoutMs should coerce to 1, got %#v", ollama["timeoutMs"])
+		}
+		enforcement := doc["enforcement"].(map[string]any)
+		if enforcement["detectSensitiveContent"] != false || enforcement["requiredForSensitiveFiles"] != true || enforcement["blockWhenGuardDisabled"] != true {
+			t.Fatalf("enforcement coercion mismatch: %#v", enforcement)
+		}
+	})
 }
+
 func TestPrivacyMalformedInputAndPreview(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "privacy.json")

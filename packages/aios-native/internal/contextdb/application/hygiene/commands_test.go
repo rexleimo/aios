@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/hygiene"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 )

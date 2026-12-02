@@ -5,11 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
 	clioptions "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/options"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
@@ -103,4 +110,163 @@ func (b Bindings) teamOperations(ctx context.Context, fixture PreparedCase, setu
 		results = append(results, map[string]any{"operation": "harness-dashboard", "value": value})
 	}
 	return map[string]any{"operations": results}, nil
+}
+
+type admissionInput struct {
+	Readiness     string `json:"readiness"`
+	ExecutionMode string `json:"executionMode"`
+	Force         bool   `json:"force"`
+	Session       string `json:"sessionId"`
+}
+
+type admissionResult struct {
+	ExitCode     int    `json:"exitCode"`
+	Message      string `json:"message"`
+	LaunchLog    string `json:"launchLog"`
+	Providers    int    `json:"providersLaunched"`
+	AdmissionErr string `json:"admissionError,omitempty"`
+}
+
+type admissionHost struct {
+	plan      dag.Plan
+	dispatch  dag.Dispatch
+	readiness map[string]any
+	launchLog string
+	launches  int
+}
+
+func (h *admissionHost) Prepare(_ context.Context, o application.Options) (application.Preparation, error) {
+	return application.Preparation{
+		Options:   o,
+		Plan:      h.plan,
+		Readiness: "blocked",
+		Dispatch:  &h.dispatch,
+		Projection: map[string]any{
+			"readiness": h.readiness,
+		},
+	}, nil
+}
+
+func (h *admissionHost) record() error {
+	h.launches++
+	file, err := os.OpenFile(h.launchLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.WriteString("launch\n")
+	return errors.Join(writeErr, file.Close())
+}
+
+func (h *admissionHost) Authorize(context.Context, application.Preparation) error {
+	return h.record()
+}
+
+func (h *admissionHost) Finalize(context.Context, application.Preparation, []dag.Run, error) (any, error) {
+	return nil, nil
+}
+
+// dispatchPlan keeps the original plan-building path for plan-shaped inputs and
+// drives the canonical readiness guard for a blocked live execution request.
+func (b Bindings) dispatchPlan(ctx context.Context, request Request, setup Setup) (any, error) {
+	var in admissionInput
+	if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+		return nil, err
+	}
+	if in.Readiness == "" {
+		return fixtures.BuildDispatchPlan(request.Inputs)
+	}
+	if in.ExecutionMode != "live" || in.Force {
+		return nil, errors.New("finite admission fixture covers only live force=false requests")
+	}
+	phase := dag.Phase{ID: "i", Editable: true, Mode: "sequential", Prefixes: []string{"src"}}
+	plan := dag.Plan{Title: "Original finite admission", Blueprint: "feature", Phases: []dag.Phase{phase}}
+	dispatch, err := dag.LocalPlan(plan)
+	if err != nil {
+		return admissionResult{AdmissionErr: err.Error()}, nil
+	}
+	logPath := filepath.Join(setup.Workspace, ".aios", "synthetic-admission", "launches.log")
+	host := &admissionHost{
+		plan:      plan,
+		dispatch:  dispatch,
+		readiness: map[string]any{"verdict": "blocked", "blockedReasons": []string{"plan readiness is blocked"}, "nextActions": []string{"aios plan fix"}},
+		launchLog: logPath,
+	}
+	app := application.Application{Host: host}
+	session := strings.TrimSpace(in.Session)
+	if session == "" {
+		session = "synthetic-admission"
+	}
+	result, err := app.Orchestrate(ctx, application.Options{Task: "synthetic admission", Blueprint: "feature", Session: session, Mode: "live", Dispatch: "local", Format: "json"})
+	if err != nil {
+		return nil, err
+	}
+	message, _ := result.Report["message"].(string)
+	return admissionResult{ExitCode: result.ExitCode, Message: message, LaunchLog: logPath, Providers: host.launches}, nil
+}
+
+func (b Bindings) Execute(ctx context.Context, request Request, fixture PreparedCase, setup Setup) (any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if b.Application == nil {
+		return nil, errors.New("scenario requires actual collaboration application")
+	}
+	switch request.Op {
+	case "work":
+		return b.work(ctx, request)
+	case "build-dispatch-plan":
+		return b.dispatchPlan(ctx, request, setup)
+	case "dispatch-jobs":
+		return fixtures.DispatchJobs(request.Inputs)
+	case "journal":
+		return b.journal(ctx, request, setup)
+	case "groupchat":
+		return fixtures.Groupchat(request.Inputs)
+	case "snapshot-rollback":
+		return fixtures.Snapshot(request.Inputs, setup.Workspace)
+	case "quota":
+		return fixtures.Quota(request.Inputs)
+	case "cadence-backoff":
+		return b.cadence(ctx, request, setup)
+	case "invoke-client":
+		return b.invoke(ctx, request, fixture, setup)
+	case "harness-command":
+		return HarnessCommand(setup.Workspace, request.Inputs)
+	case "pi-rpc":
+		return runPi(ctx, request, fixture, setup)
+	case "reconcile":
+		if b.Reconciliation == nil {
+			return nil, errors.New("missing canonical OwnerReconcilePort.ReconcileOwned(context.Context,string,json.RawMessage)(json.RawMessage,error); caller leaseVerdict cannot establish ownership")
+		}
+		return b.Reconciliation.ReconcileOwned(ctx, setup.Workspace, request.Inputs)
+	case "retry-blocked":
+		return b.replay(ctx, fixture)
+	case "persist-dispatch":
+		return b.persist(ctx, request, fixture, setup)
+	case "team-operations":
+		return b.teamOperations(ctx, fixture, setup)
+	case "workflow-bind":
+		return b.workflow(ctx, request, fixture, setup)
+	case "feature-reachability":
+		if b.NativeFeatures == nil {
+			return nil, errors.New("missing canonical NativeFeaturePort.QualifyNative(context.Context,string,json.RawMessage)(json.RawMessage,error); feature availability requires actual selected binary and compiled source closure")
+		}
+		return b.NativeFeatures.QualifyNative(ctx, setup.Workspace, request.Inputs)
+	default:
+		if b.Direct == nil {
+			return nil, errors.New("actual public SDK entry required")
+		}
+		raw, err := text16.Marshal(request)
+		if err != nil {
+			return nil, err
+		}
+		var output bytes.Buffer
+		if err = b.Direct(ctx, bytes.NewReader(raw), &output); err != nil {
+			return nil, err
+		}
+		if !json.Valid(output.Bytes()) {
+			return nil, fmt.Errorf("actual SDK result is not a finite JSON value for %s", request.Op)
+		}
+		return json.RawMessage(output.Bytes()), nil
+	}
 }

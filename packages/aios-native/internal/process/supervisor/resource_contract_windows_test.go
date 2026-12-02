@@ -146,7 +146,7 @@ func resourceJoin(t *testing.T, role string) {
 		fixture = filepath.Join(t.TempDir(), "historyfixture.exe")
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		build := exec.CommandContext(ctx, "go", "build", "-o", fixture, "./tests/testdata/historyfixture")
+		build := exec.CommandContext(ctx, "go", "build", "-o", fixture, "../supervisor-tests/testdata/historyfixture")
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("build cancellation fixture: %v %s", err, out)
 		}

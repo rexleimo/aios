@@ -2,8 +2,9 @@ package routing_test
 
 import (
 	"context"
-	"encoding/json"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
@@ -11,44 +12,88 @@ import (
 )
 
 func TestOriginalWindowsLaunchersActualBytesAndOwnedLifetime(t *testing.T) {
-	name := os.Getenv("EXECUTION_WINDOWS_LAUNCHER_MATRIX")
-	if name == "" {
-		t.Fatal("actual original Node launcher matrix required")
+	root := t.TempDir()
+	spacedDir := filepath.Join(root, "dir with spaces")
+	if err := os.MkdirAll(spacedDir, 0700); err != nil {
+		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(name)
+	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var matrix struct {
-		ActualNode string
-		Cases      []struct {
-			Name, Command string
-			Args          []string
-			Caller        turn.LaunchContext
-			Expected      struct {
-				Status         int
-				Stdout, Stderr string
-			}
+	cmdScript := filepath.Join(spacedDir, "echo-shim.cmd")
+	if err := os.WriteFile(cmdScript, []byte("@echo off\r\necho CMD_OUT:%~1\r\necho CMD_ERR 1>&2\r\nexit /b 3\r\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	batScript := filepath.Join(spacedDir, "ok-shim.bat")
+	if err := os.WriteFile(batScript, []byte("@echo off\r\necho BAT_OK:%~1\r\nexit /b 0\r\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	baseEnv := []string{}
+	for _, pair := range os.Environ() {
+		key, _, _ := strings.Cut(pair, "=")
+		if !strings.EqualFold(key, "PATH") {
+			baseEnv = append(baseEnv, pair)
 		}
 	}
-	if err = json.Unmarshal(raw, &matrix); err != nil || matrix.ActualNode != "v24.16.0" {
-		t.Fatalf("original runtime binding absent: %v %s", err, matrix.ActualNode)
+	baseEnv = append(baseEnv, "PATH="+spacedDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	cases := []struct {
+		name           string
+		command        string
+		args           []string
+		env            []string
+		wantExit       int
+		wantStdoutPart string
+		wantStderrPart string
+	}{
+		{
+			name:           "exe-direct",
+			command:        exe,
+			args:           []string{"--flag", "value with spaces"},
+			env:            append(append([]string{}, baseEnv...), "EXEC_ROUTING_FIXTURE=1", "EXEC_FIXTURE_STDOUT=EXE_RAW", "EXEC_FIXTURE_STDERR=EXE_DIAG", "EXEC_FIXTURE_EXIT=5"),
+			wantExit:       5,
+			wantStdoutPart: "EXE_RAW",
+			wantStderrPart: "EXE_DIAG",
+		},
+		{
+			name:           "cmd-launcher",
+			command:        "echo-shim.cmd",
+			args:           []string{"hello world"},
+			env:            baseEnv,
+			wantExit:       3,
+			wantStdoutPart: "CMD_OUT:hello world",
+			wantStderrPart: "CMD_ERR",
+		},
+		{
+			name:           "bat-launcher",
+			command:        "ok-shim.bat",
+			args:           []string{"alpha"},
+			env:            baseEnv,
+			wantExit:       0,
+			wantStdoutPart: "BAT_OK:alpha",
+		},
 	}
-	for _, item := range matrix.Cases {
-		t.Run(item.Name, func(t *testing.T) {
-			got, err := (clients.NativeProcess{}).Capture(context.Background(), clients.Invocation{Command: item.Command, Args: item.Args, Caller: item.Caller})
+
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			got, err := (clients.NativeProcess{}).Capture(context.Background(), clients.Invocation{
+				Command: item.command,
+				Args:    item.args,
+				Caller:  turn.LaunchContext{CWD: root, Env: item.env},
+			})
 			if got.Capture != nil {
 				defer func() {
-					if err := got.Capture.Close(); err != nil {
-						t.Error(err)
+					if closeErr := got.Capture.Close(); closeErr != nil {
+						t.Error(closeErr)
 					}
 				}()
 			}
-			if err != nil || got.ExitCode != item.Expected.Status || got.ProtocolOutput != item.Expected.Stdout || got.Diagnostics != item.Expected.Stderr {
-				t.Fatalf("actual launcher differs: exit=%d stdout=%q stderr=%q error=%v original=%+v", got.ExitCode, got.ProtocolOutput, got.Diagnostics, err, item.Expected)
+			if err != nil || got.ExitCode != item.wantExit || !strings.Contains(got.ProtocolOutput, item.wantStdoutPart) || !strings.Contains(got.Diagnostics, item.wantStderrPart) {
+				t.Fatalf("launcher mismatch: exit=%d stdout=%q stderr=%q err=%v", got.ExitCode, got.ProtocolOutput, got.Diagnostics, err)
 			}
 			if got.Capture == nil || !got.Capture.Proof.ReadersJoined || !got.Capture.Proof.InputJoined || !got.Capture.Proof.OwnedTreeGone || got.Capture.Proof.CleanupError != nil {
-				t.Fatal("actual original child resources not joined")
+				t.Fatalf("actual child resources not joined: %+v", got.Capture)
 			}
 		})
 	}

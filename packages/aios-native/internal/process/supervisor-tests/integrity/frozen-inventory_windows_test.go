@@ -54,11 +54,11 @@ func TestDeferredFrozenCurrentMembers(t *testing.T) {
 func TestCurrentInventoryQueryAuxiliaryBounds(t *testing.T) {
 	// Auxiliary query-boundary tests compile unchanged production files in an
 	// owned Temp package. Injected query bytes are never native ownership proof.
-	source, err := filepath.Abs("../..")
+	source, err := filepath.Abs("../../supervisor")
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, err := filepath.Abs("../../../../..")
+	module, err := filepath.Abs("../../../..")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	adapter "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/distribution"
-	process "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/process"
+	process "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/runtime/process"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )

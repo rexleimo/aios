@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
+	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
 	surface "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/provider/surface"
 )
 

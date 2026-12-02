@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces"
-	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/doctor"
+	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
 )
 
 type workflowDoctor struct {

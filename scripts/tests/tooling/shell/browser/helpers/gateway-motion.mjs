@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-const root = path.resolve(import.meta.dirname, '../../../../..');
+const root = path.resolve(import.meta.dirname, '../../../../../..');
 const exec = promisify(execFile);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-gateway-motion-'));
 const outputDir = process.env.AIOS_GATEWAY_TEST_ARTIFACTS || temporary;

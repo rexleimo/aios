@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { choose, noPageOverflow, visible } from './gateway-fixture.mjs';
-import { assignmentRow } from './routing-policy-workspace.mjs';
+import { choose, noPageOverflow, visible } from '../gateway-fixture.mjs';
+import { assignmentRow } from '../routing-policy-workspace.mjs';
 
 const configuration = {
   models: [

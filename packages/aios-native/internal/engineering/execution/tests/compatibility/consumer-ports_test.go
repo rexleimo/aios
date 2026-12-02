@@ -2,7 +2,9 @@ package compatibility_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,14 +22,31 @@ func TestMain(m *testing.M) {
 	if process.Worker() {
 		return
 	}
+	if os.Getenv("EXEC_COMPAT_FIXTURE") == "1" {
+		for _, arg := range os.Args[1:] {
+			if arg == "--version" {
+				fmt.Print("v2.0.32")
+				return
+			}
+		}
+		raw, _ := json.Marshal(map[string]any{"args": os.Args[1:]})
+		_, _ = os.Stdout.Write(raw)
+		return
+	}
 	os.Exit(m.Run())
 }
 
 func fixtureClient(t *testing.T, name string) turn.LaunchContext {
 	t.Helper()
 	source := os.Getenv("EXECUTION_FIXTURE_BINARY")
+	selfExec := false
 	if source == "" {
-		t.Fatal("controlled executable fixture required")
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		source = exe
+		selfExec = true
 	}
 	root := t.TempDir()
 	if runtime.GOOS == "windows" {
@@ -43,11 +62,15 @@ func fixtureClient(t *testing.T, name string) turn.LaunchContext {
 	env := []string{}
 	for _, pair := range os.Environ() {
 		key, _, _ := strings.Cut(pair, "=")
-		if !strings.EqualFold(key, "PATH") {
+		if !strings.EqualFold(key, "PATH") && !strings.EqualFold(key, "HOME") && !strings.EqualFold(key, "USERPROFILE") && !strings.EqualFold(key, "APPDATA") && !strings.EqualFold(key, "LOCALAPPDATA") {
 			env = append(env, pair)
 		}
 	}
-	return turn.LaunchContext{CWD: root, Env: append(env, "PATH="+root)}
+	env = append(env, "PATH="+root, "HOME="+root, "USERPROFILE="+root, "APPDATA="+root, "LOCALAPPDATA="+root)
+	if selfExec {
+		env = append(env, "EXEC_COMPAT_FIXTURE=1")
+	}
+	return turn.LaunchContext{CWD: root, Env: env}
 }
 
 func TestConsumerCataloguePreservesMetadataWithoutGrantingUnsupportedHandlers(t *testing.T) {

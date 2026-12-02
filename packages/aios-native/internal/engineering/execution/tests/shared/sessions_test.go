@@ -18,15 +18,38 @@ func TestMain(m *testing.M) {
 	if process.Worker() {
 		return
 	}
+	if os.Getenv("EXEC_DUPLEX_FIXTURE") == "1" {
+		switch os.Getenv("EXEC_DUPLEX_MODE") {
+		case "immediate":
+			return
+		case "pressure":
+			_, _ = io.WriteString(os.Stdout, "READY\n")
+			time.Sleep(30 * time.Second)
+			return
+		default:
+			scanner := bufio.NewScanner(os.Stdin)
+			for scanner.Scan() {
+				raw, _ := json.Marshal(map[string]string{"line": scanner.Text()})
+				_, _ = os.Stdout.Write(append(raw, '\n'))
+			}
+			return
+		}
+	}
 	os.Exit(m.Run())
 }
 func openDuplex(t *testing.T, ctx context.Context, mode string) *clients.Session {
 	t.Helper()
 	binary := os.Getenv("EXECUTION_DUPLEX_FIXTURE_BINARY")
+	env := append(os.Environ(), "EXEC_DUPLEX_MODE="+mode)
 	if binary == "" {
-		t.Fatal("precompiled owned duplex fixture required")
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		binary = exe
+		env = append(env, "EXEC_DUPLEX_FIXTURE=1")
 	}
-	s, e := (clients.NativeProcess{}).OpenSession(ctx, clients.Invocation{Command: binary, Args: []string{"--mode", "rpc"}, Caller: turn.LaunchContext{CWD: t.TempDir(), Env: append(os.Environ(), "EXEC_DUPLEX_MODE="+mode)}})
+	s, e := (clients.NativeProcess{}).OpenSession(ctx, clients.Invocation{Command: binary, Args: []string{"--mode", "rpc"}, Caller: turn.LaunchContext{CWD: t.TempDir(), Env: env}})
 	if e != nil {
 		t.Fatal(e)
 	}
