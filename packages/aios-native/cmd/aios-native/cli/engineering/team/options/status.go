@@ -29,6 +29,9 @@ func ParseStatus(args []string) (p.Value, bool, error) {
 			continue
 		}
 		if field, ok := flags[token]; ok {
+			if explicit {
+				return options, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			values[field] = token != "--no-fast"
 			continue
 		}
@@ -53,9 +56,10 @@ func ParseStatus(args []string) (p.Value, bool, error) {
 			raw[field] = value
 			continue
 		}
-		if !strings.HasPrefix(token, "-") {
-			positionals = append(positionals, args[n])
+		if strings.HasPrefix(token, "-") {
+			return options, false, fmt.Errorf("unknown option: %s", args[n])
 		}
+		positionals = append(positionals, args[n])
 	}
 	if len(positionals) > 0 {
 		options.Set("sessionId", p.Str(strings.TrimSpace(positionals[0])))

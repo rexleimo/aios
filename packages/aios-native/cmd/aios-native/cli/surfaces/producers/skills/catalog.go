@@ -11,8 +11,17 @@ import (
 
 	files "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem/skills"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
+	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 	app "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/skills"
 )
+
+// CatalogEntry describes a skill from the canonical catalog for CLI listing.
+type CatalogEntry struct {
+	Name         string   `json:"name"`
+	RelativePath string   `json:"relativePath"`
+	Clients      []string `json:"clients"`
+	Scopes       []string `json:"scopes"`
+}
 
 type entry struct {
 	name, relative, source, generated string
@@ -160,4 +169,44 @@ func (e entry) linkSources(c catalog, root, client string) (source, generated st
 		source = generated
 	}
 	return source, generated, nil
+}
+
+// List returns sorted catalog entries matching the requested client, scope, and optional skill filter.
+func (s Service) List(ctx context.Context, o l.Options) ([]CatalogEntry, error) {
+	if o.Scope == "" {
+		o.Scope = "global"
+	}
+	if o.Scope != "global" && o.Scope != "project" {
+		return nil, fmt.Errorf("Unsupported skills scope: %s", o.Scope)
+	}
+	c, err := load(ctx, s.Root)
+	if err != nil {
+		return nil, err
+	}
+	selectedClients, err := s.selected(o)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := []CatalogEntry{}
+	for _, client := range selectedClients {
+		entries, err := c.selectEntries(client, o.Scope, o.Skills)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if seen[e.name] {
+				continue
+			}
+			seen[e.name] = true
+			out = append(out, CatalogEntry{
+				Name:         e.name,
+				RelativePath: e.relative,
+				Clients:      append([]string{}, e.clients...),
+				Scopes:       append([]string{}, e.scopes...),
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
 }

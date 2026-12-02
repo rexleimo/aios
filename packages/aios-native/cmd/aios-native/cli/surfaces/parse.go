@@ -75,6 +75,9 @@ func parse(command string, args []string) (parsed, error) {
 			if !strings.HasPrefix(name, "-") && (command == "uninstall" || command == "doctor") {
 				continue
 			}
+			if !strings.HasPrefix(name, "-") && (command == "init" || command == "setup" || command == "update") {
+				return p, fmt.Errorf("too many arguments for '%s': unexpected '%s'", command, token)
+			}
 			return p, fmt.Errorf("unknown option or argument '%s'", token)
 		}
 		if equals {

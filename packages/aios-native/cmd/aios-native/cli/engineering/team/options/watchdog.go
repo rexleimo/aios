@@ -25,6 +25,9 @@ func ParseWatchdog(args []string) (p.Value, bool, error) {
 		case "-h", "--help":
 			help = true
 		case "--json":
+			if explicit {
+				return options, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			options.Set("json", p.Bool(true))
 		case "--provider", "--session", "--resume", "--workers":
 			if !explicit {
@@ -36,9 +39,10 @@ func ParseWatchdog(args []string) (p.Value, bool, error) {
 			}
 			raw[token] = value
 		default:
-			if !strings.HasPrefix(token, "-") {
-				positionals = append(positionals, args[n])
+			if strings.HasPrefix(token, "-") {
+				return options, false, fmt.Errorf("unknown option: %s", args[n])
 			}
+			positionals = append(positionals, args[n])
 		}
 	}
 	if len(positionals) > 0 {

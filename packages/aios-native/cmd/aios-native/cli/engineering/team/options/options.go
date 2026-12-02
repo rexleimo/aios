@@ -41,11 +41,17 @@ func ParseHistory(args []string) (p.Value, bool, error) {
 			continue
 		}
 		if field, ok := flags[token]; ok {
+			if explicit {
+				return options, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			options.Set(field, p.Bool(true))
 			continue
 		}
 		field, ok := fields[token]
 		if !ok {
+			if strings.HasPrefix(token, "-") {
+				return options, false, fmt.Errorf("unknown option: %s", args[n])
+			}
 			continue
 		}
 		if !explicit {
@@ -131,9 +137,15 @@ func ParseCandidates(args []string) (p.Value, bool, error) {
 		case "-h", "--help":
 			help = true
 		case "--json":
+			if explicit {
+				return options, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			options.Set("json", p.Bool(true))
 		default:
-			if !action && !strings.HasPrefix(token, "-") {
+			if strings.HasPrefix(token, "-") {
+				return options, false, fmt.Errorf("unknown option: %s", args[n])
+			}
+			if !action {
 				name := strings.ToLower(strings.TrimSpace(args[n]))
 				if name != "list" && name != "export" {
 					return options, false, fmt.Errorf("team skill-candidates action must be one of: list, export")
@@ -181,17 +193,38 @@ func Parse(command string, args []string) (domain.Options, bool, error) {
 		case "-h", "--help":
 			help = true
 		case "--dry-run":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			o.DryRun = true
 		case "--live":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			live = true
 		case "--json":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			o.JSON = true
 		case "--serial":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			o.Serial = true
 		case "--force":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			o.Force = true
 		case "--retry-blocked":
+			if explicit {
+				return o, false, fmt.Errorf("option %s does not take a value", token)
+			}
 			o.Retry = true
+		case "--":
+			positionals = append(positionals, args[n+1:]...)
+			n = len(args)
 		case "--concurrency", "--workers", "--limit", "--context-budget":
 			if !explicit {
 				if n+1 >= len(args) {
@@ -212,8 +245,8 @@ func Parse(command string, args []string) (domain.Options, bool, error) {
 			default:
 				o.Concurrency = parsed
 			}
-		default: // Commander source tolerates unknown options and excess arguments.
-			if command == "team" && strings.Contains(token, ":") && !strings.HasPrefix(token, "--") {
+		default:
+			if command == "team" && strings.Contains(token, ":") && !strings.HasPrefix(token, "-") {
 				parts := strings.SplitN(token, ":", 2)
 				o.Concurrency = integerPrefix(parts[0])
 				o.Client = parts[1]
@@ -227,7 +260,9 @@ func Parse(command string, args []string) (domain.Options, bool, error) {
 				case "pi":
 					o.Client = "pi-coding-agent"
 				}
-			} else if !strings.HasPrefix(token, "-") {
+			} else if strings.HasPrefix(token, "-") {
+				return o, false, fmt.Errorf("unknown option: %s", args[n])
+			} else {
 				positionals = append(positionals, args[n])
 			}
 		}

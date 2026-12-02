@@ -41,6 +41,10 @@ func Run(ctx context.Context, name string, args []string, cfg Config) (bool, err
 		return true, runEntropyGC(ctx, args, cfg)
 	case "judgment":
 		return true, runJudgment(ctx, args, cfg)
+	case "hud":
+		return true, runHUD(ctx, args, cfg)
+	case "skill":
+		return true, runSkill(ctx, args, cfg)
 	default:
 		return false, nil
 	}
