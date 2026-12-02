@@ -92,12 +92,14 @@ test('Node-only commands and root help fall through cleanly to Node Commander', 
   const nodeOnlyCommands = [
     'tui', 'model-router', 'refs', 'canvas', 'perception', 'skill', 'session',
     'interception', 'internal', 'rex', 'agents', 'status', 'hud', 'dream',
-    'search', 'judgment', 'integration', 'clients', 'entropy-gc', 'learn-eval',
+    'search', 'integration', 'learn-eval',
     'evolution', 'quality-gate', 'release-status', 'snapshot-rollback',
     '--help', '-h',
   ];
 
-  for (const cmd of nodeOnlyCommands) {
+  const parityDeferredCommands = ['entropy-gc', 'judgment', 'clients'];
+
+  for (const cmd of [...nodeOnlyCommands, ...parityDeferredCommands]) {
     assert.equal(
       resolveNativeCliInvocation({ argv: [cmd], rootDir: '/opt/aios', env: {}, resolveCliRuntimeImpl, resolveNativeRuntimeImpl }),
       null,

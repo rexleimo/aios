@@ -32,10 +32,17 @@ export const NATIVE_ROOT_VERSION_ARGS = Object.freeze(new Set([
  * - `init`, `setup`, `update` (Go help / boolean-value usage errors differ from Node)
  * - `workflow`, `harness` (still in Node's `UNKNOWN_OPTION_STRICTNESS_DEFERRED` ledger,
  *   whose shrink-only ratchet requires consistent behavior with and without a built binary)
+ * - `entropy-gc` (Go lacks `--format <text|json>`, prints help on bare invocation instead of
+ *   requiring `--session`, and emits a different text summary than Node's `ENTROPY GC` block)
+ * - `judgment` (Go lacks `ask` subcommand, `--probe`/`--act-floor`/`--confirm-floor`/`--model`/
+ *   `--max-calls`/`--max-input-chars`/`--format`, prints help on bare invocation instead of
+ *   defaulting to `status`, and uses a different JSON envelope)
+ * - `clients` (Go serves `inventory`/`preview-update`/`update`, whereas Node serves
+ *   `doctor`/`smoke`/`trigger-smoke`)
  *
  * Node-only commands (tui, model-router, refs, canvas, perception, skill, session,
- * interception, internal, rex, agents, status, hud, dream, search, judgment,
- * integration, clients, entropy-gc, learn-eval, evolution, quality-gate,
+ * interception, internal, rex, agents, status, hud, dream, search,
+ * integration, learn-eval, evolution, quality-gate,
  * release-status, snapshot-rollback) intentionally remain outside this set.
  */
 export const NATIVE_CLI_SUBCOMMANDS = Object.freeze(new Set([
