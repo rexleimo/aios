@@ -2,7 +2,6 @@ package initialization_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -18,38 +17,67 @@ import (
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
 
-func TestCompressionCommandsAndVerificationPathsAgainstOriginal(t *testing.T) {
+func TestCompressionCommandsAndVerificationPathsContracts(t *testing.T) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
-	agents := []string{"claude", "codex", "gemini", "opencode", "hermes", "grok", "pi", "zcode", "qoder", "unknown"}
-	for _, env := range []map[string]string{{}, {"XDG_CONFIG_HOME": filepath.Join(root, "xdg"), "CLAUDE_HOME": filepath.Join(root, "customClaude"), "CODEX_HOME": "relative-ignored"}} {
-		want := oracle(t, map[string]any{"operation": "compression-pure", "workspace": root, "home": home, "env": env, "agents": agents})
-		if want.Error != nil {
-			t.Fatal(want.Error)
+
+	cmd := c.CavemanWindowsInstallCommand()
+	for _, needle := range []string{"$ErrorActionPreference = 'Stop'", "JuliusBrussee/caveman/main/install.ps1", "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer", "Remove-Item -LiteralPath $installer"} {
+		if !strings.Contains(cmd, needle) {
+			t.Fatalf("Caveman Windows install script missing %q:\n%s", needle, cmd)
 		}
-		var result struct {
-			CavemanCommand string
-			Paths          []c.VerificationPath
-			RTK            []*string
-		}
-		if err := json.Unmarshal(want.Result, &result); err != nil {
-			t.Fatal(err)
-		}
-		if c.CavemanWindowsInstallCommand() != result.CavemanCommand {
-			t.Fatalf("source Caveman script changed:\nwant=%q\ngot=%q", result.CavemanCommand, c.CavemanWindowsInstallCommand())
-		}
-		if !reflect.DeepEqual(c.CavemanVerificationPaths(home, root, env), result.Paths) {
-			t.Fatal("source discovery roots changed", result.Paths)
-		}
-		for index, agent := range agents {
-			got := c.RTKInitCommand(agent)
-			if result.RTK[index] == nil {
-				if got != "" {
-					t.Fatal("unsupported agent init fabricated", agent)
-				}
-			} else if got != *result.RTK[index] {
-				t.Fatal("RTK argument mapping changed", agent, got, *result.RTK[index])
-			}
+	}
+
+	defaultPaths := c.CavemanVerificationPaths(home, root, map[string]string{})
+	wantDefault := []c.VerificationPath{
+		{Label: "Claude plugin cache", Path: filepath.Join(home, ".claude", "plugins/cache/caveman")},
+		{Label: "Claude skill", Path: filepath.Join(home, ".claude", "skills/caveman")},
+		{Label: "Codex skill", Path: filepath.Join(home, ".codex", "skills/caveman")},
+		{Label: "Gemini skill", Path: filepath.Join(home, ".gemini", "skills/caveman")},
+		{Label: "Opencode skill", Path: filepath.Join(home, ".config", "opencode", "skills/caveman")},
+		{Label: "repo shared skill", Path: filepath.Join(root, ".agents/skills/caveman")},
+		{Label: "repo Codex skill", Path: filepath.Join(root, ".codex/skills/caveman")},
+		{Label: "repo Claude skill", Path: filepath.Join(root, ".claude/skills/caveman")},
+	}
+	if !reflect.DeepEqual(defaultPaths, wantDefault) {
+		t.Fatalf("default verification paths changed:\nwant=%+v\ngot=%+v", wantDefault, defaultPaths)
+	}
+
+	customEnv := map[string]string{
+		"XDG_CONFIG_HOME": filepath.Join(root, "xdg"),
+		"CLAUDE_HOME":     filepath.Join(root, "customClaude"),
+		"CODEX_HOME":      "relative-ignored",
+	}
+	customPaths := c.CavemanVerificationPaths(home, root, customEnv)
+	wantCustom := []c.VerificationPath{
+		{Label: "Claude plugin cache", Path: filepath.Join(root, "customClaude", "plugins/cache/caveman")},
+		{Label: "Claude skill", Path: filepath.Join(root, "customClaude", "skills/caveman")},
+		{Label: "Codex skill", Path: filepath.Join(home, ".codex", "skills/caveman")},
+		{Label: "Gemini skill", Path: filepath.Join(home, ".gemini", "skills/caveman")},
+		{Label: "Opencode skill", Path: filepath.Join(root, "xdg", "opencode", "skills/caveman")},
+		{Label: "repo shared skill", Path: filepath.Join(root, ".agents/skills/caveman")},
+		{Label: "repo Codex skill", Path: filepath.Join(root, ".codex/skills/caveman")},
+		{Label: "repo Claude skill", Path: filepath.Join(root, ".claude/skills/caveman")},
+	}
+	if !reflect.DeepEqual(customPaths, wantCustom) {
+		t.Fatalf("custom verification paths changed:\nwant=%+v\ngot=%+v", wantCustom, customPaths)
+	}
+
+	wantRTK := map[string]string{
+		"claude":   "rtk init -g",
+		"codex":    "rtk init -g --codex",
+		"gemini":   "rtk init -g --gemini",
+		"opencode": "rtk init -g --opencode",
+		"hermes":   "rtk init -g --agent hermes",
+		"grok":     "rtk init -g --agent grok",
+		"pi":       "",
+		"zcode":    "",
+		"qoder":    "",
+		"unknown":  "",
+	}
+	for agent, want := range wantRTK {
+		if got := c.RTKInitCommand(agent); got != want {
+			t.Fatalf("RTK init mapping for %s: got=%q want=%q", agent, got, want)
 		}
 	}
 }

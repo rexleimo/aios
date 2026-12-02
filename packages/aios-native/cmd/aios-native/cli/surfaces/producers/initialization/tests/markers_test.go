@@ -3,25 +3,33 @@ package initialization_test
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	i "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/initialization"
+	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func TestOriginalMarkerStateMatrix(t *testing.T) {
+func TestMarkerStateMatrix(t *testing.T) {
 	cases := []struct {
-		name   string
-		body   []byte
-		exists bool
+		name       string
+		body       []byte
+		exists     bool
+		wantApply  string
+		wantDry    string
+		wantReason string
+		dryReason  string
 	}{
-		{"absent", nil, false}, {"empty", []byte{}, true}, {"user-crlf", []byte("# user\r\n"), true},
-		{"modern", []byte("before\n" + i.Marker + "\nafter\n"), true}, {"legacy", []byte(i.LegacyMarker + "\nlegacy\n"), true},
-		{"duplicate", []byte(i.Marker + "\n" + i.Marker + "\n"), true}, {"bom", []byte("\ufeff# user\n"), true}, {"invalid-utf8", []byte{'#', ' ', 0xff, '\n'}, true},
+		{"absent", nil, false, "created", "would-add", "file created with marker", "marker missing"},
+		{"empty", []byte{}, true, "prepended", "would-add", "marker prepended to existing file", "marker missing"},
+		{"user-crlf", []byte("# user\r\n"), true, "prepended", "would-add", "marker prepended to existing file", "marker missing"},
+		{"modern", []byte("before\n" + i.Marker + "\nafter\n"), true, "skip", "skip", "marker already present", "marker already present"},
+		{"legacy", []byte(i.LegacyMarker + "\nlegacy\n"), true, "skip", "skip", "marker already present", "marker already present"},
+		{"duplicate", []byte(i.Marker + "\n" + i.Marker + "\n"), true, "skip", "skip", "marker already present", "marker already present"},
+		{"bom", []byte("\ufeff# user\n"), true, "prepended", "would-add", "marker prepended to existing file", "marker missing"},
+		{"invalid-utf8", []byte{'#', ' ', 0xff, '\n'}, true, "prepended", "would-add", "marker prepended to existing file", "marker missing"},
 	}
 	for _, c := range cases {
 		for _, dry := range []bool{false, true} {
@@ -31,26 +39,22 @@ func TestOriginalMarkerStateMatrix(t *testing.T) {
 				if c.exists {
 					put(t, file, c.body)
 				}
-				want := oracle(t, map[string]any{"operation": "marker", "workspace": root, "config": "AGENTS.md", "target": file, "dryRun": dry})
-				if want.Error != nil {
-					t.Fatalf("source error: %+v", want.Error)
-				}
-				if c.exists {
-					put(t, file, c.body)
-				} else {
-					os.Remove(file)
-				}
 				before, _ := os.Stat(file)
 				got, err := i.EnsureMarker(context.Background(), root, "AGENTS.md", dry)
 				if err != nil {
 					t.Fatal(err)
 				}
-				var expected i.MarkerResult
-				if err = json.Unmarshal(want.Result, &expected); err != nil {
+				absFile, err := filepath.Abs(file)
+				if err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(got, expected) {
-					t.Fatalf("result mismatch: %+v %+v", got, expected)
+				want := i.MarkerResult{Path: absFile, Action: c.wantApply, Reason: c.wantReason}
+				if dry {
+					want.Action = c.wantDry
+					want.Reason = c.dryReason
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("result mismatch: got=%+v want=%+v", got, want)
 				}
 				if !c.exists && dry {
 					if _, err = os.Stat(file); !os.IsNotExist(err) {
@@ -58,12 +62,17 @@ func TestOriginalMarkerStateMatrix(t *testing.T) {
 					}
 					return
 				}
-				expectedBytes, err := base64.StdEncoding.DecodeString(want.RawBase64)
-				if err != nil {
-					t.Fatal(err)
+				var expectedBytes []byte
+				switch got.Action {
+				case "created":
+					expectedBytes = []byte(i.Marker + "\n")
+				case "prepended":
+					expectedBytes = []byte(text16.UTF8(i.Marker + "\n" + text16.DecodeUTF8(c.body)))
+				default:
+					expectedBytes = c.body
 				}
 				if !bytes.Equal(read(t, file), expectedBytes) {
-					t.Fatalf("marker bytes differ: %q %q", read(t, file), expectedBytes)
+					t.Fatalf("marker bytes differ: got=%q want=%q", read(t, file), expectedBytes)
 				}
 				if dry || got.Action == "skip" {
 					after, _ := os.Stat(file)
@@ -75,15 +84,12 @@ func TestOriginalMarkerStateMatrix(t *testing.T) {
 		}
 	}
 }
-func TestOriginalMarkerDirectoryFailureRetainsDirectory(t *testing.T) {
+
+func TestMarkerDirectoryFailureRetainsDirectory(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "AGENTS.md")
 	if err := os.Mkdir(file, 0700); err != nil {
 		t.Fatal(err)
-	}
-	want := oracle(t, map[string]any{"operation": "marker", "workspace": root, "config": "AGENTS.md", "target": file})
-	if want.Error == nil {
-		t.Fatal("original directory target unexpectedly succeeded")
 	}
 	if _, err := i.EnsureMarker(context.Background(), root, "AGENTS.md", false); err == nil {
 		t.Fatal("directory write failure became success")

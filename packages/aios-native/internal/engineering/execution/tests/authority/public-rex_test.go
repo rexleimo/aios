@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
@@ -21,16 +23,41 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func resolvePublicRex(t *testing.T) (string, string) {
+	t.Helper()
+	installation := os.Getenv("EXECUTION_AUTHORITY_INSTALLATION")
+	if !filepath.IsAbs(installation) {
+		_, file, _, ok := runtime.Caller(0)
+		if !ok {
+			t.Fatal("cannot resolve authority test source path")
+		}
+		checkout := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../../../.."))
+		installation = rex.ResolveRoot("", checkout)
+		if !rex.HasPublicAPI(installation) {
+			t.Fatalf("external rex-harness public API not found from repository root %q", checkout)
+		}
+	}
+	node := os.Getenv("EXECUTION_AUTHORITY_NODE")
+	if !filepath.IsAbs(node) {
+		found, err := exec.LookPath("node")
+		if err != nil {
+			t.Fatalf("independent Rex Node runtime unavailable: %v", err)
+		}
+		abs, err := filepath.Abs(found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		node = abs
+	}
+	return installation, node
+}
+
 // The production public Workflow API and external Rex run under a fresh owned
 // workspace. This diagnoses the actual transport/configuration boundary without
 // changing either owner, copying a state machine or using a fixture authority.
 func TestProductionWorkflowUsesActualIndependentRexEnvelope(t *testing.T) {
-	installation := os.Getenv("EXECUTION_AUTHORITY_INSTALLATION")
-	runtime := os.Getenv("EXECUTION_AUTHORITY_NODE")
-	if !filepath.IsAbs(installation) || !filepath.IsAbs(runtime) {
-		t.Fatal("explicit public Rex installation/runtime required")
-	}
-	t.Setenv("AIOS_REX_RUNTIME", runtime)
+	installation, nodeRuntime := resolvePublicRex(t)
+	t.Setenv("AIOS_REX_RUNTIME", nodeRuntime)
 	root := t.TempDir()
 	host, err := workflow.Default(root, installation)
 	if err != nil {
@@ -49,7 +76,7 @@ func TestProductionWorkflowUsesActualIndependentRexEnvelope(t *testing.T) {
 	if json.Unmarshal(view.Command, &command) != nil || command.ActivationID == "" {
 		t.Fatal("public Command identity missing")
 	}
-	client, err := rex.NewClient(rex.Config{Executable: runtime, Args: []string{filepath.Join(installation, "rex-harness", "bin", "rex-harness.mjs")}, Root: root, PublicErrors: true})
+	client, err := rex.NewClient(rex.Config{Executable: nodeRuntime, Args: []string{filepath.Join(installation, "rex-harness", "bin", "rex-harness.mjs")}, Root: root, PublicErrors: true})
 	if err != nil {
 		t.Fatal(err)
 	}

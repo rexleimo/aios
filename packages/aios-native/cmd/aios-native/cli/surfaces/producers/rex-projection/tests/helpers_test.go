@@ -1,19 +1,20 @@
 package rexprojection_test
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"testing"
 	"time"
 
 	r "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/rex-projection"
-	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
+	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 )
 
 func put(t *testing.T, file string, raw []byte) {
@@ -56,26 +57,102 @@ func snapshot(t *testing.T, root string) map[string]string {
 	}
 	return result
 }
+
+func resolveRexPackage(t *testing.T) (string, string) {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot resolve rex-projection test source path")
+	}
+	checkout := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../../../../../.."))
+	root := rex.ResolveRoot("", checkout)
+	if !rex.HasPublicAPI(root) {
+		t.Fatalf("external rex-harness public API not found from repository root %q", checkout)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatalf("independent Rex Node runtime unavailable: %v", err)
+	}
+	absNode, err := filepath.Abs(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolvedNode, err := filepath.EvalSymlinks(absNode)
+	if err == nil {
+		absNode = resolvedNode
+	}
+	return filepath.Join(root, "rex-harness"), absNode
+}
+
+func stageAuthenticatedRuntime(t *testing.T, base, sourcePkg, nodeExe string) r.Runtime {
+	t.Helper()
+	pkgRoot := filepath.Join(base, "runtime", "rex-harness")
+	type row struct {
+		Relative string `json:"relative"`
+		SHA256   string `json:"sha256"`
+		Bytes    int64  `json:"bytes"`
+	}
+	var rows []row
+	err := filepath.WalkDir(sourcePkg, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.Name() == ".git" || d.Name() == "node_modules" {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() || d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		rel, err := filepath.Rel(sourcePkg, path)
+		if err != nil {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(pkgRoot, rel)
+		put(t, dst, raw)
+		rows = append(rows, row{
+			Relative: filepath.ToSlash(rel),
+			SHA256:   digest(raw),
+			Bytes:    int64(len(raw)),
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Relative < rows[j].Relative })
+	manifestBytes, err := json.Marshal(map[string]any{
+		"package": "@rexleimo/rex-harness",
+		"rows":    rows,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(base, "rex-manifest.json")
+	put(t, manifestPath, manifestBytes)
+	return r.Runtime{
+		Executable:       nodeExe,
+		ExecutableSHA256: digest(read(t, nodeExe)),
+		PackageRoot:      pkgRoot,
+		Manifest:         manifestPath,
+		ManifestSHA256:   digest(manifestBytes),
+	}
+}
+
 func fixture(t *testing.T) (r.Service, map[string]string) {
 	t.Helper()
-	config := os.Getenv("REX_PROJECTION_TEST_CONFIG")
-	if config == "" {
-		t.Fatal("authenticated independent Rex fixture config missing")
-	}
-	var runtime r.Runtime
-	if err := json.Unmarshal(read(t, config), &runtime); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("NODE_OPTIONS", "")
+	t.Setenv("NODE_PATH", "")
+	sourcePkg, nodeExe := resolveRexPackage(t)
 	base := t.TempDir()
 	install := filepath.Join(base, "runtime")
-	runtime.PackageRoot = filepath.Join(install, "rex-harness")
-	var original r.Runtime
-	if err := json.Unmarshal(read(t, config), &original); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.CopyFS(runtime.PackageRoot, os.DirFS(original.PackageRoot)); err != nil {
-		t.Fatal(err)
-	}
+	rt := stageAuthenticatedRuntime(t, base, sourcePkg, nodeExe)
 	roots := map[string]string{"codex": ".codex/skills", "claude": ".claude/skills", "gemini": ".gemini/skills", "opencode": ".opencode/skills", "hermes": ".hermes/skills", "grok": ".grok/skills", "workbuddy": ".workbuddy/skills", "pi": ".agents/skills", "zcode": ".agents/skills", "qoder": ".qoder/skills"}
 	manifest, err := json.Marshal(map[string]any{"generatedRoots": roots, "skills": []any{}})
 	if err != nil {
@@ -90,66 +167,5 @@ func fixture(t *testing.T) (r.Service, map[string]string) {
 	for id := range roots {
 		homes[id] = filepath.Join(base, "home", id)
 	}
-	return r.Service{Runtime: runtime, InstallRoot: install, Workspace: workspace, Homes: homes, Timeout: 5 * time.Second}, roots
-}
-func oracle(t *testing.T, s r.Service, client any, scope string) r.Report {
-	t.Helper()
-	node, root := os.Getenv("LIFECYCLE_ORACLE_NODE"), os.Getenv("INIT_ORACLE_ROOT")
-	if node == "" || root == "" {
-		t.Fatal("frozen source oracle missing")
-	}
-	raw, err := json.Marshal(map[string]any{"rootDir": s.InstallRoot, "projectRoot": s.Workspace, "client": client, "scope": scope, "homeMap": s.Homes, "env": map[string]string{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := filepath.Join(t.TempDir(), "input.json")
-	put(t, input, raw)
-	script, err := filepath.Abs("oracle.mjs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out, stderr bytes.Buffer
-	child, err := native.StartOwned(context.Background(), native.Spec{Path: node, Args: []string{script, root, input}, Cwd: s.Workspace, Env: os.Environ()}, nil, &out, &stderr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, e := child.Wait()
-	ce := child.Close()
-	if e != nil || ce != nil || result.ChildExit != 0 || !result.InputJoined || !result.ReadersJoined || !result.OwnedTreeGone || result.CleanupError != nil {
-		t.Fatalf("source oracle failure %+v %v %v %s", result, e, ce, stderr.String())
-	}
-	var reply struct {
-		Result r.Report
-		Error  any
-	}
-	if err = json.Unmarshal(out.Bytes(), &reply); err != nil {
-		t.Fatal(err, out.String())
-	}
-	if reply.Error != nil {
-		t.Fatal(reply.Error)
-	}
-	return reply.Result
-}
-func equalReports(t *testing.T, left, right r.Report) {
-	t.Helper()
-	a, e := json.Marshal(left)
-	if e != nil {
-		t.Fatal(e)
-	}
-	b, e := json.Marshal(right)
-	if e != nil {
-		t.Fatal(e)
-	}
-	var x, y any
-	if e = json.Unmarshal(a, &x); e != nil {
-		t.Fatal(e)
-	}
-	if e = json.Unmarshal(b, &y); e != nil {
-		t.Fatal(e)
-	}
-	ax, _ := json.Marshal(x)
-	by, _ := json.Marshal(y)
-	if !bytes.Equal(ax, by) {
-		t.Fatalf("actual public/source result mismatch:\nGo=%s\nNode=%s", ax, by)
-	}
+	return r.Service{Runtime: rt, InstallRoot: install, Workspace: workspace, Homes: homes, Timeout: 5 * time.Second}, roots
 }

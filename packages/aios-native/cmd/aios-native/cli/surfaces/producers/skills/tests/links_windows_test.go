@@ -1,77 +1,24 @@
 package skills_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
-	s "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills"
-	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
-	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
+	dirlink "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/directory-link"
 	"golang.org/x/sys/windows"
 )
 
-func put(t *testing.T, file, text string) {
+func createJunction(t *testing.T, sourceDir, targetDir string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(targetDir), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, []byte(text), 0600); err != nil {
-		t.Fatal(err)
+	if err := dirlink.Create(sourceDir, targetDir); err != nil {
+		t.Fatalf("create junction %s -> %s: %v", targetDir, sourceDir, err)
 	}
-}
-func source(t *testing.T, q map[string]any) map[string]any {
-	t.Helper()
-	node, root := os.Getenv("LIFECYCLE_ORACLE_NODE"), os.Getenv("INIT_ORACLE_ROOT")
-	if node == "" || root == "" {
-		t.Fatal("frozen source oracle missing")
-	}
-	input := filepath.Join(t.TempDir(), "input.json")
-	raw, err := json.Marshal(q)
-	if err != nil {
-		t.Fatal(err)
-	}
-	put(t, input, string(raw))
-	script, err := filepath.Abs("oracle.mjs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out, stderr bytes.Buffer
-	child, err := native.StartOwned(context.Background(), native.Spec{Path: node, Args: []string{script, root, input}, Env: os.Environ()}, nil, &out, &stderr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, e := child.Wait()
-	closeErr := child.Close()
-	if e != nil || closeErr != nil || r.ChildExit != 0 || !r.InputJoined || !r.ReadersJoined || !r.OwnedTreeGone || r.CleanupError != nil {
-		t.Fatalf("oracle child failure %+v %v %v %s", r, e, closeErr, stderr.String())
-	}
-	var reply map[string]any
-	if err = json.Unmarshal(out.Bytes(), &reply); err != nil {
-		t.Fatal(err, out.String())
-	}
-	if reply["error"] != nil && q["allowError"] != true {
-		t.Fatalf("original source error: %+v", reply)
-	}
-	return reply
-}
-func fixture(t *testing.T, name string, overlay bool) (s.Service, l.Options, string, string) {
-	t.Helper()
-	base := t.TempDir()
-	install, project, home := filepath.Join(base, "runtime space 中文"), filepath.Join(base, "project"), filepath.Join(base, "home")
-	manifest := `{"generatedRoots":{"codex":".codex/skills"},"skills":[{"relativeSkillPath":"` + name + `","installCatalogName":"` + name + `","repoTargets":["codex"],"clients":["codex"],"scopes":["global","project"]}]}`
-	put(t, filepath.Join(install, "config/skills-sync-manifest.json"), manifest)
-	put(t, filepath.Join(install, "skill-sources", name, "SKILL.md"), "---\nname: "+name+"\n---\ncanonical\n")
-	put(t, filepath.Join(install, ".codex/skills", name, "SKILL.md"), "generated\n")
-	if overlay {
-		put(t, filepath.Join(install, "skill-sources", name, "clients/codex/SKILL.md"), "overlay\n")
-	}
-	service := s.Service{Root: install, Project: project, Home: home, Homes: map[string]string{"codex": filepath.Join(home, ".codex")}}
-	return service, l.Options{Client: "codex", Scope: "project", InstallMode: "link"}, filepath.Join(project, ".codex/skills", name), filepath.Join(install, "skill-sources", name)
 }
 func assertJunction(t *testing.T, file string) {
 	t.Helper()
@@ -123,7 +70,7 @@ func TestWindowsNativeLinkIsJunctionAndUninstallKeepsSource(t *testing.T) {
 func TestWindowsLegacyGeneratedJunctionOwnedUninstall(t *testing.T) {
 	service, o, target, canonical := fixture(t, "example", false)
 	generated := filepath.Join(service.Root, ".codex/skills/example")
-	source(t, map[string]any{"operation": "junction", "source": generated, "target": target})
+	createJunction(t, generated, target)
 	assertJunction(t, target)
 	if err := service.Uninstall(context.Background(), o); err != nil {
 		t.Fatal(err)
@@ -141,7 +88,7 @@ func TestWindowsForceCopyPreservesUnrelatedJunction(t *testing.T) {
 	service, o, target, _ := fixture(t, "example", false)
 	user := filepath.Join(t.TempDir(), "user")
 	put(t, filepath.Join(user, "note"), "private\n")
-	source(t, map[string]any{"operation": "junction", "source": user, "target": target})
+	createJunction(t, user, target)
 	o.InstallMode = "copy"
 	o.Force = true
 	if err := service.Install(context.Background(), o); err != nil {

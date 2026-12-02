@@ -14,10 +14,21 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api"
 )
 
+const defaultOriginalCasesPath = "../reconstruction/testdata/frozen-cases.json"
+const defaultOriginalCasesSHA256 = "6e02c81e00caad30599e04445b97f89990308274860313958c73a507a54a5240"
+
+func originalCasesFile() (string, string) {
+	file, expectedHash := os.Getenv("AIOS_ORIGINAL_CASES"), os.Getenv("AIOS_ORIGINAL_CASES_SHA256")
+	if file == "" {
+		return defaultOriginalCasesPath, defaultOriginalCasesSHA256
+	}
+	return file, expectedHash
+}
+
 // The current parent dataset is independent of this candidate's embedded test
 // corpora. Every expected field must be consumed; unknown fields fail closed.
 func TestParentOriginalTrustCases(t *testing.T) {
-	file, expectedHash := os.Getenv("AIOS_ORIGINAL_CASES"), os.Getenv("AIOS_ORIGINAL_CASES_SHA256")
+	file, expectedHash := originalCasesFile()
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)

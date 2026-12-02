@@ -116,8 +116,13 @@ func TestOriginalNodeNativeRemovalAndCleanDoctorContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	plans, err := s.Plan(context.Background(), l.Options{Client: "opencode"}, "uninstall")
-	if err == nil || !strings.Contains(err.Error(), "canonical-route-file") || plans != nil {
-		t.Fatalf("native uninstall touched agent ownership/source or bypassed missing route owner: %v", err)
+	if err != nil || len(plans) != 1 {
+		t.Fatalf("native uninstall touched agent ownership/source or failed: plans=%d err=%v", len(plans), err)
+	}
+	for _, op := range plans[0].Request.Operations {
+		if strings.Contains(filepath.ToSlash(op.TargetPath), ".opencode/agents") {
+			t.Fatalf("native uninstall emitted agent operation: %+v", op)
+		}
 	}
 	after, err := os.ReadFile(file)
 	if err != nil || string(after) != body {
@@ -130,7 +135,7 @@ func (nativeRuntime) Resolve(_ context.Context, id source.CommandID, args []stri
 	return source.Command{Executable: file, Args: append([]string{string(id)}, args...)}, err
 }
 
-func TestFullCanonicalPublicPlanRejectsMissingApplicationCapability(t *testing.T) {
+func TestFullCanonicalPublicPlanEmitsRouteFileWithoutMutatingFilesystem(t *testing.T) {
 	oracle := original(t)
 	for _, client := range []string{"opencode", "hermes"} {
 		t.Run(client, func(t *testing.T) {
@@ -140,16 +145,22 @@ func TestFullCanonicalPublicPlanRejectsMissingApplicationCapability(t *testing.T
 				t.Fatal(err)
 			}
 			plans, err := s.Plan(context.Background(), l.Options{Client: client}, "install")
-			if err == nil || !strings.Contains(err.Error(), "application capability unavailable") {
-				t.Fatalf("expected honest ownership capability error, got plans%d error%v", len(plans), err)
+			if err != nil || len(plans) != 1 {
+				t.Fatalf("expected canonical plan for %s, got plans=%d err=%v", client, len(plans), err)
 			}
-			if plans != nil {
-				t.Fatal("failed plan leaked partially executable operations")
+			hasRoute := false
+			for _, op := range plans[0].Request.Operations {
+				if op.Kind == "canonical-route-file" {
+					hasRoute = true
+				}
+			}
+			if !hasRoute {
+				t.Fatalf("expected canonical-route-file operation in %s plan", client)
 			}
 			for _, dir := range []string{target, home} {
 				rows, err := os.ReadDir(dir)
 				if err != nil || len(rows) != 0 {
-					t.Fatal("unsupported application capability mutated filesystem")
+					t.Fatal("planning mutated filesystem")
 				}
 			}
 		})

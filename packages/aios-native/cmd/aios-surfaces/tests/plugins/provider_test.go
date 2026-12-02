@@ -26,7 +26,7 @@ func TestActualProviderFirstChunkTimeoutAndJoin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			node, err := adapter.Bind(os.Getenv("AIOS_EXTERNAL_GUEST_NODE"))
+			node, err := adapter.Bind(resolveGuestNode(t))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -7,7 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/adapters"
@@ -15,17 +17,42 @@ import (
 	rex "github.com/rexleimo/aios/packages/aios-native/internal/engineering/rex"
 )
 
+func resolveConsumerRex(t *testing.T) (string, string) {
+	t.Helper()
+	installation := os.Getenv("EXECUTION_AUTHORITY_INSTALLATION")
+	if !filepath.IsAbs(installation) {
+		_, file, _, ok := runtime.Caller(0)
+		if !ok {
+			t.Fatal("cannot resolve consumers test source path")
+		}
+		checkout := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../../../.."))
+		installation = rex.ResolveRoot("", checkout)
+		if !rex.HasPublicAPI(installation) {
+			t.Fatalf("external rex-harness public API not found from repository root %q", checkout)
+		}
+	}
+	node := os.Getenv("EXECUTION_AUTHORITY_NODE")
+	if !filepath.IsAbs(node) {
+		found, err := exec.LookPath("node")
+		if err != nil {
+			t.Fatalf("independent Rex Node runtime unavailable: %v", err)
+		}
+		abs, err := filepath.Abs(found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		node = abs
+	}
+	return installation, node
+}
+
 func hash(raw []byte) string { sum := sha256.Sum256(raw); return hex.EncodeToString(sum[:]) }
 
 // Every authority operation below targets a new t.TempDir. The live project
 // supplies public Rex code only; no live activation, token or receipt is used.
 func TestEXEC_A11_RealRexAcceptanceRefusalAndConsumedReplay(t *testing.T) {
-	installation := os.Getenv("EXECUTION_AUTHORITY_INSTALLATION")
-	runtime := os.Getenv("EXECUTION_AUTHORITY_NODE")
-	if !filepath.IsAbs(installation) || !filepath.IsAbs(runtime) {
-		t.Fatal("explicit public Rex installation/runtime required")
-	}
-	t.Setenv("AIOS_REX_RUNTIME", runtime)
+	installation, nodeRuntime := resolveConsumerRex(t)
+	t.Setenv("AIOS_REX_RUNTIME", nodeRuntime)
 	root := t.TempDir()
 	adapter := adapters.NativeWorkflow{Workspace: root, Installation: installation}
 	intent := "grill"
@@ -44,11 +71,11 @@ func TestEXEC_A11_RealRexAcceptanceRefusalAndConsumedReplay(t *testing.T) {
 	if json.Unmarshal(view.Command, &command) != nil || command.ActivationID == "" {
 		t.Fatal("invalid real Command")
 	}
-	client, err := rex.NewClient(rex.Config{Executable: runtime, Args: []string{filepath.Join(installation, "rex-harness", "bin", "rex-harness.mjs")}, Root: root})
+	client, err := rex.NewClient(rex.Config{Executable: nodeRuntime, Args: []string{filepath.Join(installation, "rex-harness", "bin", "rex-harness.mjs")}, Root: root})
 	if err != nil {
 		t.Fatal(err)
 	}
-	params, _ := json.Marshal(map[string]any{"activationId": command.ActivationID})
+	params := map[string]any{"activationId": command.ActivationID}
 	read := func() []byte {
 		t.Helper()
 		value, err := client.Call(context.Background(), "workflow.find", params)

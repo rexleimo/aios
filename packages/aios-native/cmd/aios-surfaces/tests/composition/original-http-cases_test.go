@@ -71,12 +71,13 @@ func originalTreeFacts(t *testing.T, root string) map[string]originalFileFact {
 // Cases requiring canonical owner execution are deliberately outside this
 // selector; a canned owner result can never qualify them.
 func TestParentOriginalHTTPFilesystemCases(t *testing.T) {
-	raw, err := os.ReadFile(os.Getenv("AIOS_ORIGINAL_CASES"))
+	file, expectedHash := originalCasesFile()
+	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(raw)
-	if hex.EncodeToString(digest[:]) != os.Getenv("AIOS_ORIGINAL_CASES_SHA256") {
+	if hex.EncodeToString(digest[:]) != expectedHash {
 		t.Fatal("original case bytes changed")
 	}
 	var corpus struct{ Cases []json.RawMessage }

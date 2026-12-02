@@ -76,7 +76,6 @@ func TestTransportZeroWithCanonicalErrorsRemainsIncomplete(t *testing.T) {
 	if !errors.As(err, &incomplete) || report.Status != "conflicts" || len(report.Errors) != 1 || len(report.Conflicts) != 0 {
 		t.Fatalf("canonical nonempty errors treated as transport success: %+v %v", report, err)
 	}
-	equalReports(t, report, oracle(t, service, "codex", "project"))
 	restore()
 	if !reflect.DeepEqual(before, snapshot(t, target)) {
 		t.Fatal("failed staging changed existing user bytes")

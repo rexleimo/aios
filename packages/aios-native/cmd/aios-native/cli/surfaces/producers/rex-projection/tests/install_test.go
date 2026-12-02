@@ -21,36 +21,35 @@ func TestActualPublicRexTenClientsAgainstOriginalLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Status != "installed" || len(got.Installed) == 0 {
+			if got.Status != "installed" || len(got.Installed) == 0 || !reflect.DeepEqual(got.Clients, []string{id}) || len(got.Conflicts) != 0 || len(got.Errors) != 0 {
 				t.Fatal("no actual projection installed", got)
 			}
 			target := filepath.Join(service.Workspace, roots[id])
 			before := snapshot(t, target)
-			if err = os.RemoveAll(target); err != nil {
-				t.Fatal(err)
+			if len(before) == 0 {
+				t.Fatal("installed target tree is empty")
 			}
-			want := oracle(t, service, id, "project")
-			equalReports(t, got, want)
-			if !reflect.DeepEqual(before, snapshot(t, target)) {
-				t.Fatal("actual installed bytes differ from original lifecycle")
+			skill := filepath.Join(target, "rex-workflow/SKILL.md")
+			if _, err := os.Stat(skill); err != nil {
+				t.Fatalf("expected rex-workflow/SKILL.md to be installed: %v", err)
 			}
 			again, err := service.InstallSelected(context.Background(), o, []string{id})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if again.Status != "unchanged" {
+			if again.Status != "unchanged" || len(again.Installed) != 0 || len(again.Conflicts) != 0 || len(again.Errors) != 0 {
 				t.Fatal(again)
 			}
-			equalReports(t, again, oracle(t, service, id, "project"))
-			skill := filepath.Join(target, "rex-workflow/SKILL.md")
+			if !reflect.DeepEqual(before, snapshot(t, target)) {
+				t.Fatal("idempotent reinstall altered installed bytes")
+			}
 			put(t, skill, []byte("# User-managed workflow\n"))
 			edited := snapshot(t, target)
 			conflict, err := service.InstallSelected(context.Background(), o, []string{id})
 			var incomplete *r.Incomplete
-			if !errors.As(err, &incomplete) || conflict.Status != "conflicts" || len(conflict.Conflicts) == 0 {
+			if !errors.As(err, &incomplete) || conflict.Status != "conflicts" || len(conflict.Conflicts) == 0 || len(conflict.Errors) != 0 {
 				t.Fatalf("transport success hid actual conflict: %+v %v", conflict, err)
 			}
-			equalReports(t, conflict, oracle(t, service, id, "project"))
 			if !reflect.DeepEqual(edited, snapshot(t, target)) {
 				t.Fatal("canonical conflict overwrote user bytes")
 			}
@@ -88,13 +87,13 @@ func TestActualPublicRexGlobalSelectionAndInterruptedBackupRecovery(t *testing.T
 	if _, err = os.Stat(backup); !os.IsNotExist(err) {
 		t.Fatal("backup was not restored", err)
 	}
-	equalReports(t, func() r.Report {
-		v, e := service.InstallSelected(context.Background(), o, selected)
-		if e != nil {
-			t.Fatal(e)
-		}
-		return v
-	}(), oracle(t, service, selected, "global"))
+	again, err := service.InstallSelected(context.Background(), o, selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Status != "unchanged" || !reflect.DeepEqual(again.Clients, []string{"codex", "claude"}) || len(again.Installed) != 0 || len(again.Conflicts) != 0 || len(again.Errors) != 0 {
+		t.Fatalf("post-recovery reinstall expected unchanged: %+v", again)
+	}
 }
 func TestRuntimeAuthenticationAndPreviewHaveNoProjectionSideEffects(t *testing.T) {
 	for _, mode := range []string{"executable-pin", "package-file", "unmanifested-file", "manifest-pin", "precancel", "preview"} {

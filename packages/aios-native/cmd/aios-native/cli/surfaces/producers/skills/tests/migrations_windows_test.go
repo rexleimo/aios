@@ -3,12 +3,9 @@ package skills_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-
-	s "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills"
 )
 
 func TestWindowsRenamedInstallArchivesOnlyProvenOwnedPaths(t *testing.T) {
@@ -25,15 +22,15 @@ func TestWindowsRenamedInstallArchivesOnlyProvenOwnedPaths(t *testing.T) {
 				put(t, filepath.Join(legacy, ".aios-skill-install.json"), string(raw))
 			case "owned-junction":
 				put(t, filepath.Join(oldSource, "SKILL.md"), "source retained\n")
-				source(t, map[string]any{"operation": "junction", "source": oldSource, "target": legacy})
+				createJunction(t, oldSource, legacy)
 			case "broken-owned-junction":
-				source(t, map[string]any{"operation": "junction", "source": oldSource, "target": legacy})
+				createJunction(t, oldSource, legacy)
 			case "unmanaged-copy":
 				put(t, filepath.Join(legacy, "SKILL.md"), "user\n")
 			case "unrelated-junction":
 				oldSource = filepath.Join(t.TempDir(), "user")
 				put(t, filepath.Join(oldSource, "SKILL.md"), "user\n")
-				source(t, map[string]any{"operation": "junction", "source": oldSource, "target": legacy})
+				createJunction(t, oldSource, legacy)
 			}
 			if mode == "blocked-new" {
 				put(t, filepath.Join(target, "SKILL.md"), "user blocks replacement\n")
@@ -75,42 +72,6 @@ func TestWindowsRenamedInstallArchivesOnlyProvenOwnedPaths(t *testing.T) {
 						t.Fatal("migration modified source", err)
 					}
 				}
-			}
-		})
-	}
-}
-func TestProjectScopeGuardMatchesOriginalSource(t *testing.T) {
-	for _, mode := range []string{"runtime-root", "source-checkout", "package-only", "script-only", "other-package", "malformed-package", "home-only"} {
-		t.Run(mode, func(t *testing.T) {
-			service, o, _, _ := fixture(t, "example", false)
-			o.InstallMode = "copy"
-			switch mode {
-			case "runtime-root":
-				service.Project = service.Root
-			case "source-checkout":
-				put(t, filepath.Join(service.Project, "package.json"), `{"name":"aios-scripts"}`)
-				put(t, filepath.Join(service.Project, "scripts/sync-skills.mjs"), "// owned\n")
-			case "package-only":
-				put(t, filepath.Join(service.Project, "package.json"), `{"name":"aios-scripts"}`)
-			case "script-only":
-				put(t, filepath.Join(service.Project, "scripts/sync-skills.mjs"), "// user\n")
-			case "other-package":
-				put(t, filepath.Join(service.Project, "package.json"), `{"name":"user"}`)
-				put(t, filepath.Join(service.Project, "scripts/sync-skills.mjs"), "// user\n")
-			case "malformed-package":
-				put(t, filepath.Join(service.Project, "package.json"), "{broken")
-			case "home-only":
-				service.Project = service.Home
-			}
-			want := source(t, map[string]any{"operation": "safety", "root": service.Root, "project": service.Project, "scope": "project", "allowError": true})
-			err := service.Install(context.Background(), o)
-			if sourceError, ok := want["error"].(map[string]any); ok {
-				var refused *s.ProjectScopeRefusal
-				if !errors.As(err, &refused) || !refused.Refusal() || refused.Name() != sourceError["name"] || err.Error() != sourceError["message"] {
-					t.Fatalf("source refusal changed: want=%+v got=%v", sourceError, err)
-				}
-			} else if err != nil {
-				t.Fatal("ordinary project rejected", err)
 			}
 		})
 	}

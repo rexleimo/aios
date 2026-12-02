@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -11,6 +12,23 @@ import (
 	guest "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
+
+func resolveGuestNode(t *testing.T) string {
+	t.Helper()
+	node := os.Getenv("AIOS_EXTERNAL_GUEST_NODE")
+	if node == "" {
+		found, err := exec.LookPath("node")
+		if err != nil {
+			t.Fatalf("external guest Node runtime unavailable: %v", err)
+		}
+		node = found
+	}
+	abs, err := filepath.Abs(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return abs
+}
 
 func TestMain(m *testing.M) {
 	if process.Worker() {
@@ -31,10 +49,7 @@ func interpreter(t *testing.T) adapter.Interpreter {
 		}
 		return b
 	}
-	node := os.Getenv("AIOS_EXTERNAL_GUEST_NODE")
-	if node == "" {
-		t.Fatal("owned external interpreter identity is required")
-	}
+	node := resolveGuestNode(t)
 	return adapter.Interpreter{Executable: bind(node), Worker: bind(worker), Graph: bind(filepath.Join(filepath.Dir(worker), "graph.mjs")), Cwd: t.TempDir(), Env: os.Environ()}
 }
 func TestActualExternalHookPhasesAndJoin(t *testing.T) {

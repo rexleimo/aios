@@ -1,9 +1,7 @@
 package initialization_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -33,25 +31,25 @@ func memory(t *testing.T, root string, env map[string]string) *i.CanonicalMemory
 	})
 	return m
 }
-func equalOracleBytes(t *testing.T, actual []byte, reply sourceReply) {
-	t.Helper()
-	if reply.Error != nil {
-		t.Fatalf("source error: %+v", reply.Error)
-	}
-	want, err := base64.StdEncoding.DecodeString(reply.RawBase64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(actual, want) {
-		t.Fatalf("canonical/source bytes differ:\nGo=%s\nNode=%s", actual, want)
-	}
-}
-func TestActualMemoWorkspaceInitializationAgainstOriginal(t *testing.T) {
+
+func TestCanonicalMemoWorkspaceInitialization(t *testing.T) {
 	cases := []struct {
 		name, body     string
 		exists, legacy bool
 		override       string
-	}{{"absent", "", false, false, ""}, {"invalid", "{broken", true, false, ""}, {"empty", "", true, false, ""}, {"bom", "\ufeff{}", true, false, ""}, {"existing-object", `{"user":true}`, true, false, ""}, {"existing-null", `null`, true, false, ""}, {"existing-number", `3`, true, false, ""}, {"legacy", "", false, true, ""}, {"relative-state", "", false, false, "state/own"}}
+		wantCreated    bool
+		preserveUser   bool
+	}{
+		{"absent", "", false, false, "", true, false},
+		{"invalid", "{broken", true, false, "", true, false},
+		{"empty", "", true, false, "", true, false},
+		{"bom", "\ufeff{}", true, false, "", true, false},
+		{"existing-object", `{"user":true}`, true, false, "", false, true},
+		{"existing-null", `null`, true, false, "", false, true},
+		{"existing-number", `3`, true, false, "", false, true},
+		{"legacy", "", false, true, "", true, false},
+		{"relative-state", "", false, false, "state/own", true, false},
+	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -75,22 +73,22 @@ func TestActualMemoWorkspaceInitializationAgainstOriginal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if created != c.wantCreated {
+				t.Fatalf("created mismatch: got=%t want=%t", created, c.wantCreated)
+			}
 			actual := read(t, file)
-			if c.exists {
-				put(t, file, []byte(c.body))
-			} else {
-				if err = os.Remove(file); err != nil {
-					t.Fatal(err)
+			if c.preserveUser {
+				if string(actual) != c.body {
+					t.Fatalf("existing workspace meta overwritten: got=%s want=%s", actual, c.body)
 				}
-			}
-			want := oracle(t, map[string]any{"operation": "workspace", "workspace": root, "target": file, "clock": clock, "env": env})
-			equalOracleBytes(t, actual, want)
-			var result struct{ Created bool }
-			if err = json.Unmarshal(want.Result, &result); err != nil {
-				t.Fatal(err)
-			}
-			if created != result.Created {
-				t.Fatalf("created changed: Go=%t Node=%t", created, result.Created)
+			} else {
+				var meta map[string]any
+				if err := json.Unmarshal(actual, &meta); err != nil {
+					t.Fatalf("workspace meta.json is invalid JSON: %v\n%s", err, actual)
+				}
+				if meta["lastUpdatedAt"] != clock || meta["schemaVersion"] != float64(1) {
+					t.Fatalf("expected lastUpdatedAt=%s schemaVersion=1, got %+v", clock, meta)
+				}
 			}
 			before, _ := os.Stat(file)
 			if again, err := m.InitializeWorkspace(context.Background()); err != nil || again {
@@ -103,7 +101,8 @@ func TestActualMemoWorkspaceInitializationAgainstOriginal(t *testing.T) {
 		})
 	}
 }
-func TestActualMemoSkillIndexAgainstCompleteOriginalDiscovery(t *testing.T) {
+
+func TestCanonicalMemoSkillIndexDiscovery(t *testing.T) {
 	root := t.TempDir()
 	m := memory(t, root, nil)
 	fixtures := map[string]string{
@@ -126,22 +125,49 @@ func TestActualMemoSkillIndexAgainstCompleteOriginalDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if count != 6 {
+		t.Fatalf("expected 6 discovered skills, got %d", count)
+	}
 	file := filepath.Join(root, ".aios/workspace/active-skills.json")
-	actual := read(t, file)
-	want := oracle(t, map[string]any{"operation": "index", "workspace": root, "target": file})
-	equalOracleBytes(t, actual, want)
-	var result struct{ Skills []json.RawMessage }
-	if err = json.Unmarshal(want.Result, &result); err != nil {
+	var index struct {
+		Skills []struct {
+			Name     string   `json:"name"`
+			Version  string   `json:"version"`
+			Keywords []string `json:"keywords"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal(read(t, file), &index); err != nil {
 		t.Fatal(err)
 	}
-	if count != len(result.Skills) || count != 6 {
-		t.Fatalf("source discovery count changed: %d %d", count, len(result.Skills))
+	if len(index.Skills) != 6 {
+		t.Fatalf("active-skills.json count mismatch: %d", len(index.Skills))
+	}
+	byName := map[string]struct {
+		version  string
+		keywords []string
+	}{}
+	for _, s := range index.Skills {
+		byName[s.Name] = struct {
+			version  string
+			keywords []string
+		}{version: s.Version, keywords: s.Keywords}
+	}
+	alpha, ok := byName["Alpha"]
+	if !ok || alpha.version != "2.1.0" || len(alpha.keywords) != 3 {
+		t.Fatalf("priority deduplication or trigger parsing failed for Alpha: %+v", alpha)
+	}
+	if _, leaked := byName["ignored"]; leaked {
+		t.Fatal(".hidden-skills was not ignored")
+	}
+	if _, ok := byName["legacy"]; !ok {
+		t.Fatal("legacy memory/skills/legacy.json missing")
 	}
 	if _, err = os.Stat(filepath.Join(root, ".aios/workspaces.json")); !os.IsNotExist(err) {
 		t.Fatal("initializer introduced competing workspace registry")
 	}
 }
-func TestActualMemoWorkspaceMemoryAgainstOriginalCareSession(t *testing.T) {
+
+func TestCanonicalMemoWorkspaceMemoryCareSession(t *testing.T) {
 	for _, existing := range []bool{false, true} {
 		t.Run(map[bool]string{false: "create", true: "existing-meta-fast-return"}[existing], func(t *testing.T) {
 			root := t.TempDir()
@@ -155,26 +181,29 @@ func TestActualMemoWorkspaceMemoryAgainstOriginalCareSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			actual := read(t, file)
-			captured := clock
-			if !existing {
-				var meta struct{ CreatedAt string }
+			if existing {
+				if string(actual) != `{"user":"keep"}` {
+					t.Fatalf("existing meta.json mutated: %s", actual)
+				}
+			} else {
+				var meta struct {
+					SessionID string `json:"sessionId"`
+					CreatedAt string `json:"createdAt"`
+				}
 				if err := json.Unmarshal(actual, &meta); err != nil {
 					t.Fatal(err)
 				}
-				captured = meta.CreatedAt
-				if _, err := time.Parse(time.RFC3339Nano, captured); err != nil {
-					t.Fatal(err)
+				if meta.SessionID != "workspace-memory--default" {
+					t.Fatalf("unexpected sessionId: %q", meta.SessionID)
 				}
-				if err := os.RemoveAll(dir); err != nil {
-					t.Fatal(err)
+				if _, err := time.Parse(time.RFC3339Nano, meta.CreatedAt); err != nil {
+					t.Fatalf("invalid createdAt %q: %v", meta.CreatedAt, err)
 				}
 			}
-			want := oracle(t, map[string]any{"operation": "memory", "workspace": root, "target": file, "clock": captured})
-			equalOracleBytes(t, actual, want)
 			for _, name := range []string{"state.json", "pinned.md", "l2-events.jsonl"} {
 				_, err := os.Stat(filepath.Join(dir, name))
 				if existing && !os.IsNotExist(err) {
-					t.Fatalf("source fast-return repaired missing %s", name)
+					t.Fatalf("fast-return repaired missing %s", name)
 				}
 				if !existing && err != nil {
 					t.Fatal(err)
