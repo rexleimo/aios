@@ -80,7 +80,7 @@ func TestCanonicalFilesAndSQLitePersistence(t *testing.T) {
 		"nextActions": []string{" next ", "next", "", "verify"}, "artifacts": []string{" file.ts ", "file.ts", "other.go"},
 		"telemetry": contextdb.Record{
 			"verification": contextdb.Record{"result": "partial", "evidence": " go test ", "ignored": 1},
-			"retryCount": 2.9, "failureCategory": " Network ", "elapsedMs": 123.9,
+			"retryCount":   2.9, "failureCategory": " Network ", "elapsedMs": 123.9,
 			"cost": contextdb.Record{"inputTokens": 10.9, "outputTokens": 3.2, "totalTokens": -1, "usd": 0.125},
 		},
 	}
@@ -93,7 +93,7 @@ func TestCanonicalFilesAndSQLitePersistence(t *testing.T) {
 		"nextActions": []string{" next ", "next", "", "verify"}, "artifacts": []string{" file.ts ", "file.ts", "other.go"},
 		"telemetry": contextdb.Record{
 			"verification": contextdb.Record{"result": "partial", "evidence": "go test"},
-			"retryCount": 2, "failureCategory": "network", "elapsedMs": 123,
+			"retryCount":   2, "failureCategory": "network", "elapsedMs": 123,
 			"cost": contextdb.Record{"inputTokens": 10, "outputTokens": 3, "totalTokens": 13, "usd": 0.125},
 		},
 	})

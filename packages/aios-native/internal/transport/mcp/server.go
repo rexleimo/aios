@@ -28,18 +28,18 @@ type pendingCall struct {
 type anonymousID uint64
 
 type server struct {
-	ctx      context.Context
-	cancel   context.CancelFunc
-	service  Service
-	writer   *json.Encoder
-	output   io.Writer
-	writeMu  sync.Mutex
-	writeErr error
+	ctx           context.Context
+	cancel        context.CancelFunc
+	service       Service
+	writer        *json.Encoder
+	output        io.Writer
+	writeMu       sync.Mutex
+	writeErr      error
 	mu            sync.Mutex
 	pending       map[any]*pendingCall
 	memoryPending map[any][]*pendingCall
 	nextID        uint64
-	wg       sync.WaitGroup
+	wg            sync.WaitGroup
 }
 
 func (s *server) send(id json.RawMessage, result any, code int, description string) {
