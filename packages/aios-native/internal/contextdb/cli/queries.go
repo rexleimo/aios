@@ -13,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/packet"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func runQuery(ctx context.Context, data *store.Store, name string, values options, output io.Writer) error {
@@ -34,7 +33,7 @@ func runQuery(ctx context.Context, data *store.Store, name string, values option
 		input["statuses"] = values.csv("statuses", ",")
 		input["semantic"] = values.enabled("semantic")
 		input["explain"] = values.enabled("explain")
-		switch text16.RootLower(text16.TrimSpace(values.text("scope"))) {
+		switch strings.ToLower(strings.TrimSpace(values.text("scope"))) {
 		case "checkpoints":
 			result, err = query.SearchCheckpoints(ctx, data, input)
 		case "all":
@@ -108,7 +107,7 @@ func contextPack(ctx context.Context, data *store.Store, values options, output 
 		file = filepath.ToSlash(file)
 	}
 	recallStrategy := "smart"
-	if text16.TrimSpace(values.text("recall")) == "tail" {
+	if strings.TrimSpace(values.text("recall")) == "tail" {
 		recallStrategy = "tail"
 	}
 	input := contextdb.Record{
@@ -116,7 +115,7 @@ func contextPack(ctx context.Context, data *store.Store, values options, output 
 		"recallStrategy": recallStrategy, "kinds": values.csv("kinds", ","), "refs": values.csv("refs", ","),
 		"dedupeEvents": !values.enabled("no-dedupe"),
 	}
-	strategy := text16.RootLower(text16.TrimSpace(values.text("token-strategy")))
+	strategy := strings.ToLower(strings.TrimSpace(values.text("token-strategy")))
 	if strategy == "legacy" || strategy == "balanced" || strategy == "aggressive" {
 		input["tokenStrategy"] = strategy
 	}
@@ -128,7 +127,7 @@ func contextPack(ctx context.Context, data *store.Store, values options, output 
 		return err
 	}
 	if values.enabled("stdout") {
-		_, err = io.WriteString(output, text16.UTF8(result.Markdown))
+		_, err = io.WriteString(output, result.Markdown)
 		return err
 	}
 	payload := contextdb.Record{"sessionId": sessionID}

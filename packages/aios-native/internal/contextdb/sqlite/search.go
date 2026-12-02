@@ -4,14 +4,14 @@ import (
 	"context"
 	"math"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func tokenize(query string) []string {
-	query = text16.RootLower(query)
+	query = strings.ToLower(query)
 	out := []string{}
 	seen := map[string]bool{}
 	add := func(s string) {
@@ -20,13 +20,13 @@ func tokenize(query string) []string {
 			out = append(out, s)
 		}
 	}
-	for _, chunk := range strings.FieldsFunc(query, func(r rune) bool { return !text16.IsLetter(r) && !text16.IsNumber(r) }) {
+	for _, chunk := range strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
 		hasCJK := false
 		length := 0
 		chars := []rune{}
 		for _, r := range chunk {
 			length += utf16.RuneLen(r)
-			if text16.IsCJKScript(r) {
+			if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
 				hasCJK = true
 				chars = append(chars, r)
 			}

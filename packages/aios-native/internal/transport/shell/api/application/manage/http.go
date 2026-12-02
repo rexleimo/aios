@@ -2,12 +2,12 @@ package manage
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/capability"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/wire"
 )
@@ -17,8 +17,26 @@ var revision = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 type Handler struct{ Capability capability.Port }
 
-func build(body, inventory j.Value) ([]string, bool, error) {
-	resource, action := body.Get("resource").Text, body.Get("action").Text
+func truthy(value any) bool {
+	switch v := value.(type) {
+	case nil:
+		return false
+	case bool:
+		return v
+	case string:
+		return v != ""
+	case float64:
+		return v != 0 && !math.IsNaN(v)
+	case int:
+		return v != 0
+	default:
+		return true
+	}
+}
+
+func build(body, inventory map[string]any) ([]string, bool, error) {
+	resource, _ := body["resource"].(string)
+	action, _ := body["action"].(string)
 	if resource == "agents" {
 		if action == "doctor" {
 			return []string{"agents", "doctor", "--json"}, false, nil
@@ -30,30 +48,34 @@ func build(body, inventory j.Value) ([]string, bool, error) {
 	}
 	clients := []string{}
 	seen := map[string]bool{}
-	for _, client := range body.Get("clients").Items {
-		if client.Kind != j.String {
+	rawClients, _ := body["clients"].([]any)
+	invClients, _ := inventory["clients"].([]any)
+	for _, rawClient := range rawClients {
+		client, ok := rawClient.(string)
+		if !ok {
 			return nil, false, fmt.Errorf("choose known clients")
 		}
 		known := false
-		for _, candidate := range inventory.Get("clients").Items {
-			if candidate.Get("id").Text == client.Text {
+		for _, candidate := range invClients {
+			candMap, _ := candidate.(map[string]any)
+			if candID, _ := candMap["id"].(string); candID == client {
 				known = true
 			}
 		}
 		if !known {
 			return nil, false, fmt.Errorf("choose known clients")
 		}
-		if !seen[client.Text] {
-			seen[client.Text] = true
-			clients = append(clients, client.Text)
+		if !seen[client] {
+			seen[client] = true
+			clients = append(clients, client)
 		}
 	}
 	if len(clients) == 0 {
 		return nil, false, fmt.Errorf("choose known clients")
 	}
-	name := body.Get("name")
-	validName := name.Kind == j.String && identifier.MatchString(name.Text) && name.Text != ".."
-	dry := body.Get("dryRun").Bool
+	name, nameOK := body["name"].(string)
+	validName := nameOK && identifier.MatchString(name) && name != ".."
+	dry, _ := body["dryRun"].(bool)
 	if resource == "skills" {
 		if action != "install" && action != "sync" && action != "remove" {
 			return nil, false, fmt.Errorf("unknown skill action")
@@ -61,41 +83,48 @@ func build(body, inventory j.Value) ([]string, bool, error) {
 		if !validName {
 			return nil, false, fmt.Errorf("invalid skill name")
 		}
-		kind, scope := body.Get("kind").Text, body.Get("scope").Text
+		kind, _ := body["kind"].(string)
+		scope, _ := body["scope"].(string)
 		if kind != "builtin" && kind != "external" {
 			return nil, false, fmt.Errorf("invalid source kind")
 		}
 		if scope != "global" && scope != "project" {
 			return nil, false, fmt.Errorf("invalid scope")
 		}
-		source := body.Get("source")
-		if source.Kind != j.Undefined && (source.Kind != j.String || len(text16.Units(source.Text)) > 2048 || strings.HasPrefix(source.Text, "-")) {
-			return nil, false, fmt.Errorf("invalid source")
+		sourceStr := ""
+		if sourceVal, hasSource := body["source"]; hasSource {
+			var ok bool
+			sourceStr, ok = sourceVal.(string)
+			if !ok || utf8.RuneCountInString(sourceStr) > 2048 || strings.HasPrefix(sourceStr, "-") {
+				return nil, false, fmt.Errorf("invalid source")
+			}
 		}
-		args := []string{"skill", action, name.Text, "--client", strings.Join(clients, ","), "--scope", scope, "--kind", kind, "--json"}
-		if source.Truthy() {
-			args = append(args, "--source", source.Text)
+		args := []string{"skill", action, name, "--client", strings.Join(clients, ","), "--scope", scope, "--kind", kind, "--json"}
+		if sourceStr != "" {
+			args = append(args, "--source", sourceStr)
 		}
 		if dry {
 			args = append(args, "--dry-run")
 		}
-		if value := body.Get("expectedRevision"); value.Kind != j.Undefined {
-			if value.Kind != j.String || !revision.MatchString(value.Text) {
+		if revVal, hasRev := body["expectedRevision"]; hasRev {
+			revStr, ok := revVal.(string)
+			if !ok || !revision.MatchString(revStr) {
 				return nil, false, fmt.Errorf("invalid preview revision")
 			}
-			args = append(args, "--expected-revision", value.Text)
+			args = append(args, "--expected-revision", revStr)
 		}
 		return args, !dry, nil
 	}
 	if (action != "add" && action != "remove" && action != "doctor") || !validName {
 		return nil, false, fmt.Errorf("invalid integration action")
 	}
-	args := []string{"integration", action, name.Text, "--client", strings.Join(clients, ","), "--json"}
+	args := []string{"integration", action, name, "--client", strings.Join(clients, ","), "--json"}
 	if dry && action != "doctor" {
 		args = append(args, "--dry-run")
 	}
 	return args, action != "doctor" && !dry, nil
 }
+
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The source uses Response.json, whose default type omits charset.
 	w.Header().Set("content-type", "application/json")
@@ -112,7 +141,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result := capability.JSON(r.Context(), h.Capability, []string{command, "list", "--json"})
 		status := 502
-		if result.Get("ok").Bool {
+		if ok, _ := result["ok"].(bool); ok {
 			status = 200
 		}
 		wire.JSON(w, status, result, true)
@@ -123,38 +152,43 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		wire.JSON(w, 400, map[string]any{"error": "expected a JSON object"}, true)
 		return
 	}
-	inventory := j.Obj()
-	if resource := body.Get("resource").Text; resource == "skills" || resource == "integrations" {
+	inventory := map[string]any{}
+	resource, _ := body["resource"].(string)
+	if resource == "skills" || resource == "integrations" {
 		listed := capability.JSON(r.Context(), h.Capability, []string{"skill", "list", "--json"})
-		inventory = listed.Get("data")
-		if !listed.Get("ok").Bool || !inventory.Get("ok").Bool || inventory.Get("clients").Kind != j.Array {
-			if listed.Get("ok").Bool {
-				failure := inventory.Get("error")
-				if !failure.Truthy() {
-					failure = j.Str("invalid skill inventory")
+		listedOK, _ := listed["ok"].(bool)
+		inv, invIsMap := listed["data"].(map[string]any)
+		invOK, _ := inv["ok"].(bool)
+		_, clientsIsArr := inv["clients"].([]any)
+		if !listedOK || !invIsMap || !invOK || !clientsIsArr {
+			if listedOK {
+				failure := inv["error"]
+				if !truthy(failure) {
+					failure = "invalid skill inventory"
 				}
-				listed = j.Obj(j.Field("ok", j.Bool(false)), j.Field("error", failure))
+				listed = map[string]any{"ok": false, "error": failure}
 			}
 			wire.JSON(w, 502, listed, true)
 			return
 		}
+		inventory = inv
 	}
 	args, writes, err := build(body, inventory)
 	if err != nil {
 		wire.JSON(w, 400, map[string]any{"error": err.Error()}, true)
 		return
 	}
-	if writes && !body.Get("confirm").Bool {
+	if confirm, _ := body["confirm"].(bool); writes && !confirm {
 		wire.JSON(w, 409, map[string]any{"error": "confirmation-required"}, true)
 		return
 	}
-	if writes && body.Get("resource").Text == "skills" && !body.Get("expectedRevision").Truthy() {
+	if writes && resource == "skills" && !truthy(body["expectedRevision"]) {
 		wire.JSON(w, 409, map[string]any{"error": "preview-required"}, true)
 		return
 	}
 	result := capability.JSON(r.Context(), h.Capability, args)
 	status := 502
-	if result.Get("ok").Bool {
+	if ok, _ := result["ok"].(bool); ok {
 		status = 200
 	}
 	wire.JSON(w, status, result, true)

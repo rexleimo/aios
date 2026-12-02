@@ -11,9 +11,7 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type ChangedFile struct {
@@ -31,15 +29,15 @@ type Observation struct {
 
 var safeSession = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-func Session(value string) (string, error) {
-	value = text16.TrimSpace(value)
-	if value == "" {
-		value = "default"
+func Session(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		v = "default"
 	}
-	if !safeSession.MatchString(value) {
+	if !safeSession.MatchString(v) {
 		return "", fmt.Errorf("unsafe sessionId: use only letters, numbers, dot, underscore, or dash")
 	}
-	return value, nil
+	return v, nil
 }
 func ledger(state, session string) string {
 	return filepath.Join(state, "sessions", session, "changed-files.jsonl")
@@ -57,28 +55,24 @@ func ReadLedger(ctx context.Context, state, session, library string) ([]string, 
 	}
 	paths := []string{}
 	for _, line := range strings.Split(raw, "\n") {
-		line = text16.TrimSpace(line)
+		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
 		var decoded any
-		if err := text16.Unmarshal([]byte(line), &decoded); err != nil {
-			var syntax *json.SyntaxError
-			if errors.As(err, &syntax) {
-				return nil, &text16.ValueError{Name: "SyntaxError", Message: value.JSONError([]byte(line), err)}
-			}
+		if err := json.Unmarshal([]byte(line), &decoded); err != nil {
 			return nil, err
 		}
-		row, err := j.Parse([]byte(line))
-		if err != nil {
-			return nil, err
+		if decoded == nil {
+			return nil, fmt.Errorf("Cannot read properties of null (reading 'path')")
 		}
-		if row.Kind == j.Null {
-			return nil, &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of null (reading 'path')"}
+		row, ok := decoded.(map[string]any)
+		if !ok {
+			continue
 		}
-		value := row.Get("path")
-		if value.Truthy() {
-			paths = append(paths, value.JSString())
+		p := row["path"]
+		if value.Truth(p) {
+			paths = append(paths, value.String(p))
 		}
 	}
 	return Unique(paths, library)
@@ -131,6 +125,13 @@ func Finish(ctx context.Context, cfg Config, session, at string, before Snapshot
 	if err != nil {
 		return out, err
 	}
+	type ledgerRow struct {
+		SchemaVersion int    `json:"schemaVersion"`
+		SessionID     string `json:"sessionId"`
+		Path          string `json:"path"`
+		ChangeType    string `json:"changeType"`
+		At            string `json:"at"`
+	}
 	for _, p := range paths {
 		if err := ctx.Err(); err != nil {
 			return out, err
@@ -147,8 +148,7 @@ func Finish(ctx context.Context, cfg Config, session, at string, before Snapshot
 			kind = "deleted"
 		}
 		if persist {
-			row := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("sessionId", j.Str(session)), j.Field("path", j.Str(p)), j.Field("changeType", j.Str(kind)), j.Field("at", j.Str(at)))
-			raw, err := j.Stringify(row, 0)
+			raw, err := json.Marshal(ledgerRow{SchemaVersion: 1, SessionID: session, Path: p, ChangeType: kind, At: at})
 			if err != nil {
 				return out, err
 			}

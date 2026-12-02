@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func exists(file string) bool { _, err := os.Stat(file); return err == nil }
@@ -18,7 +17,7 @@ func (g *graph) workspaceMemory(dbRoot, project, root string) {
 	summary := value.Units("")
 	if exists(pinned) {
 		raw, _ := os.ReadFile(pinned)
-		summary = graphClip(text16.DecodeUTF8(raw), 220)
+		summary = graphClip(string(raw), 220)
 	}
 	memory := g.readValue(file)
 	if memory == nil {

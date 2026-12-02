@@ -6,8 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode"
 )
 
 const pathSpace = `\x{0009}-\x{000d}\x{0020}\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
@@ -19,7 +18,7 @@ var trailingPathPunctuation = regexp.MustCompile(`[),;]+$`)
 var sourceLineLocation = regexp.MustCompile(`:\d+(?::\d+)?$`)
 
 func pathRoot(value string) string {
-	value = text16.TrimSpace(value)
+	value = strings.TrimSpace(value)
 	if value == "" {
 		return ""
 	}
@@ -30,7 +29,7 @@ func pathRoot(value string) string {
 	return filepath.ToSlash(absolute)
 }
 func touchedCandidate(candidate, workspace, cwd string) string {
-	value := strings.ReplaceAll(text16.TrimSpace(candidate), `\`, "/")
+	value := strings.ReplaceAll(strings.TrimSpace(candidate), `\`, "/")
 	if value == "" || strings.Contains(value, "://") {
 		return ""
 	}
@@ -86,7 +85,7 @@ func TouchedFiles(workspace, cwd string, values ...string) []string {
 				end, valid := found[3], found[3] == len(text)
 				if !valid {
 					next := []rune(text[end:])[0]
-					valid = text16.IsSpace(next) || strings.ContainsRune("`\"')>],", next) || index == 1 && strings.ContainsRune(".:", next)
+					valid = unicode.IsSpace(next) || next == '\ufeff' || strings.ContainsRune("`\"')>],", next) || index == 1 && strings.ContainsRune(".:", next)
 				}
 				if valid {
 					matches = append(matches, match{found[0], text[found[2]:end]})

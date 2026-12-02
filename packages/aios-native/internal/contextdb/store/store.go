@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/packet/schema"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Config struct {
@@ -140,7 +140,7 @@ func (s *Store) WorkspaceMeta() (any, error) {
 		return nil, err
 	}
 	var value any
-	err = text16.Unmarshal(raw, &value)
+	err = json.Unmarshal(raw, &value)
 	return value, err
 }
 
@@ -155,7 +155,13 @@ func (s *Store) InitializeWorkspace(ctx context.Context) (bool, error) {
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return false, err
 	}
-	meta := text16.Ordered(text16.Field{Key: "schemaVersion", Value: 1}, text16.Field{Key: "workspaceVersion", Value: 1}, text16.Field{Key: "lastUpdatedAt", Value: s.iso()}, text16.Field{Key: "lastUpdatedBy", Value: ""}, text16.Field{Key: "projectName", Value: "aios"})
+	meta := contextdb.Record{
+		"schemaVersion":    1,
+		"workspaceVersion": 1,
+		"lastUpdatedAt":    s.iso(),
+		"lastUpdatedBy":    "",
+		"projectName":      "aios",
+	}
 	return true, writeJSON(file, meta)
 }
 
@@ -207,7 +213,7 @@ func (s *Store) RebuildSkillIndex(ctx context.Context) (int, error) {
 				continue
 			}
 			relative, _ := filepath.Rel(s.WorkspaceRoot, file)
-			add(schema.MarkdownSkill(text16.DecodeUTF8(raw), entry.Name(), filepath.ToSlash(relative)))
+			add(schema.MarkdownSkill(string(raw), entry.Name(), filepath.ToSlash(relative)))
 		}
 	}
 	legacy := filepath.Join(s.WorkspaceRoot, "memory", "skills")
@@ -227,8 +233,8 @@ func (s *Store) RebuildSkillIndex(ctx context.Context) (int, error) {
 		if err != nil {
 			continue
 		}
-		value, err := text16.DecodeOrdered(raw)
-		if err != nil {
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
 			continue
 		}
 		relative, _ := filepath.Rel(s.WorkspaceRoot, file)
@@ -245,10 +251,10 @@ func (s *Store) RebuildSkillIndex(ctx context.Context) (int, error) {
 		sort.SliceStable(selected, func(i, j int) bool {
 			first, ok := selected[i].Name.(string)
 			if !ok {
-				comparisonError = fmt.Errorf("a.skill.name.localeCompare is not a function")
+				comparisonError = fmt.Errorf("skill name must be a string")
 				return false
 			}
-			return u.Compare(first, text16.JSString(selected[j].Name)) < 0
+			return u.Compare(first, stringValue(selected[j].Name)) < 0
 		})
 		err = u.Err()
 		u.Close()
@@ -267,7 +273,7 @@ func (s *Store) RebuildSkillIndex(ctx context.Context) (int, error) {
 	if err = os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return 0, err
 	}
-	return len(skills), writeJSON(file, text16.Ordered(text16.Field{Key: "skills", Value: skills}))
+	return len(skills), writeJSON(file, contextdb.Record{"skills": skills})
 }
 func (s *Store) Now() time.Time { return s.clock() }
 func (s *Store) iso() string    { return s.Now().UTC().Format("2006-01-02T15:04:05.000Z") }

@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -18,7 +19,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	driver "modernc.org/sqlite"
 )
 
@@ -63,11 +63,11 @@ func TestFollowupDerivedCostPresentationAndWire(t *testing.T) {
 	if !value.Numeric(total) || !math.IsInf(value.Number(total), 1) || value.String(total) != "Infinity" {
 		t.Fatalf("derived cost lost numeric/presentation value: %v", total)
 	}
-	encoded, err := text16.Marshal(cp)
+	encoded, err := json.Marshal(cp)
 	if err != nil || !bytes.Contains(encoded, []byte(`"totalTokens":null`)) {
 		t.Fatalf("checkpoint wire: %s %v", encoded, err)
 	}
-	if _, err = text16.Marshal(math.Inf(1)); err == nil {
+	if _, err = json.Marshal(math.Inf(1)); err == nil {
 		t.Fatal("global nonfinite rejection changed")
 	}
 	summary, err := os.ReadFile(s.SessionPaths("followup").Summary)
@@ -85,7 +85,7 @@ func TestFollowupDerivedCostPresentationAndWire(t *testing.T) {
 			t.Fatalf("packet after rebuild=%v: %s %v", rebuild, packet.Markdown, err)
 		}
 		out, err := query.SearchCheckpoints(ctx, s, contextdb.Record{"sessionId": "followup", "query": "overflow"})
-		wire, jsonErr := text16.Marshal(out)
+		wire, jsonErr := json.Marshal(out)
 		if err != nil || jsonErr != nil || !bytes.Contains(wire, []byte(`"totalTokens":null`)) {
 			t.Fatalf("SQLite after rebuild=%v: %s %v %v", rebuild, wire, err, jsonErr)
 		}
@@ -161,7 +161,7 @@ func TestFollowupExponentIDLookupBeforeAndAfterRebuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	state["lastEventSeq"], state["lastCheckpointSeq"] = "1e21", "1e21"
-	data, err := text16.Marshal(state)
+	data, err := json.Marshal(state)
 	if err != nil {
 		t.Fatal(err)
 	}

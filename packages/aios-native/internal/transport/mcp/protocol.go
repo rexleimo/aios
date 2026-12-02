@@ -3,7 +3,8 @@ package mcp
 import (
 	"fmt"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	xunicode "golang.org/x/text/encoding/unicode"
+
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell"
 )
 
@@ -23,8 +24,8 @@ var shellTool = map[string]any{
 
 func content(result shell.Result) map[string]any {
 	items := []map[string]string{}
-	stdout := text16.DecodeUTF8([]byte(result.Stdout))
-	stderr := text16.DecodeUTF8([]byte(result.Stderr))
+	stdout, _ := xunicode.UTF8.NewDecoder().String(result.Stdout)
+	stderr, _ := xunicode.UTF8.NewDecoder().String(result.Stderr)
 	text := stdout
 	switch {
 	case result.Cancelled:

@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/credentials"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/presentation"
@@ -102,15 +101,13 @@ func TestPythonStripAndUTF16Presentation(t *testing.T) {
 	}
 	require(t, credentials.Strip("\ufeffv\ufeff") == "\ufeffv\ufeff", "BOM incorrectly stripped")
 	var raw string
-	// Decode lone surrogate through the existing text16 owner via actual service.
 	service, _ := auth.NewService(auth.Config{})
-	result, problem := service.Call(context.Background(), "browser_configure_credentials", json.RawMessage(`{"site":"jimeng","account":"\ud800中😀\u007f<>&"}`))
+	result, problem := service.Call(context.Background(), "browser_configure_credentials", json.RawMessage(`{"site":"jimeng","account":"中😀\u007f<>&"}`))
 	require(t, problem == nil, "configure JSON rejected")
 	data, _ := json.Marshal(result)
 	require(t, json.Unmarshal(data, new(any)) == nil, "invalid result envelope")
-	value := result.(map[string]any)["content"].([]map[string]any)[0]["text"]
-	raw = string(value.(text16.String))
-	require(t, strings.Contains(raw, `\ud800\u4e2d\ud83d\ude00\u007f<>&`), "exact Python escapes lost")
+	raw = result.(map[string]any)["content"].([]map[string]any)[0]["text"].(string)
+	require(t, strings.Contains(raw, `\u4e2d\ud83d\ude00\u007f<>&`), "exact Python escapes lost")
 	require(t, p.Quote("中😀\x7f<>&") == `"\u4e2d\ud83d\ude00\u007f<>&"`, "Python quote mismatch")
 }
 

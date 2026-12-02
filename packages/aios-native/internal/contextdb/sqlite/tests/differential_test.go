@@ -2,13 +2,13 @@ package sqlite_test
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	cache "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type record = contextdb.Record
@@ -39,8 +39,8 @@ func native(t *testing.T, path string, ops []record) []any {
 		var options contextdb.SearchOptions
 		options.Limit = 20
 		if raw, ok := op["options"]; ok {
-			b, _ := text16.Marshal(raw)
-			if err = text16.Unmarshal(b, &options); err != nil {
+			b, _ := json.Marshal(raw)
+			if err = json.Unmarshal(b, &options); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -81,11 +81,11 @@ func native(t *testing.T, path string, ops []record) []any {
 		}
 		out = append(out, result)
 	}
-	b, err := text16.Marshal(out)
+	b, err := json.Marshal(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = text16.Unmarshal(b, &out); err != nil {
+	if err = json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -94,8 +94,8 @@ func native(t *testing.T, path string, ops []record) []any {
 func same(t *testing.T, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
-		g, _ := text16.MarshalIndent(got, "", "  ")
-		w, _ := text16.MarshalIndent(want, "", "  ")
+		g, _ := json.MarshalIndent(got, "", "  ")
+		w, _ := json.MarshalIndent(want, "", "  ")
 		t.Fatalf("mismatch\ngot: %s\nwant: %s", g, w)
 	}
 }

@@ -9,17 +9,17 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func normalizeProject(value string) string {
-	value = text16.TrimSpace(value)
+	value = strings.TrimSpace(value)
 	if value == "__all" || strings.EqualFold(value, "all") {
 		return ""
 	}
@@ -34,8 +34,12 @@ func (h *handler) project(params url.Values) string {
 }
 
 func parameter(params url.Values, key string, fallback float64) float64 {
-	value := text16.ParseNumber(params.Get(key))
-	if math.IsNaN(value) || math.IsInf(value, 0) || value == 0 {
+	raw := strings.TrimSpace(params.Get(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value == 0 {
 		return fallback
 	}
 	return value
@@ -188,7 +192,7 @@ func (h *handler) file(response http.ResponseWriter, request *http.Request) erro
 			candidates = append([]string{source}, candidates...)
 		}
 		for _, candidate := range candidates {
-			if text16.TrimSpace(candidate) == "" || filepath.IsAbs(candidate) {
+			if strings.TrimSpace(candidate) == "" || filepath.IsAbs(candidate) {
 				continue
 			}
 			path, inside := resolve(h.config.Data.WorkspaceRoot, candidate)
@@ -210,7 +214,7 @@ func (h *handler) file(response http.ResponseWriter, request *http.Request) erro
 		return nil
 	} else {
 		response.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, err = response.Write([]byte(text16.DecodeUTF8(content)))
+		_, err = response.Write(content)
 	}
 	return err
 }

@@ -3,8 +3,6 @@ package sqlite
 import (
 	"context"
 	"fmt"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const schema = `
@@ -126,7 +124,6 @@ func (d *DB) backfillRefs(ctx context.Context) error {
 			rows.Close()
 			return err
 		}
-		e.id, e.raw = text16.DecodeUTF8([]byte(e.id)), text16.DecodeUTF8([]byte(e.raw))
 		entries = append(entries, e)
 	}
 	err = rows.Err()

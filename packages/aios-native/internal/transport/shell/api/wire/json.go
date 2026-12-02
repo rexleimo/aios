@@ -2,19 +2,28 @@
 package wire
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
+func marshalJSON(body any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(body); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
 func JSON(w http.ResponseWriter, status int, body any, noStore bool) {
-	bytes, err := text16.Marshal(body)
+	raw, err := marshalJSON(body)
 	if err != nil {
 		status = http.StatusInternalServerError
-		bytes = []byte(`{"error":"serialization-failed"}`)
+		raw = []byte(`{"error":"serialization-failed"}`)
 	}
 	if w.Header().Get("content-type") == "" {
 		w.Header().Set("content-type", "application/json; charset=utf-8")
@@ -23,39 +32,45 @@ func JSON(w http.ResponseWriter, status int, body any, noStore bool) {
 		w.Header().Set("cache-control", "no-store")
 	}
 	w.WriteHeader(status)
-	_, _ = w.Write(bytes)
+	_, _ = w.Write(raw)
 }
-func ReadObject(request *http.Request, maxBytes int64) (j.Value, error) {
+
+func ReadObject(request *http.Request, maxBytes int64) (map[string]any, error) {
 	if request.Body == nil {
-		return j.Value{}, fmt.Errorf("invalid-body")
+		return nil, fmt.Errorf("invalid-body")
 	}
 	defer request.Body.Close()
 	var reader io.Reader = request.Body
 	if maxBytes > 0 {
 		if request.ContentLength > maxBytes {
-			return j.Value{}, fmt.Errorf("body-limit")
+			return nil, fmt.Errorf("body-limit")
 		}
 		reader = io.LimitReader(request.Body, maxBytes+1)
 	}
-	bytes, err := io.ReadAll(reader)
+	raw, err := io.ReadAll(reader)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	if maxBytes > 0 && int64(len(bytes)) > maxBytes {
-		return j.Value{}, fmt.Errorf("body-limit")
+	if maxBytes > 0 && int64(len(raw)) > maxBytes {
+		return nil, fmt.Errorf("body-limit")
 	}
-	value, err := j.Parse([]byte(text16.DecodeUTF8(bytes)))
-	if err != nil || value.Kind != j.Object {
-		return j.Value{}, fmt.Errorf("invalid-body")
+	var parsed any
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("invalid-body")
 	}
-	return value, nil
+	obj, ok := parsed.(map[string]any)
+	if !ok || obj == nil {
+		return nil, fmt.Errorf("invalid-body")
+	}
+	return obj, nil
 }
+
 func Frame(w io.Writer, event string, payload any) error {
-	bytes, err := text16.Marshal(payload)
+	raw, err := marshalJSON(payload)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, bytes)
+	_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, raw)
 	if flush, ok := w.(http.Flusher); ok {
 		flush.Flush()
 	}

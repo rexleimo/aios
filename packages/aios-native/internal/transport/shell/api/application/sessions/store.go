@@ -3,16 +3,17 @@
 package sessions
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode/utf8"
 )
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -59,6 +60,7 @@ func (s Store) stateRoot() string {
 	}
 	return filepath.Join(root, ".aios")
 }
+
 func (s Store) directory(id string) (string, error) {
 	if !idPattern.MatchString(id) {
 		return "", &Error{400, "invalid session id: " + slice(id, 40)}
@@ -70,55 +72,87 @@ func (s Store) directory(id string) (string, error) {
 	}
 	return directory, nil
 }
+
 func slice(text string, n int) string {
-	units := text16.Units(text)
-	if len(units) > n {
-		units = units[:n]
+	if n <= 0 {
+		return ""
 	}
-	return text16.FromUnits(units)
+	runes := []rune(text)
+	if len(runes) > n {
+		return string(runes[:n])
+	}
+	return text
 }
-func readJSON(file string) j.Value {
-	bytes, err := os.ReadFile(file)
-	if err != nil {
-		return j.Obj()
-	}
-	value, err := j.Parse([]byte(text16.DecodeUTF8(bytes)))
-	if err != nil {
-		return j.Obj()
-	}
-	return value
+
+func decodeUTF8(raw []byte) string {
+	return strings.ToValidUTF8(string(raw), "\uFFFD")
 }
-func readText(file string) string { bytes, _ := os.ReadFile(file); return text16.DecodeUTF8(bytes) }
-func readLines(file string) ([]j.Value, int) {
+
+func readJSON(file string) map[string]any {
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return []j.Value{}, 0
+		return map[string]any{}
 	}
-	rows := []j.Value{}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(decodeUTF8(raw)), &parsed); err != nil || parsed == nil {
+		return map[string]any{}
+	}
+	return parsed
+}
+
+func readText(file string) string {
+	raw, _ := os.ReadFile(file)
+	return decodeUTF8(raw)
+}
+
+func readLines(file string) ([]any, int) {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return []any{}, 0
+	}
+	rows := []any{}
 	total := 0
-	for _, line := range strings.Split(text16.DecodeUTF8(raw), "\n") {
+	for _, line := range strings.Split(decodeUTF8(raw), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		total++
-		if value, err := j.Parse([]byte(line)); err == nil {
+		var value any
+		if err := json.Unmarshal([]byte(line), &value); err == nil {
 			rows = append(rows, value)
 		}
 	}
 	return rows, total
 }
-func nullish(value j.Value, fallback string) string {
-	if value.Nullish() {
+
+func stringify(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case bool:
+		if v {
+			return "true"
+		}
+		return "false"
+	case float64:
+		if math.Trunc(v) == v && math.Abs(v) < 1e15 {
+			return strconv.FormatInt(int64(v), 10)
+		}
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+func nullish(value any, fallback string) string {
+	if value == nil {
 		return fallback
 	}
-	return value.JSString()
+	return stringify(value)
 }
-func valueOrNull(value j.Value) any {
-	if value.Kind == j.Undefined {
-		return nil
-	}
-	return value
-}
+
 func (s Store) List() []map[string]any {
 	base := filepath.Join(s.stateRoot(), "context-db/sessions")
 	entries, err := os.ReadDir(base)
@@ -135,38 +169,42 @@ func (s Store) List() []map[string]any {
 			continue
 		}
 		meta := readJSON(filepath.Join(directory, "meta.json"))
-		goal := j.Trim(nullish(meta.Get("goal"), ""))
-		if len(text16.Units(goal)) > 160 {
+		goal := strings.TrimSpace(nullish(meta["goal"], ""))
+		if utf8.RuneCountInString(goal) > 160 {
 			goal = slice(goal, 160) + "…"
 		}
 		tags := []string{}
-		if meta.Get("tags").Kind == j.Array {
-			for _, tag := range meta.Get("tags").Items {
-				tags = append(tags, tag.JSString())
+		if rawTags, ok := meta["tags"].([]any); ok {
+			for _, tag := range rawTags {
+				tags = append(tags, stringify(tag))
 			}
 		}
 		_, events := readLines(filepath.Join(directory, "l2-events.jsonl"))
 		_, checkpoints := readLines(filepath.Join(directory, "l1-checkpoints.jsonl"))
-		rows = append(rows, map[string]any{"sessionId": nullish(meta.Get("sessionId"), entry.Name()), "agent": nullish(meta.Get("agent"), ""), "project": nullish(meta.Get("project"), ""), "goal": goal, "status": nullish(meta.Get("status"), "unknown"), "tags": tags, "createdAt": valueOrNull(meta.Get("createdAt")), "updatedAt": valueOrNull(meta.Get("updatedAt")), "events": events, "checkpoints": checkpoints, "hasSummary": j.Trim(readText(filepath.Join(directory, "l0-summary.md"))) != ""})
+		rows = append(rows, map[string]any{
+			"sessionId":   nullish(meta["sessionId"], entry.Name()),
+			"agent":       nullish(meta["agent"], ""),
+			"project":     nullish(meta["project"], ""),
+			"goal":        goal,
+			"status":      nullish(meta["status"], "unknown"),
+			"tags":        tags,
+			"createdAt":   meta["createdAt"],
+			"updatedAt":   meta["updatedAt"],
+			"events":      events,
+			"checkpoints": checkpoints,
+			"hasSummary":  strings.TrimSpace(readText(filepath.Join(directory, "l0-summary.md"))) != "",
+		})
 	}
 	compare := s.Compare
 	if compare == nil {
 		compare = strings.Compare
 	}
-	asString := func(value any) string {
-		if value == nil {
-			return ""
-		}
-		if v, ok := value.(j.Value); ok {
-			return v.JSString()
-		}
-		return fmt.Sprint(value)
-	}
 	sort.SliceStable(rows, func(a, b int) bool {
-		return compare(asString(rows[b]["updatedAt"]), asString(rows[a]["updatedAt"])) < 0
+		return compare(stringify(rows[b]["updatedAt"]), stringify(rows[a]["updatedAt"])) < 0
 	})
 	return rows
 }
+
 func (s Store) Export(id string) (map[string]any, error) {
 	directory, err := s.directory(id)
 	if err != nil {
@@ -185,8 +223,17 @@ func (s Store) Export(id string) (map[string]any, error) {
 	if s.Now != nil {
 		now = s.Now()
 	}
-	return map[string]any{"exportedAt": now.UTC().Format("2006-01-02T15:04:05.000Z"), "schemaVersion": 1, "sessionId": nullish(meta.Get("sessionId"), id), "meta": meta, "summary": readText(filepath.Join(directory, "l0-summary.md")), "checkpoints": checkpoints, "events": events}, nil
+	return map[string]any{
+		"exportedAt":    now.UTC().Format("2006-01-02T15:04:05.000Z"),
+		"schemaVersion": 1,
+		"sessionId":     nullish(meta["sessionId"], id),
+		"meta":          meta,
+		"summary":       readText(filepath.Join(directory, "l0-summary.md")),
+		"checkpoints":   checkpoints,
+		"events":        events,
+	}, nil
 }
+
 func (s Store) Trash(id string) (string, error) {
 	directory, err := s.directory(id)
 	if err != nil {

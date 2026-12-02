@@ -2,96 +2,98 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	queryvalue "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-// parseOrderedJSON retains source JSON.parse syntax diagnostics and own-property
-// order. Unlike indexed readers, artifact readers do not skip malformed lines.
-func parseOrderedJSON(raw string) (j.Value, error) {
-	if _, err := text16.DecodeOrdered([]byte(raw)); err != nil {
-		return j.Value{}, &text16.ValueError{Name: "SyntaxError", Message: queryvalue.JSONError([]byte(raw), err)}
+func parseStrictJSON(raw string) (any, error) {
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		return nil, err
 	}
-	return j.Parse([]byte(raw))
+	return value, nil
 }
 
 // ReadSessionArtifactsOrdered exposes the strict filesystem artifact contract:
 // metadata, required checkpoints, then optional events. No index repair occurs.
-func (s *Store) ReadSessionArtifactsOrdered(ctx context.Context, id string) (j.Value, error) {
+func (s *Store) ReadSessionArtifactsOrdered(ctx context.Context, id string) (map[string]any, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	paths := s.SessionPaths(id)
 	metaRaw, err := files.ReadRequired(paths.Meta)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	meta, err := parseOrderedJSON(metaRaw)
+	meta, err := parseStrictJSON(metaRaw)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	lines := func(file string, optional bool) (j.Value, error) {
+	lines := func(file string, optional bool) ([]any, error) {
 		if err := ctx.Err(); err != nil {
-			return j.Value{}, err
+			return nil, err
 		}
 		raw, err := files.ReadRequired(file)
 		if optional && errors.Is(err, os.ErrNotExist) {
-			return j.Arr(), nil
+			return []any{}, nil
 		}
 		if err != nil {
-			return j.Value{}, err
+			return nil, err
 		}
-		rows := []j.Value{}
+		rows := []any{}
 		for _, line := range strings.Split(raw, "\n") {
-			line = text16.TrimSpace(line)
+			line = strings.TrimSpace(line)
 			if line == "" {
 				continue
 			}
-			row, err := parseOrderedJSON(line)
+			row, err := parseStrictJSON(line)
 			if err != nil {
-				return j.Value{}, err
+				return nil, err
 			}
 			rows = append(rows, row)
 		}
-		return j.Arr(rows...), nil
+		return rows, nil
 	}
 	checkpoints, err := lines(paths.Checkpoints, false)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	events, err := lines(paths.Events, true)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	return j.Obj(j.Field("meta", meta), j.Field("checkpoints", checkpoints), j.Field("events", events)), nil
+	return map[string]any{
+		"meta":        meta,
+		"checkpoints": checkpoints,
+		"events":      events,
+	}, nil
 }
 
 // FindLatestMetaOrdered follows learn-eval/io.mjs's filesystem scan. Individual
 // read/parse failures are best effort; sorting failures propagate after scanning.
-func (s *Store) FindLatestMetaOrdered(ctx context.Context) (j.Value, error) {
+func (s *Store) FindLatestMetaOrdered(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	entries, err := os.ReadDir(filepath.Join(s.Root, "sessions"))
 	if errors.Is(err, os.ErrNotExist) {
-		return j.Value{Kind: j.Null}, nil
+		return nil, nil
 	}
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
-	rows := []j.Value{}
+	rows := []any{}
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
-			return j.Value{}, err
+			return nil, err
 		}
 		if !entry.IsDir() {
 			continue
@@ -100,31 +102,35 @@ func (s *Store) FindLatestMetaOrdered(ctx context.Context) (j.Value, error) {
 		if err != nil {
 			continue
 		}
-		meta, err := parseOrderedJSON(raw)
+		meta, err := parseStrictJSON(raw)
 		if err == nil {
 			rows = append(rows, meta)
 		}
 	}
 	if len(rows) == 0 {
-		return j.Value{Kind: j.Null}, nil
+		return nil, nil
 	}
 	if len(rows) == 1 {
 		return rows[0], nil
 	}
 	u, err := icu.NewWithDirectory(s.LookupEnv("AIOS_ICU_LIBRARY_DIR"))
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	defer u.Close()
-	stamp := func(row j.Value) (string, error) {
-		if row.Nullish() {
-			return "", &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of " + row.JSString() + " (reading 'updatedAt')"}
+	stamp := func(row any) (string, error) {
+		if row == nil {
+			return "", fmt.Errorf("cannot read updatedAt from null session metadata")
 		}
-		value := j.First(row.Get("updatedAt"), j.Str(""))
-		if err := value.CheckCoercion(); err != nil {
-			return "", &text16.ValueError{Name: "TypeError", Message: err.Error()}
+		m, ok := row.(map[string]any)
+		if !ok {
+			return "", nil
 		}
-		return value.JSString(), nil
+		v, exists := m["updatedAt"]
+		if !exists || v == nil {
+			return "", nil
+		}
+		return stringValue(v), nil
 	}
 	var comparisonError error
 	sort.SliceStable(rows, func(a, b int) bool {
@@ -144,10 +150,10 @@ func (s *Store) FindLatestMetaOrdered(ctx context.Context) (j.Value, error) {
 		return u.Compare(right, left) < 0
 	})
 	if comparisonError != nil {
-		return j.Value{}, comparisonError
+		return nil, comparisonError
 	}
 	if err := u.Err(); err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	return rows[0], nil
 }

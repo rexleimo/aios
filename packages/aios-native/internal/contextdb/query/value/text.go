@@ -1,10 +1,12 @@
 package value
 
 import (
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"encoding/json"
+	"unicode"
+	"unicode/utf16"
 )
 
-// Text keeps JS UTF-16 slice boundaries intact through records and JSON.
+// Text holds UTF-16 code units for slice/length operations across query helpers.
 type Text []uint16
 
 func Units(v any) Text {
@@ -14,10 +16,10 @@ func Units(v any) Text {
 	if Nullish(v) {
 		return Text{}
 	}
-	return text16.Units(String(v))
+	return Text(utf16.Encode([]rune(String(v))))
 }
-func (t Text) String() string { return text16.FromUnits(t) }
-func White(r rune) bool       { return text16.IsSpace(r) }
+func (t Text) String() string { return string(utf16.Decode(t)) }
+func White(r rune) bool       { return unicode.IsSpace(r) || r == '\ufeff' }
 func (t Text) Trim() Text {
 	for len(t) > 0 && White(rune(t[0])) {
 		t = t[1:]
@@ -96,5 +98,5 @@ func UnitCompare(a, b string) int {
 	return 0
 }
 func (t Text) MarshalJSON() ([]byte, error) {
-	return text16.Quote(t.String())
+	return json.Marshal(t.String())
 }

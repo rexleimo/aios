@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/credentials"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
@@ -20,7 +19,7 @@ func callTool(t *testing.T, service mcp.Service, name string, args string) (map[
 	outer, ok := result.(map[string]any)
 	require(t, ok, "result content missing")
 	items := outer["content"].([]map[string]any)
-	text := string(items[0]["text"].(text16.String))
+	text := items[0]["text"].(string)
 	var inner map[string]any
 	if outer["isError"] != true {
 		require(t, json.Unmarshal([]byte(text), &inner) == nil, "inner result JSON invalid")

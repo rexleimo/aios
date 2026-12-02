@@ -1,12 +1,12 @@
 package packet
 
 import (
+	"encoding/json"
 	"math"
 	"sort"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type R = value.R
@@ -53,7 +53,7 @@ func signature(event R) string {
 		for _, key := range []string{"workItemRefs", "nextStateRefs"} {
 			normalized[key] = value.Or(t[key], []string{})
 		}
-		raw, _ := text16.Marshal(normalized)
+		raw, _ := json.Marshal(normalized)
 		serialized = string(raw)
 	}
 	return value.String(value.Field(event, "role")) + "|" + value.String(value.Field(event, "kind")) + "|" + value.Inline(event["text"]).String() + "|" + strings.Join(value.Refs(event["refs"]), ",") + "|" + serialized

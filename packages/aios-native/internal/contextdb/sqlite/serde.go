@@ -1,20 +1,26 @@
 package sqlite
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/json"
 	"math"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func trim(s string) string { return text16.TrimSpace(s) }
+func trim(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff'
+	})
+}
 
 func stringArray(raw string) []string {
 	var values []any
 	out := []string{}
-	if text16.Unmarshal([]byte(raw), &values) == nil {
+	if json.Unmarshal([]byte(raw), &values) == nil {
 		for _, v := range values {
 			if s, ok := v.(string); ok {
 				out = append(out, s)
@@ -27,30 +33,25 @@ func stringArray(raw string) []string {
 func object(raw any) contextdb.Record {
 	s, _ := raw.(string)
 	var obj contextdb.Record
-	if text16.Unmarshal([]byte(s), &obj) != nil {
+	if json.Unmarshal([]byte(s), &obj) != nil {
 		return nil
 	}
 	return obj
 }
 
 func jsonValue(v any) (string, error) {
-	// The shared codec preserves isolated UTF-16 units as JSON escapes, including
-	// nested object keys, and emits HTML/line separators as JSON.stringify does.
-	b, err := text16.Marshal(v)
-	return string(b), err
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(buf.String(), "\n"), nil
 }
 
 func bindArgs(args []any) []any {
 	out := make([]any, len(args))
-	for i, value := range args {
-		switch s := value.(type) {
-		case string:
-			value = text16.UTF8(s)
-		case text16.String:
-			value = text16.UTF8(string(s))
-		}
-		out[i] = value
-	}
+	copy(out, args)
 	return out
 }
 
@@ -114,11 +115,6 @@ func readRows(rows *sql.Rows) ([]contextdb.Record, error) {
 			value := values[i]
 			if n, ok := value.(int64); ok {
 				value = float64(n)
-			}
-			// SQL TEXT crosses Node's byte-decoding boundary before JSON.parse.
-			// This is deliberately different from WTF-8 parameter binding above.
-			if s, ok := value.(string); ok {
-				value = text16.DecodeUTF8([]byte(s))
 			}
 			row[name] = value
 		}

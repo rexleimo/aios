@@ -3,19 +3,26 @@ package jsonrpc
 import (
 	"bufio"
 	"io"
+	"strings"
+	"unicode"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	xunicode "golang.org/x/text/encoding/unicode"
 )
 
-// EachLine assembles unbounded CR/LF/CRLF frames before Node-compatible UTF-8
-// decoding and ECMAScript outside-whitespace trimming. It includes a nonempty
-// final unterminated frame and returns consumer/read errors without owning input.
+func isFrameSpace(r rune) bool {
+	return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff'
+}
+
+// EachLine assembles unbounded CR/LF/CRLF frames before UTF-8 decoding and
+// frame outside-whitespace trimming. It includes a nonempty final unterminated
+// frame and returns consumer/read errors without owning input.
 func EachLine(input io.Reader, consume func([]byte) error) error {
 	reader := bufio.NewReader(input)
 	var line []byte
 	afterCR := false
 	emit := func() error {
-		decoded := text16.TrimSpace(text16.DecodeUTF8(line))
+		raw, _ := xunicode.UTF8.NewDecoder().Bytes(line)
+		decoded := strings.TrimFunc(string(raw), isFrameSpace)
 		line = nil
 		if len(decoded) != 0 {
 			return consume([]byte(decoded))

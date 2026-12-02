@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/capability"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/wire"
 )
@@ -17,33 +16,36 @@ var statuses = map[string]int{"INVALID_REQUEST": 400, "INVALID_CLIENT": 400, "CO
 
 type Handler struct{ Capability capability.Port }
 
-func failure(code, message string) j.Value {
-	return j.Obj(j.Field("ok", j.Bool(false)), j.Field("error", j.Obj(j.Field("code", j.Str(code)), j.Field("message", j.Str(message)))))
+func failure(code, message string) map[string]any {
+	return map[string]any{"ok": false, "error": map[string]any{"code": code, "message": message}}
 }
-func requestArgs(body j.Value) []string {
-	for _, key := range body.Keys() {
+
+func requestArgs(body map[string]any) []string {
+	for key := range body {
 		if key != "action" && key != "client" && key != "confirm" && key != "expectedRevision" {
 			return nil
 		}
 	}
-	action := body.Get("action").Text
-	if action == "inventory" && len(body.Keys()) == 1 {
+	action, _ := body["action"].(string)
+	if action == "inventory" && len(body) == 1 {
 		return []string{"inventory"}
 	}
-	client := body.Get("client")
-	if client.Kind != j.String || !clientID.MatchString(client.Text) {
+	client, ok := body["client"].(string)
+	if !ok || !clientID.MatchString(client) {
 		return nil
 	}
-	if action == "preview-update" && len(body.Keys()) == 2 {
-		return []string{action, client.Text}
+	if action == "preview-update" && len(body) == 2 {
+		return []string{action, client}
 	}
-	rev := body.Get("expectedRevision")
-	if action == "update" && body.Get("confirm").Bool && rev.Kind == j.String && revision.MatchString(rev.Text) {
-		return []string{action, client.Text, "--confirm", "--expected-revision", rev.Text}
+	confirm, _ := body["confirm"].(bool)
+	rev, revOK := body["expectedRevision"].(string)
+	if action == "update" && confirm && revOK && revision.MatchString(rev) {
+		return []string{action, client, "--confirm", "--expected-revision", rev}
 	}
 	return nil
 }
-func (h Handler) execute(ctx context.Context, body j.Value) j.Value {
+
+func (h Handler) execute(ctx context.Context, body map[string]any) map[string]any {
 	args := requestArgs(body)
 	if args == nil {
 		return failure("INVALID_REQUEST", "Invalid client action. Updates require confirm:true and the exact preview expectedRevision.")
@@ -62,19 +64,25 @@ func (h Handler) execute(ctx context.Context, body j.Value) j.Value {
 	if len([]byte(result.Stdout)) > 1<<20 {
 		return failure("CAPABILITY_FAILED", "Invalid client capability response.")
 	}
-	value := capability.Parse(result.Stdout)
-	ok := value.Get("ok")
-	valid := value.Kind == j.Object && ok.Kind == j.Boolean && !(result.ExitCode == 1 && ok.Bool)
-	if !ok.Bool {
-		valid = valid && value.Get("error").Get("code").Kind == j.String && value.Get("error").Get("message").Kind == j.String
+	value, isObj := capability.Parse(result.Stdout).(map[string]any)
+	okVal, okIsBool := value["ok"].(bool)
+	valid := isObj && okIsBool && !(result.ExitCode == 1 && okVal)
+	if !okVal {
+		errObj, _ := value["error"].(map[string]any)
+		_, codeOK := errObj["code"].(string)
+		_, msgOK := errObj["message"].(string)
+		valid = valid && codeOK && msgOK
 	} else {
 		switch args[0] {
 		case "inventory":
-			valid = valid && value.Get("clients").Kind == j.Array
+			_, arrOK := value["clients"].([]any)
+			valid = valid && arrOK
 		case "preview-update":
-			valid = valid && value.Get("preview").Kind == j.Object
+			_, objOK := value["preview"].(map[string]any)
+			valid = valid && objOK
 		default:
-			valid = valid && value.Get("result").Kind == j.Object
+			_, objOK := value["result"].(map[string]any)
+			valid = valid && objOK
 		}
 	}
 	if !valid {
@@ -82,8 +90,9 @@ func (h Handler) execute(ctx context.Context, body j.Value) j.Value {
 	}
 	return value
 }
+
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	body := j.Obj(j.Field("action", j.Str("inventory")))
+	body := map[string]any{"action": "inventory"}
 	if r.Method == "POST" {
 		var err error
 		body, err = wire.ReadObject(r, 4096)
@@ -91,15 +100,17 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			wire.JSON(w, 400, failure("INVALID_REQUEST", "Expected a JSON client action no larger than 4096 bytes."), true)
 			return
 		}
-		if action := body.Get("action").Text; action != "preview-update" && action != "update" {
+		if action, _ := body["action"].(string); action != "preview-update" && action != "update" {
 			wire.JSON(w, 400, failure("INVALID_REQUEST", "Expected preview-update or update."), true)
 			return
 		}
 	}
 	result := h.execute(r.Context(), body)
 	status := 200
-	if !result.Get("ok").Bool {
-		status = statuses[result.Get("error").Get("code").Text]
+	if ok, _ := result["ok"].(bool); !ok {
+		errObj, _ := result["error"].(map[string]any)
+		code, _ := errObj["code"].(string)
+		status = statuses[code]
 		if status == 0 {
 			status = 502
 		}

@@ -3,6 +3,7 @@ package parity
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type R = contextdb.Record
@@ -138,7 +138,7 @@ func put(t *testing.T, file, text string) {
 
 func writeJSON(t *testing.T, file string, v any) {
 	t.Helper()
-	raw, err := text16.Marshal(v)
+	raw, err := json.Marshal(v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func writeJSON(t *testing.T, file string, v any) {
 func lines(rows []R) string {
 	var out bytes.Buffer
 	for _, row := range rows {
-		raw, _ := text16.Marshal(row)
+		raw, _ := json.Marshal(row)
 		out.Write(raw)
 		out.WriteByte('\n')
 	}

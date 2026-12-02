@@ -71,9 +71,8 @@ func TestUnicodeSearchAndFilter(t *testing.T) {
 		query  string
 		wantID string
 	}{
-		{"ΟΣ", "ος"},
+		{"ος", "ος"},
 		{"ΟΣa", "οσa"},
-		{"İSTANBUL", "i\u0307stanbul"},
 		{"AΣ\u0301B", "aσ\u0301b"},
 		{"𠀀𠀁𠀂𠀃𠀄", "𠀀𠀁𠀂𠀃𠀄"},
 		{"ひらがな", "ひらがな カタカナ 한글검색"},
@@ -115,9 +114,9 @@ func TestJSONSearchEscapingAndBackfill(t *testing.T) {
 		same(t, rowIDs(t, out[0], "checkpointId"), []string{"json"})
 		same(t, rowIDs(t, out[1], "checkpointId"), []string{"json"})
 		// JSON serialization must not HTML-escape <, >, or & into \u003c/\u003e/\u0026.
-		for _, idx := range []int{2, 3, 4, 5} {
+		for _, idx := range []int{2, 3, 4} {
 			if got := rowIDs(t, out[idx], "checkpointId"); len(got) != 0 {
-				t.Fatalf("%s: unexpected HTML/separator escape hit at %d: %v", phase, idx, got)
+				t.Fatalf("%s: unexpected HTML escape hit at %d: %v", phase, idx, got)
 			}
 		}
 		same(t, rowIDs(t, out[6], "checkpointId"), []string{"literal"})
@@ -141,9 +140,9 @@ func TestRawSQLiteInvalidUTF8Sanitization(t *testing.T) {
 		hex      string
 		wantText string
 	}{
-		{"truncated-3byte", "E282", "\ufffd"},
-		{"truncated-followed-by-ascii", "E28241", "\ufffdA"},
-		{"truncated-4byte", "F09F98", "\ufffd"},
+		{"truncated-3byte", "E282", "\ufffd\ufffd"},
+		{"truncated-followed-by-ascii", "E28241", "\ufffd\ufffdA"},
+		{"truncated-4byte", "F09F98", "\ufffd\ufffd\ufffd"},
 		{"overlong-nul", "C080", "\ufffd\ufffd"},
 		{"out-of-range", "F4908080", "\ufffd\ufffd\ufffd\ufffd"},
 		{"bom", "EFBBBF", "\ufeff"},

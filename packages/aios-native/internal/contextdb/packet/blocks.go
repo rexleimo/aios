@@ -9,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func bullets(raw any, empty string) []string {
@@ -175,7 +174,7 @@ func offloadBlock(s *store.Store, session string) (value.Text, error) {
 	if err != nil {
 		return nil, err
 	}
-	text := value.Units(text16.DecodeUTF8(raw))
+	text := value.Units(string(raw))
 	truncated := len(text) > 12000
 	if truncated {
 		text = value.Concat(text.Slice(0, 12000).TrimEnd(), "\n%% [truncated: canvas exceeds 12000 chars]\n")

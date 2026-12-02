@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/capability"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/wire"
 )
@@ -16,24 +15,28 @@ type Handler struct {
 	Previews   *Previews
 }
 
-func (h Handler) list(ctx context.Context) j.Value {
+func (h Handler) list(ctx context.Context) map[string]any {
 	result := capability.JSON(ctx, h.Capability, []string{"mcp", "list", "--json"})
-	if result.Get("data").Get("schema").Text != "mcp.list.v1" {
-		result.Set("ok", j.Bool(false))
+	data, _ := result["data"].(map[string]any)
+	schema, _ := data["schema"].(string)
+	if schema != "mcp.list.v1" {
+		result["ok"] = false
 	}
 	return result
 }
+
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		listed := h.list(r.Context())
-		if !listed.Get("ok").Bool {
+		if !boolField(listed, "ok") {
 			wire.JSON(w, 502, map[string]any{"ok": false, "error": "mcp-list-failed"}, true)
 			return
 		}
-		rows, summary := inventory(listed.Get("data"), h.Root)
-		drift := listed.Get("data").Get("drift")
-		if drift.Nullish() {
-			drift = j.Arr()
+		data, _ := listed["data"].(map[string]any)
+		rows, summary := inventory(data, h.Root)
+		drift := data["drift"]
+		if drift == nil {
+			drift = []any{}
 		}
 		wire.JSON(w, 200, map[string]any{"ok": true, "rows": rows, "summary": summary, "drift": drift}, true)
 		return
@@ -48,8 +51,8 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "DELETE" {
-		if id := body.Get("previewId"); id.Kind == j.String {
-			h.Previews.revoke(id.Text)
+		if id, ok := body["previewId"].(string); ok {
+			h.Previews.revoke(id)
 			wire.JSON(w, 200, map[string]any{"ok": true}, true)
 		} else {
 			wire.JSON(w, 400, map[string]any{"ok": false, "error": "invalid-preview-id"}, true)
@@ -59,30 +62,34 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status, payload := h.post(r.Context(), body)
 	wire.JSON(w, status, payload, true)
 }
-func (h Handler) post(ctx context.Context, body j.Value) (int, j.Value) {
-	reply := func(status int, message string) (int, j.Value) {
-		return status, j.Obj(j.Field("ok", j.Bool(false)), j.Field("error", j.Str(message)))
+
+func (h Handler) post(ctx context.Context, body map[string]any) (int, map[string]any) {
+	reply := func(status int, message string) (int, map[string]any) {
+		return status, map[string]any{"ok": false, "error": message}
 	}
-	action := body.Get("action").Text
-	writing := writes(action) && !body.Get("dryRun").Bool
-	approval := h.Previews.consume(body.Get("previewId").Text)
-	if writing && !body.Get("confirm").Bool {
+	action, _ := body["action"].(string)
+	dryRun := boolField(body, "dryRun")
+	writing := writes(action) && !dryRun
+	previewID, _ := body["previewId"].(string)
+	approval := h.Previews.consume(previewID)
+	if writing && !boolField(body, "confirm") {
 		return reply(409, "confirmation-required")
 	}
 	if action == "add" && writing && approval == nil {
 		status, result := reply(409, "preview-required")
-		result.Set("detail", j.Str("Run a fresh safe preview, then explicitly approve it."))
+		result["detail"] = "Run a fresh safe preview, then explicitly approve it."
 		return status, result
 	}
 	listed := h.list(ctx)
-	if !listed.Get("ok").Bool {
+	if !boolField(listed, "ok") {
 		return reply(502, "mcp-list-failed")
 	}
-	args, err := build(action, body, listed.Get("data").Get("landings"))
+	data, _ := listed["data"].(map[string]any)
+	args, err := build(action, body, arrayOrEmpty(data["landings"]))
 	if err != nil {
 		return reply(400, "invalid-action-arguments")
 	}
-	bypass := body.Get("adopt").Bool || body.Get("restore").Bool || body.Get("force").Bool
+	bypass := boolField(body, "adopt") || boolField(body, "restore") || boolField(body, "force")
 	scope := []string{h.Root, h.Capability.Identity}
 	if action == "add" && writing {
 		if bypass {
@@ -97,30 +104,44 @@ func (h Handler) post(ctx context.Context, body j.Value) (int, j.Value) {
 		revision = approval.Revision
 	}
 	execution := h.Capability.Execute(ctx, capability.Request{Args: args, Env: map[string]string{"AIOS_MCP_EXPECTED_REVISION": revision}, Timeout: 60 * time.Second, MaxBytes: 8 << 20})
-	result := capability.Parse(execution.Stdout)
-	valid := execution.Err == nil && execution.ExitCode == 0 && result.Get("exitCode").Kind == j.Number && result.Get("exitCode").Num == 0 && result.Get("schema").Text == "mcp.action.v1" && result.Get("command").Text == action && (action == "doctor" || in(result.Get("status").Text, "installed", "restored", "uninstalled", "adopted", "unchanged", "planned"))
-	ok := valid && (action != "add" || body.Get("dryRun").Bool && !bypass && safePreview(result) || !body.Get("dryRun").Bool && in(result.Get("status").Text, "installed", "unchanged") && !result.Get("dryRun").Bool)
-	viewArgs := []j.Value{}
+	parsed := capability.Parse(execution.Stdout)
+	result, _ := parsed.(map[string]any)
+	exitCode, exitOK := result["exitCode"].(float64)
+	schema, _ := result["schema"].(string)
+	command, _ := result["command"].(string)
+	status, _ := result["status"].(string)
+	valid := execution.Err == nil && execution.ExitCode == 0 && exitOK && exitCode == 0 && schema == "mcp.action.v1" && command == action && (action == "doctor" || in(status, "installed", "restored", "uninstalled", "adopted", "unchanged", "planned"))
+	ok := valid && (action != "add" || dryRun && !bypass && safePreview(result) || !dryRun && in(status, "installed", "unchanged") && !boolField(result, "dryRun"))
+	viewArgs := make([]string, 0, len(args))
 	for index, arg := range args {
 		if index > 0 && args[index-1] == "--entry" {
 			arg = "<entry omitted>"
 		}
-		viewArgs = append(viewArgs, j.Str(arg))
+		viewArgs = append(viewArgs, arg)
 	}
-	payload := j.Obj(j.Field("ok", j.Bool(ok)), j.Field("action", j.Str(action)), j.Field("exitCode", j.Num(float64(execution.ExitCode))), j.Field("argv", j.Arr(viewArgs...)), j.Field("result", project(result)), j.Field("stderr", j.Str("")), j.Field("refreshRequired", j.Bool(writing)))
-	if ok && action == "add" && body.Get("dryRun").Bool {
-		preview, err := h.Previews.issue(previewDigest(args, scope), result.Get("revision").Text)
+	payload := map[string]any{
+		"ok":              ok,
+		"action":          action,
+		"exitCode":        execution.ExitCode,
+		"argv":            viewArgs,
+		"result":          project(result),
+		"stderr":          "",
+		"refreshRequired": writing,
+	}
+	if ok && action == "add" && dryRun {
+		rev, _ := result["revision"].(string)
+		preview, err := h.Previews.issue(previewDigest(args, scope), rev)
 		if err != nil {
 			return reply(500, "preview-unavailable")
 		}
-		payload.Set("preview", j.Obj(j.Field("id", j.Str(preview["id"].(string))), j.Field("expiresAt", j.Num(float64(preview["expiresAt"].(int64))))))
+		payload["preview"] = map[string]any{"id": preview["id"], "expiresAt": preview["expiresAt"]}
 	}
 	if !ok {
 		message := "mcp-action-rejected"
-		if result.Kind == j.Undefined {
+		if parsed == nil {
 			message = "mcp-execution-failed"
 		}
-		payload.Set("error", j.Str(message))
+		payload["error"] = message
 	}
 	return 200, payload
 }

@@ -5,21 +5,20 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
-func declared(root string, packet j.Value, ref string) bool {
+func declared(root string, packet map[string]any, ref string) bool {
 	ref = comparison(workspaceRef(root, ref))
 	if ref == "" {
 		return false
 	}
-	for _, target := range array(packet.Get("task").Get("targets")) {
+	task := get(packet, "task")
+	for _, target := range array(get(task, "targets")) {
 		if comparison(workspaceRef(root, str(target))) == ref {
 			return true
 		}
 	}
-	for _, pattern := range array(packet.Get("task").Get("allowedWrites")) {
+	for _, pattern := range array(get(task, "allowedWrites")) {
 		p := comparison(workspaceRef(root, str(pattern)))
 		if p == "" {
 			continue
@@ -48,21 +47,24 @@ func declared(root string, packet j.Value, ref string) bool {
 	}
 	return false
 }
-func (s Service) preflight(ctx context.Context, root string, packet, receipt, mutationRefs j.Value) (j.Value, error) {
+func (s Service) preflight(ctx context.Context, root string, packet, receipt map[string]any, mutationRefs any) (map[string]any, error) {
 	if root == "" {
-		return j.Value{}, fmt.Errorf("evaluateExecutionContextPreflight requires rootDir")
+		return nil, fmt.Errorf("evaluateExecutionContextPreflight requires rootDir")
 	}
-	if str(packet.Get("kind")) != "contextdb.execution-context-packet" {
-		return j.Value{}, fmt.Errorf("evaluateExecutionContextPreflight requires an ExecutionContextPacket")
+	if str(packet["kind"]) != "contextdb.execution-context-packet" {
+		return nil, fmt.Errorf("evaluateExecutionContextPreflight requires an ExecutionContextPacket")
 	}
-	if str(receipt.Get("kind")) != "contextdb.context-receipt" {
-		return j.Value{}, fmt.Errorf("evaluateExecutionContextPreflight requires a ContextReceipt")
+	if str(receipt["kind"]) != "contextdb.context-receipt" {
+		return nil, fmt.Errorf("evaluateExecutionContextPreflight requires a ContextReceipt")
 	}
-	byRef := map[string]j.Value{}
-	for _, d := range array(receipt.Get("decisions")) {
-		byRef[normalizeRef(str(d.Get("ref")))] = d
+	byRef := map[string]map[string]any{}
+	for _, item := range array(receipt["decisions"]) {
+		if d, ok := item.(map[string]any); ok {
+			byRef[normalizeRef(str(d["ref"]))] = d
+		}
 	}
-	required, mutations := j.Arr(), j.Arr()
+	required := []map[string]any{}
+	mutations := []map[string]any{}
 	blockReasons := []string{}
 	seen := map[string]bool{}
 	add := func(reason string) {
@@ -71,17 +73,18 @@ func (s Service) preflight(ctx context.Context, root string, packet, receipt, mu
 			blockReasons = append(blockReasons, reason)
 		}
 	}
-	for _, item := range array(packet.Get("items")) {
-		if item.Get("required").Kind != j.Boolean || !item.Get("required").Bool {
+	for _, rawItem := range array(packet["items"]) {
+		item, ok := rawItem.(map[string]any)
+		if !ok || !boolVal(item["required"]) {
 			continue
 		}
-		ref := str(item.Get("ref"))
+		ref := str(item["ref"])
 		current, err := readSource(ctx, root, ref, "", false)
 		if err != nil {
-			return j.Value{}, err
+			return nil, err
 		}
-		read := byRef[normalizeRef(ref)].Get("read").Bool
-		expected := strings.ToLower(trim(j.First(item.Get("expectedHash"), item.Get("sourceHash"), j.Str(""))))
+		read := boolVal(byRef[normalizeRef(ref)]["read"])
+		expected := strings.ToLower(trim(first(item["expectedHash"], item["sourceHash"], "")))
 		reasons := []string{}
 		if !current.exists {
 			reasons = append(reasons, "required_context_missing")
@@ -95,23 +98,23 @@ func (s Service) preflight(ctx context.Context, root string, packet, receipt, mu
 		for _, reason := range reasons {
 			add(reason)
 		}
-		required.Items = append(required.Items, obj("ref", normalizeRef(ref), "expectedHash", expected, "currentHash", current.hash, "read", read, "reasons", reasons))
+		required = append(required, obj("ref", normalizeRef(ref), "expectedHash", expected, "currentHash", current.hash, "read", read, "reasons", reasons))
 	}
-	for _, value := range array(mutationRefs) {
-		ref := workspaceRef(root, str(value))
+	for _, v := range array(mutationRefs) {
+		ref := workspaceRef(root, str(v))
 		if ref == "" {
 			continue
 		}
 		isDeclared := declared(root, packet, ref)
-		mutations.Items = append(mutations.Items, obj("ref", ref, "declared", isDeclared))
+		mutations = append(mutations, obj("ref", ref, "declared", isDeclared))
 		if !isDeclared {
 			add("undeclared_target")
 		}
 	}
-	decisionDigest := digest(obj("contextRevision", packet.Get("contextRevision"), "receiptDigest", receipt.Get("decisionDigest"), "required", required, "mutations", mutations, "wouldBlockReasons", blockReasons))
+	decisionDigest := digest(obj("contextRevision", packet["contextRevision"], "receiptDigest", receipt["decisionDigest"], "required", required, "mutations", mutations, "wouldBlockReasons", blockReasons))
 	verdict := "ready"
 	if len(blockReasons) > 0 {
 		verdict = "warning"
 	}
-	return obj("schemaVersion", 1, "kind", "contextdb.execution-context-preflight", "mode", "shadow", "verdict", verdict, "wouldBlock", len(blockReasons) > 0, "wouldBlockReasons", blockReasons, "admissionChanged", false, "contextRevision", packet.Get("contextRevision"), "decisionDigest", decisionDigest, "required", required, "mutations", mutations), nil
+	return obj("schemaVersion", 1, "kind", "contextdb.execution-context-preflight", "mode", "shadow", "verdict", verdict, "wouldBlock", len(blockReasons) > 0, "wouldBlockReasons", blockReasons, "admissionChanged", false, "contextRevision", packet["contextRevision"], "decisionDigest", decisionDigest, "required", required, "mutations", mutations), nil
 }

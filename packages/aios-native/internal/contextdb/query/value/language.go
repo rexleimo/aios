@@ -2,9 +2,9 @@ package value
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Language struct{ u *icu.Engine }
@@ -21,12 +21,12 @@ func (l *Language) Err() error              { return l.u.Err() }
 func (l *Language) Lower(s string) string   { return l.u.Lower(s) }
 func (l *Language) Compare(a, b string) int { return l.u.Compare(a, b) }
 func (l *Language) Tokens(text string) []string {
-	chunks := strings.FieldsFunc(l.Lower(text), func(r rune) bool { return !text16.IsLetter(r) && !text16.IsNumber(r) })
+	chunks := strings.FieldsFunc(l.Lower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	tokens := []string{}
 	for _, chunk := range chunks {
 		chars := []rune{}
 		for _, r := range chunk {
-			if text16.IsCJKScript(r) {
+			if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
 				chars = append(chars, r)
 			}
 		}

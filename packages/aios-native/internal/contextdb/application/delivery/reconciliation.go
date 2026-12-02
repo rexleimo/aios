@@ -9,9 +9,7 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/delivery/mutation"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type mutationToken struct {
@@ -31,16 +29,17 @@ func (s Service) env(key string) string {
 func (s Service) mutationConfig(root, state string) mutation.Config {
 	return mutation.Config{Root: root, StateRoot: state, Library: s.env("AIOS_ICU_LIBRARY_DIR"), MaxEntries: s.env("AIOS_SESSION_WORKSPACE_SNAPSHOT_MAX_ENTRIES")}
 }
-func packetInput(root string, observation ContextObservation) (j.Value, error) {
+func packetInput(root string, observation ContextObservation) (map[string]any, error) {
 	if root == "" {
-		return j.Value{}, fmt.Errorf("evaluateContextReconciliation requires rootDir")
+		return nil, fmt.Errorf("evaluateContextReconciliation requires rootDir")
 	}
-	packet, err := j.Parse(observation.Packet)
-	if err != nil {
-		return j.Value{}, err
+	var decoded any
+	if err := json.Unmarshal(observation.Packet, &decoded); err != nil {
+		return nil, err
 	}
-	if str(packet.Get("kind")) != "contextdb.execution-context-packet" {
-		return j.Value{}, fmt.Errorf("evaluateContextReconciliation requires an ExecutionContextPacket")
+	packet, ok := decoded.(map[string]any)
+	if !ok || str(packet["kind"]) != "contextdb.execution-context-packet" {
+		return nil, fmt.Errorf("evaluateContextReconciliation requires an ExecutionContextPacket")
 	}
 	return packet, nil
 }
@@ -64,7 +63,7 @@ func (s Service) Begin(ctx context.Context, r ContextRequest, observation Contex
 	if err != nil {
 		return nil, err
 	}
-	return text16.Marshal(mutationToken{1, "contextdb.delivery-mutation-token", str(packet.Get("task").Get("id")), str(packet.Get("contextRevision")), before})
+	return raw(mutationToken{1, "contextdb.delivery-mutation-token", str(get(packet["task"], "id")), str(packet["contextRevision"]), before})
 }
 
 // Finalize reconciles actual workspace changes and canonical ledger/Git evidence.
@@ -80,7 +79,7 @@ func (s Service) Finalize(ctx context.Context, r ContextRequest, observation Con
 	defer data.Close()
 	session := r.Session
 	if session == "" {
-		session = str(packet.Get("plan").Get("sessionId"))
+		session = str(get(packet["plan"], "sessionId"))
 	}
 	if session == "" {
 		session = "orchestrate"
@@ -92,10 +91,10 @@ func (s Service) Finalize(ctx context.Context, r ContextRequest, observation Con
 	var workspace *mutation.Observation
 	if len(token) > 0 && string(token) != "null" {
 		var before mutationToken
-		if err := text16.Unmarshal(token, &before); err != nil {
+		if err := json.Unmarshal(token, &before); err != nil {
 			return nil, err
 		}
-		if before.SchemaVersion != 1 || before.Kind != "contextdb.delivery-mutation-token" || comparison(before.Before.Root) != comparison(data.WorkspaceRoot) || before.TaskID != str(packet.Get("task").Get("id")) || before.ContextRevision != str(packet.Get("contextRevision")) {
+		if before.SchemaVersion != 1 || before.Kind != "contextdb.delivery-mutation-token" || comparison(before.Before.Root) != comparison(data.WorkspaceRoot) || before.TaskID != str(get(packet["task"], "id")) || before.ContextRevision != str(packet["contextRevision"]) {
 			return nil, fmt.Errorf("context delivery mutation token does not match prepared workspace/task/revision")
 		}
 		observed, err := mutation.Finish(ctx, s.mutationConfig(data.WorkspaceRoot, data.StateRoot), session, s.timestamp(), before.Before, r.Persist)
@@ -158,7 +157,7 @@ func (s Service) Finalize(ctx context.Context, r ContextRequest, observation Con
 		return nil, err
 	}
 	targets := []string{}
-	for _, target := range array(packet.Get("task").Get("targets")) {
+	for _, target := range array(get(packet["task"], "targets")) {
 		targets = append(targets, str(target))
 	}
 	declaredPaths, err := mutation.Unique(targets, library)
@@ -193,22 +192,14 @@ func (s Service) Finalize(ctx context.Context, r ContextRequest, observation Con
 	if !git.Available {
 		reasons = append(reasons, "reconciliation_git_unavailable")
 	}
-	decision := obj("contextRevision", packet.Get("contextRevision"), "sessionId", session, "workspaceObservationUnavailable", unavailable, "declaredPaths", declaredPaths, "derivedPrefixes", derived, "ledgerPaths", ledgerPaths, "gitPaths", gitPaths, "actualPaths", actual, "undeclaredPaths", undeclared, "missingDeclaredPaths", missing, "wouldBlockReasons", reasons)
+	decision := obj("contextRevision", packet["contextRevision"], "sessionId", session, "workspaceObservationUnavailable", unavailable, "declaredPaths", declaredPaths, "derivedPrefixes", derived, "ledgerPaths", ledgerPaths, "gitPaths", gitPaths, "actualPaths", actual, "undeclaredPaths", undeclared, "missingDeclaredPaths", missing, "wouldBlockReasons", reasons)
 	decisionRaw, err := raw(decision)
 	if err != nil {
 		return nil, err
 	}
 	decisionDigest := files.SHA256Bytes(decisionRaw)
 	receiptPath := filepath.Join(data.Root, "reconciliation", session, decisionDigest[:24]+".json")
-	gitRaw, err := text16.Marshal(git.Observations)
-	if err != nil {
-		return nil, err
-	}
-	observations, err := j.Parse(gitRaw)
-	if err != nil {
-		return nil, err
-	}
-	result := obj("schemaVersion", 1, "kind", "contextdb.context-reconciliation-receipt", "mode", "shadow", "generatedAt", s.timestamp(), "decisionDigest", decisionDigest, "contextRevision", packet.Get("contextRevision"), "sessionId", session, "workspaceObservationUnavailable", unavailable, "declaredPaths", declaredPaths, "derivedPrefixes", derived, "ledgerPaths", ledgerPaths, "gitPaths", gitPaths, "actualPaths", actual, "undeclaredPaths", undeclared, "missingDeclaredPaths", missing, "gitAvailable", git.Available, "gitObservations", observations, "wouldBlock", len(reasons) > 0, "wouldBlockReasons", reasons, "admissionChanged", false, "receiptPath", receiptPath)
+	result := obj("schemaVersion", 1, "kind", "contextdb.context-reconciliation-receipt", "mode", "shadow", "generatedAt", s.timestamp(), "decisionDigest", decisionDigest, "contextRevision", packet["contextRevision"], "sessionId", session, "workspaceObservationUnavailable", unavailable, "declaredPaths", declaredPaths, "derivedPrefixes", derived, "ledgerPaths", ledgerPaths, "gitPaths", gitPaths, "actualPaths", actual, "undeclaredPaths", undeclared, "missingDeclaredPaths", missing, "gitAvailable", git.Available, "gitObservations", git.Observations, "wouldBlock", len(reasons) > 0, "wouldBlockReasons", reasons, "admissionChanged", false, "receiptPath", receiptPath)
 	if r.Persist {
 		if err := persistValue(receiptPath, result); err != nil {
 			return nil, err

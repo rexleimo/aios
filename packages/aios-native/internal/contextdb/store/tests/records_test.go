@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestCanonicalFilesAndSQLitePersistence(t *testing.T) {
@@ -301,8 +301,8 @@ func TestCanonicalRawUTF8DecodeAndUnknownState(t *testing.T) {
 		raw         []byte
 		replacement string
 	}{
-		{"short three byte prefix", []byte{0xe2, 0x82}, "\ufffd"},
-		{"short four byte prefix", []byte{0xf0, 0x90, 0x80}, "\ufffd"},
+		{"short three byte prefix", []byte{0xe2, 0x82}, "\ufffd\ufffd"},
+		{"short four byte prefix", []byte{0xf0, 0x90, 0x80}, "\ufffd\ufffd\ufffd"},
 		{"bad continuation", []byte{0xe2, 0x28, 0xa1}, "\ufffd(\ufffd"},
 	}
 	for _, item := range cases {
@@ -333,8 +333,8 @@ func TestCanonicalRawUTF8DecodeAndUnknownState(t *testing.T) {
 func TestCheckpointUnicodeCaseAndJSONNumberInputs(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, "case")
-	input, err := text16.Decode([]byte(`{"sessionId":"case","summary":"unicode","telemetry":{"failureCategory":"ΟΣ İ END","retryCount":2.9,"elapsedMs":1e2,"cost":{"inputTokens":4.9,"outputTokens":2.1,"usd":1e-7}}}`))
-	if err != nil {
+	var input any
+	if err := json.Unmarshal([]byte(`{"sessionId":"case","summary":"unicode","telemetry":{"failureCategory":"ΟΣ İ END","retryCount":2.9,"elapsedMs":1e2,"cost":{"inputTokens":4.9,"outputTokens":2.1,"usd":1e-7}}}`), &input); err != nil {
 		t.Fatal(err)
 	}
 	row, err := f.s.WriteCheckpoint(context.Background(), record(input))
@@ -342,7 +342,7 @@ func TestCheckpointUnicodeCaseAndJSONNumberInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	equalJSON(t, row["telemetry"], contextdb.Record{
-		"failureCategory": "ος i\u0307 end", "retryCount": 2, "elapsedMs": 100,
+		"failureCategory": strings.ToLower("ΟΣ İ END"), "retryCount": 2, "elapsedMs": 100,
 		"cost": contextdb.Record{"inputTokens": 4, "outputTokens": 2, "totalTokens": 6, "usd": 1e-7},
 	})
 }

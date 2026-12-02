@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf16"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode/utf8"
 )
 
 type Field struct {
@@ -18,30 +17,46 @@ type Field struct {
 type Object []Field
 
 func quote(text string, ascii bool) string {
-	encoded, err := text16.Quote(text)
-	if err != nil {
+	if !utf8.ValidString(text) {
 		// Auth constructs strings from validated JSON/OS UTF-8. Invalid strings
 		// must not turn a diagnostic into an accidental secret-bearing error.
 		return `""`
 	}
-	if !ascii {
-		return string(encoded)
-	}
 	var out strings.Builder
-	for _, r := range string(encoded) {
-		if r < 0x7f {
-			out.WriteRune(r)
-		} else if r <= 0xffff {
-			fmt.Fprintf(&out, `\u%04x`, r)
-		} else {
-			hi, lo := utf16.EncodeRune(r)
-			fmt.Fprintf(&out, `\u%04x\u%04x`, hi, lo)
+	out.WriteByte('"')
+	for _, r := range text {
+		switch r {
+		case '"', '\\':
+			out.WriteByte('\\')
+			out.WriteByte(byte(r))
+		case '\b':
+			out.WriteString(`\b`)
+		case '\f':
+			out.WriteString(`\f`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(&out, `\u%04x`, r)
+			} else if !ascii || r < 0x7f {
+				out.WriteRune(r)
+			} else if r <= 0xffff {
+				fmt.Fprintf(&out, `\u%04x`, r)
+			} else {
+				hi, lo := utf16.EncodeRune(r)
+				fmt.Fprintf(&out, `\u%04x\u%04x`, hi, lo)
+			}
 		}
 	}
+	out.WriteByte('"')
 	return out.String()
 }
 
-// Quote reuses exact text16 quoting, adding only Python ensure_ascii escapes.
+// Quote formats a JSON string with Python ensure_ascii escaping and literal <>&.
 func Quote(text string) string { return quote(text, true) }
 
 func scalar(value any, ascii bool) string {

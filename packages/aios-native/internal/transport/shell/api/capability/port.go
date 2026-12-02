@@ -4,11 +4,10 @@ package capability
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Request struct {
@@ -38,55 +37,64 @@ func (p Port) Execute(ctx context.Context, request Request) Result {
 	}
 	return p.Run(ctx, request)
 }
+
 func (p Port) Check() error {
 	if p.Available == nil {
 		return fmt.Errorf("native capability owner unavailable")
 	}
 	return p.Available()
 }
-func Parse(stdout string) j.Value {
-	value, err := j.Parse([]byte(stdout))
-	if err != nil {
-		return j.Value{}
+
+func Parse(stdout string) any {
+	var value any
+	if err := json.Unmarshal([]byte(stdout), &value); err != nil {
+		return nil
 	}
 	return value
 }
-func ParseLoose(stdout string) j.Value {
-	text := j.Trim(stdout)
+
+func ParseLoose(stdout string) any {
+	text := strings.TrimSpace(stdout)
 	if text == "" {
-		return j.Value{Kind: j.Null}
+		return nil
 	}
-	value, err := j.Parse([]byte(text))
-	if err != nil {
-		return j.Obj(j.Field("raw", j.Str(Slice(text, 4000))))
+	var value any
+	if err := json.Unmarshal([]byte(text), &value); err != nil {
+		return map[string]any{"raw": Slice(text, 4000)}
 	}
 	return value
 }
+
 func Slice(text string, count int) string {
-	units := text16.Units(text)
-	if len(units) > count {
-		units = units[:count]
+	if count <= 0 {
+		return ""
 	}
-	return text16.FromUnits(units)
-}
-func JSON(ctx context.Context, p Port, args []string) j.Value {
-	result := p.Execute(ctx, Request{Args: args, Timeout: 60 * time.Second, MaxBytes: 32 << 20})
-	if result.Err != nil {
-		return j.Obj(j.Field("ok", j.Bool(false)), j.Field("error", j.Str(fmt.Sprintf("cannot run aios %s: %s", join(args), result.Err))))
-	}
-	value, err := j.Parse([]byte(result.Stdout))
-	if err != nil {
-		return j.Obj(j.Field("ok", j.Bool(false)), j.Field("exitCode", j.Num(float64(result.ExitCode))), j.Field("error", j.Str(fmt.Sprintf("aios %s exited %d and printed non-JSON: %s %s", join(args), result.ExitCode, err, Slice(j.Trim(result.Stderr), 200)))))
-	}
-	return j.Obj(j.Field("ok", j.Bool(true)), j.Field("data", value), j.Field("exitCode", j.Num(float64(result.ExitCode))))
-}
-func join(args []string) string {
-	text := ""
-	for index, arg := range args {
-		if index > 0 {
-			text += " "
-		}
-		text += arg
+	runes := []rune(text)
+	if len(runes) > count {
+		return string(runes[:count])
 	}
 	return text
+}
+
+func JSON(ctx context.Context, p Port, args []string) map[string]any {
+	result := p.Execute(ctx, Request{Args: args, Timeout: 60 * time.Second, MaxBytes: 32 << 20})
+	if result.Err != nil {
+		return map[string]any{
+			"ok":    false,
+			"error": fmt.Sprintf("cannot run aios %s: %s", strings.Join(args, " "), result.Err),
+		}
+	}
+	var value any
+	if err := json.Unmarshal([]byte(result.Stdout), &value); err != nil {
+		return map[string]any{
+			"ok":       false,
+			"exitCode": result.ExitCode,
+			"error":    fmt.Sprintf("aios %s exited %d and printed non-JSON: %s %s", strings.Join(args, " "), result.ExitCode, err, Slice(strings.TrimSpace(result.Stderr), 200)),
+		}
+	}
+	return map[string]any{
+		"ok":       true,
+		"data":     value,
+		"exitCode": result.ExitCode,
+	}
 }

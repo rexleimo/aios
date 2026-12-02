@@ -65,7 +65,7 @@ func (s *controlSession) receive(t *testing.T) map[string]json.RawMessage {
 func TestCancellationUsesSharedTypedIdentityAndOriginalResponseToken(t *testing.T) {
 	cases := []struct{ name, call, equivalent, wrong string }{
 		{"numeric", "1e0", "1", `"1"`}, {"zero", "-0", "0", "null"},
-		{"UTF16", `"\u0061\ud800"`, `"a\uD800"`, `"a�"`},
+		{"unicode-escape", `"\u0061\ud83d\ude00"`, `"a😀"`, `"a"`},
 		{"string", `"1"`, `"1"`, "1"}, {"null", "null", "null", `"null"`},
 		{"unsupported-bool", "true", "true", `"true"`}, {"unsupported-object", "{}", "{}", `"{}"`},
 		{"unsupported-object-spelling", `{"a":1}`, `{"a":1}`, `{"a":1.0}`},

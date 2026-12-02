@@ -3,6 +3,7 @@ package query
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -11,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type graph struct {
@@ -122,13 +122,12 @@ func (g *graph) readValue(file string) any {
 		g.warnings = append(g.warnings, fmt.Sprintf("Could not read %s: %s", file, err))
 		return nil
 	}
-	raw = []byte(text16.DecodeUTF8(raw))
 	if value.TrimString(string(raw)) == "" {
 		return nil
 	}
 	var row any
-	if err = text16.Unmarshal(raw, &row); err != nil {
-		g.warnings = append(g.warnings, fmt.Sprintf("Could not read %s: %s", file, value.JSONError(raw, err)))
+	if err = json.Unmarshal(raw, &row); err != nil {
+		g.warnings = append(g.warnings, fmt.Sprintf("Could not read %s: %s", file, err))
 		return nil
 	}
 	return row
@@ -143,12 +142,12 @@ func (g *graph) lines(file string) []R {
 		return []R{}
 	}
 	rows := []R{}
-	for _, line := range strings.Split(text16.DecodeUTF8(raw), "\n") {
+	for _, line := range strings.Split(string(raw), "\n") {
 		if value.TrimString(line) == "" {
 			continue
 		}
 		var rawRow any
-		if text16.Unmarshal([]byte(line), &rawRow) != nil {
+		if json.Unmarshal([]byte(line), &rawRow) != nil {
 			g.warnings = append(g.warnings, "Skipped malformed JSONL row in "+file)
 			continue
 		}
@@ -173,7 +172,7 @@ func (g *graph) refs(source string, refs []string) {
 		if part == "" {
 			part = "ref"
 		}
-		hash := sha256.Sum256([]byte(text16.UTF8(ref)))
+		hash := sha256.Sum256([]byte(ref))
 		id := "ref:" + part + ":" + hex.EncodeToString(hash[:])[:10]
 		path := ref
 		if !filepath.IsAbs(path) {

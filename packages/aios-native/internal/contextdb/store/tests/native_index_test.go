@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestNativeSQLiteFactoryCanonicalLifecycle(t *testing.T) {
@@ -188,7 +188,7 @@ func TestNativeLegacyTimestampProjection(t *testing.T) {
 	rows := make([]string, 0, len(cases))
 	for i, tc := range cases {
 		row := contextdb.Record{"seq": i + 1, "ts": tc.ts, "role": "user", "kind": "message", "text": tc.ts, "refs": []string{}}
-		data, err := text16.Marshal(row)
+		data, err := json.Marshal(row)
 		if err != nil {
 			t.Fatal(err)
 		}

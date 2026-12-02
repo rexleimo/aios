@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type GitObservation struct {
@@ -33,12 +33,12 @@ type IgnoredRoots struct {
 }
 
 func normalize(v string) string {
-	return strings.TrimLeft(strings.TrimPrefix(strings.ReplaceAll(text16.TrimSpace(v), `\`, "/"), "./"), "/")
+	return strings.TrimLeft(strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(v), `\`, "/"), "./"), "/")
 }
 func key(v string) string {
 	v = filepath.Clean(v)
 	if runtime.GOOS == "windows" {
-		v = text16.RootLower(v)
+		v = strings.ToLower(v)
 	}
 	return v
 }
@@ -80,7 +80,7 @@ func git(ctx context.Context, root string, args ...string) GitObservation {
 	command.Stdout = &out
 	command.Stderr = &stderr
 	err := command.Run()
-	result := GitObservation{Paths: []string{}, Error: "", Stderr: text16.TrimSpace(text16.DecodeUTF8(stderr.Bytes()))}
+	result := GitObservation{Paths: []string{}, Error: "", Stderr: strings.TrimSpace(stderr.String())}
 	if err != nil {
 		result.ExitCode = 1
 		var status *exec.ExitError
@@ -90,7 +90,7 @@ func git(ctx context.Context, root string, args ...string) GitObservation {
 			result.Error = err.Error()
 		}
 	}
-	for _, p := range strings.Split(text16.DecodeUTF8(out.Bytes()), "\x00") {
+	for _, p := range strings.Split(out.String(), "\x00") {
 		if p = normalize(p); p != "" {
 			result.Paths = append(result.Paths, p)
 		}
@@ -139,7 +139,7 @@ func Ignored(ctx context.Context, root, library string) (IgnoredRoots, error) {
 	if err != nil {
 		return out, err
 	}
-	sort.SliceStable(ordered, func(i, j int) bool { return len(text16.Units(ordered[i])) < len(text16.Units(ordered[j])) })
+	sort.SliceStable(ordered, func(i, j int) bool { return utf8.RuneCountInString(ordered[i]) < utf8.RuneCountInString(ordered[j]) })
 	for _, candidate := range ordered {
 		nested := false
 		for _, ancestor := range ordered {

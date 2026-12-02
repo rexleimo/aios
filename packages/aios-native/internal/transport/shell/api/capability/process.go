@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Executor binds to the existing shared process owner. It does not signal,
@@ -31,6 +30,10 @@ type output struct {
 	overflow bool
 }
 
+func decodeUTF8(raw []byte) string {
+	return strings.ToValidUTF8(string(raw), "\uFFFD")
+}
+
 func (o *output) Write(raw []byte) (int, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -40,15 +43,22 @@ func (o *output) Write(raw []byte) (int, error) {
 	}
 	_, _ = o.bytes.Write(raw)
 	if o.emit != nil {
-		o.emit(o.channel, text16.DecodeUTF8(raw))
+		o.emit(o.channel, decodeUTF8(raw))
 	}
 	return len(raw), nil
 }
+
 func (e Executor) Port() Port {
-	return Port{Identity: e.Binary, Available: e.Inspect, Run: func(ctx context.Context, request Request) Result { return e.run(ctx, request, nil) }, Stream: func(ctx context.Context, request Request, emit func(string, string)) Result {
-		return e.run(ctx, request, emit)
-	}}
+	return Port{
+		Identity:  e.Binary,
+		Available: e.Inspect,
+		Run:       func(ctx context.Context, request Request) Result { return e.run(ctx, request, nil) },
+		Stream: func(ctx context.Context, request Request, emit func(string, string)) Result {
+			return e.run(ctx, request, emit)
+		},
+	}
 }
+
 func (e Executor) run(ctx context.Context, request Request, emit func(string, string)) Result {
 	if e.Inspect == nil {
 		return Result{ExitCode: 1, Err: fmt.Errorf("canonical native runtime identity unavailable")}
@@ -79,7 +89,7 @@ func (e Executor) run(ctx context.Context, request Request, emit func(string, st
 	}
 	defer cleanup()
 	err = command.Wait()
-	result := Result{Stdout: text16.DecodeUTF8(stdout.bytes.Bytes()), Stderr: text16.DecodeUTF8(stderr.bytes.Bytes())}
+	result := Result{Stdout: decodeUTF8(stdout.bytes.Bytes()), Stderr: decodeUTF8(stderr.bytes.Bytes())}
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {

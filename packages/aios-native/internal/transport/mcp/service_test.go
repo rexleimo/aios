@@ -9,8 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestServiceMetadataAndToolFailuresStayIsolated(t *testing.T) {
@@ -209,7 +207,7 @@ func authError(t *testing.T, frame map[string]json.RawMessage, code int) {
 
 func TestAuthProfileWireAndMalformedInputs(t *testing.T) {
 	send, read, _ := authSession(t, func(_ context.Context, name string, args json.RawMessage) (any, *RPCError) {
-		return map[string]any{"name": text16.String(name), "arguments": args}, nil
+		return map[string]any{"name": name, "arguments": args}, nil
 	})
 	send(`{malformed`)
 	send(`{"id":1,"method":"notifications/initialized"}`)
@@ -249,11 +247,11 @@ func TestAuthProfileWireAndMalformedInputs(t *testing.T) {
 	}
 	send(`{"id":7,"method":"ping"}`)
 	authError(t, read(), -32601)
-	send(`{"method":"\ud800"}`)
+	send(`{"method":"\u0061\ud83d\ude00"}`)
 	value = read()
 	var failure struct{ Message string }
-	if text16.Unmarshal(value["error"], &failure) != nil || failure.Message != "Unknown method: "+text16.FromUnits([]uint16{0xd800}) || string(value["id"]) != "null" {
-		t.Fatalf("unknown method lost UTF16 identity: %s", value)
+	if json.Unmarshal(value["error"], &failure) != nil || failure.Message != "Unknown method: a😀" || string(value["id"]) != "null" {
+		t.Fatalf("unknown method lost unicode identity: %s", value)
 	}
 	send(`{"id":8,"method":"tools/list","params":{"padding":"` + strings.Repeat("x", 4*1024*1024+1) + `"}}`)
 	if value := read(); string(value["id"]) != "8" || string(value["result"]) != `{"tools":[]}` {

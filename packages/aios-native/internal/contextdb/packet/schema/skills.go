@@ -2,15 +2,17 @@ package schema
 
 import (
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 )
 
 type Skill struct {
 	Key      string
 	Name     any
-	Document *text16.Object
+	Document contextdb.Record
 }
 
 var frontmatter = regexp.MustCompile(`(?s)^---\r?\n(.*?)\r?\n---`)
@@ -25,7 +27,7 @@ func MarkdownSkill(content, id, file string) Skill {
 			if !ok || !frontKey.MatchString(key) {
 				continue
 			}
-			raw = text16.TrimSpace(raw)
+			raw = strings.TrimSpace(raw)
 			if strings.ContainsAny(raw, "\r\n\u2028\u2029") {
 				continue
 			}
@@ -55,13 +57,22 @@ func MarkdownSkill(content, id, file string) Skill {
 			}
 			return false
 		}) {
-			if value := text16.TrimSpace(item); value != "" {
+			if value := strings.TrimSpace(item); value != "" {
 				keywords = append(keywords, value)
 			}
 		}
 	}
-	document := text16.Ordered(text16.Field{Key: "name", Value: name}, text16.Field{Key: "file", Value: file}, text16.Field{Key: "keywords", Value: keywords}, text16.Field{Key: "taskTypes", Value: []string{}}, text16.Field{Key: "version", Value: version}, text16.Field{Key: "lastUsed", Value: nil}, text16.Field{Key: "source", Value: "skill"}, text16.Field{Key: "description", Value: description})
-	return Skill{text16.RootLower(name), name, document}
+	document := contextdb.Record{
+		"name":        name,
+		"file":        file,
+		"keywords":    keywords,
+		"taskTypes":   []string{},
+		"version":     version,
+		"lastUsed":    nil,
+		"source":      "skill",
+		"description": description,
+	}
+	return Skill{strings.ToLower(name), name, document}
 }
 
 func LegacySkill(raw any, filename, file string) (Skill, bool) {
@@ -70,39 +81,44 @@ func LegacySkill(raw any, filename, file string) (Skill, bool) {
 	}
 	data := fields(raw)
 	name := field(data, "name")
-	if !text16.JSTruthy(name) {
+	if !truthy(name) {
 		name = field(data, "skill_name")
 	}
-	if !text16.JSTruthy(name) {
+	if !truthy(name) {
 		name = strings.Replace(filename, ".json", "", 1)
 	}
 	keywords := field(data, "trigger_keywords")
-	if !text16.JSTruthy(keywords) {
+	if !truthy(keywords) {
 		keywords = []any{}
 	}
 	version := field(data, "version")
-	if !text16.JSTruthy(version) {
+	if !truthy(version) {
 		version = "1.0.0"
 	}
 	taskTypes := field(data, "taskTypes")
 	if _, ok := taskTypes.([]any); !ok {
 		types, seen := []any{}, map[string]bool{}
 		add := func(item any) {
-			key := text16.JSString(item)
+			key := asString(item)
 			if !seen[key] {
 				seen[key] = true
 				types = append(types, item)
 			}
 		}
 		platforms := field(data, "platforms")
-		if object, ok := platforms.(*text16.Object); ok {
-			for _, key := range object.Keys() {
+		if object, ok := platforms.(map[string]any); ok {
+			keys := make([]string, 0, len(object))
+			for key := range object {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
 				add(key)
 			}
 		}
 		if array, ok := platforms.([]any); ok {
 			for index := range array {
-				add(text16.JSString(index))
+				add(strconv.Itoa(index))
 			}
 		}
 		if servers, ok := field(data, "mcp_servers").([]any); ok {
@@ -111,13 +127,21 @@ func LegacySkill(raw any, filename, file string) (Skill, bool) {
 					return Skill{}, false
 				}
 				id := field(fields(server), "id")
-				if text16.JSTruthy(id) {
+				if truthy(id) {
 					add(id)
 				}
 			}
 		}
 		taskTypes = types
 	}
-	document := text16.Ordered(text16.Field{Key: "name", Value: name}, text16.Field{Key: "file", Value: file}, text16.Field{Key: "keywords", Value: keywords}, text16.Field{Key: "taskTypes", Value: taskTypes}, text16.Field{Key: "version", Value: version}, text16.Field{Key: "lastUsed", Value: nil}, text16.Field{Key: "source", Value: "legacy-json"})
-	return Skill{text16.RootLower(text16.JSString(name)), name, document}, true
+	document := contextdb.Record{
+		"name":      name,
+		"file":      file,
+		"keywords":  keywords,
+		"taskTypes": taskTypes,
+		"version":   version,
+		"lastUsed":  nil,
+		"source":    "legacy-json",
+	}
+	return Skill{strings.ToLower(asString(name)), name, document}, true
 }

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/browser"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/credentials"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/transport/auth/presentation"
@@ -24,7 +23,7 @@ func NewService(config Config) (mcp.Service, error) {
 }
 
 func content(text string) map[string]any {
-	return map[string]any{"content": []map[string]any{{"type": "text", "text": text16.String(text)}}}
+	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}}
 }
 
 func jsonResult(value p.Object) map[string]any { return content(p.JSON(value)) }
@@ -44,7 +43,8 @@ func call(parent context.Context, config Config, name string, raw json.RawMessag
 	}
 	args := map[string]any{}
 	if len(raw) != 0 {
-		value, err := text16.Decode(raw)
+		var value any
+		err := json.Unmarshal(raw, &value)
 		var ok bool
 		args, ok = value.(map[string]any)
 		if err != nil || !ok || args == nil {

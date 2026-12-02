@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -14,22 +15,13 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	queryvalue "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	lockfile "github.com/rexleimo/aios/packages/aios-native/internal/filelock"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 func readJSONBytes(path string) ([]byte, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	// fs.readFile(path, 'utf8') replaces malformed byte subsequences. This
-	// decoding leaves ASCII JSON escapes intact for lossless text16 parsing.
-	return []byte(text16.DecodeUTF8(raw)), nil
+	return os.ReadFile(path)
 }
 func ReadJSON(path string) (contextdb.Record, error) {
 	raw, err := readJSONBytes(path)
@@ -37,7 +29,7 @@ func ReadJSON(path string) (contextdb.Record, error) {
 		return nil, err
 	}
 	var row contextdb.Record
-	err = text16.Unmarshal(raw, &row)
+	err = json.Unmarshal(raw, &row)
 	return row, err
 }
 func ReadJSONL(path string) ([]contextdb.Record, error) {
@@ -55,7 +47,7 @@ func ReadJSONL(path string) ([]contextdb.Record, error) {
 			continue
 		}
 		var row contextdb.Record
-		if text16.Unmarshal([]byte(line), &row) == nil {
+		if json.Unmarshal([]byte(line), &row) == nil {
 			rows = append(rows, row)
 		}
 	}
@@ -76,7 +68,7 @@ func readLastJSONL(path string) (contextdb.Record, error) {
 			continue
 		}
 		var row contextdb.Record
-		err = text16.Unmarshal([]byte(line), &row)
+		err = json.Unmarshal([]byte(line), &row)
 		return row, err
 	}
 	return nil, nil
@@ -85,9 +77,9 @@ func jsonBytes(value any, pretty bool) ([]byte, error) {
 	var data []byte
 	var err error
 	if pretty {
-		data, err = text16.MarshalIndent(value, "", "  ")
+		data, err = json.MarshalIndent(value, "", "  ")
 	} else {
-		data, err = text16.Marshal(value)
+		data, err = json.Marshal(value)
 	}
 	if err != nil {
 		return nil, err
@@ -101,7 +93,7 @@ func writeAtomic(path, content string) error {
 	}
 	name := f.Name()
 	defer os.Remove(name)
-	_, err = f.WriteString(text16.UTF8(content))
+	_, err = f.WriteString(content)
 	closeErr := f.Close()
 	if err != nil {
 		return err
@@ -138,7 +130,7 @@ func ensureFile(path, content string) error {
 	if exists(path) {
 		return nil
 	}
-	return os.WriteFile(path, []byte(text16.UTF8(content)), 0644)
+	return os.WriteFile(path, []byte(content), 0644)
 }
 func randomSuffix() (string, error) {
 	var b [4]byte
@@ -226,26 +218,28 @@ func (s *Store) EnsureEventAppendSession(ctx context.Context, id string) error {
 	if exists(paths.State) {
 		return nil
 	}
-	last := func(file string) (j.Value, error) {
+	last := func(file string) (map[string]any, error) {
 		raw, err := readJSONBytes(file)
 		if errors.Is(err, os.ErrNotExist) {
-			return j.Value{}, nil
+			return nil, nil
 		}
 		if err != nil {
-			return j.Value{}, err
+			return nil, err
 		}
 		lines := strings.Split(string(raw), "\n")
 		for index := len(lines) - 1; index >= 0; index-- {
-			line := text16.TrimSpace(lines[index])
+			line := strings.TrimSpace(lines[index])
 			if line == "" {
 				continue
 			}
-			if _, err := text16.DecodeOrdered([]byte(line)); err != nil {
-				return j.Value{}, &text16.ValueError{Name: "SyntaxError", Message: queryvalue.JSONError([]byte(line), err)}
+			var decoded any
+			if err := json.Unmarshal([]byte(line), &decoded); err != nil {
+				return nil, err
 			}
-			return j.Parse([]byte(line))
+			row, _ := decoded.(map[string]any)
+			return row, nil
 		}
-		return j.Value{}, nil
+		return nil, nil
 	}
 	event, err := last(paths.Events)
 	if err != nil {
@@ -255,29 +249,27 @@ func (s *Store) EnsureEventAppendSession(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	seq := func(v j.Value) float64 {
-		if v.Kind != j.Number || math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
+	seq := func(row map[string]any) float64 {
+		n, ok := number(row["seq"])
+		if !ok {
 			return 0
 		}
-		return math.Max(0, math.Floor(v.Num))
+		return math.Max(0, math.Floor(n))
 	}
-	stamp := func(v j.Value) (string, error) {
-		v = j.Coalesce(v, j.Str(""))
-		if err := v.CheckCoercion(); err != nil {
-			return "", &text16.ValueError{Name: "TypeError", Message: err.Error()}
+	stamp := func(row map[string]any) string {
+		if row == nil || row["ts"] == nil {
+			return ""
 		}
-		return text16.TrimSpace(v.JSString()), nil
+		return strings.TrimSpace(stringValue(row["ts"]))
 	}
-	eventAt, err := stamp(event.Get("ts"))
-	if err != nil {
-		return err
+	state := map[string]any{
+		"lastEventSeq":      seq(event),
+		"lastEventAt":       stamp(event),
+		"lastCheckpointSeq": seq(checkpoint),
+		"lastCheckpointAt":  stamp(checkpoint),
+		"updatedAt":         s.iso(),
 	}
-	checkpointAt, err := stamp(checkpoint.Get("ts"))
-	if err != nil {
-		return err
-	}
-	state := j.Obj(j.Field("lastEventSeq", j.Num(seq(event.Get("seq")))), j.Field("lastEventAt", j.Str(eventAt)), j.Field("lastCheckpointSeq", j.Num(seq(checkpoint.Get("seq")))), j.Field("lastCheckpointAt", j.Str(checkpointAt)), j.Field("updatedAt", j.Str(s.iso())))
-	raw, err := j.Stringify(state, 2)
+	raw, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return err
 	}

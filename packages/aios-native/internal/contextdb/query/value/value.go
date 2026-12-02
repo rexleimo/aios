@@ -9,8 +9,41 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func JSONError(_ []byte, err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+func parseNumber(s string) float64 {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0
+	}
+	if len(s) > 2 && s[0] == '0' && strings.ContainsRune("xXbBoO", rune(s[1])) {
+		if n, err := strconv.ParseInt(s, 0, 64); err == nil {
+			return float64(n)
+		}
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil && !math.IsInf(n, 0) {
+		return math.NaN()
+	}
+	return n
+}
+
+func formatFloat(n float64) string {
+	if n == 0 {
+		return "0"
+	}
+	if math.Trunc(n) == n && math.Abs(n) < 1e15 {
+		return strconv.FormatInt(int64(n), 10)
+	}
+	return strconv.FormatFloat(n, 'g', -1, 64)
+}
 
 type R = contextdb.Record
 type undefined struct{}
@@ -82,7 +115,7 @@ func Number(v any) float64 {
 		}
 		return 0
 	}
-	return text16.ParseNumber(String(v))
+	return parseNumber(String(v))
 }
 func Finite(n float64) bool { return !math.IsNaN(n) && !math.IsInf(n, 0) }
 func Truth(v any) bool {
@@ -148,7 +181,7 @@ func String(v any) string {
 		if math.IsInf(n, -1) {
 			return "-Infinity"
 		}
-		return text16.FiniteNumberString(n)
+		return formatFloat(n)
 	}
 	return fmt.Sprint(v)
 }

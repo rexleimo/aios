@@ -2,12 +2,12 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func checkpoint(ctx context.Context, data *store.Store, values options) (contextdb.Record, error) {
@@ -74,7 +74,7 @@ func syncIndex(ctx context.Context, data *store.Store, values options) (contextd
 		for key, value := range result {
 			record[key] = value
 		}
-		encoded, err := text16.Marshal(record)
+		encoded, err := json.Marshal(record)
 		if err != nil {
 			return nil, err
 		}

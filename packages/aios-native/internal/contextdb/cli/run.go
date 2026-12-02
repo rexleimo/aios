@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func Run(ctx context.Context, args []string, output io.Writer) error {
@@ -48,7 +48,7 @@ func RunWithEnvironment(ctx context.Context, args []string, output io.Writer, en
 }
 
 func printJSON(output io.Writer, value any) error {
-	encoded, err := text16.MarshalIndent(value, "", "  ")
+	encoded, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func mutate(ctx context.Context, data *store.Store, name string, values options)
 			if readErr != nil {
 				return nil, true, readErr
 			}
-			input["text"] = text16.DecodeUTF8(raw)
+			input["text"] = string(raw)
 		} else {
 			return nil, true, fmt.Errorf("Missing required option --text or --text-file")
 		}

@@ -10,13 +10,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func whitespace(r rune) bool { return text16.IsSpace(r) }
-func trim(s string) string   { return text16.TrimSpace(s) }
+func whitespace(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' }
+func trim(s string) string   { return strings.TrimSpace(s) }
 func object(v any) contextdb.Record {
 	if m, ok := v.(map[string]any); ok {
 		return m
@@ -122,11 +123,21 @@ func fallback(v, other any) any {
 	return v
 }
 
+func formatFiniteNumber(n float64) string {
+	if n == 0 {
+		return "0"
+	}
+	if math.Trunc(n) == n && math.Abs(n) < 1e15 {
+		return strconv.FormatInt(int64(n), 10)
+	}
+	return strconv.FormatFloat(n, 'g', -1, 64)
+}
+
 func jsNumber(n float64) string {
 	if math.IsNaN(n) || math.IsInf(n, 0) {
 		return strconv.FormatFloat(n, 'e', -1, 64)
 	}
-	return text16.FiniteNumberString(n)
+	return formatFiniteNumber(n)
 }
 func number(v any) (float64, bool) {
 	switch v := v.(type) {
@@ -158,8 +169,11 @@ func sequenceNumber(v any) float64 {
 	case []string:
 		return sequenceNumber(stringValue(v))
 	case string:
-		n := text16.ParseNumber(v)
-		if !math.IsNaN(n) {
+		s := strings.TrimSpace(v)
+		if s == "" {
+			return 0
+		}
+		if n, err := strconv.ParseFloat(s, 64); err == nil && !math.IsNaN(n) {
 			return n
 		}
 	}
@@ -169,7 +183,7 @@ func idNumber(n float64) string {
 	if math.IsNaN(n) || math.IsInf(n, 0) {
 		return strconv.FormatFloat(n, 'f', -1, 64)
 	}
-	return text16.FiniteNumberString(n)
+	return formatFiniteNumber(n)
 }
 func rowSequence(row contextdb.Record, index int) float64 {
 	n, ok := number(row["seq"])
@@ -186,7 +200,7 @@ func stateSequence(v any) float64 {
 	return 0
 }
 func utf16Less(a, b string) bool {
-	x, y := text16.Units(a), text16.Units(b)
+	x, y := utf16.Encode([]rune(a)), utf16.Encode([]rune(b))
 	for i := 0; i < len(x) && i < len(y); i++ {
 		if x[i] != y[i] {
 			return x[i] < y[i]
@@ -225,7 +239,7 @@ func inline(v any) string {
 	return strings.Join(strings.FieldsFunc(s, whitespace), " ")
 }
 func hashText(s string) string {
-	hash := sha256.Sum256([]byte(text16.UTF8(s)))
+	hash := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(hash[:])[:16]
 }
 
@@ -281,7 +295,7 @@ func eventSignature(event contextdb.Record) string {
 }
 
 func lower(s string) string {
-	return text16.RootLower(s)
+	return strings.ToLower(s)
 }
 
 var epochISO = regexp.MustCompile(`(?i)^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$`)

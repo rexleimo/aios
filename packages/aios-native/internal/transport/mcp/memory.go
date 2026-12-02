@@ -1,13 +1,69 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-
-	jv "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
 )
+
+func marshalJSON(value any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+func isMemoryTruthy(value any, present bool) bool {
+	if !present || value == nil {
+		return false
+	}
+	switch v := value.(type) {
+	case bool:
+		return v
+	case float64:
+		return v != 0 && !math.IsNaN(v)
+	case string:
+		return v != ""
+	default:
+		return true
+	}
+}
+
+func formatMemoryValue(value any, present bool) string {
+	if !present {
+		return "undefined"
+	}
+	switch v := value.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return strconv.FormatBool(v)
+	case string:
+		return v
+	case float64:
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	case map[string]any:
+		return "[object Object]"
+	case []any:
+		parts := make([]string, len(v))
+		for i, item := range v {
+			if item != nil {
+				parts[i] = formatMemoryValue(item, true)
+			}
+		}
+		return strings.Join(parts, ",")
+	default:
+		return fmt.Sprint(v)
+	}
+}
 
 // Memory retains the original memory-mcp-server.mjs protocol. Notifications for
 // known methods run normally; initialized is silent, and cancelled keeps the
@@ -16,28 +72,48 @@ import (
 // Parent/transport teardown still cancels the owner context and joins every
 // operation.
 func (s *server) receiveMemory(line []byte) error {
-	message, err := jv.Parse(line)
-	if err != nil {
-		s.sendMemory(jv.Value{Kind: jv.Null}, nil, &RPCError{-32700, "Parse error"})
+	var decoded any
+	if err := json.Unmarshal(line, &decoded); err != nil {
+		s.sendMemory(json.RawMessage("null"), nil, &RPCError{-32700, "Parse error"})
 		return nil
 	}
-	if message.Kind == jv.Null {
+	if decoded == nil {
 		return errors.New("Cannot read properties of null (reading 'method')")
 	}
-	id, method := message.Get("id"), message.Get("method")
-	if method.Kind == jv.String && method.Text == "notifications/initialized" {
+	obj, ok := decoded.(map[string]any)
+	if !ok {
+		return nil
+	}
+	idVal, hasID := obj["id"]
+	var rawID json.RawMessage
+	if hasID {
+		encoded, err := marshalJSON(idVal)
+		if err != nil {
+			return err
+		}
+		rawID = encoded
+	}
+	methodVal, hasMethod := obj["method"]
+	method, methodIsString := methodVal.(string)
+	if methodIsString && method == "notifications/initialized" {
 		return nil
 	}
 	// A cancellation must release the call it names even though this profile
 	// still answers an id-bearing cancellation as an unknown method below.
-	if method.Kind == jv.String && method.Text == "notifications/cancelled" {
-		s.cancelMemoryCall(message.Get("params").Get("requestId"))
+	if methodIsString && method == "notifications/cancelled" {
+		if params, ok := obj["params"].(map[string]any); ok {
+			if reqID, exists := params["requestId"]; exists {
+				if encoded, err := marshalJSON(reqID); err == nil {
+					s.cancelMemoryCall(encoded)
+				}
+			}
+		}
 	}
 	// Only strings select methods, matching the original strict equality checks.
-	if method.Kind == jv.String {
-		switch method.Text {
+	if methodIsString {
+		switch method {
 		case "initialize":
-			s.sendMemory(id, struct {
+			s.sendMemory(rawID, struct {
 				ProtocolVersion string `json:"protocolVersion"`
 				Capabilities    any    `json:"capabilities"`
 				ServerInfo      any    `json:"serverInfo"`
@@ -54,70 +130,71 @@ func (s *server) receiveMemory(line []byte) error {
 				var fault *RPCError
 				tools, fault = s.service.ListTools(s.ctx)
 				if fault != nil {
-					s.sendMemory(id, nil, fault)
+					s.sendMemory(rawID, nil, fault)
 					return nil
 				}
 			}
 			if tools == nil {
 				tools = []any{}
 			}
-			s.sendMemory(id, struct {
+			s.sendMemory(rawID, struct {
 				Tools []any `json:"tools"`
 			}{tools}, nil)
 			return nil
 		case "ping":
-			s.sendMemory(id, struct{}{}, nil)
+			s.sendMemory(rawID, struct{}{}, nil)
 			return nil
 		case "tools/call":
-			params := message.Get("params")
-			name, args := params.Get("name"), params.Get("arguments")
-			if !args.Truthy() {
-				args = jv.Obj()
-			}
-			if name.Kind != jv.String {
-				s.sendMemory(id, nil, &RPCError{-32601, "Unknown tool: " + name.JSString()})
+			params, _ := obj["params"].(map[string]any)
+			nameVal, hasName := params["name"]
+			argsVal, hasArgs := params["arguments"]
+			name, nameIsString := nameVal.(string)
+			if !nameIsString {
+				s.sendMemory(rawID, nil, &RPCError{-32601, "Unknown tool: " + formatMemoryValue(nameVal, hasName)})
 				return nil
 			}
-			raw, err := jv.Stringify(args, 0)
-			if err != nil {
-				return err
+			var raw []byte
+			if !isMemoryTruthy(argsVal, hasArgs) {
+				raw = []byte("{}")
+			} else {
+				var err error
+				raw, err = marshalJSON(argsVal)
+				if err != nil {
+					return err
+				}
 			}
-			ctx, cleanup := s.registerMemoryCall(id)
+			ctx, cleanup := s.registerMemoryCall(rawID)
 			s.wg.Add(1)
 			go func() {
 				defer s.wg.Done()
 				defer cleanup()
 				defer func() {
 					if recover() != nil {
-						s.sendMemory(id, nil, &RPCError{-32603, "Tool execution failed"})
+						s.sendMemory(rawID, nil, &RPCError{-32603, "Tool execution failed"})
 					}
 				}()
-				result, fault := s.service.Call(ctx, name.Text, json.RawMessage(raw))
-				s.sendMemory(id, result, fault)
+				result, fault := s.service.Call(ctx, name, json.RawMessage(raw))
+				s.sendMemory(rawID, result, fault)
 			}()
 			return nil
 		}
 	}
-	if id.Kind != jv.Undefined {
-		s.sendMemory(id, nil, &RPCError{-32601, "Unknown method: " + method.JSString()})
+	if hasID {
+		s.sendMemory(rawID, nil, &RPCError{-32601, "Unknown method: " + formatMemoryValue(methodVal, hasMethod)})
 	}
 	return nil
 }
 
-func memoryRequestKey(id jv.Value) (any, bool) {
-	if id.Kind == jv.Undefined {
+func memoryRequestKey(rawID json.RawMessage) (any, bool) {
+	if len(rawID) == 0 {
 		return nil, false
 	}
-	rawID, err := jv.Stringify(id, 0)
-	if err != nil {
-		return nil, false
-	}
-	return requestKey(json.RawMessage(rawID)), true
+	return requestKey(rawID), true
 }
 
-func (s *server) registerMemoryCall(id jv.Value) (context.Context, func()) {
+func (s *server) registerMemoryCall(rawID json.RawMessage) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(s.ctx)
-	key, ok := memoryRequestKey(id)
+	key, ok := memoryRequestKey(rawID)
 	if !ok {
 		return ctx, cancel
 	}
@@ -147,8 +224,8 @@ func (s *server) registerMemoryCall(id jv.Value) (context.Context, func()) {
 	}
 }
 
-func (s *server) cancelMemoryCall(requestID jv.Value) {
-	key, ok := memoryRequestKey(requestID)
+func (s *server) cancelMemoryCall(rawID json.RawMessage) {
+	key, ok := memoryRequestKey(rawID)
 	if !ok {
 		return
 	}
@@ -163,11 +240,7 @@ func (s *server) cancelMemoryCall(requestID jv.Value) {
 	}
 }
 
-func (s *server) sendMemory(id jv.Value, result any, fault *RPCError) {
-	var rawID json.RawMessage
-	if id.Kind != jv.Undefined {
-		rawID, _ = jv.Stringify(id, 0)
-	}
+func (s *server) sendMemory(rawID json.RawMessage, result any, fault *RPCError) {
 	response := struct {
 		JSONRPC string          `json:"jsonrpc"`
 		ID      json.RawMessage `json:"id,omitempty"`
@@ -177,11 +250,11 @@ func (s *server) sendMemory(id jv.Value, result any, fault *RPCError) {
 	if fault != nil {
 		response.Result = nil
 		response.Error = struct {
-			Code    int           `json:"code"`
-			Message text16.String `json:"message"`
-		}{fault.Code, text16.String(fault.Message)}
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		}{fault.Code, fault.Message}
 	}
-	data, err := text16.Marshal(response)
+	data, err := marshalJSON(response)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err == nil {

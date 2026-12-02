@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell"
 )
 
@@ -87,7 +87,7 @@ func ComposeMemory(base Service) (Service, error) {
 func snapshotTools(tools []any) ([]any, error) {
 	result := make([]any, 0, len(tools))
 	for _, tool := range tools {
-		raw, err := text16.Marshal(tool)
+		raw, err := marshalJSON(tool)
 		if err != nil {
 			return nil, err
 		}
@@ -114,7 +114,7 @@ func ComposeTeam(base Service, team TeamOrchestrator, callContext []byte) (Servi
 		return Service{}, errors.New("Team MCP definition must declare aios_orchestrate")
 	}
 	for _, tool := range base.Tools {
-		encoded, err := text16.Marshal(tool)
+		encoded, err := json.Marshal(tool)
 		if err != nil {
 			return Service{}, err
 		}
@@ -157,7 +157,7 @@ func appendTeamListing(list func(context.Context) ([]any, *RPCError), definition
 			return nil, fault
 		}
 		for _, tool := range tools {
-			raw, err := text16.Marshal(tool)
+			raw, err := json.Marshal(tool)
 			if err != nil {
 				return nil, &RPCError{Code: -32603, Message: err.Error()}
 			}
@@ -182,7 +182,7 @@ func Serve(parent context.Context, input io.ReadCloser, output io.Writer, execut
 			if json.Unmarshal(arguments, &request) != nil || request.Command == "" {
 				return nil, &RPCError{Code: -32602, Message: "Missing or invalid \"command\" parameter"}
 			}
-			request.Command = text16.TrimSpace(request.Command)
+			request.Command = strings.TrimSpace(request.Command)
 			if execute == nil {
 				return nil, &RPCError{Code: -32603, Message: "Shell executor is unavailable"}
 			}

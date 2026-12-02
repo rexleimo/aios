@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var eventID = regexp.MustCompile(`^(.*)#(\d+)$`)
@@ -118,15 +118,15 @@ func readLast(file string) (R, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := strings.Split(text16.DecodeUTF8(raw), "\n")
+	lines := strings.Split(string(raw), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		if value.TrimString(lines[i]) == "" {
 			continue
 		}
 		var rawRow any
-		err = text16.Unmarshal([]byte(lines[i]), &rawRow)
+		err = json.Unmarshal([]byte(lines[i]), &rawRow)
 		if err != nil {
-			return nil, fmt.Errorf("%s", value.JSONError([]byte(lines[i]), err))
+			return nil, err
 		}
 		if !value.Truth(rawRow) {
 			return nil, nil

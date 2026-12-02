@@ -1,17 +1,18 @@
 package settings
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/wire"
 )
 
@@ -47,6 +48,7 @@ type Host struct {
 }
 
 func hash(raw []byte) string { digest := sha256.Sum256(raw); return hex.EncodeToString(digest[:]) }
+
 func readSnapshot(file, seed string) (Snapshot, error) {
 	raw, err := os.ReadFile(file)
 	exists := err == nil
@@ -55,8 +57,9 @@ func readSnapshot(file, seed string) (Snapshot, error) {
 		source = seed
 		raw, err = os.ReadFile(seed)
 	}
-	return Snapshot{Path: file, SourcePath: source, Raw: []byte(text16.DecodeUTF8(raw)), Exists: exists}, err
+	return Snapshot{Path: file, SourcePath: source, Raw: []byte(strings.ToValidUTF8(string(raw), "\uFFFD")), Exists: exists}, err
 }
+
 func errorPath(err error) any {
 	var failure *ConfigError
 	if errors.As(err, &failure) && failure.Path != "" {
@@ -64,6 +67,27 @@ func errorPath(err error) any {
 	}
 	return nil
 }
+
+func parseJSONDocument(raw []byte) (map[string]any, error) {
+	var parsed any
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, err
+	}
+	doc, _ := parsed.(map[string]any)
+	return doc, nil
+}
+
+func marshalIndented(value any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	file := filepath.Join(h.Root, "config/host-capabilities.json")
 	respond := func(status int, kind string, err error) {
@@ -79,7 +103,7 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			respond(423, "config-unreadable", err)
 			return
 		}
-		document, err := j.Parse(current.Raw)
+		document, err := parseJSONDocument(current.Raw)
 		if err != nil {
 			respond(422, "config-invalid", fmt.Errorf("not valid JSON: %w", err))
 			return
@@ -92,7 +116,9 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		wire.JSON(w, 400, map[string]any{"error": "invalid-body"}, false)
 		return
 	}
-	if body.Get("expectedHash").Kind != j.String || body.Get("editable").Kind != j.Array {
+	expectedHash, hashOK := body["expectedHash"].(string)
+	editable, editOK := body["editable"].([]any)
+	if !hashOK || !editOK {
 		wire.JSON(w, 400, map[string]any{"error": "invalid-body", "detail": "expectedHash and editable are required"}, false)
 		return
 	}
@@ -101,16 +127,16 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(423, "config-unreadable", err)
 		return
 	}
-	if hash(current.Raw) != body.Get("expectedHash").Text {
+	if hash(current.Raw) != expectedHash {
 		wire.JSON(w, 409, map[string]any{"error": "stale-hash", "detail": "the file changed since it was read; reload before saving"}, false)
 		return
 	}
-	document, err := j.Parse(current.Raw)
+	document, err := parseJSONDocument(current.Raw)
 	if err != nil {
 		respond(500, "config-invalid", err)
 		return
 	}
-	next, err := applyHost(document, body.Get("editable"))
+	next, err := applyHost(document, editable)
 	if err == nil {
 		axes := []string{}
 		if h.Axes != nil {
@@ -123,7 +149,7 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changes := hostDiff(hostEditable(document, h.Compare), hostEditable(next, h.Compare))
-	if len(changes.Items) == 0 {
+	if len(changes) == 0 {
 		wire.JSON(w, 200, map[string]any{"ok": true, "changed": changes, "backup": nil}, false)
 		return
 	}
@@ -131,12 +157,11 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(503, "configuration-unavailable", fmt.Errorf("canonical configuration writer/status owner unavailable"))
 		return
 	}
-	raw, err := j.Stringify(next, 2)
+	raw, err := marshalIndented(next)
 	if err != nil {
 		respond(500, "config-write-failed", err)
 		return
 	}
-	raw = append(raw, '\n')
 	saved, err := h.Documents.Write(r.Context(), Commit{Original: current, Text: raw, BackupDirectory: filepath.Join(h.Root, ".aios/config-backups"), BackupPrefix: "host-capabilities", Verify: func(ctx context.Context, _ []byte) error { return h.VerifyStatus(ctx) }})
 	if err != nil {
 		if saved.RolledBackTo != "" {
@@ -148,6 +173,7 @@ func (h Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	wire.JSON(w, 200, map[string]any{"ok": true, "changed": changes, "backup": relative(h.Root, saved.BackupPath), "hash": hash(raw)}, false)
 }
+
 func relative(root, file string) string {
 	if file == "" {
 		return ""

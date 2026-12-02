@@ -1,10 +1,6 @@
 package credentials
 
-import (
-	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
-)
+import "strings"
 
 // Strip is Python 3.12 str.strip, measured against the frozen public oracle.
 // In particular U+001C..001F and U+0085 are included; U+FEFF is not. It is not
@@ -19,5 +15,5 @@ func Strip(text string) string {
 
 // CLIText retains the old Node helper's additional stdout.trim on get only.
 func CLIText(text string) string {
-	return text16.TrimSpace(text)
+	return strings.TrimSpace(text)
 }

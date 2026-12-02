@@ -8,7 +8,6 @@ import (
 	"io"
 	"sync"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/jsonrpc"
 )
 
@@ -56,9 +55,6 @@ func (s *server) encode(id json.RawMessage, result any, code int, description st
 	response := map[string]any{"jsonrpc": "2.0", "id": id}
 	if code != 0 {
 		response["error"] = map[string]any{"code": code, "message": description}
-		if s.service.Profile == AuthProfile {
-			response["error"].(map[string]any)["message"] = text16.String(description)
-		}
 	} else {
 		response["result"] = result
 	}
@@ -136,9 +132,7 @@ func (s *server) call(m message) {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	}
-	decode := json.Unmarshal
 	if s.service.Profile == AuthProfile {
-		decode = text16.Unmarshal
 		var fields map[string]json.RawMessage
 		_ = json.Unmarshal(m.Params, &fields)
 		if raw, present := fields["name"]; present {
@@ -153,7 +147,7 @@ func (s *server) call(m message) {
 			}
 		}
 	}
-	if decode(m.Params, &params) != nil {
+	if json.Unmarshal(m.Params, &params) != nil {
 		s.send(m.ID, nil, -32602, "Invalid tool parameters")
 		return
 	}
@@ -265,7 +259,7 @@ func (s *server) receive(line []byte) {
 		return
 	}
 	var m message
-	if text16.Unmarshal(line, &m) != nil || m.Method == "" || (fields["jsonrpc"] != nil && m.JSONRPC != "2.0") {
+	if json.Unmarshal(line, &m) != nil || m.Method == "" || (fields["jsonrpc"] != nil && m.JSONRPC != "2.0") {
 		s.send(id, nil, -32600, "Invalid Request")
 		return
 	}

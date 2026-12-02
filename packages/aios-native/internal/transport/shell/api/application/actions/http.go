@@ -1,12 +1,12 @@
 package actions
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/capability"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/wire"
 )
@@ -38,20 +38,25 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := wire.ReadObject(r, 0)
-	if spec.confirm && !body.Get("confirm").Bool {
+	confirm, _ := body["confirm"].(bool)
+	if spec.confirm && !confirm {
 		wire.JSON(w, 409, map[string]any{"error": "confirmation-required", "id": id, "detail": "this action writes outside the repository; send {\"confirm\": true}"}, false)
 		return
 	}
 	args := append([]string{}, spec.args...)
 	if spec.client {
-		client := body.Get("client")
-		bytes, _ := os.ReadFile(filepath.Join(h.Root, "config/host-capabilities.json"))
-		document, _ := j.Parse(bytes)
-		if client.Kind != j.String || document.Get("clients").Get(client.Text).Kind == j.Undefined {
+		client, ok := body["client"].(string)
+		raw, _ := os.ReadFile(filepath.Join(h.Root, "config/host-capabilities.json"))
+		var document struct {
+			Clients map[string]any `json:"clients"`
+		}
+		_ = json.Unmarshal(raw, &document)
+		_, declared := document.Clients[client]
+		if !ok || !declared {
 			wire.JSON(w, 400, map[string]any{"error": "unknown-client", "id": id, "detail": "the client id must be one declared in config/host-capabilities.json"}, false)
 			return
 		}
-		args = append(args, client.Text)
+		args = append(args, client)
 		if spec.confirm {
 			args = append(args, "--yes")
 		}

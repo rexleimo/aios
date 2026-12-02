@@ -2,6 +2,7 @@ package galaxy
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +18,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Config struct {
@@ -74,9 +74,9 @@ func Run(ctx context.Context, data *store.Store, values map[string]any, output i
 		if err != nil {
 			return err
 		}
-		encoded, err := text16.MarshalIndent(contextdb.Record{
+		encoded, err := json.MarshalIndent(contextdb.Record{
 			"ok": true, "workspaceRoot": data.WorkspaceRoot, "assetsRoot": assets, "project": project,
-			"guiHtml": web.(*handler).guiHTML, "htmlBytes": len(text16.DecodeUTF8(page)), "graph": graph,
+			"guiHtml": web.(*handler).guiHTML, "htmlBytes": len(page), "graph": graph,
 		}, "", "  ")
 		if err != nil {
 			return err

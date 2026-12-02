@@ -2,16 +2,17 @@ package hygiene
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	memstore "github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type summary struct {
@@ -30,12 +31,12 @@ func rows(file string) ([]contextdb.Record, error) {
 		return nil, err
 	}
 	result := []contextdb.Record{}
-	for _, line := range strings.Split(text16.DecodeUTF8(raw), "\n") {
+	for _, line := range strings.Split(string(raw), "\n") {
 		if trim(line) == "" {
 			continue
 		}
 		var value any
-		_ = text16.Unmarshal([]byte(line), &value)
+		_ = json.Unmarshal([]byte(line), &value)
 		row, ok := value.(map[string]any)
 		if !ok {
 			row = contextdb.Record{}
@@ -53,7 +54,7 @@ func entries(directory string) ([]os.DirEntry, error) {
 	return result, err
 }
 
-func trim(text string) string { return text16.TrimSpace(text) }
+func trim(text string) string { return strings.TrimSpace(text) }
 
 func noiseReason(row contextdb.Record, lower func(string) (string, error)) (string, error) {
 	text, _ := row["text"].(string)
@@ -69,7 +70,7 @@ func noiseReason(row contextdb.Record, lower func(string) (string, error)) (stri
 	if err != nil {
 		return "", err
 	}
-	tokens := strings.FieldsFunc(normalized, func(r rune) bool { return !text16.IsLetter(r) && !text16.IsNumber(r) })
+	tokens := strings.FieldsFunc(normalized, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	unique := map[string]bool{}
 	for _, token := range tokens {
 		unique[token] = true

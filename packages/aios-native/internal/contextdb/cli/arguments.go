@@ -5,10 +5,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type options map[string]any
@@ -47,7 +47,7 @@ func (o options) required(key string) (string, error) {
 func (o options) csv(key, separator string) []string {
 	result := []string{}
 	for _, value := range strings.Split(o.text(key), separator) {
-		if value = text16.TrimSpace(value); value != "" {
+		if value = strings.TrimSpace(value); value != "" {
 			result = append(result, value)
 		}
 	}
@@ -59,7 +59,19 @@ func (o options) number(key string) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	number := text16.ParseNumber(value)
+	s := strings.TrimSpace(value)
+	if s == "" {
+		return 0, true
+	}
+	if len(s) > 2 && s[0] == '0' && strings.ContainsRune("xXbBoO", rune(s[1])) {
+		if n, err := strconv.ParseInt(s, 0, 64); err == nil {
+			return float64(n), true
+		}
+	}
+	number, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, false
+	}
 	return number, !math.IsNaN(number) && !math.IsInf(number, 0)
 }
 
@@ -91,7 +103,7 @@ func workspace(o options) (string, error) {
 }
 
 func project(value string) string {
-	trimmed := text16.TrimSpace(value)
+	trimmed := strings.TrimSpace(value)
 	if trimmed == "__all" || strings.EqualFold(trimmed, "all") {
 		return ""
 	}

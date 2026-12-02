@@ -4,20 +4,17 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
-	"slices"
-	"sort"
 	"sync"
 	"time"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type approval struct {
 	ID, Digest, Revision string
 	Expires              int64
 }
+
 type Previews struct {
 	mu      sync.Mutex
 	entries []approval
@@ -27,6 +24,7 @@ type Previews struct {
 }
 
 func NewPreviews() *Previews { return &Previews{TTL: 5 * time.Minute, Limit: 256, Now: time.Now} }
+
 func (p *Previews) issue(digest, revision string) (map[string]any, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -40,17 +38,18 @@ func (p *Previews) issue(digest, revision string) (map[string]any, error) {
 	for len(kept) >= p.Limit {
 		kept = kept[1:]
 	}
-	var bytes [16]byte
-	if _, err := rand.Read(bytes[:]); err != nil {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
 		return nil, err
 	}
-	bytes[6] = (bytes[6] & 15) | 64
-	bytes[8] = (bytes[8] & 63) | 128
-	id := fmt.Sprintf("%x-%x-%x-%x-%x", bytes[:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:])
+	raw[6] = (raw[6] & 15) | 64
+	raw[8] = (raw[8] & 63) | 128
+	id := fmt.Sprintf("%x-%x-%x-%x-%x", raw[:4], raw[4:6], raw[6:8], raw[8:10], raw[10:])
 	entry := approval{id, digest, revision, now + p.TTL.Milliseconds()}
 	p.entries = append(kept, entry)
 	return map[string]any{"id": id, "expiresAt": entry.Expires}, nil
 }
+
 func (p *Previews) consume(id string) *approval {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -65,46 +64,48 @@ func (p *Previews) consume(id string) *approval {
 	}
 	return nil
 }
+
 func (p *Previews) revoke(id string) { _ = p.consume(id) }
-func canonical(value j.Value) j.Value {
-	switch value.Kind {
-	case j.Array:
-		items := []j.Value{}
-		for _, item := range value.Items {
-			items = append(items, canonical(item))
-		}
-		return j.Arr(items...)
-	case j.Object:
-		keys := value.Keys()
-		sort.Slice(keys, func(a, b int) bool { return slices.Compare(text16.Units(keys[a]), text16.Units(keys[b])) < 0 })
-		result := j.Obj()
-		for _, key := range keys {
-			result.Set(key, canonical(value.Get(key)))
-		}
-		return result
-	}
-	return value
-}
-func previewDigest(args, context []string) string {
-	normalized := []j.Value{}
+
+func previewDigest(args, scope []string) string {
+	normalized := []string{}
 	for _, arg := range args {
 		if arg != "--dry-run" {
-			if len(normalized) > 0 && normalized[len(normalized)-1].Text == "--entry" {
-				entry, _ := j.Parse([]byte(arg))
-				raw, _ := j.Stringify(canonical(entry), 0)
-				arg = string(raw)
+			if len(normalized) > 0 && normalized[len(normalized)-1] == "--entry" {
+				var entry any
+				if err := json.Unmarshal([]byte(arg), &entry); err == nil {
+					if raw, err := marshalCompact(entry); err == nil {
+						arg = string(raw)
+					}
+				}
 			}
-			normalized = append(normalized, j.Str(arg))
+			normalized = append(normalized, arg)
 		}
 	}
-	scope := []j.Value{}
-	for _, value := range context {
-		scope = append(scope, j.Str(value))
+	if scope == nil {
+		scope = []string{}
 	}
-	raw, _ := j.Stringify(j.Arr(j.Arr(scope...), j.Arr(normalized...)), 0)
+	raw, _ := marshalCompact([]any{scope, normalized})
 	digest := sha256.Sum256(raw)
 	return hex.EncodeToString(digest[:])
 }
-func safePreview(result j.Value) bool {
-	return result.Get("schema").Text == "mcp.action.v1" && result.Get("command").Text == "add" && result.Get("dryRun").Bool && result.Get("exitCode").Kind == j.Number && result.Get("exitCode").Num == 0 && (result.Get("status").Text == "planned" || result.Get("status").Text == "unchanged") && (result.Get("classification").Get("status").Text == "absent" || result.Get("classification").Get("status").Text == "owned") && revisionPattern.MatchString(result.Get("revision").Text)
+
+func safePreview(result map[string]any) bool {
+	if result == nil {
+		return false
+	}
+	schema, _ := result["schema"].(string)
+	command, _ := result["command"].(string)
+	exitCode, exitOK := result["exitCode"].(float64)
+	status, _ := result["status"].(string)
+	classification, _ := result["classification"].(map[string]any)
+	classStatus, _ := classification["status"].(string)
+	rev, _ := result["revision"].(string)
+	return schema == "mcp.action.v1" &&
+		command == "add" &&
+		boolField(result, "dryRun") &&
+		exitOK && exitCode == 0 &&
+		(status == "planned" || status == "unchanged") &&
+		(classStatus == "absent" || classStatus == "owned") &&
+		revisionPattern.MatchString(rev)
 }

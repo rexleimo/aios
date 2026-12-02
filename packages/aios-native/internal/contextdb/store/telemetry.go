@@ -2,27 +2,43 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // AppendMemoryReceiptValue is the one physical receipt writer shared by the
 // Memo application and ContextDB's typed host API. It creates no other Store.
 const MemoryReceiptFile = "memory-events.jsonl"
 
-func AppendMemoryReceiptValue(ctx context.Context, root, at string, receipt *text16.Object) error {
+func AppendMemoryReceiptValue(ctx context.Context, root, at string, receipt any) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	row := text16.Ordered(text16.Field{Key: "schemaVersion", Value: 1}, text16.Field{Key: "kind", Value: "aios.memory-receipt"}, text16.Field{Key: "at", Value: at})
-	for _, member := range receipt.Entries() {
-		row.Set(member.Key, member.Value)
+	row := map[string]any{
+		"schemaVersion": 1,
+		"kind":          "aios.memory-receipt",
+		"at":            at,
+	}
+	switch m := receipt.(type) {
+	case nil:
+	case map[string]any:
+		for k, v := range m {
+			row[k] = v
+		}
+	default:
+		if raw, err := json.Marshal(receipt); err == nil {
+			var decoded map[string]any
+			if json.Unmarshal(raw, &decoded) == nil {
+				for k, v := range decoded {
+					row[k] = v
+				}
+			}
+		}
 	}
 	file := filepath.Join(root, "telemetry", MemoryReceiptFile)
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
@@ -32,18 +48,7 @@ func AppendMemoryReceiptValue(ctx context.Context, root, at string, receipt *tex
 }
 
 func (s *Store) AppendMemoryReceipt(ctx context.Context, input contextdb.Record) error {
-	// Record has no insertion history. Its public JSON projection uses the same
-	// sorted input keys a caller transmits into the original Node function.
-	keys := make([]string, 0, len(input))
-	for key := range input {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	row := text16.Ordered()
-	for _, key := range keys {
-		row.Set(key, input[key])
-	}
-	return AppendMemoryReceiptValue(ctx, s.Root, s.iso(), row)
+	return AppendMemoryReceiptValue(ctx, s.Root, s.iso(), input)
 }
 
 // Only a derived cost total may overflow: explicit inputs remain finite-only.
@@ -55,13 +60,13 @@ func (n derivedCostTotal) String() string {
 	if math.IsInf(float64(n), 1) {
 		return "Infinity"
 	}
-	return text16.FiniteNumberString(float64(n))
+	return formatFiniteNumber(float64(n))
 }
 func (n derivedCostTotal) MarshalJSON() ([]byte, error) {
 	if math.IsInf(float64(n), 0) || math.IsNaN(float64(n)) {
 		return []byte("null"), nil
 	}
-	return text16.Marshal(float64(n))
+	return json.Marshal(float64(n))
 }
 
 func nonNegative(v any, integer bool) (float64, bool) {

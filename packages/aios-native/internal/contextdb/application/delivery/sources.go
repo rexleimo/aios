@@ -1,94 +1,107 @@
 package delivery
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"time"
+	"unicode/utf16"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func obj(pairs ...any) j.Value {
-	v := j.Obj()
+func obj(pairs ...any) map[string]any {
+	v := make(map[string]any, len(pairs)/2)
 	for n := 0; n < len(pairs); n += 2 {
-		v.Set(pairs[n].(string), val(pairs[n+1]))
+		v[pairs[n].(string)] = pairs[n+1]
 	}
 	return v
 }
-func val(v any) j.Value {
-	switch x := v.(type) {
-	case j.Value:
-		return x
-	case string:
-		return j.Str(x)
-	case bool:
-		return j.Bool(x)
-	case int:
-		return j.Num(float64(x))
-	case int64:
-		return j.Num(float64(x))
-	case float64:
-		return j.Num(x)
-	case []string:
-		a := j.Arr()
-		for _, s := range x {
-			a.Items = append(a.Items, j.Str(s))
-		}
-		return a
-	case nil:
-		return j.Value{Kind: j.Null}
-	default:
-		panic("unsupported internal delivery value")
-	}
-}
-func str(v j.Value) string  { return j.First(v, j.Str("")).JSString() }
-func trim(v j.Value) string { return text16.TrimSpace(str(v)) }
-func normalizeRef(v string) string {
-	return strings.TrimPrefix(strings.ReplaceAll(text16.TrimSpace(v), `\`, "/"), "./")
-}
-func array(v j.Value) []j.Value {
-	if v.Kind == j.Array {
-		return v.Items
-	}
-	return nil
-}
-func stable(v j.Value) j.Value {
-	if v.Kind == j.Array {
-		out := j.Arr()
-		for _, x := range v.Items {
-			out.Items = append(out.Items, stable(x))
-		}
-		return out
-	}
-	if v.Kind != j.Object {
-		return v
-	}
-	keys := v.Keys()
-	sort.Slice(keys, func(a, b int) bool { return utf16Less(keys[a], keys[b]) })
-	out := j.Obj()
-	for _, key := range keys {
-		out.Set(key, stable(v.Get(key)))
+func cloneMap(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = v
 	}
 	return out
 }
-func utf16Less(a, b string) bool {
-	x, y := text16.Units(a), text16.Units(b)
-	for n := 0; n < len(x) && n < len(y); n++ {
-		if x[n] != y[n] {
-			return x[n] < y[n]
+func get(v any, key string) any {
+	if m, ok := v.(map[string]any); ok {
+		return m[key]
+	}
+	return nil
+}
+func str(v any) string {
+	if !value.Truth(v) {
+		return ""
+	}
+	return value.String(v)
+}
+func trim(v any) string { return strings.TrimSpace(str(v)) }
+func first(values ...any) any {
+	for _, v := range values {
+		if value.Truth(v) {
+			return v
 		}
 	}
-	return len(x) < len(y)
+	if len(values) > 0 {
+		return values[len(values)-1]
+	}
+	return nil
 }
-func digest(v j.Value) string       { raw, _ := j.Stringify(stable(v), 0); return files.SHA256Bytes(raw) }
-func raw(v j.Value) ([]byte, error) { return j.Stringify(v, 0) }
+func boolVal(v any) bool {
+	b, _ := v.(bool)
+	return b
+}
+func normalizeRef(v string) string {
+	return strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(v), `\`, "/"), "./")
+}
+func array(v any) []any {
+	switch items := v.(type) {
+	case []any:
+		return items
+	case []string:
+		out := make([]any, len(items))
+		for i, item := range items {
+			out[i] = item
+		}
+		return out
+	case []map[string]any:
+		out := make([]any, len(items))
+		for i, item := range items {
+			out[i] = item
+		}
+		return out
+	default:
+		return nil
+	}
+}
+func raw(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+func digest(v any) string {
+	b, _ := raw(v)
+	return files.SHA256Bytes(b)
+}
+func unitLen(s string) int { return len(utf16.Encode([]rune(s))) }
+func sliceUnits(s string, maxUnits int) string {
+	units := utf16.Encode([]rune(s))
+	if len(units) > maxUnits {
+		units = units[:maxUnits]
+	}
+	return string(utf16.Decode(units))
+}
 func (s Service) timestamp() string {
 	now := time.Now()
 	if s.Now != nil {
@@ -157,7 +170,7 @@ func workspaceRef(root, input string) string {
 func comparison(v string) string {
 	v = normalizeRef(v)
 	if runtime.GOOS == "windows" {
-		v = text16.RootLower(v)
+		v = strings.ToLower(v)
 	}
 	return v
 }
@@ -197,7 +210,7 @@ func readSource(ctx context.Context, root, ref, expected string, assembly bool) 
 		out.reason = "source_changed_before_delivery"
 		return out, nil
 	}
-	out.content = text16.DecodeUTF8(content)
+	out.content = strings.ToValidUTF8(string(content), "\ufffd")
 	if strings.ContainsRune(out.content, 0) {
 		out.exists = false
 		out.reason = "binary_source"
@@ -205,18 +218,21 @@ func readSource(ctx context.Context, root, ref, expected string, assembly bool) 
 		return out, nil
 	}
 	out.excerpt = strings.ReplaceAll(out.content, "\r\n", "\n")
-	if len(text16.Units(out.excerpt)) > 160 {
-		out.excerpt = text16.Slice(out.excerpt, 0, 160) + "\n[excerpt truncated]"
+	if unitLen(out.excerpt) > 160 {
+		out.excerpt = sliceUnits(out.excerpt, 160) + "\n[excerpt truncated]"
 	}
 	return out, nil
 }
-func (s source) metadata() j.Value {
+func (s source) metadata() map[string]any {
 	return obj("ref", s.ref, "exists", s.exists, "sourceHash", s.hash, "sourceReason", s.reason)
 }
-func persistValue(path string, value j.Value) error {
-	raw, err := j.Stringify(value, 2)
-	if err != nil {
+func persistValue(path string, v any) error {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
 		return err
 	}
-	return files.AtomicText(path, string(raw)+"\n")
+	return files.AtomicText(path, buf.String())
 }

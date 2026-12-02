@@ -2,23 +2,132 @@ package schema
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+type missing struct{}
 
 func field(row contextdb.Record, key string) any {
 	if value, exists := row[key]; exists {
 		return value
 	}
-	return text16.Undefined{}
+	return missing{}
+}
+func nullish(value any) bool {
+	if value == nil {
+		return true
+	}
+	_, ok := value.(missing)
+	return ok
+}
+func truthy(value any) bool {
+	if nullish(value) {
+		return false
+	}
+	switch v := value.(type) {
+	case bool:
+		return v
+	case string:
+		return v != ""
+	case float64:
+		return v != 0 && !math.IsNaN(v)
+	case int:
+		return v != 0
+	case int64:
+		return v != 0
+	}
+	return true
+}
+func asString(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return "null"
+	case missing:
+		return "undefined"
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case float64:
+		if math.IsNaN(v) {
+			return "NaN"
+		}
+		if math.IsInf(v, 1) {
+			return "Infinity"
+		}
+		if math.IsInf(v, -1) {
+			return "-Infinity"
+		}
+		if v == 0 {
+			return "0"
+		}
+		if math.Trunc(v) == v && math.Abs(v) < 1e15 {
+			return strconv.FormatInt(int64(v), 10)
+		}
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case []any:
+		parts := make([]string, len(v))
+		for i, item := range v {
+			if !nullish(item) {
+				parts[i] = asString(item)
+			}
+		}
+		return strings.Join(parts, ",")
+	case []string:
+		return strings.Join(v, ",")
+	case map[string]any:
+		return "[object Object]"
+	default:
+		return fmt.Sprint(v)
+	}
+}
+func asNumber(value any) float64 {
+	if nullish(value) {
+		if value == nil {
+			return 0
+		}
+		return math.NaN()
+	}
+	switch v := value.(type) {
+	case float64:
+		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case bool:
+		if v {
+			return 1
+		}
+		return 0
+	case string:
+		s := strings.TrimSpace(v)
+		if s == "" {
+			return 0
+		}
+		n, err := strconv.ParseFloat(s, 64)
+		if err != nil && !math.IsInf(n, 0) {
+			return math.NaN()
+		}
+		return n
+	}
+	return math.NaN()
 }
 func normalized(value any, fallback string) string {
-	if text16.Nullish(value) {
+	if nullish(value) {
 		return fallback
 	}
-	text := text16.TrimSpace(text16.JSString(value))
+	text := strings.TrimSpace(asString(value))
 	if text == "" {
 		return fallback
 	}
@@ -28,12 +137,8 @@ func fields(raw any) contextdb.Record {
 	if row, ok := raw.(map[string]any); ok {
 		return row
 	}
-	if row, ok := raw.(*text16.Object); ok {
-		out := contextdb.Record{}
-		for _, member := range row.Entries() {
-			out[member.Key] = member.Value
-		}
-		return out
+	if row, ok := raw.(contextdb.Record); ok {
+		return row
 	}
 	return contextdb.Record{}
 }
@@ -62,37 +167,38 @@ func stringArray(raw any) []string {
 	return out
 }
 
-func Continuity(input contextdb.Record, session, now string) (*text16.Object, error) {
+func Continuity(input contextdb.Record, session, now string) (contextdb.Record, error) {
 	session = normalized(session, "")
 	if session == "" {
 		return nil, fmt.Errorf("continuity summary requires sessionId")
 	}
-	return text16.Ordered(
-		text16.Field{Key: "schemaVersion", Value: 1}, text16.Field{Key: "sessionId", Value: session},
-		text16.Field{Key: "intent", Value: normalized(field(input, "intent"), "continue current session")},
-		text16.Field{Key: "summary", Value: normalized(field(input, "summary"), "No checkpoint summary recorded yet.")},
-		text16.Field{Key: "touchedFiles", Value: stringArray(field(input, "touchedFiles"))},
-		text16.Field{Key: "nextActions", Value: stringArray(field(input, "nextActions"))},
-		text16.Field{Key: "updatedAt", Value: normalized(field(input, "updatedAt"), now)},
-	), nil
+	return contextdb.Record{
+		"schemaVersion": 1,
+		"sessionId":     session,
+		"intent":        normalized(field(input, "intent"), "continue current session"),
+		"summary":       normalized(field(input, "summary"), "No checkpoint summary recorded yet."),
+		"touchedFiles":  stringArray(field(input, "touchedFiles")),
+		"nextActions":   stringArray(field(input, "nextActions")),
+		"updatedAt":     normalized(field(input, "updatedAt"), now),
+	}, nil
 }
 
-func Handoff(input contextdb.Record, session, now string) (*text16.Object, error) {
+func Handoff(input contextdb.Record, session, now string) (contextdb.Record, error) {
 	from := field(input, "fromSessionId")
-	if !text16.JSTruthy(from) {
+	if !truthy(from) {
 		from = session
 	}
 	agent, role := field(input, "agentType"), field(input, "role")
 	nested := fields(field(input, "fromAgent"))
-	if !text16.JSTruthy(agent) {
+	if !truthy(agent) {
 		agent = field(nested, "agentType")
 	}
-	if !text16.JSTruthy(role) {
+	if !truthy(role) {
 		role = field(nested, "role")
 	}
 	id := normalized(from, "")
 	agentType, agentRole := normalized(agent, ""), normalized(role, "")
-	if id == "" && text16.JSTruthy(field(input, "fromAgent")) {
+	if id == "" && truthy(field(input, "fromAgent")) {
 		id, agentType, agentRole = normalized(field(nested, "sessionId"), ""), normalized(field(nested, "agentType"), ""), normalized(field(nested, "role"), "")
 	}
 	if id == "" {
@@ -111,7 +217,7 @@ func Handoff(input contextdb.Record, session, now string) (*text16.Object, error
 	base, revision := normalized(field(input, "baseRevision"), ""), normalized(field(input, "contextRevision"), "")
 	packet, receipt := normalized(field(input, "packetRef"), ""), normalized(field(input, "receiptRef"), "")
 	refs := stringArray(field(input, "verificationRefs"))
-	lineage := text16.JSNumber(field(input, "schemaVersion")) >= 3 || base != "" || revision != "" || packet != "" || receipt != "" || len(refs) > 0
+	lineage := asNumber(field(input, "schemaVersion")) >= 3 || base != "" || revision != "" || packet != "" || receipt != "" || len(refs) > 0
 	version := 2
 	if lineage {
 		version = 3
@@ -120,25 +226,42 @@ func Handoff(input contextdb.Record, session, now string) (*text16.Object, error
 	if rows, ok := field(input, "workspaceChanges").([]any); ok {
 		for _, item := range rows {
 			if item == nil {
-				return nil, &text16.ValueError{Name: "TypeError", Message: "Cannot read properties of null (reading 'file')"}
+				return nil, fmt.Errorf("workspaceChanges entry cannot be null")
 			}
 			row := fields(item)
-			changes = append(changes, text16.Ordered(text16.Field{Key: "file", Value: normalized(field(row, "file"), "")}, text16.Field{Key: "operation", Value: normalized(field(row, "operation"), "")}, text16.Field{Key: "summary", Value: normalized(field(row, "summary"), "")}))
+			changes = append(changes, contextdb.Record{
+				"file":      normalized(field(row, "file"), ""),
+				"operation": normalized(field(row, "operation"), ""),
+				"summary":   normalized(field(row, "summary"), ""),
+			})
 		}
 	}
-	out := text16.Ordered(text16.Field{Key: "schemaVersion", Value: version},
-		text16.Field{Key: "fromAgent", Value: text16.Ordered(text16.Field{Key: "sessionId", Value: id}, text16.Field{Key: "agentType", Value: agentType}, text16.Field{Key: "role", Value: agentRole})},
-		text16.Field{Key: "intent", Value: normalized(field(input, "intent"), "")}, text16.Field{Key: "progress", Value: normalized(field(input, "progress"), "")},
-		text16.Field{Key: "nextActions", Value: stringArray(field(input, "nextActions"))}, text16.Field{Key: "blockers", Value: stringArray(field(input, "blockers"))}, text16.Field{Key: "touchedFiles", Value: stringArray(field(input, "touchedFiles"))},
-		text16.Field{Key: "workspaceChanges", Value: changes}, text16.Field{Key: "pendingWrites", Value: stringArray(field(input, "pendingWrites"))}, text16.Field{Key: "confidence", Value: confidence}, text16.Field{Key: "assumptions", Value: stringArray(field(input, "assumptions"))}, text16.Field{Key: "updatedAt", Value: normalized(field(input, "updatedAt"), now)})
+	out := contextdb.Record{
+		"schemaVersion": version,
+		"fromAgent": contextdb.Record{
+			"sessionId": id,
+			"agentType": agentType,
+			"role":      agentRole,
+		},
+		"intent":           normalized(field(input, "intent"), ""),
+		"progress":         normalized(field(input, "progress"), ""),
+		"nextActions":      stringArray(field(input, "nextActions")),
+		"blockers":         stringArray(field(input, "blockers")),
+		"touchedFiles":     stringArray(field(input, "touchedFiles")),
+		"workspaceChanges": changes,
+		"pendingWrites":    stringArray(field(input, "pendingWrites")),
+		"confidence":       confidence,
+		"assumptions":      stringArray(field(input, "assumptions")),
+		"updatedAt":        normalized(field(input, "updatedAt"), now),
+	}
 	if lineage {
-		out.Set("baseRevision", base)
-		out.Set("contextRevision", revision)
-		out.Set("packetRef", packet)
-		out.Set("receiptRef", receipt)
-		out.Set("verificationRefs", refs)
+		out["baseRevision"] = base
+		out["contextRevision"] = revision
+		out["packetRef"] = packet
+		out["receiptRef"] = receipt
+		out["verificationRefs"] = refs
 	}
 	return out, nil
 }
 
-func Fields(value *text16.Object) contextdb.Record { return fields(value) }
+func Fields(value contextdb.Record) contextdb.Record { return fields(value) }

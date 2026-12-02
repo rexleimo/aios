@@ -2,6 +2,7 @@ package packet
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -11,7 +12,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Output struct {
@@ -29,7 +29,7 @@ func (o Output) MarshalJSON() ([]byte, error) {
 	if o.OutputPath != "" {
 		row["outputPath"] = o.OutputPath
 	}
-	return text16.Marshal(row)
+	return json.Marshal(row)
 }
 func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 	if _, err := s.Ensure(ctx); err != nil {
@@ -132,7 +132,7 @@ func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 	}
 	window := fmt.Sprintf("- Event Window: selected=%d filtered=%d cap=%s tokenBudget=unbounded tokenUsed=%d", len(selected), len(filtered), value.String(eventLimit), tokens)
 	if bounded {
-		window = fmt.Sprintf("- Event Window: selected=%d filtered=%d cap=%s tokenBudget=%s tokenUsed=%d strategy=%s rawTokenUsed=%d compressed=%d dropped=%d truncated=%d", len(selected), len(filtered), value.String(eventLimit), text16.FiniteNumberString(budget), tokens, strategy, selection.rawTokens, selection.compressed, selection.dropped, selection.truncated)
+		window = fmt.Sprintf("- Event Window: selected=%d filtered=%d cap=%s tokenBudget=%s tokenUsed=%d strategy=%s rawTokenUsed=%d compressed=%d dropped=%d truncated=%d", len(selected), len(filtered), value.String(eventLimit), value.String(budget), tokens, strategy, selection.rawTokens, selection.compressed, selection.dropped, selection.truncated)
 	}
 	offload, err := offloadBlock(s, session)
 	if err != nil {
@@ -148,7 +148,7 @@ func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 	for _, pair := range [][2]string{{"sessionId", "Session"}, {"agent", "Agent"}, {"project", "Project"}, {"goal", "Goal"}, {"status", "Status"}} {
 		add("- " + pair[1] + ": " + value.String(value.Field(meta, pair[0])))
 	}
-	add("- Event Filters: kinds="+kindLabel+" refs="+refLabel, window, "", "## Session Summary", value.Units(text16.DecodeUTF8(summary)).Trim(), "", "## Continuity", continuityBlock(s, paths.ContinuityJSON), "", "## Latest Checkpoint", checkpointBlock(cp, l), "", "## Related Checkpoints", relatedBlock, "", "## Event Log", eventBlock(selected, session), "", "## Offload References", offload, "")
+	add("- Event Filters: kinds="+kindLabel+" refs="+refLabel, window, "", "## Session Summary", value.Units(string(summary)).Trim(), "", "## Continuity", continuityBlock(s, paths.ContinuityJSON), "", "## Latest Checkpoint", checkpointBlock(cp, l), "", "## Related Checkpoints", relatedBlock, "", "## Event Log", eventBlock(selected, session), "", "## Offload References", offload, "")
 	markdown := value.Lines(lines)
 	output := Output{Markdown: markdown.String(), MarkdownUTF16: markdown}
 	if l.Err() != nil {
@@ -171,7 +171,7 @@ func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 			return Output{}, err
 		}
 		defer os.Remove(file.Name())
-		_, writeErr := file.WriteString(text16.UTF8(output.Markdown))
+		_, writeErr := file.WriteString(output.Markdown)
 		closeErr := file.Close()
 		if writeErr != nil {
 			return Output{}, writeErr

@@ -1,14 +1,13 @@
 package galaxy
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func inside(base, target string) bool {
@@ -60,7 +59,7 @@ func plain(response http.ResponseWriter, status int, value string) {
 }
 
 func jsonResponse(response http.ResponseWriter, value any) error {
-	data, err := text16.Marshal(value)
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
@@ -99,14 +98,14 @@ func (h *handler) route(response http.ResponseWriter, request *http.Request) err
 		if err != nil {
 			return err
 		}
-		config, err := text16.Marshal(map[string]string{
+		config, err := json.Marshal(map[string]string{
 			"workspaceRoot": h.config.Data.WorkspaceRoot, "project": h.config.Project, "assetsRoot": h.config.AssetsRoot,
 		})
 		if err != nil {
 			return err
 		}
 		injection := "<script>window.__MEMORY_GALAXY_CONFIG__=" + strings.ReplaceAll(string(config), "<", `\u003c`) + ";</script>"
-		page := text16.DecodeUTF8(html)
+		page := string(html)
 		if strings.Contains(page, "</head>") {
 			page = strings.Replace(page, "</head>", injection+"\n</head>", 1)
 		} else {

@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type fixture struct {
@@ -77,7 +77,7 @@ func write(t *testing.T, path, content string) {
 
 func writeJSON(t *testing.T, path string, row any) {
 	t.Helper()
-	data, err := text16.Marshal(row)
+	data, err := json.Marshal(row)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,19 +113,19 @@ func mustJSONL(t *testing.T, path string) []contextdb.Record {
 
 func equalJSON(t *testing.T, got, want any) {
 	t.Helper()
-	a, err := text16.Marshal(got)
+	a, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := text16.Marshal(want)
+	b, err := json.Marshal(want)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var x, y any
-	if err := text16.Unmarshal(a, &x); err != nil {
+	if err := json.Unmarshal(a, &x); err != nil {
 		t.Fatal(err)
 	}
-	if err := text16.Unmarshal(b, &y); err != nil {
+	if err := json.Unmarshal(b, &y); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(x, y) {
