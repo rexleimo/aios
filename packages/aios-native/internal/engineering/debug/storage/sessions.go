@@ -57,7 +57,7 @@ func (s *Store) GetSessionDetail(id d.Value) (d.Value, error) {
 		if !tid.Truthy() {
 			continue
 		}
-		key := tid.JSString()
+		key := tid.StringValue()
 		if seen[key] {
 			continue
 		}

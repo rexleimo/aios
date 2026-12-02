@@ -6,8 +6,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var integerPrefix = regexp.MustCompile(`^[+-]?\d+`)
@@ -27,7 +25,7 @@ func qualityReleaseThresholds(environment []string) (ReleaseOptions, error) {
 		return env[alias]
 	}
 	min := 8
-	raw := text16.TrimSpace(selectValue("AIOS_RELEASE_GATE_MIN_SAMPLES", "AIOS_RELEASE_MIN_SAMPLES"))
+	raw := strings.TrimSpace(selectValue("AIOS_RELEASE_GATE_MIN_SAMPLES", "AIOS_RELEASE_MIN_SAMPLES"))
 	if raw != "" {
 		value, err := strconv.ParseFloat(integerPrefix.FindString(raw), 64)
 		if err != nil || math.IsInf(value, 0) || value <= 0 || value > float64(math.MaxInt) {
@@ -36,7 +34,7 @@ func qualityReleaseThresholds(environment []string) (ReleaseOptions, error) {
 		min = int(value)
 	}
 	parseRate := func(primary, alias string, fallback float64) (float64, error) {
-		raw := text16.TrimSpace(selectValue(primary, alias))
+		raw := strings.TrimSpace(selectValue(primary, alias))
 		if raw == "" {
 			return fallback, nil
 		}

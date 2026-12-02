@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 	"io/fs"
 	"os"
@@ -47,7 +46,7 @@ func Discovery(ctx context.Context, id, workspace, cwd string, execute Executor)
 	if r.Failed {
 		return []string{}
 	}
-	out := text16.TrimSpace(text16.DecodeUTF8(r.Stdout))
+	out := strings.TrimSpace(string(bytes.ToValidUTF8(r.Stdout, []byte("\uFFFD"))))
 	if out == "" {
 		return []string{}
 	}
@@ -70,7 +69,7 @@ var skippedDirs = map[string]struct{}{
 }
 
 func discoverNative(ctx context.Context, id, workspace, cwd string) []string {
-	workspace = text16.UTF8(workspace)
+	workspace = strings.ToValidUTF8(workspace, "\uFFFD")
 	if workspace == "" {
 		return []string{}
 	}
@@ -244,7 +243,7 @@ func fileMatches(ctx context.Context, path string, match func(string) bool) bool
 		}
 		raw, err := reader.ReadBytes('\n')
 		if len(raw) > 0 {
-			line := strings.TrimSuffix(strings.TrimSuffix(text16.DecodeUTF8(raw), "\n"), "\r")
+			line := strings.TrimSuffix(strings.TrimSuffix(string(bytes.ToValidUTF8(raw, []byte("\uFFFD"))), "\n"), "\r")
 			if match(line) {
 				return true
 			}

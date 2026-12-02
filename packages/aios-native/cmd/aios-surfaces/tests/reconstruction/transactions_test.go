@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +19,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/mcp"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/entry"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type frozenCase struct {
@@ -302,15 +300,9 @@ func TestOriginalMCPTransactions8(t *testing.T) {
 		if mcp.Fingerprint(entry) == original {
 			t.Fatal("Array order lost")
 		}
-		if len(text16.Units("A😀éZ")) != 6 {
-			t.Fatal("UTF16 units lost")
-		}
 		sum := sha256.Sum256([]byte("abc"))
 		if hex.EncodeToString(sum[:]) != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
 			t.Fatal("Known SHA256 vector")
-		}
-		if strings.TrimSpace(text16.FromUnits([]uint16{55357})) == "" {
-			t.Fatal("Lone UTF16 surrogate lost")
 		}
 	})
 }

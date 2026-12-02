@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const Begin = "<!-- AIOS NATIVE BEGIN -->"
@@ -25,20 +25,20 @@ type Rendered struct {
 }
 
 func HasManaged(text string) (bool, error) {
-	text = text16.TrimSpace(text)
+	text = strings.TrimSpace(text)
 	begin, end := strings.Contains(text, Begin), strings.Contains(text, End)
 	if begin != end {
 		return false, fmt.Errorf("malformed managed markdown block")
 	}
 	return begin && end, nil
 }
-func trimEnd(text string) string { return strings.TrimRightFunc(text, text16.IsSpace) }
+func trimEnd(text string) string { return strings.TrimRightFunc(text, unicode.IsSpace) }
 func stripBlock(text string) string {
 	rows := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	out := []string{}
 	skip := false
 	for _, row := range rows {
-		switch text16.TrimSpace(row) {
+		switch strings.TrimSpace(row) {
 		case Begin:
 			skip = true
 			continue
@@ -52,7 +52,7 @@ func stripBlock(text string) string {
 	}
 	return trimEnd(strings.Join(out, "\n"))
 }
-func wrap(body string) string { return Begin + "\n" + text16.TrimSpace(body) + "\n" + End + "\n" }
+func wrap(body string) string { return Begin + "\n" + strings.TrimSpace(body) + "\n" + End + "\n" }
 func equivalent(left, right *v.Value) bool {
 	missing := func(value *v.Value) bool { return value == nil || value.Kind == v.Undefined }
 	if missing(left) || missing(right) {
@@ -63,10 +63,10 @@ func equivalent(left, right *v.Value) bool {
 	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 func objectText(text, file string) (*v.Value, error) {
-	if text16.TrimSpace(text) == "" {
+	if strings.TrimSpace(text) == "" {
 		return v.NewObject(), nil
 	}
-	parsed, err := v.Parse([]byte(text16.TrimSpace(text)))
+	parsed, err := v.Parse([]byte(strings.TrimSpace(text)))
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func Render(previous string, exists bool, operation Operation, uninstall bool, r
 			if !managed {
 				return result, nil
 			}
-			result.Text = stripBlock(text16.TrimSpace(previous))
+			result.Text = stripBlock(strings.TrimSpace(previous))
 			if result.Text != "" {
 				result.Text += "\n"
 			}
@@ -181,7 +181,7 @@ func Render(previous string, exists bool, operation Operation, uninstall bool, r
 		if managedErr != nil {
 			return result, managedErr
 		}
-		base := text16.TrimSpace(previous)
+		base := strings.TrimSpace(previous)
 		if managed {
 			base = stripBlock(base)
 		}

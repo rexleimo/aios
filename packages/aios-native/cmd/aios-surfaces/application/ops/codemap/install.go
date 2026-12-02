@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func (s *Service) Install(ctx context.Context, r InstallRequest) ([]CommandResult, error) {
@@ -36,7 +36,7 @@ func (s *Service) Install(ctx context.Context, r InstallRequest) ([]CommandResul
 	if err != nil || version.Status != 0 {
 		return processes, fmt.Errorf("code-review-graph is not available via uvx. Verify your uv/uvx installation and network access.")
 	}
-	crgVersion := text16.TrimSpace(version.Stdout)
+	crgVersion := strings.TrimSpace(version.Stdout)
 	display := crgVersion
 	if display == "" {
 		display = "available"
@@ -50,8 +50,8 @@ func (s *Service) Install(ctx context.Context, r InstallRequest) ([]CommandResul
 		head, headErr := s.Commands.Capture(ctx, "git", []string{"log", "-1", "--format=%ct"}, root)
 		processes = append(processes, head)
 		if headErr == nil && head.Status == 0 {
-			seconds := text16.ParseNumber(text16.TrimSpace(head.Stdout))
-			if !math.IsNaN(seconds) && !math.IsInf(seconds, 0) && seconds > 0 {
+			seconds, parseErr := strconv.ParseFloat(strings.TrimSpace(head.Stdout), 64)
+			if parseErr == nil && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) && seconds > 0 {
 				now := time.Now()
 				if s.Clock != nil {
 					now = s.Clock.Now()
@@ -189,7 +189,7 @@ func (s *Service) clients(raw string) (map[string]bool, error) {
 	}
 	selected := map[string]bool{}
 	for _, client := range strings.Split(raw, ",") {
-		client = text16.RootLower(text16.TrimSpace(client))
+		client = strings.ToLower(strings.TrimSpace(client))
 		if !known[client] {
 			return nil, fmt.Errorf("Unsupported codemap client: %s", raw)
 		}

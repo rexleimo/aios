@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Files interface {
@@ -71,7 +71,7 @@ func (s *Service) log(format string, args ...any) {
 	}
 }
 func Enabled(env map[string]string) bool {
-	raw := text16.RootLower(text16.TrimSpace(env["AIOS_CODEMAP_AUTO_INSTALL"]))
+	raw := strings.ToLower(strings.TrimSpace(env["AIOS_CODEMAP_AUTO_INSTALL"]))
 	switch raw {
 	case "0", "false", "no", "off", "disabled":
 		return false

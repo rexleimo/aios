@@ -8,7 +8,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/wire/sdk"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestImmutableSourceDocumentCorpus(t *testing.T) { runCorpus(t, "testdata/source-corpus.json", 63) }
@@ -25,7 +24,7 @@ func runCorpus(t *testing.T, file string, count int) {
 		Input    sdk.DocumentRequest `json:"input"`
 		Expected string              `json:"expectedJSON"`
 	}
-	if err := text16.Unmarshal(raw, &rows); err != nil {
+	if err := json.Unmarshal(raw, &rows); err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) != count {

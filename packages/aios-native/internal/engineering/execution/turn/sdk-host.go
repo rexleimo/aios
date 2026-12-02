@@ -2,8 +2,6 @@ package turn
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 )
 
@@ -14,153 +12,160 @@ type languageNeed struct{ slot string }
 func (n languageNeed) Error() string { return n.slot }
 
 type languageInput struct {
-	values []j.Value
+	values []any
 	at     int
 }
 
-func (in *languageInput) take(slot string, kind j.Kind) (j.Value, error) {
+func (in *languageInput) text(slot string) (string, error) {
 	if in.at == len(in.values) {
-		return j.Value{}, languageNeed{slot}
+		return "", languageNeed{slot}
 	}
 	v := in.values[in.at]
 	in.at++
-	if v.Kind != kind {
-		return j.Value{}, fmt.Errorf("invalid ctx-agent-sdk language value for %s", slot)
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("invalid ctx-agent-sdk language value for %s", slot)
 	}
-	return v, nil
-}
-func (in *languageInput) text(slot string) (string, error) {
-	v, e := in.take(slot, j.String)
-	return v.Text, e
+	return s, nil
 }
 func (in *languageInput) boolean(slot string) (bool, error) {
-	v, e := in.take(slot, j.Boolean)
-	return v.Truthy(), e
+	if in.at == len(in.values) {
+		return false, languageNeed{slot}
+	}
+	v := in.values[in.at]
+	in.at++
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("invalid ctx-agent-sdk language value for %s", slot)
+	}
+	return b, nil
 }
 
 // Pure, bounded transcript. Host never sends functions or original object graphs.
 // Go selects every next language effect and owns routing and classification.
-func sdkLanguage(op string, params, language j.Value) ([]byte, error) {
-	if len(params.Members) != 0 || language.Kind != j.Object || len(language.Members) != 1 || language.Members[0].Key != "values" || language.Get("values").Kind != j.Array || len(language.Get("values").Items) > 7 {
+func sdkLanguage(op string, params map[string]any, language any) ([]byte, error) {
+	langObj, ok := language.(map[string]any)
+	if len(params) != 0 || !ok || len(langObj) != 1 {
 		return nil, fmt.Errorf("invalid ctx-agent-sdk language transcript")
 	}
-	in := languageInput{values: language.Get("values").Items}
+	rawValues, hasValues := langObj["values"]
+	values, ok := rawValues.([]any)
+	if !hasValues || !ok || len(values) > 7 {
+		return nil, fmt.Errorf("invalid ctx-agent-sdk language transcript")
+	}
+	in := languageInput{values: values}
 	value, reference, present, err := languageResult(op, &in)
-	out := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("present", j.Bool(present)))
+	out := map[string]any{"schemaVersion": 1, "present": present}
 	if need, ok := err.(languageNeed); ok {
-		out.Set("present", j.Bool(false))
-		out.Set("language", j.Obj(j.Field("request", j.Str(need.slot))))
+		out["present"] = false
+		out["language"] = map[string]any{"request": need.slot}
 	} else if err != nil {
 		return nil, err
 	} else if in.at != len(in.values) {
 		return nil, fmt.Errorf("unused ctx-agent-sdk language values")
 	} else if reference {
-		out.Set("language", j.Obj(j.Field("return", j.Str("prompt"))))
+		out["language"] = map[string]any{"return": "prompt"}
 	} else if present {
-		out.Set("value", value)
+		out["value"] = value
 	}
-	return j.Stringify(out, 0)
+	return marshalSDK(out)
 }
 
-func languageResult(op string, in *languageInput) (j.Value, bool, bool, error) {
-	finish := func(v j.Value, e error) (j.Value, bool, bool, error) { return v, false, true, e }
+func languageResult(op string, in *languageInput) (any, bool, bool, error) {
+	finish := func(v any, e error) (any, bool, bool, error) { return v, false, true, e }
 	switch op {
 	case "attachTurnRecall":
 		recall, e := in.text("recall-string")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		if text16.TrimSpace(recall) == "" {
-			return j.Value{}, true, true, nil
+		if trimSpace(recall) == "" {
+			return nil, true, true, nil
 		}
 		single, e := in.boolean("route-is-single")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
 		if !single {
-			return j.Value{}, true, true, nil
+			return nil, true, true, nil
 		}
 		prompt, e := in.text("prompt-template")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		return finish(j.Str(AttachRecall(prompt, recall, "single")), nil)
+		return finish(AttachRecall(prompt, recall, "single"), nil)
 	case "classifyOneShotFailure":
 		truthy, e := in.boolean("detail-truthy")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
 		if !truthy {
-			return j.Value{}, false, false, nil
+			return nil, false, false, nil
 		}
 		first, e := in.text("detail-first")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		first = text16.RootLower(first)
+		first = strings.ToLower(first)
 		if category := failureFirst(first); category != "" {
-			return finish(j.Str(category), nil)
+			return finish(category, nil)
 		}
 		channel, e := in.text("detail-channel")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		return finish(j.Str(failureRest(first, text16.RootLower(channel))), nil)
+		return finish(failureRest(first, strings.ToLower(channel)), nil)
 	case "resolveTaskRouteDecision":
 		prompt, e := in.text("route-prompt")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
 		mode, e := in.text("route-mode")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
 		route, e := ResolveRoute(prompt, mode)
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		signal := j.Value{Kind: j.Null}
-		if route.Signal != nil {
-			signal = j.Obj(j.Field("recommendedRoute", j.Str("single")))
-		}
-		return finish(j.Obj(j.Field("routeMode", j.Str(route.RouteMode)), j.Field("taskPrompt", j.Str(route.TaskPrompt)), j.Field("explicitTrigger", j.Bool(route.ExplicitTrigger)), j.Field("reason", j.Str(route.Reason)), j.Field("signal", signal)), nil)
+		return finish(route, nil)
 	case "resolveRoutedSubagentClient":
 		for _, slot := range []string{"env-route", "env-subagent", "agent-string"} {
 			candidate, e := in.text(slot)
 			if e != nil {
-				return finish(j.Value{}, e)
+				return finish(nil, e)
 			}
-			candidate = text16.RootLower(text16.TrimSpace(candidate))
+			candidate = strings.ToLower(trimSpace(candidate))
 			if Member(candidate, RuntimeIDs) {
-				return finish(j.Str(candidate), nil)
+				return finish(candidate, nil)
 			}
 		}
 		auto, e := in.boolean("provider-is-auto")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
 		if auto {
 			agent, e := in.text("agent-again")
 			if e != nil {
-				return finish(j.Value{}, e)
+				return finish(nil, e)
 			}
-			agent = text16.RootLower(text16.TrimSpace(agent))
+			agent = strings.ToLower(trimSpace(agent))
 			for _, provider := range sdkTeamProviders[1:] {
 				if Subagent("", provider, nil) == agent {
-					return finish(j.Str(agent), nil)
+					return finish(agent, nil)
 				}
 			}
-			return finish(j.Str("codex-cli"), nil)
+			return finish("codex-cli", nil)
 		}
 		provider, e := in.text("provider-string")
 		if e != nil {
-			return finish(j.Value{}, e)
+			return finish(nil, e)
 		}
-		provider = text16.RootLower(text16.TrimSpace(provider))
+		provider = strings.ToLower(trimSpace(provider))
 		if !Member(provider, sdkTeamProviders) {
-			return finish(j.Value{}, fmt.Errorf("--team-provider must be one of: %s", strings.Join(sdkTeamProviders, ", ")))
+			return finish(nil, fmt.Errorf("--team-provider must be one of: %s", strings.Join(sdkTeamProviders, ", ")))
 		}
-		return finish(j.Str(Subagent("", provider, nil)), nil)
+		return finish(Subagent("", provider, nil), nil)
 	}
-	return finish(j.Value{}, fmt.Errorf("unsupported ctx-agent-sdk operation"))
+	return finish(nil, fmt.Errorf("unsupported ctx-agent-sdk operation"))
 }

@@ -30,7 +30,7 @@ func (s *Store) ListTraces(limit d.Value) (d.Value, error) {
 }
 
 func (s *Store) debounce(id d.Value) {
-	key := id.JSString()
+	key := id.StringValue()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sequence++

@@ -12,7 +12,6 @@ import (
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func (s *Source) Inspect(ctx context.Context, o l.Options) error { return s.inspect(ctx, o) }
@@ -50,7 +49,7 @@ func (s *Source) inspect(ctx context.Context, o l.Options) error {
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
-			rendered, err := p.Render(text16.DecodeUTF8(raw), exists, operation, false, plan.Request.Repair)
+			rendered, err := p.Render(string(raw), exists, operation, false, plan.Request.Repair)
 			if err != nil {
 				return err
 			}
@@ -92,7 +91,7 @@ func nativeFootprint(plan p.ClientProjection, outputs []string) (bool, error) {
 		if len(raw) == 0 {
 			continue
 		}
-		text := text16.DecodeUTF8(raw)
+		text := string(raw)
 		if operation.Kind == "json-merge" {
 			parsed, err := v.Parse(raw)
 			if err != nil || parsed.Kind != v.Object {

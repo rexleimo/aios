@@ -16,7 +16,6 @@ import (
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 	app "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/skills"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const metadataFile = ".aios-skill-install.json"
@@ -163,7 +162,7 @@ func materialize(ctx context.Context, e entry, client string) (app.Tree, error) 
 		return nil, err
 	}
 	if item, ok := tree["SKILL.md"]; ok {
-		item.Raw = []byte(text16.UTF8(app.StripFrontmatter(text16.DecodeUTF8(item.Raw))))
+		item.Raw = []byte(app.StripFrontmatter(string(item.Raw)))
 		tree["SKILL.md"] = item
 	}
 	return tree, nil

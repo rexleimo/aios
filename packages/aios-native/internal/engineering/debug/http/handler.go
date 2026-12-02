@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type PublicStore interface {
@@ -34,10 +33,10 @@ type Handler struct {
 }
 
 func writeJSON(w http.ResponseWriter, status int, v d.Value) {
-	b, err := j.Stringify(v, 0)
+	b, err := d.Stringify(v, 0)
 	if err != nil {
 		status = http.StatusInternalServerError
-		b, _ = j.Stringify(d.Error(err.Error()), 0)
+		b, _ = d.Stringify(d.Error(err.Error()), 0)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -116,7 +115,7 @@ func (h Handler) handleIngest(path string, bodyReader io.Reader) (int, d.Value, 
 	if err != nil {
 		return http.StatusInternalServerError, d.U, err
 	}
-	body, err := j.Parse(raw)
+	body, err := d.Parse(raw)
 	if err != nil {
 		return http.StatusBadRequest, d.Error("Invalid JSON body"), nil
 	}
@@ -130,7 +129,7 @@ func (h Handler) handleIngest(path string, bodyReader io.Reader) (int, d.Value, 
 		h.Events.Emit(body)
 		return http.StatusOK, d.O(d.F("success", d.B(true))), nil
 	}
-	if body.Kind != j.Array {
+	if body.Kind != d.KindArray {
 		return http.StatusBadRequest, d.Error("Invalid request: expected an array of log entries"), nil
 	}
 	written := 0

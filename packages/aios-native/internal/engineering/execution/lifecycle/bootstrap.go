@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Tooling struct {
@@ -51,7 +51,7 @@ func (t Tooling) Bootstrap(ctx context.Context, o turn.Options) (string, error) 
 		if readErr != nil && !os.IsNotExist(readErr) {
 			return "", readErr
 		}
-		if text16.TrimSpace(string(raw)) != "" {
+		if strings.TrimSpace(string(raw)) != "" {
 			return "", nil
 		}
 	}
@@ -77,7 +77,7 @@ func (t Tooling) Bootstrap(ctx context.Context, o turn.Options) (string, error) 
 	if err = os.MkdirAll(dir, 0755); err != nil {
 		return "", err
 	}
-	raw, err := text16.MarshalIndent(row, "", "  ")
+	raw, err := json.MarshalIndent(row, "", "  ")
 	if err != nil {
 		return "", err
 	}

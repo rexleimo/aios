@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Judgment is a narrowing host port; learning owns configuration and model transport.
@@ -20,7 +19,7 @@ func (j Judgment) Evaluate(ctx context.Context, raw json.RawMessage, output stri
 		return turn.JudgmentResult{Decision: "advance", Gate: "disabled"}, nil
 	}
 	var command turn.Command
-	if err := text16.Unmarshal(raw, &command); err != nil {
+	if err := json.Unmarshal(raw, &command); err != nil {
 		return turn.JudgmentResult{Decision: "advance", Gate: "unavailable", Reason: err.Error()}, nil
 	}
 	envelope, err := turn.ParseSkill(output, command)

@@ -6,16 +6,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	nativeyaml "go.yaml.in/yaml/v3"
 )
 
 var coreAmbiguous = regexp.MustCompile(`^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)(?:[eE][-+]?[0-9]+)?|[-+]?[0-9]+[eE][-+]?[0-9]+|[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$`)
 
 func plainString(text string, flow bool) bool {
-	if text == "" || text16.TrimSpace(text) != text || strings.ContainsAny(text, "\n\r\t") || coreAmbiguous.MatchString(text) {
+	if text == "" || strings.TrimSpace(text) != text || strings.ContainsAny(text, "\n\r\t") || coreAmbiguous.MatchString(text) {
 		return false
 	}
 	if strings.ContainsAny(text[:1], ",[]{}#&*!|>'\"%@`") || text == "-" || text == "?" || text == ":" || strings.HasPrefix(text, "- ") || strings.HasPrefix(text, "? ") || strings.HasPrefix(text, ": ") {
@@ -49,14 +49,14 @@ func (d *document) scalarText(node *nativeyaml.Node, flow bool) (string, error) 
 		return "'" + strings.ReplaceAll(node.Value, "'", "''") + "'", nil
 	}
 	if node.Style&nativeyaml.DoubleQuotedStyle != 0 {
-		raw, err := text16.Quote(node.Value)
+		raw, err := values.QuoteString(node.Value)
 		return string(raw), err
 	}
 	if value != nil && value.Kind == values.String {
 		if plainString(value.Text, flow) {
 			return value.Text, nil
 		}
-		raw, err := text16.Quote(value.Text)
+		raw, err := values.QuoteString(value.Text)
 		return string(raw), err
 	}
 	if value == nil || value.Kind == values.Null {
@@ -100,7 +100,7 @@ func (d *document) scalarText(node *nativeyaml.Node, flow bool) (string, error) 
 			}
 			return parts[0] + "e" + sign + strconv.Itoa(exponent), nil
 		}
-		text := text16.FiniteNumberString(value.Numeric)
+		text := values.FormatNumber(value.Numeric)
 		if dot := strings.IndexByte(node.Value, '.'); dot >= 0 && strings.HasSuffix(node.Value, "0") && !strings.Contains(text, "e") {
 			digits := len(node.Value) - dot - 1
 			if !strings.Contains(text, ".") {
@@ -205,7 +205,7 @@ func flowCollection(start, end string, parts []string, indent int) string {
 	length := 2
 	newline := false
 	for i, part := range parts {
-		length += len(text16.Units(part)) + 2
+		length += utf8.RuneCountInString(part) + 2
 		if i < len(parts)-1 {
 			length++
 		}

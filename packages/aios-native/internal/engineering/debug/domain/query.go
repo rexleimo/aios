@@ -1,14 +1,10 @@
 package domain
 
-import (
-	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-)
+import "strings"
 
 func Search(rows []Value, q Value) Value {
 	needle := ""
-	if kw := q.Get("keyword"); kw.Kind == j.String {
+	if kw := q.Get("keyword"); kw.Kind == KindString {
 		needle = strings.ToLower(kw.Text)
 	}
 	level := q.Get("level")
@@ -42,9 +38,9 @@ func Stats(logs, traces Value) Value {
 	levels := O(F("debug", N(0)), F("info", N(0)), F("warn", N(0)), F("error", N(0)), F("fatal", N(0)))
 	recent := []Value{}
 	for _, row := range logs.Items {
-		key := row.Get("level").JSString()
+		key := row.Get("level").StringValue()
 		if key != "__proto__" {
-			levels.Set(key, N(levels.Get(key).JSNumber()+1))
+			levels.Set(key, N(levels.Get(key).NumberValue()+1))
 		}
 		if key == "error" || key == "fatal" {
 			recent = append(recent, O(
@@ -98,9 +94,9 @@ func Timeline(events, logs Value, q Value) Value {
 }
 
 func ValidLog(v Value) bool {
-	return v.Kind == j.Object &&
-		v.Get("id").Kind == j.String &&
-		v.Get("timestamp").Kind == j.Number &&
+	return v.Kind == KindObject &&
+		v.Get("id").Kind == KindString &&
+		v.Get("timestamp").Kind == KindNumber &&
 		IsLevel(v.Get("level")) &&
-		v.Get("message").Kind == j.String
+		v.Get("message").Kind == KindString
 }

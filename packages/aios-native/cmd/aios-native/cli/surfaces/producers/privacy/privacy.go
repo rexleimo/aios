@@ -7,12 +7,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	f "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const defaults = `{"enabled":true,"mode":"regex","protectPatterns":["**/.env","**/.env.*","**/*secret*","**/*token*","**/*password*","**/*credential*","**/*config*","**/*settings*","**/*.pem","**/*.key","**/*.p12","**/.claude/*.json","**/.codex/*.toml","**/.gemini/*.json","**/.opencode/*.json","**/config/**/*"],"ollama":{"enabled":false,"endpoint":"http://127.0.0.1:11434/api/generate","model":"qwen3.5:4b","timeoutMs":12000},"enforcement":{"requiredForSensitiveFiles":true,"blockWhenGuardDisabled":true,"detectSensitiveContent":true}}`
@@ -103,7 +103,10 @@ func sanitize(raw *v.Value) *v.Value {
 		ollama.Set(key, v.NewString(strings.TrimSpace(value.CoerceString())))
 	}
 	value := ollama.Get("timeoutMs")
-	n := text16.ParseNumber(value.CoerceString())
+	n, err := strconv.ParseFloat(strings.TrimSpace(value.CoerceString()), 64)
+	if err != nil {
+		n = math.NaN()
+	}
 	if value != nil && value.Kind == v.Boolean {
 		n = 0
 		if value.Bool {

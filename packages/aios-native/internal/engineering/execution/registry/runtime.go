@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 //go:embed definitions.json
@@ -47,7 +45,7 @@ func RuntimeClientProviders() map[string]string {
 }
 
 func Provider(runtimeID string) (string, bool) {
-	value := strings.ToLower(text16.TrimSpace(runtimeID))
+	value := strings.ToLower(strings.TrimSpace(runtimeID))
 	for _, row := range definitions {
 		if row.RuntimeID == value {
 			return row.Provider, true
@@ -57,7 +55,7 @@ func Provider(runtimeID string) (string, bool) {
 }
 
 func CommandName(provider string) (string, error) {
-	value := strings.ToLower(text16.TrimSpace(provider))
+	value := strings.ToLower(strings.TrimSpace(provider))
 	for _, row := range definitions {
 		if row.Provider == value {
 			return row.CommandName, nil
@@ -67,7 +65,7 @@ func CommandName(provider string) (string, error) {
 }
 
 func CommandNames(provider string) ([]string, error) {
-	value := strings.ToLower(text16.TrimSpace(provider))
+	value := strings.ToLower(strings.TrimSpace(provider))
 	for _, row := range definitions {
 		if row.Provider == value {
 			return append([]string{row.CommandName}, row.CommandAliases...), nil

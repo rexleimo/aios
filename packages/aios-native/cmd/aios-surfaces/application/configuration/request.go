@@ -7,18 +7,17 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Explicit JSON null is a configured default, whereas a missing createWith is
 // undefined. A pointer decoded by encoding/json alone collapses that distinction.
 func (key *RootKey) UnmarshalJSON(raw []byte) error {
 	var fields map[string]json.RawMessage
-	if err := text16.Unmarshal(raw, &fields); err != nil {
+	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
 	if name := fields["path"]; name != nil {
-		if err := text16.Unmarshal(name, &key.Path); err != nil {
+		if err := json.Unmarshal(name, &key.Path); err != nil {
 			return err
 		}
 	}
@@ -35,12 +34,12 @@ func (key *RootKey) UnmarshalJSON(raw []byte) error {
 func (edit *Edit) UnmarshalJSON(raw []byte) error {
 	type ordinary Edit
 	var result ordinary
-	if err := text16.Unmarshal(raw, &result); err != nil {
+	if err := json.Unmarshal(raw, &result); err != nil {
 		return err
 	}
 	*edit = Edit(result)
 	var fields map[string]json.RawMessage
-	if err := text16.Unmarshal(raw, &fields); err != nil {
+	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
 	if value, present := fields["entry"]; present {
@@ -162,7 +161,7 @@ func decodeSnapshot(snapshot Snapshot) string {
 	if !snapshot.Exists {
 		return ""
 	}
-	return text16.DecodeUTF8(snapshot.Raw)
+	return string(snapshot.Raw)
 }
 func RequireLanding(catalog Catalog, client, scope string) (Landing, error) {
 	if catalog == nil {

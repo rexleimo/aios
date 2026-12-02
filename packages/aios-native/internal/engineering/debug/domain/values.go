@@ -6,34 +6,40 @@ import (
 	"math"
 	"sort"
 	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
-
-type Value = j.Value
 
 var (
-	U        = j.Value{}
-	Null     = j.Value{Kind: j.Null}
-	N        = j.Num
-	S        = j.Str
-	B        = j.Bool
-	F        = j.Field
-	Coalesce = j.Coalesce
+	U    = Value{}
+	Null = Value{Kind: KindNull}
 )
+
+func N(n float64) Value            { return Value{Kind: KindNumber, Num: n} }
+func S(s string) Value             { return Value{Kind: KindString, Text: s} }
+func B(b bool) Value               { return Value{Kind: KindBoolean, Bool: b} }
+func F(key string, v Value) Member { return Member{Key: key, Value: v} }
+
+func Coalesce(a, b Value) Value {
+	if a.Nullish() {
+		return b
+	}
+	return a
+}
 
 func A(items ...Value) Value {
 	if len(items) == 0 {
-		return Value{Kind: j.Array, Items: make([]Value, 0, 1)}
+		return Value{Kind: KindArray, Items: make([]Value, 0, 1)}
 	}
-	return j.Arr(items...)
+	out := make([]Value, len(items))
+	copy(out, items)
+	return Value{Kind: KindArray, Items: out}
 }
 
-func O(members ...j.Member) Value {
-	if len(members) == 0 {
-		return Value{Kind: j.Object, Members: make([]j.Member, 0, 1)}
+func O(members ...Member) Value {
+	v := Value{Kind: KindObject, Members: make([]Member, 0, max(len(members), 1))}
+	for _, m := range members {
+		v.Set(m.Key, m.Value)
 	}
-	return j.Obj(members...)
+	return v
 }
 
 func Equal(a, b Value) bool {
@@ -41,20 +47,20 @@ func Equal(a, b Value) bool {
 		return false
 	}
 	switch a.Kind {
-	case j.Undefined, j.Null:
+	case KindUndefined, KindNull:
 		return true
-	case j.Number:
+	case KindNumber:
 		return a.Num == b.Num
-	case j.String:
+	case KindString:
 		return a.Text == b.Text
-	case j.Boolean:
+	case KindBoolean:
 		return a.Bool == b.Bool
 	}
 	return false
 }
 
 func IsLevel(v Value) bool {
-	if v.Kind != j.String {
+	if v.Kind != KindString {
 		return false
 	}
 	switch v.Text {
@@ -72,7 +78,7 @@ func Level(v Value) Value {
 }
 
 func Kind(v Value) Value {
-	if v.Kind != j.String {
+	if v.Kind != KindString {
 		return U
 	}
 	switch v.Text {
@@ -84,7 +90,7 @@ func Kind(v Value) Value {
 
 func Required(v Value, k string) bool {
 	x := v.Get(k)
-	return x.Kind == j.String && strings.TrimSpace(x.Text) != ""
+	return x.Kind == KindString && strings.TrimSpace(x.Text) != ""
 }
 
 func Error(message string) Value { return O(F("error", S(message))) }
@@ -130,7 +136,7 @@ func TimestampSort(rows []Value) {
 }
 
 func Sanitize(id Value) (string, error) {
-	if id.Kind != j.String || id.Text == "" {
+	if id.Kind != KindString || id.Text == "" {
 		return "", fmt.Errorf("Invalid id: expected non-empty string")
 	}
 	s := id.Text
@@ -141,10 +147,10 @@ func Sanitize(id Value) (string, error) {
 }
 
 func Number(v Value) float64 {
-	if v.Kind == j.Number {
+	if v.Kind == KindNumber {
 		return v.Num
 	}
-	return v.JSNumber()
+	return v.NumberValue()
 }
 
 func Project(v Value, keys ...string) Value {

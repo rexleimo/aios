@@ -2,24 +2,24 @@ package skills
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func NormalizeEOL(text string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 }
 func unquote(text string) string {
-	text = text16.TrimSpace(text)
+	text = strings.TrimSpace(text)
 	if len(text) >= 2 && (text[0] == '"' && text[len(text)-1] == '"' || text[0] == '\'' && text[len(text)-1] == '\'') {
 		return text[1 : len(text)-1]
 	}
 	return text
 }
 func frontValue(text string) *v.Value {
-	text = text16.TrimSpace(text)
+	text = strings.TrimSpace(text)
 	switch text {
 	case "null", "~":
 		return &v.Value{Kind: v.Null}
@@ -29,11 +29,12 @@ func frontValue(text string) *v.Value {
 		return v.NewBool(false)
 	}
 	if regexp.MustCompile(`^-?\d+(\.\d+)?$`).MatchString(text) {
-		return v.NewNumber(text16.ParseNumber(text))
+		n, _ := strconv.ParseFloat(text, 64)
+		return v.NewNumber(n)
 	}
 	if strings.HasPrefix(text, "[") && strings.HasSuffix(text, "]") {
 		result := v.NewArray()
-		inner := text16.TrimSpace(text[1 : len(text)-1])
+		inner := strings.TrimSpace(text[1 : len(text)-1])
 		if inner != "" {
 			for _, item := range strings.Split(inner, ",") {
 				if value := unquote(item); value != "" {
@@ -45,7 +46,7 @@ func frontValue(text string) *v.Value {
 	}
 	if strings.HasPrefix(text, "{") && strings.HasSuffix(text, "}") {
 		result := v.NewObject()
-		inner := text16.TrimSpace(text[1 : len(text)-1])
+		inner := strings.TrimSpace(text[1 : len(text)-1])
 		parts := []string{}
 		depth, start := 0, 0
 		for index, char := range inner {
@@ -67,7 +68,7 @@ func frontValue(text string) *v.Value {
 		for _, part := range parts {
 			key, value, ok := strings.Cut(part, ":")
 			if ok {
-				result.Set(text16.TrimSpace(key), frontValue(value))
+				result.Set(strings.TrimSpace(key), frontValue(value))
 			}
 		}
 		return result
@@ -94,7 +95,7 @@ func ParseFrontmatter(text string) *v.Value {
 	}
 	for index := 1; index < close; {
 		line := lines[index]
-		trimmed := text16.TrimSpace(line)
+		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			index++
 			continue
@@ -104,21 +105,21 @@ func ParseFrontmatter(text string) *v.Value {
 			index++
 			continue
 		}
-		key, value = text16.TrimSpace(key), text16.TrimSpace(value)
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
 		if value == "" || value == "|" || value == ">" {
 			nested := v.NewObject()
 			index++
 			for index < close {
 				line = lines[index]
-				if !strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "\t") && text16.TrimSpace(line) != "" {
+				if !strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "\t") && strings.TrimSpace(line) != "" {
 					break
 				}
-				if nkey, nvalue, ok := strings.Cut(text16.TrimSpace(line), ":"); ok {
-					nvalue = text16.TrimSpace(nvalue)
+				if nkey, nvalue, ok := strings.Cut(strings.TrimSpace(line), ":"); ok {
+					nvalue = strings.TrimSpace(nvalue)
 					if nvalue == "" {
 						nvalue = "null"
 					}
-					nested.Set(text16.TrimSpace(nkey), frontValue(nvalue))
+					nested.Set(strings.TrimSpace(nkey), frontValue(nvalue))
 				}
 				index++
 			}
@@ -141,11 +142,11 @@ func StripFrontmatter(text string) string {
 	for index := 1; index < close; {
 		line := lines[index]
 		key, _, hasColon := strings.Cut(line, ":")
-		if hasColon && internal[text16.TrimSpace(key)] {
+		if hasColon && internal[strings.TrimSpace(key)] {
 			index++
 			for index < close {
 				next := lines[index]
-				if next != "" && (strings.HasPrefix(next, "  ") || strings.HasPrefix(next, "\t") || text16.TrimSpace(next) == "") {
+				if next != "" && (strings.HasPrefix(next, "  ") || strings.HasPrefix(next, "\t") || strings.TrimSpace(next) == "") {
 					index++
 					continue
 				}

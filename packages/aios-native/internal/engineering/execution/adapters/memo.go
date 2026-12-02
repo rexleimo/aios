@@ -2,12 +2,12 @@ package adapters
 
 import (
 	"context"
+	"strings"
 
 	contextstore "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/application/automatic"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Memo struct {
@@ -21,20 +21,7 @@ func (m Memo) data() (*store.Store, error) {
 }
 
 func compact(value string) string {
-	units := []uint16{}
-	space := false
-	for _, unit := range text16.Units(value) {
-		if text16.IsSpace(rune(unit)) {
-			space = len(units) > 0
-			continue
-		}
-		if space {
-			units = append(units, ' ')
-			space = false
-		}
-		units = append(units, unit)
-	}
-	return text16.FromUnits(units)
+	return strings.Join(strings.Fields(value), " ")
 }
 
 // Record consumes the canonical automatic-memory application. Execution owns

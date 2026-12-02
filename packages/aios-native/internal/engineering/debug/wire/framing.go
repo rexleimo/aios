@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 )
 
@@ -17,7 +16,7 @@ func Frames(input io.Reader, frame func([]byte), onError func(error)) error {
 		if len(line) > 0 && line[len(line)-1] == '\n' {
 			line = line[:len(line)-1]
 			line = bytes.TrimSuffix(line, []byte{'\r'})
-			frame([]byte(text16.DecodeUTF8(line)))
+			frame(bytes.ToValidUTF8(line, []byte("\uFFFD")))
 		}
 		if e != nil {
 			if errors.Is(e, io.EOF) {

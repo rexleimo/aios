@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	i "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/initialization"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestMarkerStateMatrix(t *testing.T) {
@@ -67,7 +66,7 @@ func TestMarkerStateMatrix(t *testing.T) {
 				case "created":
 					expectedBytes = []byte(i.Marker + "\n")
 				case "prepended":
-					expectedBytes = []byte(text16.UTF8(i.Marker + "\n" + text16.DecodeUTF8(c.body)))
+					expectedBytes = append([]byte(i.Marker+"\n"), c.body...)
 				default:
 					expectedBytes = c.body
 				}

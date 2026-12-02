@@ -9,7 +9,6 @@ import (
 
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const DefaultTTLMillis = 30000
@@ -40,7 +39,7 @@ func (s *Store) now() float64 {
 }
 func (s *Store) Directory() string { return filepath.Join(s.TempDir, "aios-shell-cache") }
 func (s *Store) File(key string) string {
-	digest := sha256.Sum256([]byte(text16.UTF8(key)))
+	digest := sha256.Sum256([]byte(key))
 	return filepath.Join(s.Directory(), hex.EncodeToString(digest[:])[:32]+".json")
 }
 func (s *Store) Read(ctx context.Context, key string, ttl float64) *Snapshot {

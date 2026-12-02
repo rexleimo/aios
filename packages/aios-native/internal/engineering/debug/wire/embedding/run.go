@@ -10,7 +10,6 @@ import (
 
 	app "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug"
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func Run(_ context.Context, args []string, _ io.ReadCloser, output io.Writer) error {
@@ -22,7 +21,7 @@ func Run(_ context.Context, args []string, _ io.ReadCloser, output io.Writer) er
 			d.F("capabilities", app.Capabilities()),
 			d.F("tools", app.Tools()),
 		)
-		b, err := j.Stringify(payload, 0)
+		b, err := d.Stringify(payload, 0)
 		if err != nil {
 			return err
 		}

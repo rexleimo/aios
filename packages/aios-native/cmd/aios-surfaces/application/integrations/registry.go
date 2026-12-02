@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func registryError(message string) error {
@@ -18,12 +17,12 @@ func optional(value *v.Value) string {
 	if !value.Truthy() {
 		return ""
 	}
-	return text16.TrimSpace(value.CoerceString())
+	return strings.TrimSpace(value.CoerceString())
 }
 func required(value *v.Value, field string) (string, error) {
 	text := ""
 	if value != nil && value.Kind != v.Null && value.Kind != v.Undefined {
-		text = text16.TrimSpace(value.CoerceString())
+		text = strings.TrimSpace(value.CoerceString())
 	}
 	if text == "" {
 		return "", registryError("integration registry: " + field + " is required")
@@ -48,7 +47,7 @@ func list(value *v.Value) *v.Value {
 	result := v.NewArray()
 	if value != nil && value.Kind == v.Array {
 		for _, item := range value.Items {
-			if text := text16.TrimSpace(item.CoerceString()); text != "" {
+			if text := strings.TrimSpace(item.CoerceString()); text != "" {
 				result.Items = append(result.Items, v.NewString(text))
 			}
 		}

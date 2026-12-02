@@ -2,6 +2,7 @@ package configuration_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	composition "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/entry"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type fileFact struct {
@@ -79,7 +79,7 @@ func TestOriginalPlannerOnRealFiles(t *testing.T) {
 		Request  configuration.PlanRequest `json:"request"`
 		Expected string                    `json:"expectedJSON"`
 	}
-	if err := text16.Unmarshal(raw, &rows); err != nil {
+	if err := json.Unmarshal(raw, &rows); err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) != 66 {
@@ -106,7 +106,7 @@ func TestOriginalPlannerOnRealFiles(t *testing.T) {
 			request.FilePath = target
 			plan, err := owner.PlanServerEdits(context.Background(), request)
 			observed := sourceResponse(plan.SourceValue(), err)
-			fileJSON, _ := text16.Quote(target)
+			fileJSON, _ := values.QuoteString(target)
 			expected := strings.ReplaceAll(row.Expected, `"__AIOS_FILE__"`, string(fileJSON))
 			if observed != expected {
 				t.Fatalf("native source mismatch\nactual: %s\nexpect: %s", observed, expected)

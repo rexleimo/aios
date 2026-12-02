@@ -2,11 +2,11 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	"github.com/rexleimo/aios/packages/aios-native/internal/interception"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Compression struct{}
@@ -19,16 +19,42 @@ func (Compression) Compress(ctx context.Context, in turn.CompressionRequest) (tu
 	if level != "L2" && level != "L3" {
 		return turn.CompressionResult{}, fmt.Errorf("unsupported execution host level: %s", level)
 	}
-	metadata := j.Obj(j.Field("eventKind", j.Str(in.Event)), j.Field("clientId", j.Str(in.Agent)), j.Field("agentId", j.Str("")), j.Field("hostLevel", j.Str(level)), j.Field("mode", j.Str("tight")), j.Field("uncontrolled", j.Bool(false)))
-	request := j.Obj(j.Field("kind", j.Str("agent."+in.Event)), j.Field("host", j.Str(in.Agent)), j.Field("sessionId", j.Str(in.Session)), j.Field("cwd", j.Str(in.Workspace)),
-		j.Field("payload", j.Obj(j.Field("stdout", j.Str(in.Text)), j.Field("stderr", j.Str("")), j.Field("exitCode", j.Num(0)), j.Field("command", j.Str("agent."+in.Event)), j.Field("toolName", j.Str("aios-turn-gateway")))),
-		j.Field("capabilities", j.Obj(j.Field("targetLevel", j.Str(level)), j.Field("effectiveLevel", j.Str(level)))), j.Field("metadata", metadata))
-	thresholds := j.Value{}
-	if in.Event == "pre_send" {
-		thresholds = j.Obj(j.Field("maxKeyLines", j.Num(24)))
+	metadata := map[string]any{
+		"eventKind":    in.Event,
+		"clientId":     in.Agent,
+		"agentId":      "",
+		"hostLevel":    level,
+		"mode":         "tight",
+		"uncontrolled": false,
 	}
-	engine := interception.New(interception.Config{WorkspaceRoot: in.Workspace, Thresholds: thresholds, Metrics: true})
-	raw, err := request.RawJSON()
+	request := map[string]any{
+		"kind":      "agent." + in.Event,
+		"host":      in.Agent,
+		"sessionId": in.Session,
+		"cwd":       in.Workspace,
+		"payload": map[string]any{
+			"stdout":   in.Text,
+			"stderr":   "",
+			"exitCode": 0,
+			"command":  "agent." + in.Event,
+			"toolName": "aios-turn-gateway",
+		},
+		"capabilities": map[string]any{
+			"targetLevel":    level,
+			"effectiveLevel": level,
+		},
+		"metadata": metadata,
+	}
+	cfg := interception.Config{WorkspaceRoot: in.Workspace, Metrics: true}
+	if in.Event == "pre_send" {
+		num := cfg.Thresholds
+		num.Kind = 3 // jsonvalue.Number until internal/interception drops jsonvalue
+		num.Num = 24
+		cfg.Thresholds.Kind = 6 // jsonvalue.Object
+		cfg.Thresholds.Set("maxKeyLines", num)
+	}
+	engine := interception.New(cfg)
+	raw, err := json.Marshal(request)
 	if err != nil {
 		return turn.CompressionResult{}, err
 	}
@@ -39,7 +65,7 @@ func (Compression) Compress(ctx context.Context, in turn.CompressionRequest) (tu
 	if packet.Get("type").Text != "aios.compact_packet" {
 		return turn.CompressionResult{}, fmt.Errorf("compression hook did not return an AIOS compact packet")
 	}
-	encoded, err := j.Stringify(packet, 2)
+	encoded, err := json.MarshalIndent(packet, "", "  ")
 	return turn.CompressionResult{JSON: encoded, HasRefs: len(packet.Get("refs").Items) > 0}, err
 }
 func (Compression) RecordUncontrolled(ctx context.Context, in turn.CompressionRequest, cause error) error {

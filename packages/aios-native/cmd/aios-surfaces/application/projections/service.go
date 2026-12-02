@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Files interface {
@@ -84,13 +84,13 @@ func (s *Service) Apply(ctx context.Context, request Request) (*v.Value, error) 
 		if err != nil {
 			return failed(err)
 		}
-		rendered, err := Render(text16.DecodeUTF8(snapshot.Raw), snapshot.Exists, operation, request.Mode == "uninstall", request.Repair)
+		rendered, err := Render(string(snapshot.Raw), snapshot.Exists, operation, request.Mode == "uninstall", request.Repair)
 		if err != nil {
 			return failed(err)
 		}
 		if rendered.Status != "reused" && rendered.Status != "skipped" && !request.DryRun {
 			capture(snapshot)
-			next := []byte(text16.UTF8(rendered.Text))
+			next := []byte(rendered.Text)
 			committed[file] = c.Snapshot{Path: file, Exists: !rendered.Remove, Raw: next}
 			if rendered.Remove {
 				committed[file] = c.Snapshot{Path: file}
@@ -123,11 +123,11 @@ func (s *Service) Apply(ctx context.Context, request Request) (*v.Value, error) 
 		}
 		targets := v.NewArray()
 		for _, target := range request.ManagedTargets {
-			if target = text16.TrimSpace(target); target != "" {
+			if target = strings.TrimSpace(target); target != "" {
 				targets.Items = append(targets.Items, v.NewString(target))
 			}
 		}
-		metadata := v.NewObject(v.Field("schemaVersion", v.NewNumber(1)), v.Field("managedBy", v.NewString("aios")), v.Field("kind", v.NewString("native-sync")), v.Field("client", v.NewString(text16.TrimSpace(request.Client))), v.Field("tier", v.NewString(text16.TrimSpace(request.Tier))), v.Field("managedTargets", targets), v.Field("generatedAt", v.NewString(now.UTC().Format("2006-01-02T15:04:05.000Z"))), v.Field("aiosVersion", v.NewString("")))
+		metadata := v.NewObject(v.Field("schemaVersion", v.NewNumber(1)), v.Field("managedBy", v.NewString("aios")), v.Field("kind", v.NewString("native-sync")), v.Field("client", v.NewString(strings.TrimSpace(request.Client))), v.Field("tier", v.NewString(strings.TrimSpace(request.Tier))), v.Field("managedTargets", targets), v.Field("generatedAt", v.NewString(now.UTC().Format("2006-01-02T15:04:05.000Z"))), v.Field("aiosVersion", v.NewString("")))
 		var raw []byte
 		raw, err = metadata.Encode("  ", false)
 		if err == nil {

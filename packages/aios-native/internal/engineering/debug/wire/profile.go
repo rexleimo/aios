@@ -7,7 +7,6 @@ import (
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/instrument"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Handler struct {
@@ -65,7 +64,7 @@ func (h Handler) Call(ctx context.Context, name string, args d.Value) (d.Value, 
 		return h.Store.GetCompactContext(d.Project(args, "sessionId", "limit"))
 	case "debug_hub.instrument":
 		files := args.Get("files")
-		if files.Kind != j.Array || len(files.Items) == 0 {
+		if files.Kind != d.KindArray || len(files.Items) == 0 {
 			return d.Error("Missing required argument: files (non-empty array)"), nil
 		}
 		for _, f := range files.Items {

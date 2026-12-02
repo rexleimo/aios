@@ -5,10 +5,10 @@ package clients
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"unsafe"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"golang.org/x/sys/windows"
 )
 
@@ -49,5 +49,5 @@ func fileIdentity(file string, info os.FileInfo) (*v.Value, error) {
 	ino := uint64(facts.FileIndexHigh)<<32 | uint64(facts.FileIndexLow)
 	// The original fs.stat uses Number fields, not bigint:true. Its source
 	// revision string therefore includes IEEE754 rounding above 2^53.
-	return object(field("dev", str(text16.FiniteNumberString(float64(facts.VolumeSerialNumber)))), field("ino", str(text16.FiniteNumberString(float64(ino)))), field("size", str(text16.FiniteNumberString(float64(info.Size())))), field("mode", str(fmt.Sprint(mode))), field("mtimeMs", str(milliseconds((basic.LastWriteTime-116444736000000000)*100))), field("ctimeMs", str(milliseconds((basic.ChangeTime-116444736000000000)*100)))), nil
+	return object(field("dev", str(strconv.FormatFloat(float64(facts.VolumeSerialNumber), 'f', -1, 64))), field("ino", str(strconv.FormatFloat(float64(ino), 'f', -1, 64))), field("size", str(strconv.FormatFloat(float64(info.Size()), 'f', -1, 64))), field("mode", str(fmt.Sprint(mode))), field("mtimeMs", str(milliseconds((basic.LastWriteTime-116444736000000000)*100))), field("ctimeMs", str(milliseconds((basic.ChangeTime-116444736000000000)*100)))), nil
 }

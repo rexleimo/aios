@@ -5,11 +5,16 @@ package management
 import (
 	"context"
 	"fmt"
+	"strings"
+	"unicode"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func trimSpace(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' })
+}
 
 type Request struct {
 	Action, ID, Directory, Source, Ref string
@@ -79,7 +84,7 @@ func (s Service) Execute(ctx context.Context, r Request) (*v.Value, error) {
 	}
 }
 func (s Service) install(ctx context.Context, r Request) (*v.Value, error) {
-	id, dir := text16.TrimSpace(r.ID), text16.TrimSpace(r.Directory)
+	id, dir := trimSpace(r.ID), trimSpace(r.Directory)
 	if id == "" || dir == "" {
 		return nil, fmt.Errorf("install requires --id and --dir")
 	}
@@ -106,7 +111,7 @@ func (s Service) install(ctx context.Context, r Request) (*v.Value, error) {
 	return v.NewObject(v.Field("installed", v.NewString(id)), v.Field("manifest", v.NewString(dir)), v.Field("contributes", manifest.Get("contributes")), v.Field("applied", applied)), nil
 }
 func (s Service) mutate(ctx context.Context, r Request) (*v.Value, error) {
-	id := text16.TrimSpace(r.ID)
+	id := trimSpace(r.ID)
 	if id == "" {
 		return nil, fmt.Errorf("plugin id is required")
 	}

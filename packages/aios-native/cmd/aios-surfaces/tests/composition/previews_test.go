@@ -112,8 +112,10 @@ func TestOriginalPreviewRejectionsUseActualConfiguration(t *testing.T) {
 			if status != 409 || result["error"] != "preview-required" {
 				t.Fatal("token reusable after failed validation", status, result)
 			}
-			list := capability.JSON(context.Background(), owner.Capability, []string{"mcp", "list", "--client", "claude", "--scope", "home", "--json"})
-			if list.Get("data").Get("counts").Get("servers").Num != 0 {
+			list := decodeObject(t, capability.JSON(context.Background(), owner.Capability, []string{"mcp", "list", "--client", "claude", "--scope", "home", "--json"}))
+			data, _ := list["data"].(map[string]any)
+			counts, _ := data["counts"].(map[string]any)
+			if counts["servers"] != float64(0) {
 				t.Fatal("rejection wrote a configuration", list)
 			}
 		})

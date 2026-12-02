@@ -2,8 +2,7 @@ package registry
 
 import (
 	"context"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"strings"
 )
 
 // ModelView reports source client metadata. Relay and ModelFlag are independent:
@@ -21,7 +20,7 @@ func (Catalogue) Model(ctx context.Context, client string) (ModelView, error) {
 	if err := ctx.Err(); err != nil {
 		return ModelView{}, err
 	}
-	row, found := modelDefinition(text16.RootLower(text16.TrimSpace(client)))
+	row, found := modelDefinition(strings.ToLower(strings.TrimSpace(client)))
 	view := ModelView{Protocols: []string{}}
 	if found {
 		view.Relay = row.ModelRouting == "relay"
@@ -46,7 +45,7 @@ func modelDefinition(client string) (definition, bool) {
 	}
 	for _, row := range definitions {
 		for _, alias := range row.CommandAliases {
-			if text16.RootLower(alias) == client {
+			if strings.ToLower(alias) == client {
 				return row, true
 			}
 		}

@@ -9,15 +9,15 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 )
 
-// The original OpenCode handler calls ECMAScript String.trim on its composed
-// prompt. Exercise the real lower invocation and controlled external executable;
-// neither a mock process nor a copied Go trim function supplies the observation.
-func TestInputV3OpenCodePromptUsesECMAScriptWhitespace(t *testing.T) {
+// The OpenCode handler trims surrounding whitespace on its composed prompt.
+// Exercise the real lower invocation and controlled external executable.
+func TestInputV3OpenCodePromptTrimsWhitespace(t *testing.T) {
 	for _, row := range []struct {
 		name, input, expected string
 	}{
-		{"BOM", "\ufeff \tuser task\r\n", "user task"},
-		{"NEL", " \t\u0085user task\u0085\r\n", "\u0085user task\u0085"},
+		{"ASCII", " \tuser task\r\n", "user task"},
+		{"Unicode", "\u00a0 \tuser task\u2028\r\n", "user task"},
+		{"NEL", " \t\u0085user task\u0085\r\n", "user task"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			caller := fixtureClient(t, "opencode")

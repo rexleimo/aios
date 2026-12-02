@@ -6,8 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode/utf16"
 )
 
 const Schema = "aios.external-guest.graph.v1"
@@ -52,7 +51,7 @@ func (v Value) String() (string, bool) {
 	if json.Unmarshal(v.raw(), &r) != nil || r.Tag != "string" {
 		return "", false
 	}
-	return text16.FromUnits(r.Units), true
+	return string(utf16.Decode(r.Units)), true
 }
 func (v Value) node() (map[string]json.RawMessage, error) {
 	var ref struct{ Ref *int }
@@ -152,7 +151,7 @@ func Pack(values ...Value) ([]byte, error) {
 		key, _ := json.Marshal(struct {
 			Tag   string   `json:"tag"`
 			Units []uint16 `json:"units"`
-		}{"string", text16.Units(strconv.Itoa(i))})
+		}{"string", utf16.Encode([]rune(strconv.Itoa(i)))})
 		fields[i] = [2]json.RawMessage{key, b}
 	}
 	id := len(nodes)

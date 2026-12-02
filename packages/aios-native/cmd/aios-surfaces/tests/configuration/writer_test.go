@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	composition "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/entry"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/configuration/browser"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func readBytes(t *testing.T, file string) []byte {
@@ -150,7 +150,7 @@ func TestBrowserStructuralPortRuntime(t *testing.T) {
 	putBytes(t, file, []byte("{\"keep\":1}\n"))
 	before := tree(t, root)
 	request := map[string]any{"filePath": file, "shape": map[string]any{"format": "json", "entryPath": "mcpServers", "allowedFields": nil}, "edits": []any{map[string]any{"serverName": "owned", "entry": map[string]any{"command": "inert"}}}}
-	raw, err := text16.Marshal(request)
+	raw, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,13 +172,13 @@ func TestBrowserStructuralPortRuntime(t *testing.T) {
 			OriginalBase64 *string
 		}
 	}
-	if err := text16.Unmarshal(plan, &envelope); err != nil {
+	if err := json.Unmarshal(plan, &envelope); err != nil {
 		t.Fatal(err)
 	}
 	if envelope.Schema != "aios.configuration.plan.v1" || envelope.Result.Status != "planned" {
 		t.Fatal(string(plan))
 	}
-	commit, _ := text16.Marshal(map[string]any{"filePath": envelope.Snapshot.FilePath, "originalBase64": envelope.Snapshot.OriginalBase64, "text": envelope.Result.Text})
+	commit, _ := json.Marshal(map[string]any{"filePath": envelope.Snapshot.FilePath, "originalBase64": envelope.Snapshot.OriginalBase64, "text": envelope.Result.Text})
 	called := false
 	failure := errors.New("revision callback failure")
 	result, err := port.WriteCheckedWithRevision(context.Background(), commit, func(context.Context) (bool, error) { called = true; return false, failure })
@@ -189,7 +189,7 @@ func TestBrowserStructuralPortRuntime(t *testing.T) {
 		Written    bool
 		BackupPath string
 	}
-	if err := text16.Unmarshal(result, &response); err != nil {
+	if err := json.Unmarshal(result, &response); err != nil {
 		t.Fatal(err)
 	}
 	if response.Written || response.BackupPath == "" {
@@ -199,7 +199,7 @@ func TestBrowserStructuralPortRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := text16.Unmarshal(result, &response); err != nil {
+	if err := json.Unmarshal(result, &response); err != nil {
 		t.Fatal(err)
 	}
 	if !response.Written || string(readBytes(t, file)) != envelope.Result.Text {

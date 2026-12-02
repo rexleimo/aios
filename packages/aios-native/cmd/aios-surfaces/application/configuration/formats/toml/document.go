@@ -6,7 +6,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/formats"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Document struct{}
@@ -23,7 +22,7 @@ func splitLines(raw string) (bool, string, []string) {
 	return false, eol, strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
 }
 func isHeader(line string) bool {
-	line = text16.TrimSpace(line)
+	line = strings.TrimSpace(line)
 	return len(line) > 2 && line[0] == '[' && line[len(line)-1] == ']' && !strings.ContainsAny(line, "\r\n")
 }
 func headerFor(path []string, name string) string {
@@ -36,7 +35,7 @@ func headerFor(path []string, name string) string {
 func locate(lines []string, header string) (int, int) {
 	start := -1
 	for i, line := range lines {
-		if text16.TrimSpace(line) == header {
+		if strings.TrimSpace(line) == header {
 			start = i
 			break
 		}
@@ -45,7 +44,7 @@ func locate(lines []string, header string) (int, int) {
 		return -1, -1
 	}
 	for i := start + 1; i < len(lines); i++ {
-		if isHeader(lines[i]) && !strings.HasPrefix(text16.TrimSpace(lines[i]), header[:len(header)-1]+".") {
+		if isHeader(lines[i]) && !strings.HasPrefix(strings.TrimSpace(lines[i]), header[:len(header)-1]+".") {
 			return start, i
 		}
 	}
@@ -62,7 +61,7 @@ func (Document) Read(raw string, path []string) (formats.ReadResult, error) {
 	entries := values.NewObject()
 	current, subKey := "", ""
 	for _, line := range lines {
-		trimmed := text16.TrimSpace(line)
+		trimmed := strings.TrimSpace(line)
 		if isHeader(trimmed) {
 			inside := strings.HasPrefix(trimmed, prefix) && strings.HasSuffix(trimmed, "]")
 			segments := []string{}
@@ -99,7 +98,7 @@ func (Document) Read(raw string, path []string) (formats.ReadResult, error) {
 		if eq <= 0 {
 			continue
 		}
-		key := unquoteKey(text16.TrimSpace(trimmed[:eq]))
+		key := unquoteKey(strings.TrimSpace(trimmed[:eq]))
 		value := ParseValue(trimmed[eq+1:])
 		if key == "__proto__" {
 			continue
@@ -202,7 +201,7 @@ func (Document) Remove(raw string, path []string, name string) (formats.EditResu
 	if start < 0 {
 		return formats.EditResult{Text: raw, Reason: "entry-not-found"}, nil
 	}
-	if start > 0 && text16.TrimSpace(lines[start-1]) == "" {
+	if start > 0 && strings.TrimSpace(lines[start-1]) == "" {
 		start--
 	}
 	next := append(append([]string{}, lines[:start]...), lines[end:]...)

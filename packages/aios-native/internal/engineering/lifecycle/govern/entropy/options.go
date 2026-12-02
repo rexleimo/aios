@@ -3,16 +3,14 @@ package entropy
 import (
 	"fmt"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func Normalize(options Options) (Options, error) {
-	options.SessionID = text16.TrimSpace(options.SessionID)
+	options.SessionID = strings.TrimSpace(options.SessionID)
 	if options.Mode == "" {
 		options.Mode = "auto"
 	}
-	options.Mode = strings.ToLower(text16.TrimSpace(options.Mode))
+	options.Mode = strings.ToLower(strings.TrimSpace(options.Mode))
 	switch options.Mode {
 	case "dry-run", "auto", "off":
 	default:

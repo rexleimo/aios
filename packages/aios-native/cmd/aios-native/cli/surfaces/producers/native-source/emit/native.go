@@ -10,7 +10,6 @@ import (
 	catalog "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/catalog"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func read(root, relative string, optional bool) (string, error) {
@@ -21,7 +20,7 @@ func read(root, relative string, optional bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return text16.TrimSpace(text16.DecodeUTF8(raw)), nil
+	return strings.TrimSpace(string(raw)), nil
 }
 func Compose(root string, client catalog.Client) (string, error) {
 	shared, err := read(root, "client-sources/native-base/shared/partials/core/core-instructions.md", true)

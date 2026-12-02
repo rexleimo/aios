@@ -4,10 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
+	"strconv"
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func obj(fields ...v.Member) *v.Value           { return v.NewObject(fields...) }
@@ -138,7 +138,15 @@ func numericValue(value *v.Value) float64 {
 		}
 		return 0
 	case v.String, v.Array:
-		return text16.ParseNumber(value.CoerceString())
+		trimmed := strings.TrimSpace(value.CoerceString())
+		if trimmed == "" {
+			return 0
+		}
+		n, err := strconv.ParseFloat(trimmed, 64)
+		if err != nil {
+			return math.NaN()
+		}
+		return n
 	default:
 		return math.NaN()
 	}

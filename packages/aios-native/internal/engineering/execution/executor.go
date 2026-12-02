@@ -8,12 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Executor struct {
@@ -257,16 +258,15 @@ func (e *Executor) Run(ctx context.Context, in TurnInput) (result TurnResult, er
 	if _, err = io.WriteString(e.deps.Sinks.Output, presentation); err != nil {
 		return result, err
 	}
-	max := len(text16.Units(result.Presentation))
-	parsedMax := text16.ParseNumber(o.MaxLogChars)
-	if parsedMax < float64(max) {
-		max = int(parsedMax)
+	maxLen := utf8.RuneCountInString(result.Presentation)
+	if parsedMax, parseErr := strconv.Atoi(o.MaxLogChars); parseErr == nil && parsedMax < maxLen {
+		maxLen = parsedMax
 	}
 	kind, outcomeLabel := "response", "success"
 	if result.ExitCode != 0 {
 		kind, outcomeLabel = "error", "retry-needed"
 	}
-	if err = e.deps.Context.Event(ctx, turn.Event{Session: o.Session, Role: "assistant", Kind: kind, Text: turn.Slice(result.Presentation, max), TurnID: responseID, ParentID: promptID, Outcome: outcomeLabel}); err != nil {
+	if err = e.deps.Context.Event(ctx, turn.Event{Session: o.Session, Role: "assistant", Kind: kind, Text: turn.Slice(result.Presentation, maxLen), TurnID: responseID, ParentID: promptID, Outcome: outcomeLabel}); err != nil {
 		return result, err
 	}
 	e.warn("automatic memory write skipped", e.deps.Memo.Record(ctx, turn.MemoRequest{Options: o, Output: invoked.Output, ResponseTurnID: responseID, PromptTurnID: promptID, ExitCode: result.ExitCode}))

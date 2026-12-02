@@ -2,14 +2,12 @@ package turn
 
 import (
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/registry"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/registry"
 )
 
 var RuntimeIDs = registry.RuntimeIDs()
@@ -23,7 +21,7 @@ func Member(value string, values []string) bool {
 	return false
 }
 func NormalizeStatus(value string) string {
-	value = strings.ToLower(text16.TrimSpace(value))
+	value = strings.ToLower(trimSpace(value))
 	if value == "" {
 		return "running"
 	}
@@ -163,7 +161,7 @@ func Validate(o *Options) error {
 		{&o.HarnessProvider, "--harness-provider", []string{"auto", "codex", "claude", "gemini", "opencode", "hermes", "grok", "workbuddy", "pi", "zcode", "qoder"}},
 		{&o.Blueprint, "--blueprint", []string{"feature", "bugfix", "refactor", "security"}},
 	} {
-		*spec.value = strings.ToLower(text16.TrimSpace(*spec.value))
+		*spec.value = strings.ToLower(trimSpace(*spec.value))
 		if !Member(*spec.value, spec.choices) {
 			return fmt.Errorf("%s must be one of: %s", spec.flag, strings.Join(spec.choices, ", "))
 		}
@@ -181,7 +179,7 @@ func Validate(o *Options) error {
 	return nil
 }
 func Positive(value string) (int, error) {
-	m := regexp.MustCompile(`^[+-]?\d+`).FindString(text16.TrimSpace(value))
+	m := regexp.MustCompile(`^[+-]?\d+`).FindString(trimSpace(value))
 	n, err := strconv.Atoi(m)
 	if err != nil || n <= 0 {
 		return 0, fmt.Errorf("not positive")
@@ -189,7 +187,7 @@ func Positive(value string) (int, error) {
 	return n, nil
 }
 func Bool(value string, fallback bool) bool {
-	switch strings.ToLower(text16.TrimSpace(value)) {
+	switch strings.ToLower(trimSpace(value)) {
 	case "true", "1", "yes", "on":
 		return true
 	case "false", "0", "no", "off":
@@ -198,10 +196,10 @@ func Bool(value string, fallback bool) bool {
 	return fallback
 }
 func positiveText(value string) (string, error) {
-	s := regexp.MustCompile("^[+-]?[0-9]+").FindString(text16.TrimSpace(value))
+	s := regexp.MustCompile("^[+-]?[0-9]+").FindString(trimSpace(value))
 	n, e := strconv.ParseFloat(s, 64)
 	if e != nil || math.IsInf(n, 0) || n <= 0 {
 		return "", fmt.Errorf("not positive")
 	}
-	return j.Num(n).JSString(), nil
+	return strconv.FormatFloat(n, 'f', -1, 64), nil
 }

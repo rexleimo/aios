@@ -3,10 +3,10 @@ package cli
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type MCPOptions struct {
@@ -205,7 +205,15 @@ func ParseMCP(argv []string) (MCPParsed, error) {
 			}
 			for _, pair := range [][2]string{{"--timeout", "timeout"}, {"--startup-timeout-sec", "startupTimeoutSec"}} {
 				if raw, ok := flags[pair[0]]; ok {
-					number := text16.ParseNumber(strings.TrimSpace(raw))
+					trimmed := strings.TrimSpace(raw)
+					var number float64
+					if trimmed != "" {
+						var err error
+						number, err = strconv.ParseFloat(trimmed, 64)
+						if err != nil {
+							number = math.NaN()
+						}
+					}
 					if math.IsNaN(number) || math.IsInf(number, 0) || number < 0 {
 						return usage("undefined must be a non-negative number of seconds")
 					}

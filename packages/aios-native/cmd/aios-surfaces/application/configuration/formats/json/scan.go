@@ -3,11 +3,11 @@
 package json
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Member struct {
@@ -56,7 +56,7 @@ func ScanValueEnd(text string, start int) (int, error) {
 				depth--
 				if depth == 0 {
 					if text[i] != closer {
-						return 0, fmt.Errorf("JSON bracket mismatch at %d", len(text16.Units(text[:i])))
+						return 0, fmt.Errorf("JSON bracket mismatch at %d", utf8.RuneCountInString(text[:i]))
 					}
 					return i + 1, nil
 				}
@@ -73,7 +73,7 @@ func ScanValueEnd(text string, start int) (int, error) {
 func spaceAt(text string, at int) int {
 	for at < len(text) {
 		r, size := utf8.DecodeRuneInString(text[at:])
-		if !text16.IsSpace(r) {
+		if !unicode.IsSpace(r) {
 			break
 		}
 		at += size
@@ -99,7 +99,7 @@ func ScanObjectMembers(text string, start int) ([]Member, error) {
 			return result, nil
 		}
 		if at >= len(text) || text[at] != '"' {
-			return nil, fmt.Errorf("expected JSON key at %d", len(text16.Units(text[:at])))
+			return nil, fmt.Errorf("expected JSON key at %d", utf8.RuneCountInString(text[:at]))
 		}
 		keyStart := at
 		afterKey, err := skipString(text, at)
@@ -117,7 +117,7 @@ func ScanObjectMembers(text string, start int) ([]Member, error) {
 			return nil, err
 		}
 		var key string
-		if err := text16.Unmarshal([]byte(text[keyStart:afterKey]), &key); err != nil {
+		if err := json.Unmarshal([]byte(text[keyStart:afterKey]), &key); err != nil {
 			return nil, err
 		}
 		result = append(result, Member{key, keyStart, valueStart, valueEnd})

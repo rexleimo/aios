@@ -3,10 +3,10 @@ package configuration
 import (
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Browser normalization is the original managed-entry allowlist operation. MCP
@@ -48,7 +48,14 @@ func NormalizeBrowserEntry(client string, entry *v.Value) (*v.Value, error) {
 		case v.Number:
 			seconds = value.Numeric
 		default:
-			seconds = text16.ParseNumber(value.CoerceString())
+			trimmed := strings.TrimSpace(value.CoerceString())
+			if parsed, err := strconv.ParseFloat(trimmed, 64); err == nil {
+				seconds = parsed
+			} else if strings.HasPrefix(trimmed, "0x") || strings.HasPrefix(trimmed, "0X") || strings.HasPrefix(trimmed, "0o") || strings.HasPrefix(trimmed, "0O") || strings.HasPrefix(trimmed, "0b") || strings.HasPrefix(trimmed, "0B") {
+				if parsed, err := strconv.ParseUint(trimmed, 0, 64); err == nil {
+					seconds = float64(parsed)
+				}
+			}
 		}
 	}
 	if !math.IsNaN(seconds) && !math.IsInf(seconds, 0) && seconds > 0 && result.Get(timeout) == nil {
@@ -89,7 +96,7 @@ func (catalog *DeclaredCatalog) BrowserTargets(root, project string, homes map[s
 			if kind == "home" {
 				base = homes[client]
 			}
-			base = text16.TrimSpace(base)
+			base = strings.TrimSpace(base)
 			if base == "" {
 				continue
 			}

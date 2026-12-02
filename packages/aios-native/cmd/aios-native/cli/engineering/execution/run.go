@@ -3,6 +3,7 @@ package execution
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -10,10 +11,8 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/adapters"
-
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type statusError struct {
@@ -55,7 +54,7 @@ func Run(ctx context.Context, mode string, args []string, input io.Reader, outpu
 		if err != nil {
 			return &statusError{1, err.Error()}
 		}
-		raw, err := text16.MarshalIndent(result, "", "  ")
+		raw, err := json.MarshalIndent(result, "", "  ")
 		if err != nil {
 			return err
 		}

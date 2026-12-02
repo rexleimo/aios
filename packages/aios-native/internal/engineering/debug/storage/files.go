@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 // Files is the filesystem port used by Store and cleanup tests.
@@ -72,7 +71,7 @@ func (s *Store) named(dir string, id d.Value) (string, error) {
 }
 
 func (s *Store) writeJSON(p string, v d.Value, indent int) error {
-	b, err := j.Stringify(v, indent)
+	b, err := d.Stringify(v, indent)
 	if err != nil {
 		return err
 	}
@@ -80,7 +79,7 @@ func (s *Store) writeJSON(p string, v d.Value, indent int) error {
 }
 
 func (s *Store) appendJSONL(p string, v d.Value) error {
-	b, err := j.Stringify(v, 0)
+	b, err := d.Stringify(v, 0)
 	if err != nil {
 		return err
 	}
@@ -118,7 +117,7 @@ func (s *Store) get(dir string, id d.Value) (d.Value, error) {
 	if err != nil {
 		return d.Null, nil
 	}
-	v, err := j.Parse(raw)
+	v, err := d.Parse(raw)
 	if err != nil {
 		return d.Null, nil
 	}
@@ -130,7 +129,7 @@ func (s *Store) list(dir string, limit d.Value, skipReadErrors bool) (d.Value, e
 	if err != nil {
 		return d.U, err
 	}
-	if limit.Kind != j.Undefined {
+	if limit.Kind != d.KindUndefined {
 		n := int(d.Number(limit))
 		if n < 0 {
 			n = 0
@@ -148,7 +147,7 @@ func (s *Store) list(dir string, limit d.Value, skipReadErrors bool) (d.Value, e
 			}
 			return d.U, readErr
 		}
-		v, parseErr := j.Parse(raw)
+		v, parseErr := d.Parse(raw)
 		if parseErr == nil {
 			rows = append(rows, v)
 		}

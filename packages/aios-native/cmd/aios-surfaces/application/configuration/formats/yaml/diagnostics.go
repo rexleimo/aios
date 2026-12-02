@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var unknownAnchor = regexp.MustCompile(`unknown anchor '([^']+)' referenced`)
@@ -34,7 +33,7 @@ func pretty(raw, message string, line, column int) string {
 	if prefixEnd > len(runes) {
 		prefixEnd = len(runes)
 	}
-	units := len(text16.Units(string(runes[:prefixEnd])))
+	units := prefixEnd
 	context += current + "\n" + strings.Repeat(" ", units) + "^\n"
 	return fmt.Sprintf("%s at line %d, column %d:\n\n%s", message, line, units+1, context)
 }

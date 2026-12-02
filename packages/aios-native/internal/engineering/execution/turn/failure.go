@@ -1,15 +1,12 @@
 package turn
 
-import (
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
-	"strings"
-)
+import "strings"
 
 func Failure(detail string) string {
 	if detail == "" {
 		return ""
 	}
-	first := text16.RootLower(detail)
+	first := strings.ToLower(detail)
 	if category := failureFirst(first); category != "" {
 		return category
 	}

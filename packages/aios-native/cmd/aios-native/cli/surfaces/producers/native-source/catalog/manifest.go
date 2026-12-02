@@ -4,11 +4,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	ids "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/assets/clients"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func trimSpace(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' })
+}
 
 type Client struct {
 	ID, Instruction, ProjectSource, SkillRoot, AgentRoot, MetadataRoot, RuntimeID string
@@ -103,7 +108,7 @@ func Load(root string) (*Manifest, error) {
 		return nil, fmt.Errorf("native manifest must be an object with schemaVersion1 managedBy aios")
 	}
 	markers := raw.Get("markers")
-	if markers == nil || markers.Kind != v.Object || !stringField(markers, "markdownBegin") || !stringField(markers, "markdownEnd") || text16.TrimSpace(String(markers, "markdownBegin")) == "" || text16.TrimSpace(String(markers, "markdownEnd")) == "" {
+	if markers == nil || markers.Kind != v.Object || !stringField(markers, "markdownBegin") || !stringField(markers, "markdownEnd") || trimSpace(String(markers, "markdownBegin")) == "" || trimSpace(String(markers, "markdownEnd")) == "" {
 		return nil, fmt.Errorf("native manifest markers must be non-empty")
 	}
 	entries := raw.Get("clients")
@@ -116,7 +121,7 @@ func Load(root string) (*Manifest, error) {
 		}
 		entry := entries.Get(id)
 		tier, meta := String(entry, "tier"), String(entry, "metadataRoot")
-		if entry.Kind != v.Object || !stringField(entry, "tier") || !stringField(entry, "metadataRoot") || (tier != "deep" && tier != "compatibility") || text16.TrimSpace(meta) == "" {
+		if entry.Kind != v.Object || !stringField(entry, "tier") || !stringField(entry, "metadataRoot") || (tier != "deep" && tier != "compatibility") || trimSpace(meta) == "" {
 			return nil, fmt.Errorf("native manifest invalid entry: %s", id)
 		}
 		outputs := entry.Get("outputs")
@@ -126,7 +131,7 @@ func Load(root string) (*Manifest, error) {
 		paths := []string{}
 		for _, item := range outputs.Items {
 			if item.Truthy() {
-				if value := text16.TrimSpace(item.CoerceString()); value != "" {
+				if value := trimSpace(item.CoerceString()); value != "" {
 					paths = append(paths, value)
 				}
 			}
@@ -147,7 +152,7 @@ func (m *Manifest) Select(selection, capability string) ([]Client, error) {
 	if selection == "" {
 		selection = "all"
 	}
-	selection = text16.RootLower(text16.TrimSpace(selection))
+	selection = strings.ToLower(trimSpace(selection))
 	selected := []Client{}
 	found := false
 	for _, client := range m.Clients {

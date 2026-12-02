@@ -40,7 +40,7 @@ func Materialize(rows []Value, id Value) (Value, error) {
 		if !sid.Truthy() {
 			continue
 		}
-		key := sid.JSString()
+		key := sid.StringValue()
 		span, ok := spans[key]
 		if !ok {
 			span = O(F("spanId", sid), F("message", r.Get("message")), F("level", r.Get("level")))
@@ -65,8 +65,8 @@ func Materialize(rows []Value, id Value) (Value, error) {
 	for _, key := range order {
 		parent := parents[key]
 		if parent.Truthy() {
-			if _, ok := spans[parent.JSString()]; ok {
-				children[parent.JSString()] = append(children[parent.JSString()], key)
+			if _, ok := spans[parent.StringValue()]; ok {
+				children[parent.StringValue()] = append(children[parent.StringValue()], key)
 			}
 		}
 	}
@@ -106,9 +106,9 @@ func Materialize(rows []Value, id Value) (Value, error) {
 	sid := root.Get("trace").Get("spanId")
 	span := O(F("spanId", Coalesce(sid, S("unknown"))), F("message", root.Get("message")), F("level", root.Get("level")))
 	if sid.Truthy() {
-		if _, ok := spans[sid.JSString()]; ok {
+		if _, ok := spans[sid.StringValue()]; ok {
 			var err error
-			span, err = buildTree(sid.JSString(), map[string]bool{})
+			span, err = buildTree(sid.StringValue(), map[string]bool{})
 			if err != nil {
 				return U, err
 			}

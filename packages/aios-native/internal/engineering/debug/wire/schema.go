@@ -8,14 +8,13 @@ import (
 	"strings"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 //go:embed schemas.json
 var schemaBytes []byte
 
 var schemas = func() d.Value {
-	v, err := j.Parse(schemaBytes)
+	v, err := d.Parse(schemaBytes)
 	if err != nil {
 		panic(fmt.Sprintf("invalid embedded wire schemas: %v", err))
 	}
@@ -23,7 +22,7 @@ var schemas = func() d.Value {
 }()
 
 func validEnvelope(v d.Value) bool {
-	return len(validate(schemas.Get("JSONRPCMessageSchema"), v, nil)) == 0 && v.Get("method").Kind == j.String
+	return len(validate(schemas.Get("JSONRPCMessageSchema"), v, nil)) == 0 && v.Get("method").Kind == d.KindString
 }
 
 func validation(request d.Value) string {
@@ -37,7 +36,7 @@ func validation(request d.Value) string {
 	if len(issues) == 0 {
 		return ""
 	}
-	b, err := j.Stringify(d.A(issues...), 2)
+	b, err := d.Stringify(d.A(issues...), 2)
 	if err != nil {
 		return err.Error()
 	}
@@ -46,17 +45,17 @@ func validation(request d.Value) string {
 
 func typename(v d.Value) string {
 	switch v.Kind {
-	case j.Undefined:
+	case d.KindUndefined:
 		return "undefined"
-	case j.Null:
+	case d.KindNull:
 		return "null"
-	case j.Boolean:
+	case d.KindBoolean:
 		return "boolean"
-	case j.Number:
+	case d.KindNumber:
 		return "number"
-	case j.String:
+	case d.KindString:
 		return "string"
-	case j.Array:
+	case d.KindArray:
 		return "array"
 	default:
 		return "object"
@@ -81,19 +80,19 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 	case "unknown":
 		return nil
 	case "optional":
-		if v.Kind == j.Undefined {
+		if v.Kind == d.KindUndefined {
 			return nil
 		}
 		return validate(schema.Get("inner"), v, path)
 	case "pipe":
-		if v.Kind == j.Object && len(v.Keys()) == 0 {
+		if v.Kind == d.KindObject && len(v.Keys()) == 0 {
 			v = d.O(d.F("form", d.O()))
 		}
 		return validate(schema.Get("out"), v, path)
 	case "intersection":
 		return append(validate(schema.Get("left"), v, path), validate(schema.Get("right"), v, path)...)
 	case "custom":
-		if v.Kind == j.Object || v.Kind == j.Array {
+		if v.Kind == d.KindObject || v.Kind == d.KindArray {
 			return nil
 		}
 		return []d.Value{d.O(d.F("code", d.S("custom")), d.F("path", d.A(path...)), d.F("message", d.S("Invalid input")))}
@@ -116,7 +115,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		stringsList := []string{}
 		for _, x := range vals.Items {
-			b, _ := j.Stringify(x, 0)
+			b, _ := d.Stringify(x, 0)
 			stringsList = append(stringsList, string(b))
 		}
 		message := "Invalid input: expected " + strings.Join(stringsList, "|")
@@ -125,7 +124,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		return []d.Value{d.O(d.F("code", d.S("invalid_value")), d.F("values", vals), d.F("path", d.A(path...)), d.F("message", d.S(message)))}
 	case "object", "record":
-		if v.Kind != j.Object {
+		if v.Kind != d.KindObject {
 			return []d.Value{issue(kind, v, path)}
 		}
 		shape := schema.Get("shape")
@@ -140,10 +139,10 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		extra := []d.Value{}
 		for _, k := range v.Keys() {
-			if shape.Get(k).Kind == j.Undefined {
+			if shape.Get(k).Kind == d.KindUndefined {
 				if schema.Get("catchall").Get("type").Text == "never" {
 					extra = append(extra, d.S(k))
-				} else if schema.Get("catchall").Kind != j.Undefined {
+				} else if schema.Get("catchall").Kind != d.KindUndefined {
 					issues = append(issues, validate(schema.Get("catchall"), v.Get(k), child(path, d.S(k)))...)
 				}
 			}
@@ -161,7 +160,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		return issues
 	case "array":
-		if v.Kind != j.Array {
+		if v.Kind != d.KindArray {
 			return []d.Value{issue("array", v, path)}
 		}
 		for i, x := range v.Items {
@@ -169,7 +168,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 		}
 		return issues
 	case "number":
-		if v.Kind != j.Number || math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
+		if v.Kind != d.KindNumber || math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
 			return []d.Value{issue("number", v, path)}
 		}
 		if schema.Get("safeint").Bool {
@@ -184,7 +183,7 @@ func validate(schema, v d.Value, path []d.Value) []d.Value {
 					code, bound, sign = "too_big", "maximum", "<="
 					n = -n
 				}
-				return []d.Value{d.O(d.F("origin", d.S("int")), d.F("code", d.S(code)), d.F(bound, d.N(n)), d.F("inclusive", d.B(true)), d.F("path", d.A(path...)), d.F("message", d.S("Too "+map[bool]string{true: "big", false: "small"}[high]+": expected int to be "+sign+j.NumberString(n))))}
+				return []d.Value{d.O(d.F("origin", d.S("int")), d.F("code", d.S(code)), d.F(bound, d.N(n)), d.F("inclusive", d.B(true)), d.F("path", d.A(path...)), d.F("message", d.S("Too "+map[bool]string{true: "big", false: "small"}[high]+": expected int to be "+sign+d.FormatNumber(n))))}
 			}
 		}
 		return nil

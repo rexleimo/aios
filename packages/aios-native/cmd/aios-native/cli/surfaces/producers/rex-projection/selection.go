@@ -9,7 +9,6 @@ import (
 	files "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem/skills"
 	skills "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/skills"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/registry"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func requested(values []string) ([]string, error) {
@@ -21,7 +20,7 @@ func requested(values []string) ([]string, error) {
 	result := []string{}
 	seen := map[string]bool{}
 	for _, raw := range values {
-		value := text16.RootLower(text16.TrimSpace(raw))
+		value := strings.ToLower(strings.TrimSpace(raw))
 		if value == "" {
 			value = "all"
 		}

@@ -9,7 +9,6 @@ import (
 
 	g "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests/graph"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Hook struct{ ID, Source, Name string }
@@ -34,7 +33,7 @@ type Hooks struct {
 	snapshot  Snapshot
 	host      g.Host
 	mu        sync.Mutex
-	aggregate j.Value
+	aggregate map[string]any
 }
 
 // ContributedGatewayHooks is explicit assembly. No CLI default constructs it:
@@ -161,29 +160,47 @@ func (h *Hooks) Request(ctx context.Context, arguments g.Graph) (RequestResult, 
 
 // Usage updates the sourced aggregate; onUsage declarations are collector IDs,
 // not authorization to execute arbitrary collector hooks or affect a request.
-func (h *Hooks) Usage(ctx context.Context, row j.Value) (j.Value, error) {
+func (h *Hooks) Usage(ctx context.Context, row any) (map[string]any, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	next, err := AggregateUsageRow(h.aggregate, row)
 	if err != nil {
-		return j.Value{}, err
+		return nil, err
 	}
 	h.aggregate = next
-	return detached(next), nil
+	return detachedMap(next), nil
 }
-func (h *Hooks) Aggregate() j.Value { h.mu.Lock(); defer h.mu.Unlock(); return detached(h.aggregate) }
+func (h *Hooks) Aggregate() map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return detachedMap(h.aggregate)
+}
 
-func detached(value j.Value) j.Value {
-	value.Items = append([]j.Value(nil), value.Items...)
-	for i, item := range value.Items {
-		value.Items[i] = detached(item)
+func detachedMap(value map[string]any) map[string]any {
+	if value == nil {
+		return nil
 	}
-	value.Members = append([]j.Member(nil), value.Members...)
-	for i, member := range value.Members {
-		value.Members[i].Value = detached(member.Value)
+	out := make(map[string]any, len(value))
+	for k, v := range value {
+		out[k] = detachedAny(v)
 	}
-	return value
+	return out
+}
+
+func detachedAny(value any) any {
+	switch x := value.(type) {
+	case map[string]any:
+		return detachedMap(x)
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = detachedAny(item)
+		}
+		return out
+	default:
+		return value
+	}
 }

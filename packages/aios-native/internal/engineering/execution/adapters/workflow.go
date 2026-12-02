@@ -7,7 +7,6 @@ import (
 	"reflect"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // RexPublic is the existing independent-product Go transport, not a host state machine.
@@ -43,7 +42,7 @@ func (w Workflow) Ingest(ctx context.Context, rawCommand json.RawMessage, output
 		return outcome, errors.New("independent Rex authority unavailable")
 	}
 	var command turn.Command
-	if err := text16.Unmarshal(rawCommand, &command); err != nil {
+	if err := json.Unmarshal(rawCommand, &command); err != nil {
 		return outcome, err
 	}
 	// Read the authoritative public state, never private .rex-harness/.aios paths.
@@ -52,18 +51,18 @@ func (w Workflow) Ingest(ctx context.Context, rawCommand json.RawMessage, output
 		return outcome, err
 	}
 	var found map[string]json.RawMessage
-	if text16.Unmarshal(stored, &found) != nil || len(found) == 0 {
+	if json.Unmarshal(stored, &found) != nil || len(found) == 0 {
 		return outcome, errors.New("Provider command does not match stored activation command")
 	}
 	current := found["command"]
 	if current == nil {
 		var workflow map[string]json.RawMessage
-		_ = text16.Unmarshal(found["workflow"], &workflow)
+		_ = json.Unmarshal(found["workflow"], &workflow)
 		current = workflow["command"]
 	}
 	var expected, actual any
-	_ = text16.Unmarshal(current, &expected)
-	_ = text16.Unmarshal(rawCommand, &actual)
+	_ = json.Unmarshal(current, &expected)
+	_ = json.Unmarshal(rawCommand, &actual)
 	if current == nil || !reflect.DeepEqual(expected, actual) {
 		return outcome, errors.New("Provider command does not match stored activation command")
 	}

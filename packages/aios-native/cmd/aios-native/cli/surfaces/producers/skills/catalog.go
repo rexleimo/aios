@@ -12,7 +12,6 @@ import (
 	files "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem/skills"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	app "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/skills"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type entry struct {
@@ -31,7 +30,7 @@ func list(value *v.Value) []string {
 	result := []string{}
 	if value != nil && value.Kind == v.Array {
 		for _, item := range value.Items {
-			if text := text16.TrimSpace(item.CoerceString()); text != "" && !has(result, text) {
+			if text := strings.TrimSpace(item.CoerceString()); text != "" && !has(result, text) {
 				result = append(result, text)
 			}
 		}
@@ -90,7 +89,7 @@ func load(ctx context.Context, root string) (catalog, error) {
 			if err != nil {
 				return result, err
 			}
-			row = app.ParseFrontmatter(text16.DecodeUTF8(raw))
+			row = app.ParseFrontmatter(string(raw))
 			if row.Get("installCatalogName") == nil {
 				row.Set("installCatalogName", row.Get("name"))
 			}
@@ -99,7 +98,7 @@ func load(ctx context.Context, root string) (catalog, error) {
 		if name == nil || name.Kind == v.Null {
 			continue
 		}
-		nameText := text16.TrimSpace(name.CoerceString())
+		nameText := strings.TrimSpace(name.CoerceString())
 		if nameText == "" {
 			continue
 		}
@@ -120,7 +119,7 @@ func load(ctx context.Context, root string) (catalog, error) {
 func (c catalog) selectEntries(client, scope string, selected []string) ([]entry, error) {
 	normalized := []string{}
 	for _, item := range selected {
-		item = text16.TrimSpace(item)
+		item = strings.TrimSpace(item)
 		if alias := aliases[item]; alias != "" {
 			item = alias
 		}

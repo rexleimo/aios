@@ -4,12 +4,11 @@ import (
 	"testing"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func parse(t *testing.T, b []byte) d.Value {
 	t.Helper()
-	v, err := j.Parse(b)
+	v, err := d.Parse(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +16,7 @@ func parse(t *testing.T, b []byte) d.Value {
 }
 
 func encoded(v d.Value) string {
-	b, err := j.Stringify(v, 0)
+	b, err := d.Stringify(v, 0)
 	if err != nil {
 		panic(err)
 	}

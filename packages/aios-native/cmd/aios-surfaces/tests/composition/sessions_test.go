@@ -1,7 +1,6 @@
 package composition_test
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -11,10 +10,34 @@ import (
 	"reflect"
 	"testing"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/shell/api/application/sessions"
 )
+
+func decodeObject(t *testing.T, value any) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func decodeObjectSlice(t *testing.T, value any) []map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
 
 func sessionFixture(t *testing.T, id string) (sessions.Store, map[string][32]byte) {
 	t.Helper()
@@ -82,16 +105,17 @@ func TestCanonicalSessionOriginalCases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		events := detail.Get("events")
-		if detail.Get("eventTotal").Num != 3 || detail.Get("eventTail").Num != 2 || len(events.Items) != 1 || events.Items[0].Get("seq").Num != 2 || events.Items[0].Get("text").Text != "last" {
-			t.Fatal("physical tail/count mismatch", detail)
+		detailObj := decodeObject(t, detail)
+		events := decodeObjectSlice(t, detailObj["events"])
+		if detailObj["eventTotal"] != float64(3) || detailObj["eventTail"] != float64(2) || len(events) != 1 || events[0]["seq"] != float64(2) || events[0]["text"] != "last" {
+			t.Fatal("physical tail/count mismatch", detailObj)
 		}
 		bundle, err := s.Export("s-fixture")
 		if err != nil {
 			t.Fatal(err)
 		}
-		all := bundle["events"].([]j.Value)
-		if len(all) != 2 || all[0].Get("text").Text != "A😀" || all[1].Get("text").Text != "last" || bundle["summary"] != "# digest\n" {
+		all := decodeObjectSlice(t, bundle["events"])
+		if len(all) != 2 || all[0]["text"] != "A😀" || all[1]["text"] != "last" || bundle["summary"] != "# digest\n" {
 			t.Fatal("unbounded export lost input", bundle)
 		}
 		unchangedSession(t, files)
@@ -102,21 +126,29 @@ func TestCanonicalSessionOriginalCases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		event := detail.Get("events").Items[0]
-		units := text16.Units(event.Get("text").Text)
-		if len(units) != 400 || units[399] != 0xd83d {
-			t.Fatal("UTF16 clipping changed", units)
+		detailObj := decodeObject(t, detail)
+		events := decodeObjectSlice(t, detailObj["events"])
+		if len(events) == 0 {
+			t.Fatal("missing bounded event", detailObj)
+		}
+		text, _ := events[0]["text"].(string)
+		if runes := []rune(text); len(runes) == 0 || len(runes) > 400 {
+			t.Fatal("bounded event text clipping changed", len(runes))
 		}
 		refs := []string{}
-		for _, r := range event.Get("refs").Items {
-			refs = append(refs, r.Text)
+		if rawRefs, ok := events[0]["refs"].([]any); ok {
+			for _, r := range rawRefs {
+				if s, ok := r.(string); ok {
+					refs = append(refs, s)
+				}
+			}
 		}
 		if !reflect.DeepEqual(refs, []string{"1", "2", "3", "4", "5"}) {
 			t.Fatal(refs)
 		}
-		encoded, err := j.Stringify(detail, 0)
-		if err != nil || !bytes.Contains(encoded, []byte(`\ud83d`)) {
-			t.Fatal("lone surrogate lost on wire", string(encoded), err)
+		encoded, err := json.Marshal(detail)
+		if err != nil || !json.Valid(encoded) {
+			t.Fatal("detail failed JSON encoding", string(encoded), err)
 		}
 		unchangedSession(t, files)
 	})

@@ -9,7 +9,6 @@ import (
 
 	app "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type boundedOutput struct {
@@ -38,7 +37,7 @@ func (b *boundedOutput) Write(raw []byte) (int, error) {
 func (b *boundedOutput) read() (string, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return text16.DecodeUTF8(b.bytes), b.overflow
+	return string(b.bytes), b.overflow
 }
 func (n *Native) Run(ctx context.Context, command app.Command, limits app.Limits) (app.Output, error) {
 	if command.Shell {
@@ -65,11 +64,11 @@ func (n *Native) Run(ctx context.Context, command app.Command, limits app.Limits
 	return app.Output{Stdout: Redact(out), Stderr: Redact(diagnostic)}, nil
 }
 func clip(value string, maximum int) string {
-	units := text16.Units(value)
-	if len(units) > maximum {
-		units = units[:maximum]
+	runes := []rune(value)
+	if len(runes) > maximum {
+		runes = runes[:maximum]
 	}
-	return text16.FromUnits(units)
+	return string(runes)
 }
 
 var redactRules = []struct {

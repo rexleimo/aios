@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	nativeyaml "go.yaml.in/yaml/v3"
 )
 
@@ -70,7 +69,7 @@ func (d *document) createNode(value *values.Value) *nativeyaml.Node {
 			case value.Numeric == 0 && math.Signbit(value.Numeric):
 				node.Value = "-0"
 			default:
-				node.Value = text16.FiniteNumberString(value.Numeric)
+				node.Value = values.FormatNumber(value.Numeric)
 			}
 		case values.Array:
 			node.Kind, node.Tag = nativeyaml.SequenceNode, "!!seq"

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -71,7 +70,7 @@ func EmptyLedger(vendor string) *v.Value {
 }
 func DecodeLedger(vendor string, raw []byte) *v.Value {
 	result := EmptyLedger(vendor)
-	parsed, err := v.Parse([]byte(strings.TrimPrefix(text16.DecodeUTF8(raw), "\ufeff")))
+	parsed, err := v.Parse([]byte(strings.TrimPrefix(string(raw), "\ufeff")))
 	if err != nil {
 		return result
 	}

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Commands struct{ SaveGuard, Rewrite, Offload string }
@@ -83,15 +82,9 @@ func elements(value *v.Value) ([]*v.Value, error) {
 		return append([]*v.Value{}, value.Items...), nil
 	}
 	if value.Kind == v.String {
-		units := text16.Units(value.Text)
 		out := []*v.Value{}
-		for i := 0; i < len(units); i++ {
-			end := i + 1
-			if units[i] >= 0xd800 && units[i] <= 0xdbff && end < len(units) && units[end] >= 0xdc00 && units[end] <= 0xdfff {
-				end++
-			}
-			out = append(out, v.NewString(text16.FromUnits(units[i:end])))
-			i = end - 1
+		for _, r := range value.Text {
+			out = append(out, v.NewString(string(r)))
 		}
 		return out, nil
 	}

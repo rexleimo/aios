@@ -2,11 +2,11 @@ package clients
 
 import (
 	"encoding/json"
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
+	"math"
+	"strconv"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 )
 
 // PiRPCInvocation supplies only the exact external launch profile. Harness owns
@@ -20,81 +20,174 @@ type PiResult struct {
 	JSON json.RawMessage
 }
 
-// ParsePi preserves LF framing and JavaScript value coercion. Presentation never
+type piStreamPayload struct {
+	Kind              string   `json:"kind"`
+	SessionID         string   `json:"sessionId"`
+	SessionVersion    any      `json:"sessionVersion"`
+	RecordCount       int      `json:"recordCount"`
+	UnparsedLineCount int      `json:"unparsedLineCount"`
+	AssistantText     string   `json:"assistantText"`
+	ToolCalls         []string `json:"toolCalls"`
+	Usage             any      `json:"usage"`
+	Model             string   `json:"model"`
+	StopReason        string   `json:"stopReason"`
+	ErrorMessage      string   `json:"errorMessage"`
+	RetryCount        int      `json:"retryCount"`
+	Aborted           bool     `json:"aborted"`
+	SawSettle         bool     `json:"sawSettle"`
+}
+
+// ParsePi preserves LF framing and structured field extraction. Presentation never
 // replaces the original stdout protocol consumed by the workflow owner.
 func ParsePi(raw string) PiResult {
-	records := []j.Value{}
+	var records []any
 	unparsed := 0
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		if text16.TrimSpace(line) == "" {
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		row, err := j.Parse([]byte(line))
-		if err != nil || row.Kind != j.Object && row.Kind != j.Array {
+		var row any
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
 			unparsed++
 			continue
 		}
-		records = append(records, row)
+		switch row.(type) {
+		case map[string]any, []any:
+			records = append(records, row)
+		default:
+			unparsed++
+		}
 	}
-	result := j.Obj(j.Field("kind", j.Str("aios.pi-json-stream.v1")), j.Field("sessionId", j.Str("")), j.Field("sessionVersion", j.Value{Kind: j.Null}), j.Field("recordCount", j.Num(float64(len(records)))), j.Field("unparsedLineCount", j.Num(float64(unparsed))), j.Field("assistantText", j.Str("")), j.Field("toolCalls", j.Arr()), j.Field("usage", j.Value{Kind: j.Null}), j.Field("model", j.Str("")), j.Field("stopReason", j.Str("")), j.Field("errorMessage", j.Str("")), j.Field("retryCount", j.Num(0)), j.Field("aborted", j.Bool(false)), j.Field("sawSettle", j.Bool(false)))
+	out := piStreamPayload{
+		Kind:              "aios.pi-json-stream.v1",
+		RecordCount:       len(records),
+		UnparsedLineCount: unparsed,
+		ToolCalls:         []string{},
+	}
 	header, settled := false, false
-	tools := []j.Value{}
-	retries := 0
-	for _, row := range records {
-		kind := row.Get("type")
-		if kind.Kind != j.String {
+	for _, record := range records {
+		row, ok := record.(map[string]any)
+		if !ok {
 			continue
 		}
-		if kind.Text == "session" && !header {
+		kind, ok := row["type"].(string)
+		if !ok {
+			continue
+		}
+		if kind == "session" && !header {
 			header = true
-			result.Set("sessionId", j.Str(j.First(row.Get("id"), j.Str("")).JSString()))
-			result.Set("sessionVersion", j.Coalesce(row.Get("version"), j.Value{Kind: j.Null}))
+			if id, has := row["id"]; has && piTruthy(id) {
+				out.SessionID = piString(id)
+			}
+			if ver, has := row["version"]; has && ver != nil {
+				out.SessionVersion = ver
+			}
 		}
-		if kind.Text == "agent_settled" && !settled {
+		if kind == "agent_settled" && !settled {
 			settled = true
-			result.Set("sawSettle", j.Bool(true))
-			v := row.Get("aborted")
-			result.Set("aborted", j.Bool(v.Kind == j.Boolean && v.Bool))
+			out.SawSettle = true
+			aborted, _ := row["aborted"].(bool)
+			out.Aborted = aborted
 		}
-		if kind.Text == "auto_retry_start" {
-			retries++
+		if kind == "auto_retry_start" {
+			out.RetryCount++
 		}
-		message := row.Get("message")
-		if message.Get("role").Kind != j.String || message.Get("role").Text != "assistant" || kind.Text != "message_end" && kind.Text != "turn_end" {
+		message, ok := row["message"].(map[string]any)
+		if !ok {
+			continue
+		}
+		role, _ := message["role"].(string)
+		if role != "assistant" || (kind != "message_end" && kind != "turn_end") {
 			continue
 		}
 		text := ""
-		content := message.Get("content")
-		if content.Kind == j.String {
-			text = content.Text
-		} else if content.Kind == j.Array {
-			for _, block := range content.Items {
-				if block.Kind != j.Object && block.Kind != j.Array {
+		switch content := message["content"].(type) {
+		case string:
+			text = content
+		case []any:
+			for _, item := range content {
+				block, ok := item.(map[string]any)
+				if !ok {
 					continue
 				}
-				if block.Get("type").Kind == j.String && block.Get("type").Text == "text" || block.Get("text").Kind == j.String {
-					text += j.First(block.Get("text"), j.Str("")).JSString()
+				blockType, _ := block["type"].(string)
+				_, textIsStr := block["text"].(string)
+				if blockType == "text" || textIsStr {
+					if tv, has := block["text"]; has && piTruthy(tv) {
+						text += piString(tv)
+					}
 				}
-				if value := block.Get("type"); value.Kind == j.String && (value.Text == "toolCall" || value.Text == "tool_use") {
-					tools = append(tools, j.Str(j.First(block.Get("name"), block.Get("toolName"), j.Str("unknown")).JSString()))
+				if blockType == "toolCall" || blockType == "tool_use" {
+					name := "unknown"
+					if nv, has := block["name"]; has && piTruthy(nv) {
+						name = piString(nv)
+					} else if tv, has := block["toolName"]; has && piTruthy(tv) {
+						name = piString(tv)
+					}
+					out.ToolCalls = append(out.ToolCalls, name)
 				}
 			}
 		}
 		if text != "" {
-			result.Set("assistantText", j.Str(text))
+			out.AssistantText = text
 		}
-		if value := message.Get("usage"); value.Truthy() {
-			result.Set("usage", value)
+		if usage, has := message["usage"]; has && piTruthy(usage) {
+			out.Usage = usage
 		}
-		for _, key := range []string{"model", "stopReason", "errorMessage"} {
-			if value := message.Get(key); value.Truthy() {
-				result.Set(key, j.Str(value.JSString()))
-			}
+		if model, has := message["model"]; has && piTruthy(model) {
+			out.Model = piString(model)
+		}
+		if stopReason, has := message["stopReason"]; has && piTruthy(stopReason) {
+			out.StopReason = piString(stopReason)
+		}
+		if errMsg, has := message["errorMessage"]; has && piTruthy(errMsg) {
+			out.ErrorMessage = piString(errMsg)
 		}
 	}
-	result.Set("toolCalls", j.Arr(tools...))
-	result.Set("retryCount", j.Num(float64(retries)))
-	encoded, _ := j.Stringify(result, 0)
-	return PiResult{Text: result.Get("assistantText").Text, JSON: encoded}
+	encoded, _ := json.Marshal(out)
+	return PiResult{Text: out.AssistantText, JSON: encoded}
+}
+
+func piTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case string:
+		return x != ""
+	default:
+		return true
+	}
+}
+
+func piString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "null"
+	case string:
+		return x
+	case bool:
+		if x {
+			return "true"
+		}
+		return "false"
+	case float64:
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	case []any:
+		parts := make([]string, len(x))
+		for i, item := range x {
+			if item != nil {
+				parts[i] = piString(item)
+			}
+		}
+		return strings.Join(parts, ",")
+	case map[string]any:
+		return "[object Object]"
+	default:
+		return ""
+	}
 }

@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const Marker = "<!-- AIOS: .aios/context-db/index.json -->"
@@ -30,7 +28,7 @@ func EnsureMarker(ctx context.Context, workspace, config string, dry bool) (Mark
 		return result, err
 	}
 	if raw, e := os.ReadFile(file); e == nil {
-		text := text16.DecodeUTF8(raw)
+		text := string(raw)
 		if strings.Contains(text, Marker) || strings.Contains(text, LegacyMarker) {
 			result.Action = "skip"
 			result.Reason = "marker already present"
@@ -43,7 +41,7 @@ func EnsureMarker(ctx context.Context, workspace, config string, dry bool) (Mark
 		return result, nil
 	}
 	if raw, e := os.ReadFile(file); e == nil {
-		if e = os.WriteFile(file, []byte(text16.UTF8(Marker+"\n"+text16.DecodeUTF8(raw))), 0666); e == nil {
+		if e = os.WriteFile(file, append([]byte(Marker+"\n"), raw...), 0666); e == nil {
 			result.Action = "prepended"
 			result.Reason = "marker prepended to existing file"
 			return result, nil

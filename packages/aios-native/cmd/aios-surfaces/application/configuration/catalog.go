@@ -2,6 +2,7 @@ package configuration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type DeclaredCatalog struct {
@@ -24,7 +24,7 @@ func NewCatalog(raw []byte) (*DeclaredCatalog, error) {
 		Targets  *values.Value `json:"targets"`
 		Drift    *values.Value `json:"drift"`
 	}
-	if err := text16.Unmarshal(raw, &data); err != nil {
+	if err := json.Unmarshal(raw, &data); err != nil {
 		return nil, err
 	}
 	return &DeclaredCatalog{landings: data.Landings, targets: data.Targets, drift: data.Drift}, nil

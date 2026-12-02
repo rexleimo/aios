@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 )
 
@@ -84,7 +83,7 @@ func (h Host) Invoke(ctx context.Context, request Request) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if text16.TrimSpace(request.Source.Program) == "" {
+	if strings.TrimSpace(request.Source.Program) == "" {
 		return Result{OK: true, Value: append(Graph(nil), Undefined...)}, nil
 	}
 	admitted, err := AdmitExternal(request.Source.Owner, request.Source.Program)

@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
 )
 
@@ -49,10 +48,10 @@ func TestMemoryProfileMatchesActualOriginalServer(t *testing.T) {
 			if actual == "" && row.Output == "" {
 				return
 			}
-			if err := text16.Unmarshal([]byte(actual), &actualJSON); err != nil {
+			if err := json.Unmarshal([]byte(actual), &actualJSON); err != nil {
 				t.Fatal(actual, err)
 			}
-			if err := text16.Unmarshal([]byte(row.Output), &expectedJSON); err != nil {
+			if err := json.Unmarshal([]byte(row.Output), &expectedJSON); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(actualJSON, expectedJSON) {

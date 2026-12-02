@@ -3,8 +3,7 @@ package guests
 import (
 	"context"
 	"fmt"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"strings"
 )
 
 // View names one value retained by the original caller without traversing it.
@@ -55,7 +54,7 @@ func (h Host) InvokeView(ctx context.Context, request ViewRequest) (ViewOutcome,
 	if h.Caller == nil {
 		return ViewOutcome{}, fmt.Errorf("original caller interpreter unavailable")
 	}
-	if text16.TrimSpace(request.Source.Program) == "" {
+	if strings.TrimSpace(request.Source.Program) == "" {
 		return ViewOutcome{Result: Result{OK: true}, View: View{Kind: "undefined"}}, nil
 	}
 	admitted, err := AdmitExternal(request.Source.Owner, request.Source.Program)

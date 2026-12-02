@@ -15,7 +15,6 @@ import (
 	"sync"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Capture struct {
@@ -119,7 +118,7 @@ func (NativeProcess) Capture(parent context.Context, in Invocation) (Result, err
 	budget := &captureBudget{cancel: cancel, limit: limit}
 	var input io.ReadCloser
 	if in.Input != nil {
-		input = io.NopCloser(strings.NewReader(text16.UTF8(*in.Input)))
+		input = io.NopCloser(strings.NewReader(*in.Input))
 	}
 	cap.LaunchAttempted = true
 	run, startErr := process.StartOwned(ctx, spec, input, captureWriter{stdout, budget}, captureWriter{stderr, budget})
@@ -172,7 +171,7 @@ func (NativeProcess) Capture(parent context.Context, in Invocation) (Result, err
 		cap.Collection = "collection-error"
 		code = 1
 	}
-	result := Result{Output: text16.DecodeUTF8(append(append([]byte{}, out...), diagnostic...)), ProtocolOutput: text16.DecodeUTF8(out), Diagnostics: text16.DecodeUTF8(diagnostic), ExitCode: code, Capture: cap}
+	result := Result{Output: string(append(append([]byte{}, out...), diagnostic...)), ProtocolOutput: string(out), Diagnostics: string(diagnostic), ExitCode: code, Capture: cap}
 	if parent.Err() != nil {
 		cap.Collection = "cancelled"
 		return result, parent.Err()

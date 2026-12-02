@@ -3,7 +3,7 @@ package preflight
 import (
 	"context"
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -137,7 +137,7 @@ func (s QualityService) Run(ctx context.Context, o QualityOptions) (QualityResul
 					check.Status, check.Detail = "SKIP", "release state unavailable (state file not found)"
 				} else if result.ExitCode == 0 {
 					check.Status = "OK"
-					check.Detail = fmt.Sprintf("status=%s samples=%d thresholds=min=%d,failure<=%s,fallback<=%s", result.Health.Status, result.Health.Samples, thresholds.MinSamples, text16.FiniteNumberString(*thresholds.MaxFailureRate), text16.FiniteNumberString(*thresholds.MaxFallbackRate))
+					check.Detail = fmt.Sprintf("status=%s samples=%d thresholds=min=%d,failure<=%s,fallback<=%s", result.Health.Status, result.Health.Samples, thresholds.MinSamples, strconv.FormatFloat(*thresholds.MaxFailureRate, 'g', -1, 64), strconv.FormatFloat(*thresholds.MaxFallbackRate, 'g', -1, 64))
 				} else {
 					check.Detail = strings.Join(result.Health.Reasons, ", ")
 				}

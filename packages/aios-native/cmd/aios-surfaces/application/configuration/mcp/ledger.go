@@ -7,7 +7,6 @@ import (
 
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Ledger struct {
@@ -23,7 +22,7 @@ func DecodeLedger(client string, snapshot c.Snapshot) Ledger {
 	if !snapshot.Exists {
 		return result
 	}
-	parsed, err := v.Parse([]byte(strings.TrimPrefix(text16.DecodeUTF8(snapshot.Raw), "\ufeff")))
+	parsed, err := v.Parse([]byte(strings.TrimPrefix(string(snapshot.Raw), "\ufeff")))
 	if err != nil {
 		result.Corrupt = "unparsable: " + err.Error()
 		return result

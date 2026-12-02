@@ -2,6 +2,7 @@ package diagnostics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +14,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type QualityEvidence struct {
@@ -75,7 +75,7 @@ func (e QualityEvidence) PersistQuality(ctx context.Context, root, session strin
 		FailureCategory any      `json:"failureCategory"`
 		Results         any      `json:"results"`
 	}{1, "verification.quality-gate", session, clock().UTC().Format("2006-01-02T15:04:05.000Z"), report.OK, report.Mode, report.Profile, report.FailedChecks, category, checks}
-	raw, err := text16.MarshalIndent(payload, "", "  ")
+	raw, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
 		return result, err
 	}

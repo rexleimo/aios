@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -36,10 +35,10 @@ func Serve(ctx context.Context, input io.ReadCloser, output io.Writer, c Config)
 			return
 		}
 		value := d.O(d.F("result", result), d.F("jsonrpc", d.S("2.0")), d.F("id", id))
-		if errValue.Kind != j.Undefined {
+		if errValue.Kind != d.KindUndefined {
 			value = d.O(d.F("jsonrpc", d.S("2.0")), d.F("id", id), d.F("error", errValue))
 		}
-		b, e := j.Stringify(value, 0)
+		b, e := d.Stringify(value, 0)
 		if e == nil {
 			_, e = output.Write(append(b, '\n'))
 		}
@@ -60,7 +59,7 @@ func Serve(ctx context.Context, input io.ReadCloser, output io.Writer, c Config)
 		}
 	}()
 	err := Frames(input, func(line []byte) {
-		request, e := j.Parse(line)
+		request, e := d.Parse(line)
 		if e != nil || !validEnvelope(request) {
 			if c.OnError != nil {
 				c.OnError(fmt.Errorf("Invalid JSON-RPC message"))
@@ -69,7 +68,7 @@ func Serve(ctx context.Context, input io.ReadCloser, output io.Writer, c Config)
 		}
 		id := request.Get("id")
 		method := request.Get("method").Text
-		if id.Kind == j.Undefined {
+		if id.Kind == d.KindUndefined {
 			if method == "notifications/cancelled" && len(validate(schemas.Get("CancelledNotificationSchema"), request, nil)) == 0 {
 				target := request.Get("params").Get("requestId")
 				mu.Lock()
@@ -135,9 +134,9 @@ func Serve(ctx context.Context, input io.ReadCloser, output io.Writer, c Config)
 				if e != nil {
 					value = d.Error(e.Error())
 				}
-				b, encodeError := j.Stringify(value, 0)
+				b, encodeError := d.Stringify(value, 0)
 				if encodeError != nil {
-					b, _ = j.Stringify(d.Error(encodeError.Error()), 0)
+					b, _ = d.Stringify(d.Error(encodeError.Error()), 0)
 					e = encodeError
 				}
 				result.Set("content", d.A(d.O(d.F("type", d.S("text")), d.F("text", d.S(string(b))))))
@@ -164,4 +163,4 @@ func Serve(ctx context.Context, input io.ReadCloser, output io.Writer, c Config)
 func rpcError(code float64, message string) d.Value {
 	return d.O(d.F("code", d.N(code)), d.F("message", d.S(message)))
 }
-func idKey(v d.Value) string { return fmt.Sprint(v.Kind) + ":" + v.JSString() }
+func idKey(v d.Value) string { return fmt.Sprint(v.Kind) + ":" + v.StringValue() }

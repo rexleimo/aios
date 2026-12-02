@@ -1,136 +1,258 @@
 package turn
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // SDK is a closed pure value adapter. It cannot name a function, path or executable.
 func SDK(raw []byte) ([]byte, error) {
-	in, err := j.Parse(raw)
-	if err != nil {
+	var decoded any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return nil, err
 	}
-	if in.Kind != j.Object || in.Get("schemaVersion").Kind != j.Number || in.Get("schemaVersion").Num != 1 {
+	in, ok := decoded.(map[string]any)
+	if !ok || in == nil {
 		return nil, fmt.Errorf("unsupported ctx-agent-sdk schemaVersion")
 	}
-	for _, field := range in.Members {
-		if !Member(field.Key, []string{"schemaVersion", "op", "params", "language"}) {
-			return nil, fmt.Errorf("unknown ctx-agent-sdk field: %s", field.Key)
+	if sv, ok := in["schemaVersion"].(float64); !ok || sv != 1 {
+		return nil, fmt.Errorf("unsupported ctx-agent-sdk schemaVersion")
+	}
+	for key := range in {
+		if !Member(key, []string{"schemaVersion", "op", "params", "language"}) {
+			return nil, fmt.Errorf("unknown ctx-agent-sdk field: %s", key)
 		}
 	}
-	p := in.Get("params")
-	if p.Kind == j.Undefined {
-		p = j.Obj()
-	}
-	if p.Kind != j.Object {
-		return nil, fmt.Errorf("ctx-agent-sdk params must be an object")
+	p := map[string]any{}
+	if rawParams, has := in["params"]; has {
+		obj, ok := rawParams.(map[string]any)
+		if !ok || obj == nil {
+			return nil, fmt.Errorf("ctx-agent-sdk params must be an object")
+		}
+		p = obj
 	}
 	allowed := map[string][]string{"attachTurnRecall": {"prompt", "recall", "routeMode"}, "classifyOneShotFailure": {"detail"}, "resolveTaskRouteDecision": {"prompt", "routeMode"}, "resolveRoutedSubagentClient": {"agent", "teamProvider", "env"}}
-	op := in.Get("op").JSString()
+	op, _ := in["op"].(string)
 	fields, known := allowed[op]
 	if !known {
 		return nil, fmt.Errorf("unsupported ctx-agent-sdk operation")
 	}
-	if language := in.Get("language"); language.Kind != j.Undefined {
+	if language, has := in["language"]; has {
 		return sdkLanguage(op, p, language)
 	}
-	for _, field := range p.Members {
-		if !Member(field.Key, fields) {
-			return nil, fmt.Errorf("unknown ctx-agent-sdk parameter: %s", field.Key)
+	for key := range p {
+		if !Member(key, fields) {
+			return nil, fmt.Errorf("unknown ctx-agent-sdk parameter: %s", key)
 		}
 	}
-	value := j.Value{}
+	var value any
 	present := true
-	str := func(key, defaultValue string) string {
-		v := p.Get(key)
-		if v.Kind == j.Undefined {
-			return defaultValue
+	str := func(key, defaultValue string) (string, error) {
+		v, has := p[key]
+		if !has {
+			return defaultValue, nil
 		}
-		if !v.Truthy() {
-			return ""
+		if err := checkCoercion(v); err != nil {
+			return "", err
 		}
-		return v.JSString()
+		if !isTruthy(v) {
+			return "", nil
+		}
+		return toJSString(v)
 	}
-	switch in.Get("op").JSString() {
+	switch op {
 	case "attachTurnRecall":
-		prompt := p.Get("prompt")
-		if prompt.Kind == j.Undefined {
-			prompt = j.Str("")
+		prompt, hasPrompt := p["prompt"]
+		if !hasPrompt {
+			prompt = ""
 		}
-		route := p.Get("routeMode")
-		if route.Kind == j.Undefined {
-			route = j.Str("single")
+		route, hasRoute := p["routeMode"]
+		if !hasRoute {
+			route = "single"
 		}
 		value = prompt
-		if err := p.Get("recall").CheckCoercion(); err != nil {
+		recallVal, _ := p["recall"]
+		if err := checkCoercion(recallVal); err != nil {
 			return nil, err
 		}
-		if recall := str("recall", ""); text16.TrimSpace(recall) != "" && route.Kind == j.String && route.Text == "single" {
-			if err := prompt.CheckCoercion(); err != nil {
-				return nil, err
-			}
-			value = j.Str(AttachRecall(prompt.JSString(), recall, "single"))
-		}
-	case "classifyOneShotFailure":
-		if err := p.Get("detail").CheckCoercion(); err != nil {
-			return nil, err
-		}
-		category := Failure(str("detail", ""))
-		if category == "" {
-			present = false
-		} else {
-			value = j.Str(category)
-		}
-	case "resolveTaskRouteDecision":
-		for _, key := range []string{"prompt", "routeMode"} {
-			if err := p.Get(key).CheckCoercion(); err != nil {
-				return nil, err
-			}
-		}
-		route, err := ResolveRoute(str("prompt", ""), str("routeMode", "auto"))
+		recall, err := str("recall", "")
 		if err != nil {
 			return nil, err
 		}
-		signal := j.Value{Kind: j.Null}
-		if route.Signal != nil {
-			signal = j.Obj(j.Field("recommendedRoute", j.Str("single")))
+		routeStr, isRouteStr := route.(string)
+		if trimSpace(recall) != "" && isRouteStr && routeStr == "single" {
+			promptText, err := toJSString(prompt)
+			if err != nil {
+				return nil, err
+			}
+			value = AttachRecall(promptText, recall, "single")
 		}
-		value = j.Obj(j.Field("routeMode", j.Str(route.RouteMode)), j.Field("taskPrompt", j.Str(route.TaskPrompt)), j.Field("explicitTrigger", j.Bool(route.ExplicitTrigger)), j.Field("reason", j.Str(route.Reason)), j.Field("signal", signal))
+	case "classifyOneShotFailure":
+		detail, err := str("detail", "")
+		if err != nil {
+			return nil, err
+		}
+		category := Failure(detail)
+		if category == "" {
+			present = false
+		} else {
+			value = category
+		}
+	case "resolveTaskRouteDecision":
+		promptText, err := str("prompt", "")
+		if err != nil {
+			return nil, err
+		}
+		routeMode, err := str("routeMode", "auto")
+		if err != nil {
+			return nil, err
+		}
+		route, err := ResolveRoute(promptText, routeMode)
+		if err != nil {
+			return nil, err
+		}
+		value = route
 	case "resolveRoutedSubagentClient":
 		env := map[string]string{}
-		for _, key := range []string{"CTXDB_ROUTE_SUBAGENT_CLIENT", "AIOS_SUBAGENT_CLIENT"} {
-			v := p.Get("env").Get(key)
-			if err := v.CheckCoercion(); err != nil {
-				return nil, err
-			}
-			if v.Truthy() {
-				env[key] = v.JSString()
+		if envObj, ok := p["env"].(map[string]any); ok {
+			for _, key := range []string{"CTXDB_ROUTE_SUBAGENT_CLIENT", "AIOS_SUBAGENT_CLIENT"} {
+				v, has := envObj[key]
+				if !has {
+					continue
+				}
+				if err := checkCoercion(v); err != nil {
+					return nil, err
+				}
+				if isTruthy(v) {
+					s, err := toJSString(v)
+					if err != nil {
+						return nil, err
+					}
+					env[key] = s
+				}
 			}
 		}
-		if !Member(strings.ToLower(text16.TrimSpace(env["CTXDB_ROUTE_SUBAGENT_CLIENT"])), RuntimeIDs) && !Member(strings.ToLower(text16.TrimSpace(env["AIOS_SUBAGENT_CLIENT"])), RuntimeIDs) {
-			if err := p.Get("agent").CheckCoercion(); err != nil {
+		envKnown := Member(strings.ToLower(trimSpace(env["CTXDB_ROUTE_SUBAGENT_CLIENT"])), RuntimeIDs) || Member(strings.ToLower(trimSpace(env["AIOS_SUBAGENT_CLIENT"])), RuntimeIDs)
+		if !envKnown {
+			if err := checkCoercion(p["agent"]); err != nil {
 				return nil, err
 			}
 		}
-		provider := text16.RootLower(text16.TrimSpace(str("teamProvider", "auto")))
+		rawProvider, err := str("teamProvider", "auto")
+		if err != nil {
+			return nil, err
+		}
+		provider := strings.ToLower(trimSpace(rawProvider))
 		if provider == "" {
 			provider = "auto"
 		}
-		agent := str("agent", "codex-cli")
-		if !Member(strings.ToLower(text16.TrimSpace(env["CTXDB_ROUTE_SUBAGENT_CLIENT"])), RuntimeIDs) && !Member(strings.ToLower(text16.TrimSpace(env["AIOS_SUBAGENT_CLIENT"])), RuntimeIDs) && !Member(strings.ToLower(text16.TrimSpace(agent)), RuntimeIDs) && !Member(provider, sdkTeamProviders) {
+		agent := "codex-cli"
+		if agentVal, has := p["agent"]; has {
+			if isTruthy(agentVal) {
+				if s, err := toJSString(agentVal); err == nil {
+					agent = s
+				} else if !envKnown {
+					return nil, err
+				}
+			} else {
+				agent = ""
+			}
+		}
+		if !envKnown && !Member(strings.ToLower(trimSpace(agent)), RuntimeIDs) && !Member(provider, sdkTeamProviders) {
 			return nil, fmt.Errorf("--team-provider must be one of: %s", strings.Join(sdkTeamProviders, ", "))
 		}
-		value = j.Str(Subagent(agent, provider, env))
+		value = Subagent(agent, provider, env)
 	default:
 		return nil, fmt.Errorf("unsupported ctx-agent-sdk operation")
 	}
-	out := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("present", j.Bool(present)))
+	out := map[string]any{"schemaVersion": 1, "present": present}
 	if present {
-		out.Set("value", value)
+		out["value"] = value
 	}
-	return j.Stringify(out, 0)
+	return marshalSDK(out)
+}
+
+func isTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case string:
+		return x != ""
+	default:
+		return true
+	}
+}
+
+func checkCoercion(v any) error {
+	switch x := v.(type) {
+	case map[string]any:
+		if _, has := x["toString"]; has {
+			return fmt.Errorf("Cannot convert object to primitive value")
+		}
+	case []any:
+		for _, item := range x {
+			if item != nil {
+				if err := checkCoercion(item); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func toJSString(v any) (string, error) {
+	if err := checkCoercion(v); err != nil {
+		return "", err
+	}
+	switch x := v.(type) {
+	case nil:
+		return "null", nil
+	case string:
+		return x, nil
+	case bool:
+		if x {
+			return "true", nil
+		}
+		return "false", nil
+	case float64:
+		if x == 0 {
+			return "0", nil
+		}
+		return strconv.FormatFloat(x, 'g', -1, 64), nil
+	case []any:
+		parts := make([]string, len(x))
+		for i, item := range x {
+			if item != nil {
+				s, err := toJSString(item)
+				if err != nil {
+					return "", err
+				}
+				parts[i] = s
+			}
+		}
+		return strings.Join(parts, ","), nil
+	case map[string]any:
+		return "[object Object]", nil
+	default:
+		return "", nil
+	}
+}
+
+func marshalSDK(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
 }

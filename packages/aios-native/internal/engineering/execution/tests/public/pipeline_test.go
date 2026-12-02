@@ -11,7 +11,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	wf "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	memorystore "github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,7 +33,7 @@ func sessionRows(t *testing.T, s scenario, name string) []map[string]any {
 	rows := []map[string]any{}
 	if strings.HasSuffix(name, ".json") {
 		row := map[string]any{}
-		if err := text16.Unmarshal(raw, &row); err != nil {
+		if err := json.Unmarshal(raw, &row); err != nil {
 			t.Fatal(err)
 		}
 		return []map[string]any{row}
@@ -44,7 +43,7 @@ func sessionRows(t *testing.T, s scenario, name string) []map[string]any {
 			continue
 		}
 		row := map[string]any{}
-		if err := text16.Unmarshal(line, &row); err != nil {
+		if err := json.Unmarshal(line, &row); err != nil {
 			t.Fatal(err)
 		}
 		rows = append(rows, row)

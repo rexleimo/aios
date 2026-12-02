@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	contextvalue "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Parse keeps source member order, duplicate-member final values, and isolated
@@ -50,7 +50,7 @@ func (p *parser) quoted() (string, error) {
 		p.at++
 	}
 	var text string
-	err := text16.Unmarshal(p.raw[start:p.at], &text)
+	err := json.Unmarshal(p.raw[start:p.at], &text)
 	return text, err
 }
 func (p *parser) value() (*Value, error) {
@@ -120,7 +120,11 @@ func (p *parser) value() (*Value, error) {
 		case "false":
 			return NewBool(false), nil
 		}
-		return NewNumber(text16.ParseNumber(text)), nil
+		n, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			return nil, err
+		}
+		return NewNumber(n), nil
 	}
 }
 
@@ -156,10 +160,10 @@ func encode(out *bytes.Buffer, value *Value, indent, prefix string, canonical bo
 		if math.IsNaN(value.Numeric) || math.IsInf(value.Numeric, 0) {
 			out.WriteString("null")
 		} else {
-			out.WriteString(text16.FiniteNumberString(value.Numeric))
+			out.WriteString(FormatNumber(value.Numeric))
 		}
 	case String:
-		raw, err := text16.Quote(value.Text)
+		raw, err := QuoteString(value.Text)
 		if err != nil {
 			return err
 		}
@@ -210,7 +214,7 @@ func encode(out *bytes.Buffer, value *Value, indent, prefix string, canonical bo
 				out.WriteString(prefix + indent)
 			}
 			if isObject {
-				quoted, err := text16.Quote(keys[i])
+				quoted, err := QuoteString(keys[i])
 				if err != nil {
 					return err
 				}
@@ -253,21 +257,16 @@ func circular(value *Value, ancestors []*Value, edges []string) error {
 	message += "\n    --- " + edges[len(edges)-1] + " closes the circle"
 	return &Fault{Name: "TypeError", Message: message}
 }
+func QuoteString(text string) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(text); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
 func compareUnits(a, b string) int {
-	left, right := text16.Units(a), text16.Units(b)
-	for i := 0; i < len(left) && i < len(right); i++ {
-		if left[i] < right[i] {
-			return -1
-		}
-		if left[i] > right[i] {
-			return 1
-		}
-	}
-	if len(left) < len(right) {
-		return -1
-	}
-	if len(left) > len(right) {
-		return 1
-	}
-	return 0
+	return strings.Compare(a, b)
 }

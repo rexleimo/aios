@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	nativeyaml "go.yaml.in/yaml/v3"
 )
 
@@ -107,7 +106,7 @@ func (d *document) toValue(node *nativeyaml.Node, seen map[*nativeyaml.Node]*val
 					return values.NewNumber(value), nil
 				}
 			}
-			if number := text16.ParseNumber(clean); !math.IsNaN(number) {
+			if number, err := strconv.ParseFloat(clean, 64); err == nil && !math.IsNaN(number) && !math.IsInf(number, 0) {
 				return values.NewNumber(number), nil
 			}
 		}

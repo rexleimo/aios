@@ -17,7 +17,6 @@ import (
 	gw "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/gateway"
 	g "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests/graph"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
@@ -76,8 +75,8 @@ func TestContributedGatewayOriginalCaller(t *testing.T) {
 		if err != nil {
 			failure = err.Error()
 		}
-		row, err := j.Parse(input.Row)
-		if err != nil {
+		var row any
+		if err := json.Unmarshal(input.Row, &row); err != nil {
 			t.Fatal(err)
 		}
 		aggregate, err := hooks.Usage(context.Background(), row)
@@ -176,12 +175,16 @@ func TestContributedGatewayCanonicalRegistryChainAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("canonical-gateway-process-proofs=%s", proofJSON)
-	row, _ := j.Parse([]byte(`{"modelId":"frozen","status":503,"usage":{"prompt_tokens":"3","completion_tokens":2,"prompt_tokens_details":{"cached_tokens":1}}}`))
+	var row any
+	_ = json.Unmarshal([]byte(`{"modelId":"frozen","status":503,"usage":{"prompt_tokens":"3","completion_tokens":2,"prompt_tokens_details":{"cached_tokens":1}}}`), &row)
 	aggregate, err := hooks.Usage(context.Background(), row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if aggregate.Get("calls").Num != 1 || aggregate.Get("errors").Num != 1 || aggregate.Get("tokens").Get("input_tokens").Num != 3 || aggregate.Get("byModel").Get("frozen").Get("tokens").Num != 5 {
+	tokens, _ := aggregate["tokens"].(map[string]any)
+	byModel, _ := aggregate["byModel"].(map[string]any)
+	frozen, _ := byModel["frozen"].(map[string]any)
+	if aggregate["calls"] != float64(1) || aggregate["errors"] != float64(1) || tokens["input_tokens"] != float64(3) || frozen["tokens"] != float64(5) {
 		t.Fatal(aggregate)
 	}
 	rate, err := gw.CacheHitRate(aggregate)

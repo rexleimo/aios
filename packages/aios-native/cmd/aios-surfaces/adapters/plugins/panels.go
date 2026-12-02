@@ -8,7 +8,6 @@ import (
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func uiError(message string) *v.Value {
@@ -29,7 +28,7 @@ func (s Store) panelUI(dir string, panel *v.Value) *v.Value {
 	entry := declared.Get("entry")
 	text := ""
 	if entry.Truthy() {
-		text = text16.TrimSpace(entry.CoerceString())
+		text = strings.TrimSpace(entry.CoerceString())
 	}
 	if text == "" {
 		return uiError("Plugin UI entry is required.")

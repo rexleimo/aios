@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"unicode/utf8"
 )
 
 type Command struct {
@@ -25,7 +23,7 @@ var protocolRef = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*:.+`)
 func ParseSkill(output string, command Command) (map[string]json.RawMessage, error) {
 	lines := []string{}
 	for _, line := range strings.Split(output, "\n") {
-		line = text16.TrimSpace(strings.TrimSuffix(line, "\r"))
+		line = trimSpace(strings.TrimSuffix(line, "\r"))
 		if strings.HasPrefix(line, "AIOS_REX_EVIDENCE=") {
 			lines = append(lines, line)
 		}
@@ -36,15 +34,15 @@ func ParseSkill(output string, command Command) (map[string]json.RawMessage, err
 	if len(lines) > 1 {
 		return nil, errors.New("provider output contains multiple rex evidence envelopes")
 	}
-	payload := text16.TrimSpace(strings.TrimPrefix(lines[0], "AIOS_REX_EVIDENCE="))
+	payload := trimSpace(strings.TrimPrefix(lines[0], "AIOS_REX_EVIDENCE="))
 	if payload == "" {
 		return nil, errors.New("rex evidence envelope payload is empty")
 	}
-	if len(text16.Units(payload)) > 65536 {
+	if utf8.RuneCountInString(payload) > 65536 {
 		return nil, errors.New("rex evidence envelope payload is too large")
 	}
 	var row map[string]json.RawMessage
-	if err := text16.Unmarshal([]byte(payload), &row); err != nil {
+	if err := json.Unmarshal([]byte(payload), &row); err != nil {
 		return nil, fmt.Errorf("invalid rex evidence envelope JSON: %w", err)
 	}
 	if row == nil {
@@ -59,8 +57,8 @@ func ParseSkill(output string, command Command) (map[string]json.RawMessage, err
 		return nil, errors.New("unsupported rex evidence schemaVersion")
 	}
 	var activation string
-	_ = text16.Unmarshal(row["activationId"], &activation)
-	activation = text16.TrimSpace(activation)
+	_ = json.Unmarshal(row["activationId"], &activation)
+	activation = trimSpace(activation)
 	if activation == "" {
 		return nil, errors.New("rex evidence envelope requires activationId")
 	}
@@ -68,7 +66,7 @@ func ParseSkill(output string, command Command) (map[string]json.RawMessage, err
 		return nil, errors.New("rex evidence activationId mismatch")
 	}
 	var evidence []map[string]json.RawMessage
-	if err := text16.Unmarshal(row["evidence"], &evidence); err != nil || len(evidence) == 0 {
+	if err := json.Unmarshal(row["evidence"], &evidence); err != nil || len(evidence) == 0 {
 		return nil, errors.New("rex evidence envelope requires a non-empty evidence array")
 	}
 	if len(evidence) > 64 {
@@ -80,24 +78,35 @@ func ParseSkill(output string, command Command) (map[string]json.RawMessage, err
 				return nil, fmt.Errorf("evidence %d contains an unknown field", index)
 			}
 		}
-		kindValue, _ := j.Parse(item["kind"])
-		if err := kindValue.CheckCoercion(); err != nil {
+		var kindValue any
+		if rawKind, has := item["kind"]; has {
+			_ = json.Unmarshal(rawKind, &kindValue)
+		}
+		if err := checkCoercion(kindValue); err != nil {
 			return nil, err
 		}
-		kind := text16.TrimSpace(j.First(kindValue, j.Str("")).JSString())
+		kind := ""
+		if isTruthy(kindValue) {
+			s, err := toJSString(kindValue)
+			if err != nil {
+				return nil, err
+			}
+			kind = trimSpace(s)
+		}
 		if kind == "" {
 			return nil, fmt.Errorf("evidence %d requires kind", index)
 		}
-		refs, parseErr := j.Parse(item["refs"])
-		if parseErr != nil || refs.Kind != j.Array {
+		var refs []any
+		if err := json.Unmarshal(item["refs"], &refs); err != nil || refs == nil {
 			return nil, fmt.Errorf("evidence %s requires refs", kind)
 		}
 		selected := []string{}
-		for _, ref := range refs.Items {
-			if err := ref.CheckCoercion(); err != nil {
+		for _, ref := range refs {
+			s, err := toJSString(ref)
+			if err != nil {
 				return nil, err
 			}
-			text := text16.TrimSpace(ref.JSString())
+			text := trimSpace(s)
 			if text != "" {
 				selected = append(selected, text)
 			}
@@ -113,10 +122,10 @@ func ParseSkill(output string, command Command) (map[string]json.RawMessage, err
 				return nil, fmt.Errorf("evidence %s contains an invalid or placeholder ref: %s", kind, ref)
 			}
 		}
-		item["kind"], _ = text16.Marshal(kind)
-		item["refs"], _ = text16.Marshal(selected)
+		item["kind"], _ = json.Marshal(kind)
+		item["refs"], _ = json.Marshal(selected)
 	}
-	row["evidence"], _ = text16.Marshal(evidence)
+	row["evidence"], _ = json.Marshal(evidence)
 	if command.CapabilityID == "navigation.wayfind" {
 		if row["wayfinderArtifact"] == nil || row["planningArtifact"] != nil {
 			return nil, errors.New("Wayfinder capability requires matching artifact")
@@ -135,7 +144,7 @@ func ParseAgent(output string, command Command) (map[string]json.RawMessage, err
 		return nil, errors.New("Agent handoff requires an Agent Provider Command")
 	}
 	var row map[string]json.RawMessage
-	if text16.Unmarshal([]byte(text16.TrimSpace(output)), &row) != nil || row == nil {
+	if json.Unmarshal([]byte(trimSpace(output)), &row) != nil || row == nil {
 		return nil, errors.New("Agent Provider output must be a single JSON object")
 	}
 	fields := []string{"schemaVersion", "agentId", "role", "status", "findings", "blockers", "evidenceRefs", "filesReviewed", "recommendedNextSteps"}
@@ -155,8 +164,8 @@ func ParseAgent(output string, command Command) (map[string]json.RawMessage, err
 	stringsAt := map[string]string{}
 	for _, key := range []string{"agentId", "role", "status"} {
 		var value string
-		_ = text16.Unmarshal(row[key], &value)
-		stringsAt[key] = text16.TrimSpace(value)
+		_ = json.Unmarshal(row[key], &value)
+		stringsAt[key] = trimSpace(value)
 	}
 	if stringsAt["agentId"] != command.Provider.ID {
 		return nil, errors.New("Agent handoff agentId mismatch")
@@ -171,17 +180,17 @@ func ParseAgent(output string, command Command) (map[string]json.RawMessage, err
 	lists := map[string][]string{}
 	for _, key := range []string{"findings", "blockers", "evidenceRefs", "filesReviewed", "recommendedNextSteps"} {
 		var list []string
-		if text16.Unmarshal(row[key], &list) != nil || list == nil {
+		if json.Unmarshal(row[key], &list) != nil || list == nil {
 			return nil, fmt.Errorf("Agent handoff %s must be an array", key)
 		}
 		for i, value := range list {
-			list[i] = text16.TrimSpace(value)
+			list[i] = trimSpace(value)
 			if list[i] == "" {
 				return nil, fmt.Errorf("Agent handoff %s[%d] must be a non-empty string", key, i)
 			}
 		}
 		lists[key] = list
-		row[key], _ = text16.Marshal(list)
+		row[key], _ = json.Marshal(list)
 	}
 	if len(lists["evidenceRefs"]) == 0 || status == "pass" && (len(lists["findings"]) == 0 || len(lists["filesReviewed"]) == 0) {
 		return nil, errors.New("Agent pass handoff requires findings, evidenceRefs and filesReviewed")

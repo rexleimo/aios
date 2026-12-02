@@ -14,7 +14,6 @@ import (
 
 	guest "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type ProviderError struct {
@@ -54,7 +53,7 @@ func (w *firstResponse) Write(bytes []byte) (int, error) {
 	if !w.settled {
 		// The legacy source tests first nonblank chunk immediately, including
 		// partial JSON; waiting for a newline would silently change behavior.
-		w.text += text16.DecodeUTF8(bytes)
+		w.text += string(bytes)
 		for _, line := range strings.Split(w.text, "\n") {
 			if strings.TrimSpace(line) != "" {
 				w.settled = true
@@ -74,17 +73,17 @@ type stderrCapture struct {
 func (w *stderrCapture) Write(bytes []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.text += text16.DecodeUTF8(bytes)
+	w.text += string(bytes)
 	return len(bytes), nil
 }
 func (w *stderrCapture) clipped() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	units := text16.Units(w.text)
-	if len(units) > 300 {
-		units = units[:300]
+	runes := []rune(w.text)
+	if len(runes) > 300 {
+		runes = runes[:300]
 	}
-	return text16.FromUnits(units)
+	return string(runes)
 }
 
 func (p Provider) Call(ctx context.Context, request ProviderRequest) (ProviderResult, error) {

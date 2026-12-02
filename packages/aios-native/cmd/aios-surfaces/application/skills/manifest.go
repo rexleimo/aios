@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Skill struct {
@@ -25,7 +24,7 @@ func normalized(value *v.Value) string {
 	if !value.Truthy() {
 		return ""
 	}
-	return text16.TrimSpace(value.CoerceString())
+	return strings.TrimSpace(value.CoerceString())
 }
 func stringList(value *v.Value) []string {
 	result := []string{}
@@ -44,7 +43,7 @@ func skillEntry(value *v.Value) Skill {
 	entry := Skill{RelativeSkillPath: normalized(value.Get("relativeSkillPath")), RepoTargets: stringList(value.Get("repoTargets")), TargetRelativePathBySurface: map[string]string{}}
 	for _, key := range value.Get("targetRelativePathBySurface").Keys() {
 		if text := normalized(value.Get("targetRelativePathBySurface").Get(key)); text != "" {
-			entry.TargetRelativePathBySurface[text16.TrimSpace(key)] = text
+			entry.TargetRelativePathBySurface[strings.TrimSpace(key)] = text
 		}
 	}
 	return entry
@@ -65,7 +64,7 @@ func (s *Service) LoadManifest(ctx context.Context, root string) (Manifest, erro
 	manifest := Manifest{Roots: v.NewObject(), Skills: []Skill{}, LegacyUnmanaged: stringList(parsed.Get("legacyUnmanaged")), LegacyReplaceable: stringList(parsed.Get("legacyReplaceable"))}
 	for _, key := range parsed.Get("generatedRoots").Keys() {
 		if value := normalized(parsed.Get("generatedRoots").Get(key)); value != "" {
-			manifest.Roots.Set(text16.TrimSpace(key), v.NewString(value))
+			manifest.Roots.Set(strings.TrimSpace(key), v.NewString(value))
 		}
 	}
 	if rows := parsed.Get("skills"); rows != nil && rows.Kind == v.Array && len(rows.Items) > 0 {
@@ -97,7 +96,7 @@ func (s *Service) LoadManifest(ctx context.Context, root string) (Manifest, erro
 			if err != nil {
 				return err
 			}
-			front := ParseFrontmatter(text16.DecodeUTF8(raw))
+			front := ParseFrontmatter(string(raw))
 			if !front.Get("name").Truthy() {
 				continue
 			}

@@ -20,7 +20,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/instrument"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/wire"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 //go:embed assets/ui.html assets/tools.json
@@ -31,7 +30,7 @@ var parsedTools = func() d.Value {
 	if err != nil {
 		panic(fmt.Sprintf("missing embedded tools.json: %v", err))
 	}
-	v, err := j.Parse(b)
+	v, err := d.Parse(b)
 	if err != nil {
 		panic(fmt.Sprintf("invalid embedded tools.json: %v", err))
 	}

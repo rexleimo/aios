@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	wf "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // WorkflowHost is the existing Workflow owner's public surface. Execution never
@@ -37,7 +37,7 @@ func (w NativeWorkflow) EvaluateApply(ctx context.Context, in turn.WorkflowReque
 	if in.ExplicitIntent != nil {
 		options["explicitIntent"] = *in.ExplicitIntent
 	}
-	raw, e := text16.Marshal(options)
+	raw, e := json.Marshal(options)
 	if e != nil {
 		return turn.WorkflowView{}, e
 	}
@@ -48,7 +48,7 @@ func (w NativeWorkflow) EvaluateApply(ctx context.Context, in turn.WorkflowReque
 	}
 	// Only structured fields from the actual owner response are projected.
 	// The full result is retained even when no optional metadata is present.
-	if text16.Unmarshal(got.Result, &metadata) != nil {
+	if json.Unmarshal(got.Result, &metadata) != nil {
 		metadata.Decision.Action, metadata.Plan.AbsolutePath = "", ""
 	}
 	return turn.WorkflowView{Disposition: string(got.Disposition), ExecutionHost: string(got.ExecutionHost), Directive: string(got.Directive), Command: got.Command, Result: got.Result, Action: metadata.Decision.Action, PlanPath: metadata.Plan.AbsolutePath}, e
@@ -69,7 +69,7 @@ func (w NativeWorkflow) Ingest(ctx context.Context, command json.RawMessage, out
 	got, e := host.IngestProviderOutput(ctx, wf.ProviderOutput{Command: command, Output: wf.Text(output), ExitCode: exit})
 	out := turn.ProviderOutcome{Required: got.Required, Ingested: got.Ingested, Reason: string(got.Reason), Result: got.Result, Ingestion: got.Ingestion}
 	var metadata struct{ Action, PlanPath string }
-	if text16.Unmarshal(got.Ingestion, &metadata) == nil {
+	if json.Unmarshal(got.Ingestion, &metadata) == nil {
 		out.Action, out.PlanPath = metadata.Action, metadata.PlanPath
 	}
 	e = publicationFailure(e)

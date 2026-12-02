@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/formats"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Document struct{}
@@ -51,7 +51,7 @@ func indentation(text string, bucket int) (string, string, error) {
 	}
 	lineStart := strings.LastIndexByte(text[:anchor], '\n') + 1
 	segment := text[lineStart:anchor]
-	leading := len(segment) - len(strings.TrimLeftFunc(segment, text16.IsSpace))
+	leading := len(segment) - len(strings.TrimLeftFunc(segment, unicode.IsSpace))
 	lineIndent := segment[:leading]
 	if len(members) == 0 {
 		return lineIndent + "  ", "  ", nil
@@ -74,7 +74,7 @@ func serialize(value *values.Value, memberIndent, unit string) (string, error) {
 	}
 	return strings.ReplaceAll(string(raw), "\n", "\n"+memberIndent), nil
 }
-func quote(value string) string { raw, _ := text16.Quote(value); return string(raw) }
+func quote(value string) string { raw, _ := values.QuoteString(value); return string(raw) }
 func (document Document) Insert(text string, path []string, name string, value *values.Value) (formats.EditResult, error) {
 	if text == "" {
 		text = "{}\n"

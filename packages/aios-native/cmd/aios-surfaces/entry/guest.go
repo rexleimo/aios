@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 
 	adapter "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/guests"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	guest "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/plugins/guests"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type ExternalHookRequest struct {
@@ -29,7 +29,7 @@ func InvokeExternalHook(ctx context.Context, request ExternalHookRequest, config
 	if request.Source != nil && request.Source.Kind == v.String {
 		program = request.Source.Text
 	}
-	if text16.TrimSpace(program) == "" {
+	if strings.TrimSpace(program) == "" {
 		return (guest.Host{}).Invoke(ctx, guest.Request{})
 	}
 	source, err := guest.AdmitExternal(request.Owner, program)

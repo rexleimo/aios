@@ -5,6 +5,7 @@ package entry
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -17,7 +18,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/assets"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func NewConfiguration() (*configuration.Service, error) {
@@ -58,7 +58,7 @@ func NewConfigurationPortWithStore(files configuration.FileStore) (*Configuratio
 // interface with these stdlib-only signatures can accept this port structurally.
 func (port *ConfigurationPort) PlanServerEdits(ctx context.Context, raw []byte) ([]byte, error) {
 	var request configuration.PlanRequest
-	if err := text16.Unmarshal(raw, &request); err != nil {
+	if err := json.Unmarshal(raw, &request); err != nil {
 		return nil, err
 	}
 	plan, err := port.service.PlanServerEdits(ctx, request)
@@ -83,7 +83,7 @@ func (port *ConfigurationPort) WriteCheckedWithRevision(ctx context.Context, raw
 		Text           string  `json:"text"`
 		BackupDir      string  `json:"backupDir"`
 	}
-	if err := text16.Unmarshal(raw, &request); err != nil {
+	if err := json.Unmarshal(raw, &request); err != nil {
 		return nil, err
 	}
 	original := configuration.Snapshot{Path: request.FilePath, Exists: request.OriginalBase64 != nil}
@@ -94,7 +94,7 @@ func (port *ConfigurationPort) WriteCheckedWithRevision(ctx context.Context, raw
 		}
 		original.Raw = decoded
 	}
-	result, commitError := port.service.WriteChecked(ctx, configuration.CommitRequest{Original: original, Text: []byte(text16.UTF8(request.Text)), BackupDir: request.BackupDir, CheckRevision: check})
+	result, commitError := port.service.WriteChecked(ctx, configuration.CommitRequest{Original: original, Text: []byte(request.Text), BackupDir: request.BackupDir, CheckRevision: check})
 	response := values.NewObject(values.Field("schema", values.NewString("aios.configuration.commit.v1")), values.Field("written", values.NewBool(result.Written)),
 		values.Field("backupPath", values.NewString(result.BackupPath)), values.Field("committedFingerprint", values.NewString(result.CommittedFingerprint)))
 	encoded, err := response.Encode("", false)

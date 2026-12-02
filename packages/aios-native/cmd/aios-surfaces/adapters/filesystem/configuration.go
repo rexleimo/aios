@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	private "github.com/rexleimo/aios/packages/aios-native/internal/transport/filesystem"
 )
 
@@ -33,7 +32,7 @@ func (ConfigurationStore) Snapshot(ctx context.Context, file string) (configurat
 	}
 	return configuration.Snapshot{Path: file, Exists: true, Raw: raw}, nil
 }
-func sourceBytes(raw []byte) []byte { return []byte(text16.UTF8(text16.DecodeUTF8(raw))) }
+func sourceBytes(raw []byte) []byte { return append([]byte(nil), raw...) }
 func safeSegment(value string) string {
 	return strings.Map(func(r rune) rune {
 		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {

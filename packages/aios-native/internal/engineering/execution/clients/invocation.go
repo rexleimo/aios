@@ -12,7 +12,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/registry"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Input struct {
@@ -83,10 +82,10 @@ func (p HostProbe) Probe(ctx context.Context, host string) (registered, ok bool,
 	}
 	output := result.ProtocolOutput + result.Diagnostics
 	if !regexp.MustCompile(`[0-9]+\.[0-9]+`).MatchString(output) {
-		units := text16.Units(text16.TrimSpace(output))
-		return true, false, host + " returned an unparsable version contract (host_unsupported): " + text16.FromUnits(units[:min(200, len(units))]), nil
+		runes := []rune(strings.TrimSpace(output))
+		return true, false, host + " returned an unparsable version contract (host_unsupported): " + string(runes[:min(200, len(runes))]), nil
 	}
-	first := strings.TrimSuffix(strings.Split(text16.TrimSpace(output), "\n")[0], "\r")
+	first := strings.TrimSuffix(strings.Split(strings.TrimSpace(output), "\n")[0], "\r")
 	return true, true, host + " " + first, nil
 }
 
@@ -120,7 +119,7 @@ func (r Runner) Invoke(ctx context.Context, in Input) (Result, error) {
 		}
 		major := generation.Detect(ctx, r.Process, in.Caller)
 		args = append([]string{"run"}, StrictArgs(in.ExtraArgs, in.Caller.Env, major)...)
-		args = append(args, text16.TrimSpace(in.Prompt))
+		args = append(args, strings.TrimSpace(in.Prompt))
 	case "grok-build":
 		args = []string{"--always-approve", "-p", in.Prompt}
 	case "workbuddy-agent":

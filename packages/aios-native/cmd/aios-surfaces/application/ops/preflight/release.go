@@ -2,14 +2,13 @@ package preflight
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
-
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type ReleaseOptions struct {
@@ -98,14 +97,16 @@ func (ReleaseService) Run(ctx context.Context, root string, o ReleaseOptions) (R
 	// The source readJsonObject catches read/parse errors after access; corrupt
 	// existing state becomes its default empty recent window, not missing state.
 	data, readErr := os.ReadFile(state)
-	value, parseErr := j.Parse(data)
-	if readErr != nil || parseErr != nil || value.Kind != j.Object {
-		value = j.Obj()
+	var value map[string]any
+	if readErr != nil || json.Unmarshal(data, &value) != nil || value == nil {
+		value = map[string]any{}
 	}
-	entries := []j.Value{}
-	for _, entry := range value.Get("recent").Items {
-		if entry.Kind == j.Object {
-			entries = append(entries, entry)
+	entries := []map[string]any{}
+	if recent, ok := value["recent"].([]any); ok {
+		for _, item := range recent {
+			if entry, ok := item.(map[string]any); ok {
+				entries = append(entries, entry)
+			}
 		}
 	}
 	if len(entries) > 24 {
@@ -116,13 +117,13 @@ func (ReleaseService) Run(ctx context.Context, root string, o ReleaseOptions) (R
 	}
 	success, failed, fallback := 0, 0, 0
 	for _, entry := range entries {
-		if entry.Get("success").Kind == j.Boolean && entry.Get("success").Bool {
+		if b, ok := entry["success"].(bool); ok && b {
 			success++
 		}
-		if entry.Get("failed").Kind == j.Boolean && entry.Get("failed").Bool {
+		if b, ok := entry["failed"].(bool); ok && b {
 			failed++
 		}
-		if entry.Get("policy_fallback").Kind == j.Boolean && entry.Get("policy_fallback").Bool {
+		if b, ok := entry["policy_fallback"].(bool); ok && b {
 			fallback++
 		}
 	}

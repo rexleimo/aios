@@ -7,7 +7,6 @@ import (
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/wire"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"io"
 	"path/filepath"
 	"sync"
@@ -39,12 +38,12 @@ func (f *barrierFiles) Append(p string, b []byte) error {
 
 type output struct {
 	mu     sync.Mutex
-	frames []j.Value
+	frames []d.Value
 	notify chan struct{}
 }
 
 func (o *output) Write(b []byte) (int, error) {
-	v, e := j.Parse(b)
+	v, e := d.Parse(b)
 	if e != nil {
 		return 0, e
 	}
@@ -57,14 +56,14 @@ func (o *output) Write(b []byte) (int, error) {
 	}
 	return len(b), nil
 }
-func (o *output) wait(t *testing.T, id string) j.Value {
+func (o *output) wait(t *testing.T, id string) d.Value {
 	t.Helper()
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()
 	for {
 		o.mu.Lock()
 		for _, v := range o.frames {
-			if v.Get("id").JSString() == id {
+			if v.Get("id").StringValue() == id {
 				o.mu.Unlock()
 				return v
 			}
@@ -103,7 +102,7 @@ func TestWireCancellation(t *testing.T) {
 				out.mu.Lock()
 				defer out.mu.Unlock()
 				for _, v := range out.frames {
-					if v.Get("id").JSString() == "1" {
+					if v.Get("id").StringValue() == "1" {
 						t.Fatal("late cancelled response")
 					}
 				}
@@ -147,7 +146,7 @@ func TestWireCancellation(t *testing.T) {
 			_ = s.Close()
 			count := 0
 			for _, v := range out.frames {
-				if v.Get("id").JSString() == "1" {
+				if v.Get("id").StringValue() == "1" {
 					count++
 				}
 			}

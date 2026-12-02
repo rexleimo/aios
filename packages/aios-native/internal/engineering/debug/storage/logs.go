@@ -4,11 +4,10 @@ import (
 	"strings"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func defaultNum(v d.Value, fallback float64) d.Value {
-	if v.Kind == j.Undefined {
+	if v.Kind == d.KindUndefined {
 		return d.N(fallback)
 	}
 	return v
@@ -47,7 +46,7 @@ func (s *Store) readRows(dir string, limit d.Value, countInvalid bool) (d.Value,
 			if strings.TrimSpace(line) == "" {
 				continue
 			}
-			v, parseErr := j.Parse([]byte(line))
+			v, parseErr := d.Parse([]byte(line))
 			if parseErr != nil {
 				if countInvalid {
 					s.mu.Lock()
@@ -113,7 +112,7 @@ func (s *Store) ClearLogs(cutoff d.Value) (d.Value, error) {
 			if strings.TrimSpace(line) == "" {
 				continue
 			}
-			v, parseErr := j.Parse([]byte(line))
+			v, parseErr := d.Parse([]byte(line))
 			if parseErr != nil {
 				continue
 			}

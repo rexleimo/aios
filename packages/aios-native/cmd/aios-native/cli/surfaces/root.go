@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 //go:embed root-help.txt
@@ -32,7 +30,7 @@ func Root(args []string, install string, output io.Writer) (bool, error) {
 		if err != nil {
 			return true, err
 		}
-		_, err = fmt.Fprintf(output, "AIOS %s\n", text16.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff")))
+		_, err = fmt.Fprintf(output, "AIOS %s\n", strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff")))
 		return true, err
 	default:
 		return false, nil

@@ -1,13 +1,11 @@
 // Package values owns ordered JSON values at the surfaces compatibility boundary.
-// UTF-16 and ECMAScript number primitives remain owned by internal/text16.
 package values
 
 import (
+	"encoding/json"
 	"math"
 	"sort"
 	"strconv"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Kind uint8
@@ -53,7 +51,7 @@ func (v *Value) Get(key string) *Value {
 			if v.Kind == Array {
 				return NewNumber(float64(len(v.Items)))
 			}
-			return NewNumber(float64(len(text16.Units(v.Text))))
+			return NewNumber(float64(len([]rune(v.Text))))
 		}
 		index, err := strconv.ParseUint(key, 10, 32)
 		if err != nil || strconv.FormatUint(index, 10) != key {
@@ -65,9 +63,9 @@ func (v *Value) Get(key string) *Value {
 			}
 			return nil
 		}
-		units := text16.Units(v.Text)
-		if index < uint64(len(units)) {
-			return NewString(text16.FromUnits(units[index : index+1]))
+		runes := []rune(v.Text)
+		if index < uint64(len(runes)) {
+			return NewString(string(runes[index]))
 		}
 		return nil
 	}
@@ -138,7 +136,7 @@ func (v *Value) Keys() []string {
 	}
 	if v.Kind == String {
 		keys := []string{}
-		for i := range text16.Units(v.Text) {
+		for i := range []rune(v.Text) {
 			keys = append(keys, strconv.Itoa(i))
 		}
 		return keys
@@ -248,7 +246,7 @@ func (v *Value) CoerceString() string {
 		if math.IsInf(v.Numeric, -1) {
 			return "-Infinity"
 		}
-		return text16.FiniteNumberString(v.Numeric)
+		return FormatNumber(v.Numeric)
 	case Array:
 		text := ""
 		for i, item := range v.Items {
@@ -263,4 +261,14 @@ func (v *Value) CoerceString() string {
 	default:
 		return "[object Object]"
 	}
+}
+
+func FormatNumber(n float64) string {
+	if n == 0 {
+		return "0"
+	}
+	if raw, err := json.Marshal(n); err == nil {
+		return string(raw)
+	}
+	return strconv.FormatFloat(n, 'g', -1, 64)
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func (s *Store) GetInstrumentRecord(id d.Value) (d.Value, error) {
@@ -26,7 +25,7 @@ func (s *Store) RecordInstrument(id, files d.Value) (d.Value, error) {
 	merged := files
 	if existing.Truthy() {
 		old := existing.Get("files")
-		if old.Kind != j.Array {
+		if old.Kind != d.KindArray {
 			return d.U, fmt.Errorf("existing instrument record has invalid files field")
 		}
 		items := append(append([]d.Value{}, old.Items...), files.Items...)
@@ -48,7 +47,7 @@ func (s *Store) RecordInstrument(id, files d.Value) (d.Value, error) {
 	}
 	record := d.O(
 		d.F("sessionId", id),
-		d.F("marker", d.S("DH:"+id.JSString())),
+		d.F("marker", d.S("DH:"+id.StringValue())),
 		d.F("instrumentedAt", s.epoch()),
 		d.F("files", merged),
 	)

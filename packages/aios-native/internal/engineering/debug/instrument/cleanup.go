@@ -8,7 +8,6 @@ import (
 
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/storage"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 type Config struct {
@@ -28,29 +27,29 @@ func Cleanup(ctx context.Context, record, id, workspace, dry d.Value, c Config) 
 		return filepath.Join(c.Cwd, p)
 	}
 
-	sessionID := id.JSString()
+	sessionID := id.StringValue()
 	marker := "DH:" + sessionID
 	paths := []string{}
 
 	if record.Truthy() {
 		files := record.Get("files")
-		if files.Kind != j.Array && !files.Nullish() {
+		if files.Kind != d.KindArray && !files.Nullish() {
 			return d.U, errors.New("instrument record has invalid files field")
 		}
-		if files.Kind == j.Array && len(files.Items) > 0 {
+		if files.Kind == d.KindArray && len(files.Items) > 0 {
 			for _, f := range files.Items {
 				p := f.Get("path")
-				if p.Kind != j.String || p.Text == "" {
+				if p.Kind != d.KindString || p.Text == "" {
 					continue
 				}
 				if c.Files.Exists(resolve(p.Text)) {
 					paths = append(paths, p.Text)
 				}
 			}
-		} else if workspace.Kind == j.String && workspace.Text != "" {
+		} else if workspace.Kind == d.KindString && workspace.Text != "" {
 			paths = Discovery(ctx, sessionID, workspace.Text, c.Cwd, c.Execute)
 		}
-	} else if workspace.Kind == j.String && workspace.Text != "" {
+	} else if workspace.Kind == d.KindString && workspace.Text != "" {
 		paths = Discovery(ctx, sessionID, workspace.Text, c.Cwd, c.Execute)
 	}
 

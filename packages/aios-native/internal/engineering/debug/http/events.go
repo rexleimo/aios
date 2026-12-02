@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"sync"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/debug/domain"
 )
 
 type frame struct {
@@ -27,7 +27,7 @@ type EventBus struct {
 	closed      chan struct{}
 	once        sync.Once
 	OnSubscribe func()
-	OnEmit      func(j.Value)
+	OnEmit      func(d.Value)
 }
 
 func NewEventBus() *EventBus {
@@ -37,8 +37,8 @@ func NewEventBus() *EventBus {
 	}
 }
 
-func (b *EventBus) Emit(v j.Value) {
-	raw, err := j.Stringify(v, 0)
+func (b *EventBus) Emit(v d.Value) {
+	raw, err := d.Stringify(v, 0)
 	if err != nil {
 		return
 	}

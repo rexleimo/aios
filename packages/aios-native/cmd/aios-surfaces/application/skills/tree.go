@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 const MetadataFile = ".aios-skill-sync.json"
@@ -46,7 +45,7 @@ func (s *Service) log(format string, args ...any) {
 	}
 }
 func metadata(entry Skill, surface, target string) *v.Value {
-	return v.NewObject(v.Field("schemaVersion", v.NewNumber(1)), v.Field("managedBy", v.NewString("aios")), v.Field("kind", v.NewString("generated-skill")), v.Field("relativeSkillPath", v.NewString(text16.TrimSpace(entry.RelativeSkillPath))), v.Field("targetSurface", v.NewString(text16.TrimSpace(surface))), v.Field("targetRelativePath", v.NewString(text16.TrimSpace(target))), v.Field("source", v.NewString(path.Join("skill-sources", filepath.ToSlash(entry.RelativeSkillPath)))))
+	return v.NewObject(v.Field("schemaVersion", v.NewNumber(1)), v.Field("managedBy", v.NewString("aios")), v.Field("kind", v.NewString("generated-skill")), v.Field("relativeSkillPath", v.NewString(strings.TrimSpace(entry.RelativeSkillPath))), v.Field("targetSurface", v.NewString(strings.TrimSpace(surface))), v.Field("targetRelativePath", v.NewString(strings.TrimSpace(target))), v.Field("source", v.NewString(path.Join("skill-sources", filepath.ToSlash(entry.RelativeSkillPath)))))
 }
 func (s *Service) materialize(ctx context.Context, root string, entry Skill, surface, target string) (Tree, error) {
 	source := filepath.Join(root, "skill-sources", entry.RelativeSkillPath)
@@ -74,7 +73,7 @@ func (s *Service) materialize(ctx context.Context, root string, entry Skill, sur
 		}
 	}
 	if item, ok := result["SKILL.md"]; ok {
-		item.Raw = []byte(StripFrontmatter(text16.DecodeUTF8(item.Raw)))
+		item.Raw = []byte(StripFrontmatter(string(item.Raw)))
 		result["SKILL.md"] = item
 	}
 	raw, err := metadata(entry, surface, target).Encode("  ", false)

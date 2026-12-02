@@ -2,7 +2,6 @@ package clients
 
 import (
 	"context"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"math"
 	"strconv"
 	"strings"
@@ -10,7 +9,7 @@ import (
 )
 
 func positiveSetting(raw string, def float64) float64 {
-	s := text16.TrimSpace(raw)
+	s := strings.TrimSpace(raw)
 	n := 0
 	if len(s) > 0 && (s[0] == '+' || s[0] == '-') {
 		n++
@@ -29,7 +28,7 @@ func positiveSetting(raw string, def float64) float64 {
 	return v
 }
 func unsupportedFlag(text string, flags []string) bool {
-	text = text16.RootLower(text)
+	text = strings.ToLower(text)
 	for _, f := range flags {
 		for _, needle := range []string{"unexpected argument '" + f + "'", "unexpected argument \"" + f + "\"", "unknown option '" + f + "'", "unknown option \"" + f + "\"", "unknown option " + f} {
 			if strings.Contains(text, needle) {
@@ -54,7 +53,7 @@ func (r Runner) codexAttempt(ctx context.Context, in Input, plan InvocationPlan,
 		next.ExecutedArgs = append([]string{}, args...)
 		next.Attempts = attempt
 		result = next
-		combined := text16.RootLower(next.ProtocolOutput + "\n" + next.Diagnostics)
+		combined := strings.ToLower(next.ProtocolOutput + "\n" + next.Diagnostics)
 		if e != nil || next.StartFailure != nil || next.ExitCode == 0 || float64(attempt) >= max || (!strings.Contains(combined, "upstream_error") && !strings.Contains(combined, "server_error")) {
 			return next, e
 		}
@@ -87,7 +86,7 @@ func (r Runner) invokeCodexProfile(ctx context.Context, in Input, plan Invocatio
 	if e != nil || result.StartFailure != nil || result.ExitCode == 0 || len(plan.StructuredFlags) == 0 {
 		return result, e
 	}
-	text := text16.RootLower(result.ProtocolOutput + "\n" + result.Diagnostics)
+	text := strings.ToLower(result.ProtocolOutput + "\n" + result.Diagnostics)
 	if !unsupportedFlag(text, []string{"--output-schema", "--output-last-message", "--color"}) && !strings.Contains(text, "invalid_json_schema") && !strings.Contains(text, "text.format.schema") {
 		return result, nil
 	}

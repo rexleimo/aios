@@ -8,7 +8,6 @@ import (
 
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Files interface {
@@ -63,7 +62,7 @@ func (s *Service) RegisterConfig(ctx context.Context, r ConfigRequest, ledger *v
 	}
 	parsed := v.NewObject()
 	if snapshot.Exists {
-		parsed, err = v.Parse([]byte(strings.TrimPrefix(text16.DecodeUTF8(snapshot.Raw), "\ufeff")))
+		parsed, err = v.Parse([]byte(strings.TrimPrefix(string(snapshot.Raw), "\ufeff")))
 		if err != nil {
 			result.Set("status", v.NewString("failed"))
 			result.Set("reason", v.NewString("config-parse-failed: "+err.Error()))
@@ -139,7 +138,7 @@ func (s *Service) RegisterConfig(ctx context.Context, r ConfigRequest, ledger *v
 	if err != nil {
 		return nil, err
 	}
-	document, err := v.Parse([]byte(strings.TrimPrefix(text16.DecodeUTF8(readback.Raw), "\ufeff")))
+	document, err := v.Parse([]byte(strings.TrimPrefix(string(readback.Raw), "\ufeff")))
 	if err != nil || Fingerprint(NormalizeEndpoint(plain(document.Get(namespace)).Get(name))) != Fingerprint(desired) {
 		return finish("failed", "post-write-readback-mismatch"), nil
 	}

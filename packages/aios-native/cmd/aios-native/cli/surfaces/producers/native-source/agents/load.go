@@ -8,12 +8,17 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 
 	catalog "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/catalog"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	skills "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/skills"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
+
+func trimSpace(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\ufeff' })
+}
 
 var requiredRoles = []string{"planner", "implementer", "reviewer", "security-reviewer"}
 var optionalRoles = []string{"architect", "build-error-resolver", "client-surface-reviewer", "code-reviewer", "doc-updater", "e2e-runner", "evidence-auditor", "install-governance-reviewer", "interception-reviewer", "react-reviewer", "refactor-cleaner", "tdd-guide", "token-steward", "typescript-reviewer", "smoke-runner"}
@@ -38,7 +43,7 @@ func field(raw *v.Value, key string) string {
 	if value == nil || value.Kind == v.Null || value.Kind == v.Undefined {
 		return ""
 	}
-	return text16.TrimSpace(value.CoerceString())
+	return trimSpace(value.CoerceString())
 }
 func marker(text string) bool {
 	return strings.Contains(text, "AIOS-GENERATED") || strings.Contains(text, "END AIOS-GENERATED")
@@ -56,7 +61,7 @@ func list(raw *v.Value, key string) (*v.Value, error) {
 		if item.Kind != v.String {
 			return nil, fmt.Errorf("%s must be an array of strings", key)
 		}
-		text := text16.TrimSpace(item.CoerceString())
+		text := trimSpace(item.CoerceString())
 		if text == "" || strings.ContainsAny(text, "\r\n") || marker(text) {
 			return nil, fmt.Errorf("%s items must be non-empty single lines without managed markers", key)
 		}
@@ -94,7 +99,7 @@ func Validate(raw *v.Value) (*v.Value, error) {
 		return nil, fmt.Errorf("invalid agent handoffTarget")
 	}
 	prompt := field(out, "systemPrompt")
-	if len(text16.Units(prompt)) < 900 {
+	if len(utf16.Encode([]rune(prompt))) < 900 {
 		return nil, fmt.Errorf("systemPrompt must contain at least900 UTF16 units")
 	}
 	for _, section := range []string{"When to use", "Mission", "Workflow", "Hard constraints", "Evidence", "Output contract"} {
@@ -197,7 +202,7 @@ func Load(root string, clients []catalog.Client) (*Source, error) {
 		if err != nil {
 			return nil, err
 		}
-		text := strings.ReplaceAll(text16.DecodeUTF8(raw), "\r\n", "\n")
+		text := strings.ReplaceAll(string(raw), "\r\n", "\n")
 		if !strings.HasPrefix(text, "---\n") {
 			return nil, fmt.Errorf("agent markdown must start with YAML frontmatter")
 		}
@@ -209,7 +214,7 @@ func Load(root string, clients []catalog.Client) (*Source, error) {
 		if value.Get("systemPrompt") != nil {
 			return nil, fmt.Errorf("frontmatter must not include systemPrompt")
 		}
-		value.Set("systemPrompt", v.NewString(text16.TrimSpace(text[4+end+5:])))
+		value.Set("systemPrompt", v.NewString(trimSpace(text[4+end+5:])))
 		agent, err := Validate(value)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", file.Name(), err)

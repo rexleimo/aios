@@ -10,7 +10,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type pureExpected struct {
@@ -39,7 +38,7 @@ func pureFixture(t *testing.T) pureCases {
 		t.Fatal("frozen original Node calibration required:", err)
 	}
 	var cases pureCases
-	if err := text16.Unmarshal(raw, &cases); err != nil {
+	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
 	}
 	return cases
@@ -47,10 +46,10 @@ func pureFixture(t *testing.T) pureCases {
 func equalJSON(t *testing.T, actual, expected []byte) {
 	t.Helper()
 	var a, b any
-	if err := text16.Unmarshal(actual, &a); err != nil {
+	if err := json.Unmarshal(actual, &a); err != nil {
 		t.Fatal(err)
 	}
-	if err := text16.Unmarshal(expected, &b); err != nil {
+	if err := json.Unmarshal(expected, &b); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(a, b) {
@@ -71,7 +70,7 @@ func TestEXEC_A01_A05_SDKFrozenNodeDifferential(t *testing.T) {
 				Present bool
 				Value   json.RawMessage
 			}
-			if err := text16.Unmarshal(result, &out); err != nil {
+			if err := json.Unmarshal(result, &out); err != nil {
 				t.Fatal(err)
 			}
 			if out.Present != c.Expected.Present {
@@ -106,7 +105,7 @@ func TestEXEC_A08_A09_StrictProtocolFrozenNodeDifferential(t *testing.T) {
 				if err != nil {
 					return
 				}
-				raw, _ := text16.Marshal(out)
+				raw, _ := json.Marshal(out)
 				equalJSON(t, raw, c.Expected.Value)
 			})
 		}

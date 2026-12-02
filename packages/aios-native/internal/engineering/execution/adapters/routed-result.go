@@ -6,7 +6,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	wf "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // MapRouteResult serializes the actual inward public response supplied by the
@@ -17,7 +16,7 @@ func MapRouteResult(output, protocol string, exit int, value any, cause error) (
 	if value != nil {
 		var raw json.RawMessage
 		var err error
-		if raw, err = text16.Marshal(value); err != nil {
+		if raw, err = json.Marshal(value); err != nil {
 			cause = errors.Join(cause, err)
 		} else {
 			result.Result = raw

@@ -4,10 +4,10 @@ package toml
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 var bareKey = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -79,7 +79,7 @@ func splitTopLevel(text string) []string {
 			start = i + 1
 		}
 	}
-	if text16.TrimSpace(text[start:]) != "" {
+	if strings.TrimSpace(text[start:]) != "" {
 		parts = append(parts, text[start:])
 	}
 	return parts
@@ -91,7 +91,7 @@ func unquoteKey(text string) string {
 	return text
 }
 func ParseValue(text string) *values.Value {
-	trimmed := text16.TrimSpace(text)
+	trimmed := strings.TrimSpace(text)
 	if strings.HasPrefix(trimmed, `"`) {
 		body := ""
 		if len(trimmed) >= 2 {
@@ -122,7 +122,7 @@ func ParseValue(text string) *values.Value {
 			if eq < 0 {
 				continue
 			}
-			key := unquoteKey(text16.TrimSpace(part[:eq]))
+			key := unquoteKey(strings.TrimSpace(part[:eq]))
 			if key != "__proto__" {
 				result.Set(key, ParseValue(part[eq+1:]))
 			}
@@ -133,7 +133,8 @@ func ParseValue(text string) *values.Value {
 		return values.NewBool(trimmed == "true")
 	}
 	if decimal.MatchString(trimmed) {
-		return values.NewNumber(text16.ParseNumber(trimmed))
+		n, _ := strconv.ParseFloat(trimmed, 64)
+		return values.NewNumber(n)
 	}
 	return values.NewString(trimmed)
 }
