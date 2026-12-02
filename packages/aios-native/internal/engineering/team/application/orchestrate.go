@@ -5,8 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	plan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 	"time"
 )
@@ -70,10 +69,10 @@ func (a Application) Orchestrate(ctx context.Context, o Options) (Result, error)
 		report := baseReport(p, d, prepared)
 		report["schemaVersion"], report["generatedAt"], report["kind"], report["sessionId"], report["executionMode"], report["message"] = 1, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "guardrail.preflight-readiness", o.Session, "live", "[guard] refusing live execution: preflight readiness is blocked."
 		actions := []string{}
-		if raw, err := text16.Marshal(prepared.Projection["readiness"]); err == nil {
-			if v, err := j.Parse(raw); err == nil {
+		if raw, err := plan.MarshalJSONValue(prepared.Projection["readiness"]); err == nil {
+			if v, err := plan.Parse(raw); err == nil {
 				for _, action := range v.Get("nextActions").Items {
-					actions = append(actions, action.JSString())
+					actions = append(actions, action.String())
 				}
 			}
 		}
@@ -81,10 +80,10 @@ func (a Application) Orchestrate(ctx context.Context, o Options) (Result, error)
 		if o.Format != "json" {
 			if warnings, ok := a.Host.(WarningPort); ok {
 				reasons := []string{}
-				if raw, err := text16.Marshal(prepared.Projection["readiness"]); err == nil {
-					if value, err := j.Parse(raw); err == nil {
+				if raw, err := plan.MarshalJSONValue(prepared.Projection["readiness"]); err == nil {
+					if value, err := plan.Parse(raw); err == nil {
 						for _, reason := range value.Get("blockedReasons").Items {
-							reasons = append(reasons, reason.JSString())
+							reasons = append(reasons, reason.String())
 						}
 					}
 				}

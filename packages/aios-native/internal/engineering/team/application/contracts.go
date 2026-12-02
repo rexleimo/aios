@@ -4,7 +4,7 @@ package application
 import (
 	"context"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Options struct {
@@ -80,28 +80,28 @@ type Application struct {
 }
 type OperationResult struct {
 	ExitCode int
-	Result   j.Value
+	Result   p.Value
 	Output   string
 }
 type OperationsPort interface {
-	Candidates(context.Context, string, j.Value) (OperationResult, error)
+	Candidates(context.Context, string, p.Value) (OperationResult, error)
 }
 type HistoryPort interface {
-	History(context.Context, j.Value) (OperationResult, error)
+	History(context.Context, p.Value) (OperationResult, error)
 }
 type HUDPort interface {
-	HUD(context.Context, j.Value) (j.Value, error)
+	HUD(context.Context, p.Value) (p.Value, error)
 }
 type StatusPort interface {
-	Status(context.Context, j.Value) (OperationResult, error)
+	Status(context.Context, p.Value) (OperationResult, error)
 }
 type WatchdogPort interface {
-	WatchdogSignals(context.Context, j.Value) (j.Value, error)
-	WatchdogState(context.Context, j.Value) (j.Value, error)
-	WatchdogRun(context.Context, j.Value) (OperationResult, error)
+	WatchdogSignals(context.Context, p.Value) (p.Value, error)
+	WatchdogState(context.Context, p.Value) (p.Value, error)
+	WatchdogRun(context.Context, p.Value) (OperationResult, error)
 }
 type EnforcerPort interface {
-	Enforce(context.Context, j.Value) (j.Value, error)
+	Enforce(context.Context, p.Value) (p.Value, error)
 }
 type Result struct {
 	ExitCode int            `json:"exitCode"`

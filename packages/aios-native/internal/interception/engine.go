@@ -10,21 +10,20 @@ import (
 	"math/big"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 var errKindRequired = errors.New("interception request kind is required")
 
 type Config struct {
 	WorkspaceRoot string
-	Thresholds    j.Value
+	Thresholds    p.Value
 	Now           func() time.Time
 	Metrics       bool
 }
 type Engine struct {
 	config Config
-	limits j.Value
+	limits p.Value
 }
 
 func New(config Config) *Engine {
@@ -33,71 +32,66 @@ func New(config Config) *Engine {
 	}
 	return &Engine{config: config, limits: thresholds(config.Thresholds)}
 }
-func (e *Engine) Intercept(ctx context.Context, requestJSON []byte) (j.Value, error) {
+func (e *Engine) Intercept(ctx context.Context, requestJSON []byte) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	v, err := j.Parse(requestJSON)
+	v, err := p.Parse(requestJSON)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	r, err := normalize(v)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	out, err := normalizeOutput(r.payload)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	rawBytes := len(text16.UTF8(out.raw))
-	minimum := e.limits.Get("minRawBytes")
-	if err = minimum.CheckCoercion(); err != nil {
-		return j.Value{}, err
-	}
-	shrink, err := Shrink(j.Str(out.raw), j.Num(out.exit), e.limits)
+	rawBytes := len(out.raw)
+	shrink, err := Shrink(p.Str(out.raw), p.Num(out.exit), e.limits)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	var ref *rawRef
-	if float64(rawBytes) >= e.limits.Get("minRawBytes").JSNumber() {
+	if float64(rawBytes) >= e.limits.Get("minRawBytes").Number() {
 		workspace, err := e.workspace(r.cwd)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		ref, err = writeRef(workspace, r.session, j.Str(r.host), r.kind, source(r.kind), out.raw, out.command, out.tool, r.cwd, shrink.Get("strategy").Text, e.config.Now)
+		ref, err = writeRef(workspace, r.session, p.Str(r.host), r.kind, source(r.kind), out.raw, out.command, out.tool, r.cwd, shrink.Get("strategy").Text, e.config.Now)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	}
 	packet := buildPacket(r, out, shrink, ref, rawBytes)
 	if e.config.Metrics {
 		workspace, err := e.workspace(r.cwd)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		if err = writeMetrics(workspace, r.session, packet, r.kind, r.metadata, ref, e.config.Now); err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	}
 	return packet, nil
 }
-func (e *Engine) workspace(cwd j.Value) (string, error) {
+func (e *Engine) workspace(cwd p.Value) (string, error) {
 	if e.config.WorkspaceRoot != "" {
 		return e.config.WorkspaceRoot, nil
 	}
-	if cwd.Kind != j.String {
+	if cwd.Kind != p.StringKind {
 		return "", fmt.Errorf("workspace path must be a string")
 	}
 	return cwd.Text, nil
 }
-func byteMetrics(raw, compact int, saved int, ratio float64, strategy string) j.Value {
-	return j.Obj(j.Field("raw_bytes", j.Num(float64(raw))), j.Field("compact_bytes", j.Num(float64(compact))), j.Field("saved_bytes", j.Num(float64(saved))),
-		j.Field("saving_ratio", j.Num(fixed4(ratio))), j.Field("raw_tokens_estimate", j.Num(math.Ceil(float64(raw)/4))),
-		j.Field("compact_tokens_estimate", j.Num(math.Ceil(float64(compact)/4))), j.Field("strategy", j.Str(strategy)))
+func byteMetrics(raw, compact int, saved int, ratio float64, strategy string) p.Value {
+	return p.Obj(p.Field("raw_bytes", p.Num(float64(raw))), p.Field("compact_bytes", p.Num(float64(compact))), p.Field("saved_bytes", p.Num(float64(saved))),
+		p.Field("saving_ratio", p.Num(fixed4(ratio))), p.Field("raw_tokens_estimate", p.Num(math.Ceil(float64(raw)/4))),
+		p.Field("compact_tokens_estimate", p.Num(math.Ceil(float64(compact)/4))), p.Field("strategy", p.Str(strategy)))
 }
 
-// Number.toFixed rounds the exact binary64 value. Rational arithmetic avoids a
-// multiply-by-10000 rounding step that could turn a nearby value into a tie.
+// fixed4 rounds to 4 decimal places using exact rational arithmetic.
 func fixed4(n float64) float64 {
 	if math.IsNaN(n) || math.IsInf(n, 0) {
 		return n
@@ -116,9 +110,9 @@ func fixed4(n float64) float64 {
 	}
 	return x
 }
-func buildPacket(r request, out output, shrink j.Value, ref *rawRef, rawBytes int) j.Value {
-	refs, recall := j.Arr(), j.Arr()
-	compact := len(text16.UTF8(j.First(shrink.Get("compactText"), shrink.Get("summary"), j.Str("")).JSString()))
+func buildPacket(r request, out output, shrink p.Value, ref *rawRef, rawBytes int) p.Value {
+	refs, recall := p.Arr(), p.Arr()
+	compact := len(p.First(shrink.Get("compactText"), shrink.Get("summary"), p.Str("")).String())
 	saved := 0
 	strategy := "inline-small-output"
 	if ref != nil {
@@ -132,14 +126,14 @@ func buildPacket(r request, out output, shrink j.Value, ref *rawRef, rawBytes in
 		ratio = float64(saved) / float64(rawBytes)
 	}
 	m, c := r.metadata, r.capabilities
-	return j.Obj(j.Field("type", j.Str("aios.compact_packet")), j.Field("version", j.Num(1)), j.Field("source", j.Str(source(r.kind))),
-		j.Field("host", j.Str(r.host)), j.Field("sessionId", j.Str(r.session)), j.Field("event_kind", j.First(m.Get("eventKind"), j.Str(event(r.kind)))),
-		j.Field("client_id", j.First(m.Get("clientId"), j.Str(r.host))), j.Field("agent_id", j.First(m.Get("agentId"), j.Str(""))),
-		j.Field("host_level", j.First(m.Get("hostLevel"), c.Get("targetLevel"), c.Get("effectiveLevel"), j.Str(""))),
-		j.Field("mode", j.First(m.Get("mode"), j.Str(""))), j.Field("fallback_reason", j.First(m.Get("fallbackReason"), j.Str(""))),
-		j.Field("uncontrolled", j.Bool(isTrue(m.Get("uncontrolled")))), j.Field("exit_code", j.Num(out.exit)), j.Field("summary", shrink.Get("summary")),
-		j.Field("key_lines", shrink.Get("keyLines")), j.Field("errors", shrink.Get("errors")), j.Field("refs", refs),
-		j.Field("metrics", byteMetrics(rawBytes, compact, saved, ratio, strategy)), j.Field("recall", recall),
-		j.Field("safety", j.Obj(j.Field("redacted", j.Bool(false)), j.Field("requires_human", j.Bool(out.exit != 0)))))
+	return p.Obj(p.Field("type", p.Str("aios.compact_packet")), p.Field("version", p.Num(1)), p.Field("source", p.Str(source(r.kind))),
+		p.Field("host", p.Str(r.host)), p.Field("sessionId", p.Str(r.session)), p.Field("event_kind", p.First(m.Get("eventKind"), p.Str(event(r.kind)))),
+		p.Field("client_id", p.First(m.Get("clientId"), p.Str(r.host))), p.Field("agent_id", p.First(m.Get("agentId"), p.Str(""))),
+		p.Field("host_level", p.First(m.Get("hostLevel"), c.Get("targetLevel"), c.Get("effectiveLevel"), p.Str(""))),
+		p.Field("mode", p.First(m.Get("mode"), p.Str(""))), p.Field("fallback_reason", p.First(m.Get("fallbackReason"), p.Str(""))),
+		p.Field("uncontrolled", p.Bool(isTrue(m.Get("uncontrolled")))), p.Field("exit_code", p.Num(out.exit)), p.Field("summary", shrink.Get("summary")),
+		p.Field("key_lines", shrink.Get("keyLines")), p.Field("errors", shrink.Get("errors")), p.Field("refs", refs),
+		p.Field("metrics", byteMetrics(rawBytes, compact, saved, ratio, strategy)), p.Field("recall", recall),
+		p.Field("safety", p.Obj(p.Field("redacted", p.Bool(false)), p.Field("requires_human", p.Bool(out.exit != 0)))))
 }
-func isTrue(v j.Value) bool { return v.Kind == j.Boolean && v.Bool }
+func isTrue(v p.Value) bool { return v.Kind == p.BoolKind && v.Bool }

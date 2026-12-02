@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestNormalizeProtocolAndProtocols(t *testing.T) {
@@ -26,12 +26,12 @@ func TestNormalizeProtocolAndProtocols(t *testing.T) {
 		{"unknown-proto", ""},
 	}
 	for _, tc := range cases {
-		if got := registry.NormalizeProtocol(j.Str(tc.in)); got != tc.want {
+		if got := registry.NormalizeProtocol(p.Str(tc.in)); got != tc.want {
 			t.Errorf("NormalizeProtocol(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 
-	model := j.Obj(j.Field("protocols", j.Arr(j.Str("anthropic"), j.Str("claude"), j.Str("openai-chat"))))
+	model := p.Obj(p.Field("protocols", p.Arr(p.Str("anthropic"), p.Str("claude"), p.Str("openai-chat"))))
 	protos := registry.Protocols(model)
 	if len(protos) != 2 || protos[0] != registry.Claude || protos[1] != registry.Chat {
 		t.Fatalf("unexpected deduplicated Protocols: %v", protos)
@@ -40,7 +40,7 @@ func TestNormalizeProtocolAndProtocols(t *testing.T) {
 		t.Fatalf("HasProtocol mismatch for %v", protos)
 	}
 
-	single := j.Obj(j.Field("protocol", j.Str("responses-api")))
+	single := p.Obj(p.Field("protocol", p.Str("responses-api")))
 	if got := registry.Protocols(single); len(got) != 1 || got[0] != registry.Responses {
 		t.Fatalf("singular protocol fallback failed: %v", got)
 	}
@@ -52,19 +52,19 @@ func TestNormalizeProtocolAndProtocols(t *testing.T) {
 
 func TestTargetsWireAndPersisted(t *testing.T) {
 	// Wire parsing
-	auto := registry.Wire(j.Str("aios-auto"))
+	auto := registry.Wire(p.Str("aios-auto"))
 	if auto == nil || auto.Kind != "auto" || auto.Wire() != "aios-auto" {
 		t.Fatalf("unexpected auto wire target: %+v", auto)
 	}
-	m := registry.Wire(j.Str("aios/model/gpt-5.5"))
+	m := registry.Wire(p.Str("aios/model/gpt-5.5"))
 	if m == nil || m.Kind != "model" || m.ID != "gpt-5.5" || m.Ref != "model:gpt-5.5" || m.Wire() != "aios/model/gpt-5.5" {
 		t.Fatalf("unexpected model wire target: %+v", m)
 	}
-	g := registry.Wire(j.Str("aios/group/prod%2Fpool"))
+	g := registry.Wire(p.Str("aios/group/prod%2Fpool"))
 	if g == nil || g.Kind != "group" || g.ID != "prod/pool" || g.Wire() != "aios/group/prod%2Fpool" {
 		t.Fatalf("unexpected group wire target: %+v", g)
 	}
-	if nonAios := registry.Wire(j.Str("claude-sonnet")); nonAios != nil {
+	if nonAios := registry.Wire(p.Str("claude-sonnet")); nonAios != nil {
 		t.Fatalf("expected nil for non-aios model string, got %+v", nonAios)
 	}
 
@@ -77,21 +77,21 @@ func TestTargetsWireAndPersisted(t *testing.T) {
 				t.Fatalf("expected *registry.Error INVALID_TARGET, got %#v", rec)
 			}
 		}()
-		registry.Wire(j.Str("aios/unknown/foo"))
+		registry.Wire(p.Str("aios/unknown/foo"))
 	}()
 
 	// Persisted parsing: legacy vs version 1
-	legacyDoc := j.Obj()
-	leg := registry.Persisted(j.Str("group:literal-name"), legacyDoc)
+	legacyDoc := p.Obj()
+	leg := registry.Persisted(p.Str("group:literal-name"), legacyDoc)
 	if leg == nil || leg.Kind != "model" || leg.ID != "group:literal-name" {
 		t.Fatalf("legacy persisted should treat literal as model, got %+v", leg)
 	}
-	v1Doc := j.Obj(j.Field("targetRefVersion", j.Num(1)))
-	v1Group := registry.Persisted(j.Str("group:fast%20pool"), v1Doc)
+	v1Doc := p.Obj(p.Field("targetRefVersion", p.Num(1)))
+	v1Group := registry.Persisted(p.Str("group:fast%20pool"), v1Doc)
 	if v1Group == nil || v1Group.Kind != "group" || v1Group.ID != "fast pool" {
 		t.Fatalf("v1 persisted group mismatch: %+v", v1Group)
 	}
-	v1Auto := registry.Persisted(j.Str("auto"), v1Doc)
+	v1Auto := registry.Persisted(p.Str("auto"), v1Doc)
 	if v1Auto == nil || v1Auto.Kind != "auto" {
 		t.Fatalf("v1 persisted auto mismatch: %+v", v1Auto)
 	}
@@ -110,7 +110,7 @@ func TestMigrateUpgradesAssignmentsAndPreservesCatalogIDs(t *testing.T) {
 		"routingRules": [{ "taskType": "general", "primary": "claude-sonnet", "fallback": ["auto"] }],
 		"intentRouting": { "intents": [{ "id": "code", "modelId": "claude-sonnet" }] }
 	}`)
-	doc, err := j.Parse(raw)
+	doc, err := p.Parse(raw)
 	if err != nil {
 		t.Fatalf("parse fixture: %v", err)
 	}
@@ -130,10 +130,10 @@ func TestMigrateUpgradesAssignmentsAndPreservesCatalogIDs(t *testing.T) {
 	if !migrated.Get("models").Get("auto").Truthy() {
 		t.Fatalf("catalog model key 'auto' must remain untouched")
 	}
-	if got := migrated.Get("routingRules").Get("0").Get("primary").Text; got != "model:claude-sonnet" {
+	if got := migrated.Get("routingRules").Items[0].Get("primary").Text; got != "model:claude-sonnet" {
 		t.Fatalf("routingRules[0].primary = %q", got)
 	}
-	if got := migrated.Get("intentRouting").Get("intents").Get("0").Get("modelId").Text; got != "model:claude-sonnet" {
+	if got := migrated.Get("intentRouting").Get("intents").Items[0].Get("modelId").Text; got != "model:claude-sonnet" {
 		t.Fatalf("intentRouting.intents[0].modelId = %q", got)
 	}
 }

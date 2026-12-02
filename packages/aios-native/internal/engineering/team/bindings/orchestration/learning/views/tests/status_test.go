@@ -12,17 +12,17 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type finiteWatch struct {
 	frames  []string
-	options j.Value
+	options p.Value
 	clock   *time.Time
 	times   []int64
 }
 
-func (f *finiteWatch) Watch(ctx context.Context, render status.Render, options j.Value) (int, error) {
+func (f *finiteWatch) Watch(ctx context.Context, render status.Render, options p.Value) (int, error) {
 	f.options = options
 	for _, ms := range f.times {
 		*f.clock = time.UnixMilli(ms)
@@ -197,8 +197,8 @@ func TestActualStatusWatchCadenceStallWarningsAndTemplateBytesMatchSource(t *tes
 				t.Fatalf("watch frame count changed: got %d want %d", len(watch.frames), len(row.frames))
 			}
 			if row.loopOptions != "" {
-				got, _ := j.Stringify(watch.options, 0)
-				want, _ := j.Stringify(parseJSON(t, row.loopOptions), 0)
+				got, _ := p.Stringify(watch.options, 0)
+				want, _ := p.Stringify(parseJSON(t, row.loopOptions), 0)
 				if !bytes.Equal(got, want) {
 					t.Fatalf("original watch cadence\nnative=%s\nsource=%s", got, want)
 				}
@@ -219,12 +219,12 @@ func TestActualStatusWatchCadenceStallWarningsAndTemplateBytesMatchSource(t *tes
 			}
 			if len(row.frames) == 0 {
 				at = baseTime
-				request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-status")), j.Field("inputs", options)), 0)
+				request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("team-status")), p.Field("inputs", options)), 0)
 				var output bytes.Buffer
 				if err = cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 					t.Fatal(err)
 				}
-				actual, err := j.Parse(output.Bytes())
+				actual, err := p.Parse(output.Bytes())
 				if err != nil {
 					t.Fatal(err)
 				}

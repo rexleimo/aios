@@ -6,7 +6,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 )
 
@@ -211,7 +211,7 @@ func (h RouteHandler) Handle(ctx context.Context, options Options) (RouteRespons
 	if result.Result != nil {
 		value = result.Result
 	}
-	encoded, err := text16.MarshalIndent(value, "", "  ")
+	encoded, err := p.MarshalIndentJSONValue(value, "", "  ")
 	if err != nil {
 		return RouteResponse{}, err
 	}

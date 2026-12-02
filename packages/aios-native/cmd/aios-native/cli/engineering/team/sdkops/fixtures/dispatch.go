@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // DispatchInput is the original finite dispatch-job fixture surface. It names
@@ -83,7 +82,7 @@ func dispatchJob(id string, depends []string, phaseID string) dag.Job {
 // scheduler owns ordering, dependency blocking and unresolved-cycle refusal.
 func DispatchJobs(raw json.RawMessage) (DispatchResult, error) {
 	var in DispatchInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return DispatchResult{}, err
 	}
 	concurrency := in.Concurrency

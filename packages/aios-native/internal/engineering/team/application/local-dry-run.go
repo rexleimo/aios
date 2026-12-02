@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"strings"
 )
 
 // LocalDryRun is the source's public local executor. Simulate remains the
@@ -121,7 +121,7 @@ func SourceSimulation(plan dag.Plan, dispatch dag.Dispatch) ([]dag.Run, error) {
 				deps = append(deps, run)
 			}
 		}
-		executor := text16.TrimSpace(job.Launch.Executor)
+		executor := strings.TrimSpace(job.Launch.Executor)
 		if executor == "" {
 			executor = "unknown"
 		}
@@ -133,7 +133,7 @@ func SourceSimulation(plan dag.Plan, dispatch dag.Dispatch) ([]dag.Run, error) {
 		if job.Type == "phase" {
 			var phase *dag.Phase
 			for n := range plan.Phases {
-				if job.PhaseID != nil && text16.TrimSpace(plan.Phases[n].ID) == text16.TrimSpace(*job.PhaseID) {
+				if job.PhaseID != nil && strings.TrimSpace(plan.Phases[n].ID) == strings.TrimSpace(*job.PhaseID) {
 					phase = &plan.Phases[n]
 					break
 				}

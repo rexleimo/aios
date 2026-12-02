@@ -13,16 +13,16 @@ import (
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func equalJSON(t *testing.T, actual, expected j.Value) {
+func equalJSON(t *testing.T, actual, expected p.Value) {
 	t.Helper()
-	got, err := j.Stringify(actual, 0)
+	got, err := p.Stringify(actual, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := j.Stringify(expected, 0)
+	want, err := p.Stringify(expected, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,10 +61,10 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 		name      string
 		files     map[string]string
 		stamp     time.Time
-		options   j.Value
-		external  j.Value
-		signals   j.Value
-		state     j.Value
+		options   p.Value
+		external  p.Value
+		signals   p.Value
+		state     p.Value
 		cliExit   int
 		cliStdout string
 		checkCLI  bool
@@ -73,43 +73,43 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 			name:  "plain-session-observe",
 			files: map[string]string{".aios/context-db/sessions/sess-1/meta.json": `{"sessionId":"sess-1"}`},
 			stamp: freshStamp,
-			options: j.Obj(
-				j.Field("sessionId", j.Str("sess-1")),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("sess-1")),
 			),
-			external: j.Obj(j.Field("commitAgeMinutes", j.Num(3)), j.Field("cpuState", j.Str("active"))),
-			signals: j.Obj(
-				j.Field("sessionId", j.Str("sess-1")),
-				j.Field("provider", j.Str("codex")),
-				j.Field("workers", j.Num(2)),
-				j.Field("paused", j.Bool(false)),
-				j.Field("commitAgeMinutes", j.Num(3)),
-				j.Field("fileActivityAgeMinutes", j.Num(5)),
-				j.Field("logAgeMinutes", j.Num(5)),
-				j.Field("cpuState", j.Str("active")),
-				j.Field("workerPids", j.Arr()),
-				j.Field("blockedJobs", j.Num(0)),
-				j.Field("rollbackArtifacts", j.Num(0)),
+			external: p.Obj(p.Field("commitAgeMinutes", p.Num(3)), p.Field("cpuState", p.Str("active"))),
+			signals: p.Obj(
+				p.Field("sessionId", p.Str("sess-1")),
+				p.Field("provider", p.Str("codex")),
+				p.Field("workers", p.Num(2)),
+				p.Field("paused", p.Bool(false)),
+				p.Field("commitAgeMinutes", p.Num(3)),
+				p.Field("fileActivityAgeMinutes", p.Num(5)),
+				p.Field("logAgeMinutes", p.Num(5)),
+				p.Field("cpuState", p.Str("active")),
+				p.Field("workerPids", p.Arr()),
+				p.Field("blockedJobs", p.Num(0)),
+				p.Field("rollbackArtifacts", p.Num(0)),
 			),
-			state: j.Obj(
-				j.Field("sessionId", j.Str("sess-1")),
-				j.Field("decision", j.Str("observe")),
-				j.Field("reason", j.Str("worker activity signals are fresh or inconclusive")),
-				j.Field("signals", j.Obj(
-					j.Field("commitAgeMinutes", j.Num(3)),
-					j.Field("fileActivityAgeMinutes", j.Num(5)),
-					j.Field("logAgeMinutes", j.Num(5)),
-					j.Field("cpuState", j.Str("active")),
-					j.Field("blockedJobs", j.Num(0)),
-					j.Field("rollbackArtifacts", j.Num(0)),
-					j.Field("paused", j.Bool(false)),
+			state: p.Obj(
+				p.Field("sessionId", p.Str("sess-1")),
+				p.Field("decision", p.Str("observe")),
+				p.Field("reason", p.Str("worker activity signals are fresh or inconclusive")),
+				p.Field("signals", p.Obj(
+					p.Field("commitAgeMinutes", p.Num(3)),
+					p.Field("fileActivityAgeMinutes", p.Num(5)),
+					p.Field("logAgeMinutes", p.Num(5)),
+					p.Field("cpuState", p.Str("active")),
+					p.Field("blockedJobs", p.Num(0)),
+					p.Field("rollbackArtifacts", p.Num(0)),
+					p.Field("paused", p.Bool(false)),
 				)),
-				j.Field("nextActions", j.Arr()),
-				j.Field("readiness", j.Obj(
-					j.Field("verdict", j.Str("ready")),
-					j.Field("blockedReasons", j.Arr()),
-					j.Field("warnings", j.Arr()),
-					j.Field("nextActions", j.Arr()),
-					j.Field("evidence", j.Arr()),
+				p.Field("nextActions", p.Arr()),
+				p.Field("readiness", p.Obj(
+					p.Field("verdict", p.Str("ready")),
+					p.Field("blockedReasons", p.Arr()),
+					p.Field("warnings", p.Arr()),
+					p.Field("nextActions", p.Arr()),
+					p.Field("evidence", p.Arr()),
 				)),
 			),
 			checkCLI:  true,
@@ -120,43 +120,43 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 			name:  "paused-session",
 			files: map[string]string{".aios/context-db/sessions/sess-pause/.pause": ""},
 			stamp: freshStamp,
-			options: j.Obj(
-				j.Field("sessionId", j.Str("sess-pause")),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("sess-pause")),
 			),
-			external: j.Obj(j.Field("commitAgeMinutes", j.Num(1)), j.Field("cpuState", j.Str("idle"))),
-			signals: j.Obj(
-				j.Field("sessionId", j.Str("sess-pause")),
-				j.Field("provider", j.Str("codex")),
-				j.Field("workers", j.Num(2)),
-				j.Field("paused", j.Bool(true)),
-				j.Field("commitAgeMinutes", j.Num(1)),
-				j.Field("fileActivityAgeMinutes", j.Num(5)),
-				j.Field("logAgeMinutes", j.Num(5)),
-				j.Field("cpuState", j.Str("idle")),
-				j.Field("workerPids", j.Arr()),
-				j.Field("blockedJobs", j.Num(0)),
-				j.Field("rollbackArtifacts", j.Num(0)),
+			external: p.Obj(p.Field("commitAgeMinutes", p.Num(1)), p.Field("cpuState", p.Str("idle"))),
+			signals: p.Obj(
+				p.Field("sessionId", p.Str("sess-pause")),
+				p.Field("provider", p.Str("codex")),
+				p.Field("workers", p.Num(2)),
+				p.Field("paused", p.Bool(true)),
+				p.Field("commitAgeMinutes", p.Num(1)),
+				p.Field("fileActivityAgeMinutes", p.Num(5)),
+				p.Field("logAgeMinutes", p.Num(5)),
+				p.Field("cpuState", p.Str("idle")),
+				p.Field("workerPids", p.Arr()),
+				p.Field("blockedJobs", p.Num(0)),
+				p.Field("rollbackArtifacts", p.Num(0)),
 			),
-			state: j.Obj(
-				j.Field("sessionId", j.Str("sess-pause")),
-				j.Field("decision", j.Str("pause")),
-				j.Field("reason", j.Str("pause file is present; recovery actions are suspended")),
-				j.Field("signals", j.Obj(
-					j.Field("commitAgeMinutes", j.Num(1)),
-					j.Field("fileActivityAgeMinutes", j.Num(5)),
-					j.Field("logAgeMinutes", j.Num(5)),
-					j.Field("cpuState", j.Str("idle")),
-					j.Field("blockedJobs", j.Num(0)),
-					j.Field("rollbackArtifacts", j.Num(0)),
-					j.Field("paused", j.Bool(true)),
+			state: p.Obj(
+				p.Field("sessionId", p.Str("sess-pause")),
+				p.Field("decision", p.Str("pause")),
+				p.Field("reason", p.Str("pause file is present; recovery actions are suspended")),
+				p.Field("signals", p.Obj(
+					p.Field("commitAgeMinutes", p.Num(1)),
+					p.Field("fileActivityAgeMinutes", p.Num(5)),
+					p.Field("logAgeMinutes", p.Num(5)),
+					p.Field("cpuState", p.Str("idle")),
+					p.Field("blockedJobs", p.Num(0)),
+					p.Field("rollbackArtifacts", p.Num(0)),
+					p.Field("paused", p.Bool(true)),
 				)),
-				j.Field("nextActions", j.Arr(j.Str("Remove the session .pause file to resume watchdog recovery."))),
-				j.Field("readiness", j.Obj(
-					j.Field("verdict", j.Str("blocked")),
-					j.Field("blockedReasons", j.Arr(j.Str("pause"))),
-					j.Field("warnings", j.Arr(j.Str("pause file is present; recovery actions are suspended"))),
-					j.Field("nextActions", j.Arr(j.Str("Remove the session .pause file to resume watchdog recovery."))),
-					j.Field("evidence", j.Arr()),
+				p.Field("nextActions", p.Arr(p.Str("Remove the session .pause file to resume watchdog recovery."))),
+				p.Field("readiness", p.Obj(
+					p.Field("verdict", p.Str("blocked")),
+					p.Field("blockedReasons", p.Arr(p.Str("pause"))),
+					p.Field("warnings", p.Arr(p.Str("pause file is present; recovery actions are suspended"))),
+					p.Field("nextActions", p.Arr(p.Str("Remove the session .pause file to resume watchdog recovery."))),
+					p.Field("evidence", p.Arr()),
 				)),
 			),
 			checkCLI:  true,
@@ -171,51 +171,51 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 				".aios/context-db/sessions/sess-rb/artifacts/pre-mutation/manifest.json": `{"id":"snap-1"}`,
 			},
 			stamp: freshStamp,
-			options: j.Obj(
-				j.Field("sessionId", j.Str("sess-rb")),
-				j.Field("provider", j.Str("claude")),
-				j.Field("workers", j.Num(4)),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("sess-rb")),
+				p.Field("provider", p.Str("claude")),
+				p.Field("workers", p.Num(4)),
 			),
-			external: j.Obj(j.Field("commitAgeMinutes", j.Num(2)), j.Field("cpuState", j.Str("idle"))),
-			signals: j.Obj(
-				j.Field("sessionId", j.Str("sess-rb")),
-				j.Field("provider", j.Str("claude")),
-				j.Field("workers", j.Num(4)),
-				j.Field("paused", j.Bool(false)),
-				j.Field("commitAgeMinutes", j.Num(2)),
-				j.Field("fileActivityAgeMinutes", j.Num(5)),
-				j.Field("logAgeMinutes", j.Num(5)),
-				j.Field("cpuState", j.Str("idle")),
-				j.Field("workerPids", j.Arr(j.Num(4242), j.Num(4243), j.Num(9001))),
-				j.Field("blockedJobs", j.Num(1)),
-				j.Field("rollbackArtifacts", j.Num(1)),
+			external: p.Obj(p.Field("commitAgeMinutes", p.Num(2)), p.Field("cpuState", p.Str("idle"))),
+			signals: p.Obj(
+				p.Field("sessionId", p.Str("sess-rb")),
+				p.Field("provider", p.Str("claude")),
+				p.Field("workers", p.Num(4)),
+				p.Field("paused", p.Bool(false)),
+				p.Field("commitAgeMinutes", p.Num(2)),
+				p.Field("fileActivityAgeMinutes", p.Num(5)),
+				p.Field("logAgeMinutes", p.Num(5)),
+				p.Field("cpuState", p.Str("idle")),
+				p.Field("workerPids", p.Arr(p.Num(4242), p.Num(4243), p.Num(9001))),
+				p.Field("blockedJobs", p.Num(1)),
+				p.Field("rollbackArtifacts", p.Num(1)),
 			),
-			state: j.Obj(
-				j.Field("sessionId", j.Str("sess-rb")),
-				j.Field("decision", j.Str("rollback")),
-				j.Field("reason", j.Str("blocked jobs have pre-mutation rollback artifacts available")),
-				j.Field("signals", j.Obj(
-					j.Field("commitAgeMinutes", j.Num(2)),
-					j.Field("fileActivityAgeMinutes", j.Num(5)),
-					j.Field("logAgeMinutes", j.Num(5)),
-					j.Field("cpuState", j.Str("idle")),
-					j.Field("blockedJobs", j.Num(1)),
-					j.Field("rollbackArtifacts", j.Num(1)),
-					j.Field("paused", j.Bool(false)),
+			state: p.Obj(
+				p.Field("sessionId", p.Str("sess-rb")),
+				p.Field("decision", p.Str("rollback")),
+				p.Field("reason", p.Str("blocked jobs have pre-mutation rollback artifacts available")),
+				p.Field("signals", p.Obj(
+					p.Field("commitAgeMinutes", p.Num(2)),
+					p.Field("fileActivityAgeMinutes", p.Num(5)),
+					p.Field("logAgeMinutes", p.Num(5)),
+					p.Field("cpuState", p.Str("idle")),
+					p.Field("blockedJobs", p.Num(1)),
+					p.Field("rollbackArtifacts", p.Num(1)),
+					p.Field("paused", p.Bool(false)),
 				)),
-				j.Field("nextActions", j.Arr(
-					j.Str("aios snapshot-rollback --session sess-rb --dry-run"),
-					j.Str("aios team --resume sess-rb --retry-blocked --provider claude --workers 4 --dry-run"),
+				p.Field("nextActions", p.Arr(
+					p.Str("aios snapshot-rollback --session sess-rb --dry-run"),
+					p.Str("aios team --resume sess-rb --retry-blocked --provider claude --workers 4 --dry-run"),
 				)),
-				j.Field("readiness", j.Obj(
-					j.Field("verdict", j.Str("blocked")),
-					j.Field("blockedReasons", j.Arr(j.Str("rollback"))),
-					j.Field("warnings", j.Arr(j.Str("blocked jobs have pre-mutation rollback artifacts available"))),
-					j.Field("nextActions", j.Arr(
-						j.Str("aios snapshot-rollback --session sess-rb --dry-run"),
-						j.Str("aios team --resume sess-rb --retry-blocked --provider claude --workers 4 --dry-run"),
+				p.Field("readiness", p.Obj(
+					p.Field("verdict", p.Str("blocked")),
+					p.Field("blockedReasons", p.Arr(p.Str("rollback"))),
+					p.Field("warnings", p.Arr(p.Str("blocked jobs have pre-mutation rollback artifacts available"))),
+					p.Field("nextActions", p.Arr(
+						p.Str("aios snapshot-rollback --session sess-rb --dry-run"),
+						p.Str("aios team --resume sess-rb --retry-blocked --provider claude --workers 4 --dry-run"),
 					)),
-					j.Field("evidence", j.Arr()),
+					p.Field("evidence", p.Arr()),
 				)),
 			),
 		},
@@ -225,44 +225,44 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 				".aios/context-db/sessions/sess-dead/meta.json": `{"sessionId":"sess-dead"}`,
 			},
 			stamp: staleStamp,
-			options: j.Obj(
-				j.Field("sessionId", j.Str("sess-dead")),
-				j.Field("json", j.Bool(true)),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("sess-dead")),
+				p.Field("json", p.Bool(true)),
 			),
-			external: j.Obj(j.Field("commitAgeMinutes", j.Num(60)), j.Field("cpuState", j.Str("dead"))),
-			signals: j.Obj(
-				j.Field("sessionId", j.Str("sess-dead")),
-				j.Field("provider", j.Str("codex")),
-				j.Field("workers", j.Num(2)),
-				j.Field("paused", j.Bool(false)),
-				j.Field("commitAgeMinutes", j.Num(60)),
-				j.Field("fileActivityAgeMinutes", j.Num(60)),
-				j.Field("logAgeMinutes", j.Num(60)),
-				j.Field("cpuState", j.Str("dead")),
-				j.Field("workerPids", j.Arr()),
-				j.Field("blockedJobs", j.Num(0)),
-				j.Field("rollbackArtifacts", j.Num(0)),
+			external: p.Obj(p.Field("commitAgeMinutes", p.Num(60)), p.Field("cpuState", p.Str("dead"))),
+			signals: p.Obj(
+				p.Field("sessionId", p.Str("sess-dead")),
+				p.Field("provider", p.Str("codex")),
+				p.Field("workers", p.Num(2)),
+				p.Field("paused", p.Bool(false)),
+				p.Field("commitAgeMinutes", p.Num(60)),
+				p.Field("fileActivityAgeMinutes", p.Num(60)),
+				p.Field("logAgeMinutes", p.Num(60)),
+				p.Field("cpuState", p.Str("dead")),
+				p.Field("workerPids", p.Arr()),
+				p.Field("blockedJobs", p.Num(0)),
+				p.Field("rollbackArtifacts", p.Num(0)),
 			),
-			state: j.Obj(
-				j.Field("sessionId", j.Str("sess-dead")),
-				j.Field("decision", j.Str("respawn")),
-				j.Field("reason", j.Str("all worker activity signals are stale and the worker process is dead")),
-				j.Field("signals", j.Obj(
-					j.Field("commitAgeMinutes", j.Num(60)),
-					j.Field("fileActivityAgeMinutes", j.Num(60)),
-					j.Field("logAgeMinutes", j.Num(60)),
-					j.Field("cpuState", j.Str("dead")),
-					j.Field("blockedJobs", j.Num(0)),
-					j.Field("rollbackArtifacts", j.Num(0)),
-					j.Field("paused", j.Bool(false)),
+			state: p.Obj(
+				p.Field("sessionId", p.Str("sess-dead")),
+				p.Field("decision", p.Str("respawn")),
+				p.Field("reason", p.Str("all worker activity signals are stale and the worker process is dead")),
+				p.Field("signals", p.Obj(
+					p.Field("commitAgeMinutes", p.Num(60)),
+					p.Field("fileActivityAgeMinutes", p.Num(60)),
+					p.Field("logAgeMinutes", p.Num(60)),
+					p.Field("cpuState", p.Str("dead")),
+					p.Field("blockedJobs", p.Num(0)),
+					p.Field("rollbackArtifacts", p.Num(0)),
+					p.Field("paused", p.Bool(false)),
 				)),
-				j.Field("nextActions", j.Arr(j.Str("aios team --resume sess-dead --retry-blocked --provider codex --workers 2 --dry-run"))),
-				j.Field("readiness", j.Obj(
-					j.Field("verdict", j.Str("warning")),
-					j.Field("blockedReasons", j.Arr()),
-					j.Field("warnings", j.Arr(j.Str("all worker activity signals are stale and the worker process is dead"))),
-					j.Field("nextActions", j.Arr(j.Str("aios team --resume sess-dead --retry-blocked --provider codex --workers 2 --dry-run"))),
-					j.Field("evidence", j.Arr()),
+				p.Field("nextActions", p.Arr(p.Str("aios team --resume sess-dead --retry-blocked --provider codex --workers 2 --dry-run"))),
+				p.Field("readiness", p.Obj(
+					p.Field("verdict", p.Str("warning")),
+					p.Field("blockedReasons", p.Arr()),
+					p.Field("warnings", p.Arr(p.Str("all worker activity signals are stale and the worker process is dead"))),
+					p.Field("nextActions", p.Arr(p.Str("aios team --resume sess-dead --retry-blocked --provider codex --workers 2 --dry-run"))),
+					p.Field("evidence", p.Arr()),
 				)),
 			),
 			checkCLI: true,
@@ -278,18 +278,18 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 			defer data.Close()
 			at := time.UnixMilli(nowMS)
 			calls := 0
-			owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(ctx context.Context, request j.Value) (j.Value, error) {
+			owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(ctx context.Context, request p.Value) (p.Value, error) {
 				calls++
 				equalJSON(t, request.Get("workerPids"), tc.signals.Get("workerPids"))
 				return tc.external, nil
 			}}
 			for _, op := range []string{"team-watchdog-signals", "team-watchdog-state"} {
-				request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str(op)), j.Field("inputs", tc.options)), 0)
+				request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str(op)), p.Field("inputs", tc.options)), 0)
 				var output bytes.Buffer
 				if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 					t.Fatal(err)
 				}
-				actual, err := j.Parse(output.Bytes())
+				actual, err := p.Parse(output.Bytes())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -324,7 +324,7 @@ func TestActualWatchdogCanonicalFilesystemAndPublicSDKAgainstOriginal(t *testing
 					t.Fatalf("watchdog CLI exit=%d want=%d", exit, tc.cliExit)
 				}
 				if tc.options.Get("json").Bool {
-					got, err := j.Parse(output.Bytes())
+					got, err := p.Parse(output.Bytes())
 					if err != nil {
 						t.Fatal(err)
 					}

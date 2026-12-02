@@ -5,8 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 )
 
@@ -22,7 +21,7 @@ type Input struct {
 	Error                   string          `json:"error"`
 	Attempts                int             `json:"attempts"`
 	ElapsedMS               int64           `json:"elapsedMs"`
-	RawJSON                 *j.Value        `json:"rawJson"`
+	RawJSON                 *p.Value        `json:"rawJson"`
 	OutputText              string          `json:"outputText"`
 	RawCommandOutput        string          `json:"rawCommandOutput"`
 	CompactOutputText       *string         `json:"compactOutputText"`
@@ -31,22 +30,22 @@ type Input struct {
 }
 
 func slice(text string, limit int, marker bool) string {
-	units := text16.Units(text)
-	if len(units) <= limit {
+	runes := []rune(text)
+	if len(runes) <= limit {
 		return text
 	}
-	text = text16.FromUnits(units[:limit])
+	text = string(runes[:limit])
 	if marker {
 		text += "\n...[truncated]"
 	}
 	return text
 }
 func failureReason(base string, exit int, raw string) string {
-	base = text16.TrimSpace(base)
+	base = strings.TrimSpace(base)
 	fallback := fmt.Sprintf("exit=%d", exit)
 	first := ""
-	for _, line := range strings.Split(text16.TrimSpace(raw), "\n") {
-		if first = text16.TrimSpace(line); first != "" {
+	for _, line := range strings.Split(strings.TrimSpace(raw), "\n") {
+		if first = strings.TrimSpace(line); first != "" {
 			break
 		}
 	}
@@ -62,7 +61,7 @@ func failureReason(base string, exit int, raw string) string {
 	return fallback + "; " + first
 }
 func baseRun(in Input) dag.Run {
-	executor := text16.TrimSpace(in.Job.Launch.Executor)
+	executor := strings.TrimSpace(in.Job.Launch.Executor)
 	if executor == "" {
 		executor = "unknown"
 	}
@@ -85,11 +84,11 @@ func blocked(in Input, reason, raw string) dag.Run {
 	if output == "" {
 		output = "unknown"
 	}
-	run.Output = dag.Output{Type: output, Error: text16.TrimSpace(reason)}
+	run.Output = dag.Output{Type: output, Error: strings.TrimSpace(reason)}
 	if run.Output.Error == "" {
 		run.Output.Error = "blocked"
 	}
-	if text16.TrimSpace(raw) != "" {
+	if strings.TrimSpace(raw) != "" {
 		run.Output.Raw = slice(raw, 8000, true)
 	}
 	return run
@@ -124,19 +123,19 @@ func Finalize(in Input) dag.Run {
 		return blocked(in, "Failed to parse JSON handoff from subagent output", compactRaw)
 	}
 	payload := dag.NormalizeHandoff(*in.RawJSON)
-	if role := text16.TrimSpace(in.Job.Role); role != "" {
+	if role := strings.TrimSpace(in.Job.Role); role != "" {
 		payload.From = role
 	}
-	if target := text16.TrimSpace(in.Job.Launch.Target); target != "" {
+	if target := strings.TrimSpace(in.Job.Launch.Target); target != "" {
 		payload.To = target
 	}
-	if title := text16.TrimSpace(in.Plan.Title); title != "" {
+	if title := strings.TrimSpace(in.Plan.Title); title != "" {
 		payload.Task = title
 	}
 	if payload.Context == "" {
-		payload.Context = text16.TrimSpace(in.Plan.Context)
+		payload.Context = strings.TrimSpace(in.Plan.Context)
 		if payload.Context == "" {
-			payload.Context = text16.TrimSpace(in.Phase.Responsibility)
+			payload.Context = strings.TrimSpace(in.Phase.Responsibility)
 		}
 		if payload.Context == "" {
 			payload.Context = "context missing"

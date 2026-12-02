@@ -9,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // GroupchatInput is the original finite groupchat fixture surface: a blueprint
@@ -123,7 +122,7 @@ func groupchatPhases(blueprint string) []dag.Phase {
 // Groupchat drives the canonical groupchat.Run over a finite speaker fixture.
 func Groupchat(raw json.RawMessage) (GroupchatResult, error) {
 	var in GroupchatInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return GroupchatResult{}, err
 	}
 	speakers := &groupchatSpeakers{failure: in.SpeakerFailure, hookFault: in.RequiredHookFault}

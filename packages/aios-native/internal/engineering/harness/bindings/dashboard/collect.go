@@ -13,8 +13,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -32,14 +31,14 @@ type Dashboard struct {
 	Now    func() time.Time
 }
 
-func object(file string) j.Value {
+func object(file string) p.Value {
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return j.Value{}
+		return p.Value{}
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
-		return j.Value{}
+		return p.Value{}
 	}
 	return value
 }
@@ -79,7 +78,7 @@ func (d Dashboard) Collect(ctx context.Context) (map[string]any, error) {
 			}
 		}
 	}
-	workItems, settlements := []j.Value{}, []j.Value{}
+	workItems, settlements := []p.Value{}, []p.Value{}
 	root := filepath.Join(d.Data.WorkspaceRoot, ".rex-harness")
 	if entries, err := os.ReadDir(filepath.Join(root, "workflows")); err == nil {
 		for _, entry := range entries {
@@ -104,19 +103,19 @@ func (d Dashboard) Collect(ctx context.Context) (map[string]any, error) {
 			if err != nil {
 				break
 			}
-			rows := []j.Value{}
+			rows := []p.Value{}
 			for _, line := range strings.Split(string(raw), "\n") {
-				if text16.TrimSpace(line) == "" {
+				if strings.TrimSpace(line) == "" {
 					continue
 				}
-				value, err := j.Parse([]byte(line))
+				value, err := p.Parse([]byte(line))
 				if err != nil {
 					break settlementFiles
 				}
 				rows = append(rows, value)
 			}
 			for _, row := range rows[max(0, len(rows)-20):] {
-				value := j.Obj(j.Field("workflowActivationId", j.Str(strings.TrimSuffix(entry.Name(), ".ndjson"))))
+				value := p.Obj(p.Field("workflowActivationId", p.Str(strings.TrimSuffix(entry.Name(), ".ndjson"))))
 				for _, key := range row.Keys() {
 					value.Set(key, row.Get(key))
 				}
@@ -126,7 +125,7 @@ func (d Dashboard) Collect(ctx context.Context) (map[string]any, error) {
 	}
 	comparator := collate.New(language.AmericanEnglish)
 	sort.SliceStable(settlements, func(a, b int) bool {
-		return comparator.CompareString(j.First(settlements[a].Get("settledAt"), j.Str("")).JSString(), j.First(settlements[b].Get("settledAt"), j.Str("")).JSString()) < 0
+		return comparator.CompareString(p.First(settlements[a].Get("settledAt"), p.Str("")).String(), p.First(settlements[b].Get("settledAt"), p.Str("")).String()) < 0
 	})
 	settlements = settlements[max(0, len(settlements)-20):]
 	byStatus := map[string]int{}
@@ -135,15 +134,15 @@ func (d Dashboard) Collect(ctx context.Context) (map[string]any, error) {
 		if proposals, err := d.Dream.Proposals(ctx); err == nil {
 			count = len(proposals)
 			for _, proposal := range proposals {
-				raw, err := text16.Marshal(proposal)
+				raw, err := p.MarshalJSONValue(proposal)
 				if err != nil {
 					return nil, err
 				}
-				value, err := j.Parse(raw)
+				value, err := p.Parse(raw)
 				if err != nil {
 					return nil, err
 				}
-				byStatus[value.Get("status").JSString()]++
+				byStatus[value.Get("status").String()]++
 			}
 		}
 	}
@@ -166,11 +165,11 @@ func (d Dashboard) Dashboard(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := text16.Marshal(data)
+	raw, err := p.MarshalJSONValue(data)
 	if err != nil {
 		return nil, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return nil, err
 	}

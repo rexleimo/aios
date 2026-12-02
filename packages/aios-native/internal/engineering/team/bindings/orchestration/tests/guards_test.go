@@ -13,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func TestOriginalTextGuardWarningsAndPublicReturnShape(t *testing.T) {
@@ -164,7 +163,7 @@ func TestOriginalTextGuardWarningsAndPublicReturnShape(t *testing.T) {
 			}
 			expected := ""
 			if len(c.warnings) > 0 {
-				expected = text16.UTF8(strings.Join(c.warnings, "\n")) + "\n"
+				expected = strings.Join(c.warnings, "\n") + "\n"
 			}
 			if warnings.String() != expected {
 				t.Fatalf("warning bytes native=%q source=%q", warnings.String(), expected)

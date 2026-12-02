@@ -11,12 +11,12 @@ import (
 	clioptions "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/options"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func admissionFacts(output json.RawMessage, workspace string) (map[string]any, bool, error) {
 	var value map[string]any
-	if err := text16.Unmarshal(output, &value); err != nil {
+	if err := json.Unmarshal(output, &value); err != nil {
 		return nil, false, err
 	}
 	exit, present := value["exitCode"]
@@ -49,23 +49,23 @@ func Planning(op string, input, output json.RawMessage, workspace string) (map[s
 		var request struct {
 			Unknown []string `json:"unknownOptions"`
 		}
-		if err := text16.Unmarshal(output, &value); err != nil {
+		if err := json.Unmarshal(output, &value); err != nil {
 			return nil, err
 		}
-		if err := text16.Unmarshal(input, &options); err != nil {
+		if err := json.Unmarshal(input, &options); err != nil {
 			return nil, err
 		}
-		if err := text16.Unmarshal(input, &request); err != nil {
+		if err := json.Unmarshal(input, &request); err != nil {
 			return nil, err
 		}
 		_, normalizationErr := application.NormalizeWork(options, nil)
 		parsed, help, parseErr := clioptions.Parse("work", request.Unknown)
 		var actual application.Options
-		encoded, err := text16.Marshal(value["parserOptions"])
+		encoded, err := p.MarshalJSONValue(value["parserOptions"])
 		if err != nil {
 			return nil, err
 		}
-		if err = text16.Unmarshal(encoded, &actual); err != nil {
+		if err = json.Unmarshal(encoded, &actual); err != nil {
 			return nil, err
 		}
 		parseMatches := value["parserHelp"] == help && reflect.DeepEqual(actual, parsed)
@@ -84,10 +84,10 @@ func Planning(op string, input, output json.RawMessage, workspace string) (map[s
 	}
 	var result fixtures.PlanningResult
 	var request fixtures.PlanningInput
-	if err := text16.Unmarshal(output, &result); err != nil {
+	if err := json.Unmarshal(output, &result); err != nil {
 		return nil, err
 	}
-	if err := text16.Unmarshal(input, &request); err != nil {
+	if err := json.Unmarshal(input, &request); err != nil {
 		return nil, err
 	}
 	if result.AdmissionError != "" {

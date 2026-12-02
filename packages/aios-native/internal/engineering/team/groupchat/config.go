@@ -1,46 +1,46 @@
 package groupchat
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"math"
+	"strings"
 )
 
 // NormalizeConfigValue preserves Number.isFinite, floor and falsy defaults at the
 // public JSON boundary; typed Go zero values remain constructor defaults.
-func NormalizeConfigValue(source j.Value) j.Value {
-	integer := func(key string, fallback, low, high float64) j.Value {
+func NormalizeConfigValue(source p.Value) p.Value {
+	integer := func(key string, fallback, low, high float64) p.Value {
 		n := fallback
 		v := source.Get(key)
-		if v.Kind == j.Number && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) {
+		if v.Kind == p.NumberKind && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) {
 			n = math.Floor(v.Num)
 		}
-		return j.Num(math.Max(low, math.Min(high, n)))
+		return p.Num(math.Max(low, math.Min(high, n)))
 	}
 	strategy := "blueprint-phases"
-	if v := source.Get("speakerStrategy"); v.Kind == j.String && (v.Text == strategy || v.Text == "round-robin" || v.Text == "handoff-target") {
+	if v := source.Get("speakerStrategy"); v.Kind == p.StringKind && (v.Text == strategy || v.Text == "round-robin" || v.Text == "handoff-target") {
 		strategy = v.Text
 	}
 	termination := "consensus"
-	if v := source.Get("terminationCheck"); v.Kind == j.String && (v.Text == termination || v.Text == "max-rounds" || v.Text == "reviewer-ok") {
+	if v := source.Get("terminationCheck"); v.Kind == p.StringKind && (v.Text == termination || v.Text == "max-rounds" || v.Text == "reviewer-ok") {
 		termination = v.Text
 	}
 	timeout := 600000.0
-	if v := source.Get("timeoutMs"); v.Kind == j.Number && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) && v.Num > 0 {
+	if v := source.Get("timeoutMs"); v.Kind == p.NumberKind && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) && v.Num > 0 {
 		timeout = math.Floor(v.Num)
 	}
 	session := "groupchat"
 	if v := source.Get("sessionId"); v.Truthy() {
-		session = text16.TrimSpace(v.JSString())
+		session = strings.TrimSpace(v.String())
 		if session == "" {
 			session = "groupchat"
 		}
 	}
-	return j.Obj(j.Field("maxRounds", integer("maxRounds", 10, 1, 50)), j.Field("concurrency", integer("concurrency", 3, 1, 20)), j.Field("speakerStrategy", j.Str(strategy)), j.Field("terminationCheck", j.Str(termination)), j.Field("timeoutMs", j.Num(timeout)), j.Field("sessionId", j.Str(session)))
+	return p.Obj(p.Field("maxRounds", integer("maxRounds", 10, 1, 50)), p.Field("concurrency", integer("concurrency", 3, 1, 20)), p.Field("speakerStrategy", p.Str(strategy)), p.Field("terminationCheck", p.Str(termination)), p.Field("timeoutMs", p.Num(timeout)), p.Field("sessionId", p.Str(session)))
 }
 
 func (c *Config) UnmarshalJSON(raw []byte) error {
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return err
 	}

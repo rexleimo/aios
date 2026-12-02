@@ -3,8 +3,10 @@ package operations
 
 import (
 	"context"
+	"strings"
+	"unicode"
+
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Binding struct {
@@ -27,20 +29,26 @@ type LaunchGate struct {
 	Reason  string   `json:"reason"`
 }
 
+func trimRef(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '\ufeff'
+	})
+}
+
 func WorkItemKey(job dag.Job) string {
 	for _, ref := range job.Launch.WorkRefs {
-		if ref = text16.TrimSpace(ref); ref != "" {
+		if ref = trimRef(ref); ref != "" {
 			return ref
 		}
 	}
-	return text16.TrimSpace(job.ID)
+	return trimRef(job.ID)
 }
 func RequiresIsolation(job dag.Job, phase dag.Phase) bool {
 	if !phase.Editable && !job.Launch.Editable {
 		return false
 	}
 	for _, ref := range job.Launch.WorkRefs {
-		if text16.TrimSpace(ref) != "" {
+		if trimRef(ref) != "" {
 			return true
 		}
 	}

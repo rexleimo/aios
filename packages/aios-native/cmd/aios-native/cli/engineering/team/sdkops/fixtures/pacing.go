@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"time"
 )
 
@@ -36,7 +35,7 @@ type CadenceResult struct {
 
 func pacingInput(raw json.RawMessage) (PacingInput, time.Time, error) {
 	var input PacingInput
-	if err := text16.Unmarshal(raw, &input); err != nil {
+	if err := json.Unmarshal(raw, &input); err != nil {
 		return input, time.Time{}, err
 	}
 	now := time.UnixMilli(1700000000000)

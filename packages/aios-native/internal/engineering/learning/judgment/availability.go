@@ -29,12 +29,12 @@ func Availability(vendor string, config Value, o Options) (Value, error) {
 	return c.O("available", enabled && credential, "enabled", enabled, "credentialPresent", credential, "reason", reason, "vendor", vendor, "vendorConfig", vc, "vendorEntry", entry, "configPath", loaded.Path, "configExists", loaded.Exists, "warnings", loaded.Warnings), nil
 }
 func DescribeAvailability(a Value) string {
-	vendor, file := a.Get("vendor").JSString(), a.Get("configPath").JSString()
+	vendor, file := a.Get("vendor").String(), a.Get("configPath").String()
 	if !a.Get("enabled").Truthy() {
 		return fmt.Sprintf("judgment disabled for \"%s\" (config: %s)", vendor, file)
 	}
 	if !a.Get("credentialPresent").Truthy() {
-		return fmt.Sprintf("judgment enabled for \"%s\" but %s is not set in this process", vendor, a.Get("vendorEntry").Get("credentialEnvVar").JSString())
+		return fmt.Sprintf("judgment enabled for \"%s\" but %s is not set in this process", vendor, a.Get("vendorEntry").Get("credentialEnvVar").String())
 	}
-	return fmt.Sprintf("judgment enabled for \"%s\" (model %s, config: %s)", vendor, a.Get("vendorConfig").Get("model").JSString(), file)
+	return fmt.Sprintf("judgment enabled for \"%s\" (model %s, config: %s)", vendor, a.Get("vendorConfig").Get("model").String(), file)
 }

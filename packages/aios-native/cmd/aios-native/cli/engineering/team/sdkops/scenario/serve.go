@@ -21,8 +21,8 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/adapters"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/transports"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func Digest(raw []byte) string { sum := sha256.Sum256(raw); return hex.EncodeToString(sum[:]) }
@@ -32,7 +32,7 @@ func Load(file string) (Setup, error) {
 	if err != nil {
 		return setup, err
 	}
-	err = text16.Unmarshal(raw, &setup)
+	err = json.Unmarshal(raw, &setup)
 	if err != nil {
 		return setup, err
 	}
@@ -51,14 +51,14 @@ func Original(request Request, fixture PreparedCase) ([]byte, error) {
 		return nil, errors.New("original request source hash changed")
 	}
 	var original, actual map[string]any
-	if err = text16.Unmarshal(raw, &original); err != nil {
+	if err = json.Unmarshal(raw, &original); err != nil {
 		return nil, err
 	}
-	encoded, err := text16.Marshal(request)
+	encoded, err := p.MarshalJSONValue(request)
 	if err != nil {
 		return nil, err
 	}
-	if err = text16.Unmarshal(encoded, &actual); err != nil {
+	if err = json.Unmarshal(encoded, &actual); err != nil {
 		return nil, err
 	}
 	delete(actual, "setupHandle")
@@ -113,7 +113,7 @@ func Serve(ctx context.Context, input io.Reader, output io.Writer, b Bindings) e
 		return err
 	}
 	var request Request
-	if err := text16.Unmarshal(raw, &request); err != nil {
+	if err := json.Unmarshal(raw, &request); err != nil {
 		return err
 	}
 	if request.ScenarioID == "" || request.SetupHandle == "" {
@@ -147,7 +147,7 @@ func Serve(ctx context.Context, input io.Reader, output io.Writer, b Bindings) e
 	if err != nil {
 		return err
 	}
-	result, err := text16.Marshal(value)
+	result, err := p.MarshalJSONValue(value)
 	if err != nil {
 		return err
 	}

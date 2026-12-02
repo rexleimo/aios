@@ -17,7 +17,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/routing"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type fixtureActions struct{}
@@ -341,7 +341,7 @@ func TestDefaultPreparationAgainstOriginalPublicOrchestrate(t *testing.T) {
 			if actual.ExitCode != c.wantExit {
 				t.Fatalf("exit native=%d want=%d", actual.ExitCode, c.wantExit)
 			}
-			gb, err := text16.Marshal(actual.Report)
+			gb, err := p.MarshalJSONValue(actual.Report)
 			if err != nil {
 				t.Fatal(err)
 			}

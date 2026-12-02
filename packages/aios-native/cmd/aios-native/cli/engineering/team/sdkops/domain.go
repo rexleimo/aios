@@ -17,8 +17,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state/dispatch"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Domain exposes actual domain operations. Test scenarios and observed verdicts
@@ -32,7 +31,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 	}
 	switch op {
 	case "enforcer-config", "enforcer-idle", "enforcer-action":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
@@ -54,7 +53,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 			ElapsedMS float64        `json:"elapsedMs"`
 			Now       *int64         `json:"nowMs"`
 		}
-		if err := text16.Unmarshal(raw, &in); err != nil {
+		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, true, err
 		}
 		now := time.Now()
@@ -75,12 +74,12 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		}
 		return in.Report["dispatchEvidence"], true, nil
 	case "dispatch-evidence-project":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
 		now := time.Now()
-		if n := v.Get("nowMs"); n.Kind == j.Number {
+		if n := v.Get("nowMs"); n.Kind == p.NumberKind {
 			now = time.UnixMilli(int64(n.Num))
 		}
 		in, err := dispatch.Build(dispatch.Input{Session: v.Get("sessionId").Text, Artifact: v.Get("artifactPath").Text, Report: v.Get("report"), Now: now, ElapsedMS: v.Get("elapsedMs").Num})
@@ -100,12 +99,12 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		return map[string]any{"payload": in.Payload, "event": in.Event, "checkpoint": checkpoint, "mode": in.Mode, "jobCount": in.JobCount}, true, nil
 	case "finalize-phase":
 		var in phaseapp.Input
-		if err := text16.Unmarshal(raw, &in); err != nil {
+		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, true, err
 		}
 		return phaseapp.Finalize(in), true, nil
 	case "watchdog-decision", "watchdog-readiness", "status-skill-options":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
@@ -117,7 +116,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		}
 		return operations.StatusSkillOptions(v), true, nil
 	case "normalize-handoff":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
@@ -129,15 +128,15 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		}
 		return groupchat.ExtractHandoff(text), true, nil
 	case "normalize-groupchat-config":
-		value, err := j.Parse(raw)
+		value, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
 		return groupchat.NormalizeConfigValue(value), true, nil
 	case "groupchat-rounds":
-		var p dag.Plan
-		err := json.Unmarshal(raw, &p)
-		return groupchat.Rounds(p), true, err
+		var planDoc dag.Plan
+		err := json.Unmarshal(raw, &planDoc)
+		return groupchat.Rounds(planDoc), true, err
 	case "parse-harness-output":
 		var text string
 		err := json.Unmarshal(raw, &text)
@@ -150,11 +149,11 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 			Config    *scheduling.CadenceConfig `json:"config"`
 			Now       *int64                    `json:"nowMs"`
 		}
-		if err := text16.Unmarshal(raw, &in); err != nil {
+		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, true, err
 		}
 		if in.Iteration == nil {
-			if err := text16.Unmarshal(raw, &in.Iteration); err != nil {
+			if err := json.Unmarshal(raw, &in.Iteration); err != nil {
 				return nil, true, err
 			}
 		}
@@ -212,7 +211,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		err := json.Unmarshal(raw, &in)
 		return journal.LegacyLease(in.Owner, in.Self, in.Identity), true, err
 	case "build-replay":
-		in, err := j.Parse(raw)
+		in, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
@@ -265,7 +264,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 			DryRun   bool      `json:"dryRun"`
 			Now      *int64    `json:"nowMs"`
 		}
-		if err := text16.Unmarshal(raw, &in); err != nil {
+		if err := json.Unmarshal(raw, &in); err != nil {
 			return nil, true, err
 		}
 		now := time.Now()
@@ -297,7 +296,7 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 	case "journal":
 		return journalHandler(raw)
 	case "journal-transform":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
@@ -310,12 +309,12 @@ func Domain(ctx context.Context, op string, raw json.RawMessage, journalHandler 
 		}
 		return journal.ReadJSON(file), true, nil
 	case "normalize-journal-summary", "normalize-journal-iteration", "normalize-journal-pacing":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, true, err
 		}
 		now := time.Now()
-		if n := v.Get("nowMs"); n.Kind == j.Number {
+		if n := v.Get("nowMs"); n.Kind == p.NumberKind {
 			now = time.UnixMilli(int64(n.Num))
 		}
 		if op == "normalize-journal-pacing" {

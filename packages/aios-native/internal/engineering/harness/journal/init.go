@@ -2,8 +2,7 @@ package journal
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +27,7 @@ func RelativePath(root, file string) string {
 	return filepath.ToSlash(absolute)
 }
 func (s Store) writeText(name, text string) error {
-	return s.writeAtomic(name, []byte(text16.UTF8(text)))
+	return s.writeAtomic(name, []byte(text))
 }
 func (s Store) ReadControl() (map[string]any, error) {
 	if strings.TrimSpace(s.Session) == "" {
@@ -36,7 +35,7 @@ func (s Store) ReadControl() (map[string]any, error) {
 	}
 	raw := ReadJSON(s.Paths()["controlPath"])
 	now, _ := time.Parse(time.RFC3339Nano, s.now())
-	return valueMap(SourceControl(j.Str(s.Session), raw, now))
+	return valueMap(SourceControl(p.Str(s.Session), raw, now))
 }
 func (s Store) normalizeControl(input map[string]any) (map[string]any, error) {
 	raw, err := mapValue(input)
@@ -44,7 +43,7 @@ func (s Store) normalizeControl(input map[string]any) (map[string]any, error) {
 		return nil, err
 	}
 	now, _ := time.Parse(time.RFC3339Nano, s.now())
-	return valueMap(SourceControl(j.Str(s.Session), raw, now))
+	return valueMap(SourceControl(p.Str(s.Session), raw, now))
 }
 func (s Store) WriteControl(input map[string]any) (map[string]any, error) {
 	if strings.TrimSpace(s.Session) == "" {

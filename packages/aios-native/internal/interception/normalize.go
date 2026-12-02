@@ -5,33 +5,28 @@ import (
 	"strconv"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type request struct {
 	kind, host, session                  string
-	cwd, payload, capabilities, metadata j.Value
+	cwd, payload, capabilities, metadata p.Value
 }
 type output struct {
 	raw, stdout, stderr, command, tool string
 	exit                               float64
 }
 
-func normalize(v j.Value) (request, error) {
-	if e := v.RequireObject(); e != nil {
+func normalize(v p.Value) (request, error) {
+	if e := p.RequireObject(v); e != nil {
 		return request{}, e
 	}
-	for _, value := range []j.Value{j.First(v.Get("kind"), j.Str("")), j.First(v.Get("host"), j.Str("")), j.First(v.Get("sessionId"), j.Str("default"))} {
-		if err := value.CheckCoercion(); err != nil {
-			return request{}, err
-		}
-	}
 	r := request{
-		kind:    j.Trim(j.First(v.Get("kind"), j.Str("")).JSString()),
-		host:    j.Trim(j.First(v.Get("host"), j.Str("")).JSString()),
-		session: j.Trim(j.First(v.Get("sessionId"), j.Str("default")).JSString()),
-		cwd:     j.First(v.Get("cwd"), j.Str("")), payload: j.Coalesce(v.Get("payload"), j.Obj()),
-		capabilities: j.Coalesce(v.Get("capabilities"), j.Obj()), metadata: j.Coalesce(v.Get("metadata"), j.Obj()),
+		kind:    strings.TrimSpace(p.First(v.Get("kind"), p.Str("")).String()),
+		host:    strings.TrimSpace(p.First(v.Get("host"), p.Str("")).String()),
+		session: strings.TrimSpace(p.First(v.Get("sessionId"), p.Str("default")).String()),
+		cwd:     p.First(v.Get("cwd"), p.Str("")), payload: p.Coalesce(v.Get("payload"), p.Obj()),
+		capabilities: p.Coalesce(v.Get("capabilities"), p.Obj()), metadata: p.Coalesce(v.Get("metadata"), p.Obj()),
 	}
 	if r.host == "" {
 		r.host = "unknown"
@@ -44,15 +39,9 @@ func normalize(v j.Value) (request, error) {
 	}
 	return r, nil
 }
-func normalizeOutput(p j.Value) (output, error) {
-	status := j.Coalesce(p.Get("exitCode"), p.Get("exit_code"), p.Get("status"))
-	for _, value := range []j.Value{status, j.First(p.Get("command"), j.Str("")), j.First(p.Get("toolName"), j.Str(""))} {
-		if err := value.CheckCoercion(); err != nil {
-			return output{}, err
-		}
-	}
-	stdout := stringifyOutput(j.Coalesce(p.Get("stdout"), p.Get("output"), p.Get("result"), j.Str("")))
-	stderr := stringifyOutput(j.Coalesce(p.Get("stderr"), j.Str("")))
+func normalizeOutput(payload p.Value) (output, error) {
+	stdout := stringifyOutput(p.Coalesce(payload.Get("stdout"), payload.Get("output"), payload.Get("result"), p.Str("")))
+	stderr := stringifyOutput(p.Coalesce(payload.Get("stderr"), p.Str("")))
 	raw := stdout
 	if stderr != "" {
 		if stdout != "" {
@@ -61,30 +50,30 @@ func normalizeOutput(p j.Value) (output, error) {
 		raw += stderr
 	}
 	return output{raw: raw, stdout: stdout, stderr: stderr,
-		exit:    exitCode(j.Coalesce(p.Get("exitCode"), p.Get("exit_code"), p.Get("status"))),
-		command: j.First(p.Get("command"), j.Str("")).JSString(), tool: j.First(p.Get("toolName"), j.Str("")).JSString()}, nil
+		exit:    exitCode(p.Coalesce(payload.Get("exitCode"), payload.Get("exit_code"), payload.Get("status"))),
+		command: p.First(payload.Get("command"), p.Str("")).String(), tool: p.First(payload.Get("toolName"), p.Str("")).String()}, nil
 }
-func stringifyOutput(v j.Value) string {
+func stringifyOutput(v p.Value) string {
 	if v.Nullish() {
 		return ""
 	}
-	if v.Kind == j.String {
+	if v.Kind == p.StringKind {
 		return v.Text
 	}
-	b, e := j.Stringify(v, 2)
+	b, e := p.Stringify(v, 2)
 	if e != nil {
-		return v.JSString()
+		return v.String()
 	}
 	return string(b)
 }
-func exitCode(v j.Value) float64 {
-	if v.Nullish() || v.Kind == j.String && v.Text == "" {
+func exitCode(v p.Value) float64 {
+	if v.Nullish() || v.Kind == p.StringKind && v.Text == "" {
 		return 0
 	}
-	if v.Kind == j.Number && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num) {
+	if v.Kind == p.NumberKind && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num) {
 		return v.Num
 	}
-	s := j.Trim(v.JSString())
+	s := strings.TrimSpace(v.String())
 	end := 0
 	if strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
 		end++
@@ -102,10 +91,10 @@ func exitCode(v j.Value) float64 {
 	}
 	return n
 }
-func defaults() j.Value {
-	return j.Obj(j.Field("minRawBytes", j.Num(2048)), j.Field("maxSummaryLines", j.Num(8)), j.Field("maxKeyLines", j.Num(12)), j.Field("maxErrorLines", j.Num(8)))
+func defaults() p.Value {
+	return p.Obj(p.Field("minRawBytes", p.Num(2048)), p.Field("maxSummaryLines", p.Num(8)), p.Field("maxKeyLines", p.Num(12)), p.Field("maxErrorLines", p.Num(8)))
 }
-func thresholds(v j.Value) j.Value {
+func thresholds(v p.Value) p.Value {
 	d := defaults()
 	for _, k := range v.Keys() {
 		d.Set(k, v.Get(k))
@@ -122,10 +111,10 @@ func source(kind string) string {
 	return kind
 }
 func event(kind string) string { return strings.TrimPrefix(kind, "agent.") }
-func stringsValue(values []string) j.Value {
-	v := j.Arr()
+func stringsValue(values []string) p.Value {
+	v := p.Arr()
 	for _, s := range values {
-		v.Items = append(v.Items, j.Str(s))
+		v.Items = append(v.Items, p.Str(s))
 	}
 	return v
 }

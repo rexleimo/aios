@@ -1,24 +1,24 @@
 package projection
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"time"
 )
 
 var capabilityKeys = []string{"read", "write", "network", "browser", "sideEffect"}
 
-func capabilitySet(level string) j.Value {
-	out := j.Obj()
+func capabilitySet(level string) p.Value {
+	out := p.Obj()
 	for _, key := range capabilityKeys {
-		out.Set(key, j.Str(level))
+		out.Set(key, p.Str(level))
 	}
 	return out
 }
 func stamp(now time.Time) string { return now.UTC().Format("2006-01-02T15:04:05.000Z") }
 
-func Capabilities(dispatch j.Value, mode, runtime string, now time.Time) j.Value {
+func Capabilities(dispatch p.Value, mode, runtime string, now time.Time) p.Value {
 	if dispatch.Nullish() {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	entries := dispatch.Get("executorDetails").Items
 	if len(entries) == 0 {
@@ -26,7 +26,7 @@ func Capabilities(dispatch j.Value, mode, runtime string, now time.Time) j.Value
 			entries = append(entries, object("id", text(raw), "label", text(raw)))
 		}
 	}
-	rows := j.Arr()
+	rows := p.Arr()
 	summary := capabilitySet("no")
 	for _, entry := range entries {
 		id := text(entry.Get("id"))
@@ -38,7 +38,7 @@ func Capabilities(dispatch j.Value, mode, runtime string, now time.Time) j.Value
 		for _, job := range dispatch.Get("jobs").Items {
 			if text(job.Get("launchSpec").Get("executor")) == id {
 				count++
-				editable = editable || (job.Get("launchSpec").Get("canEditFiles").Kind == j.Boolean && job.Get("launchSpec").Get("canEditFiles").Bool)
+				editable = editable || (job.Get("launchSpec").Get("canEditFiles").Kind == p.BoolKind && job.Get("launchSpec").Get("canEditFiles").Bool)
 			}
 		}
 		caps := capabilitySet("no")
@@ -46,16 +46,16 @@ func Capabilities(dispatch j.Value, mode, runtime string, now time.Time) j.Value
 		if count > 0 {
 			switch id {
 			case "local-merge-gate":
-				caps.Set("read", j.Str("yes"))
+				caps.Set("read", p.Str("yes"))
 			case "local-phase", "local-control":
-				caps.Set("read", j.Str("yes"))
+				caps.Set("read", p.Str("yes"))
 				if mode == "live" {
-					caps.Set("network", j.Str("unknown"))
-					caps.Set("browser", j.Str("unknown"))
-					caps.Set("sideEffect", j.Str("unknown"))
+					caps.Set("network", p.Str("unknown"))
+					caps.Set("browser", p.Str("unknown"))
+					caps.Set("sideEffect", p.Str("unknown"))
 					if editable {
-						caps.Set("write", j.Str("yes"))
-						caps.Set("sideEffect", j.Str("yes"))
+						caps.Set("write", p.Str("yes"))
+						caps.Set("sideEffect", p.Str("yes"))
 					}
 				}
 			default:
@@ -87,7 +87,7 @@ func Capabilities(dispatch j.Value, mode, runtime string, now time.Time) j.Value
 		for _, key := range capabilityKeys {
 			old, next := summary.Get(key).Text, caps.Get(key).Text
 			if old != "yes" && (next == "yes" || next == "unknown") {
-				summary.Set(key, j.Str(next))
+				summary.Set(key, p.Str(next))
 			}
 		}
 	}

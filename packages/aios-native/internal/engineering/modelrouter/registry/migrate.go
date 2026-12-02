@@ -2,12 +2,13 @@ package registry
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Migrate upgrades only declared assignment fields. Catalog/model/group IDs and
 // unknown metadata remain literal, including identifiers named auto or group:x.
-func Migrate(document j.Value) (out j.Value, err error) {
+func Migrate(document p.Value) (out p.Value, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if e, ok := failure.(error); ok {
@@ -17,41 +18,41 @@ func Migrate(document j.Value) (out j.Value, err error) {
 			}
 		}
 	}()
-	Persisted(j.Value{Kind: j.Null}, document)
-	convert := func(v j.Value) j.Value {
+	Persisted(p.Null(), document)
+	convert := func(v p.Value) p.Value {
 		target := Persisted(v, document)
 		if target == nil {
 			return v
 		}
-		return j.Str(target.Ref)
+		return p.Str(target.Ref)
 	}
-	var assignments func(j.Value) j.Value
-	assignments = func(value j.Value) j.Value {
-		if value.Kind == j.String {
+	var assignments func(p.Value) p.Value
+	assignments = func(value p.Value) p.Value {
+		if value.Kind == p.StringKind {
 			return convert(value)
 		}
 		out := Clone(value)
-		if out.Kind == j.Array {
+		if out.Kind == p.ArrayKind {
 			for i, v := range out.Items {
 				out.Items[i] = assignments(v)
 			}
-		} else if out.Kind == j.Object {
+		} else if out.Kind == p.ObjectKind {
 			for _, key := range out.Keys() {
 				out.Set(key, assignments(out.Get(key)))
 			}
 		}
 		return out
 	}
-	record := func(value j.Value, field string) j.Value {
+	record := func(value p.Value, field string) p.Value {
 		out := Clone(value)
-		if out.Kind != j.Object {
+		if out.Kind != p.ObjectKind {
 			return out
 		}
-		if out.Get(field).Kind != j.Undefined {
+		if out.Get(field).Kind != p.Missing {
 			out.Set(field, convert(out.Get(field)))
 		}
 		fallback := out.Get("fallback")
-		if fallback.Kind == j.Array {
+		if fallback.Kind == p.ArrayKind {
 			for i, v := range fallback.Items {
 				fallback.Items[i] = convert(v)
 			}
@@ -60,7 +61,7 @@ func Migrate(document j.Value) (out j.Value, err error) {
 		return out
 	}
 	out = Clone(document)
-	if out.Get("activeModel").Kind != j.Undefined {
+	if out.Get("activeModel").Kind != p.Missing {
 		out.Set("activeModel", convert(out.Get("activeModel")))
 	}
 	for _, field := range []string{"clientDefaults", "envModels"} {
@@ -82,13 +83,13 @@ func Migrate(document j.Value) (out j.Value, err error) {
 		}
 		out.Set("roleDefaults", roles)
 	}
-	if rules := out.Get("routingRules"); rules.Kind == j.Array {
+	if rules := out.Get("routingRules"); rules.Kind == p.ArrayKind {
 		for i, row := range rules.Items {
 			rules.Items[i] = record(row, "primary")
 		}
 		out.Set("routingRules", rules)
 	}
-	if intents := out.Get("intentRouting"); intents.Get("intents").Kind == j.Array {
+	if intents := out.Get("intentRouting"); intents.Get("intents").Kind == p.ArrayKind {
 		rows := intents.Get("intents")
 		for i, row := range rows.Items {
 			rows.Items[i] = record(row, "modelId")
@@ -96,6 +97,6 @@ func Migrate(document j.Value) (out j.Value, err error) {
 		intents.Set("intents", rows)
 		out.Set("intentRouting", intents)
 	}
-	out.Set("targetRefVersion", j.Num(1))
+	out.Set("targetRefVersion", p.Num(1))
 	return out, nil
 }

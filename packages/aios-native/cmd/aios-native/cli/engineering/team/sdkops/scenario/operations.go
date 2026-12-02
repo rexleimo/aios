@@ -17,21 +17,21 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // The original envelope includes parser and missing-task probes. Preserve the
 // actual public errors as observations; never invent a preparation/readiness port.
 func (b Bindings) work(ctx context.Context, request Request) (any, error) {
 	var options application.Options
-	if err := text16.Unmarshal(request.Inputs, &options); err != nil {
+	if err := json.Unmarshal(request.Inputs, &options); err != nil {
 		return nil, err
 	}
 	var probe struct {
 		Unknown   []string `json:"unknownOptions"`
 		BothFlags bool     `json:"teamBothModeFlags"`
 	}
-	if err := text16.Unmarshal(request.Inputs, &probe); err != nil {
+	if err := json.Unmarshal(request.Inputs, &probe); err != nil {
 		return nil, err
 	}
 	if probe.BothFlags {
@@ -87,7 +87,7 @@ func (b Bindings) teamOperations(ctx context.Context, fixture PreparedCase, setu
 			if err != nil {
 				return nil, err
 			}
-			encoded, err := text16.Marshal(value)
+			encoded, err := p.MarshalJSONValue(value)
 			if err != nil {
 				return nil, err
 			}
@@ -169,7 +169,7 @@ func (h *admissionHost) Finalize(context.Context, application.Preparation, []dag
 // drives the canonical readiness guard for a blocked live execution request.
 func (b Bindings) dispatchPlan(ctx context.Context, request Request, setup Setup) (any, error) {
 	var in admissionInput
-	if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+	if err := json.Unmarshal(request.Inputs, &in); err != nil {
 		return nil, err
 	}
 	if in.Readiness == "" {
@@ -256,7 +256,7 @@ func (b Bindings) Execute(ctx context.Context, request Request, fixture Prepared
 		if b.Direct == nil {
 			return nil, errors.New("actual public SDK entry required")
 		}
-		raw, err := text16.Marshal(request)
+		raw, err := p.MarshalJSONValue(request)
 		if err != nil {
 			return nil, err
 		}

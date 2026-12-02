@@ -1,14 +1,14 @@
 package routing
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 	"unicode"
 )
 
 // This is source presentation only. Invocation flags are never taken from this
 // rendered string; the Execution profile owner builds the actual argv.
-func command(model j.Value, kind, task string, view ClientView) string {
+func command(model p.Value, kind, task string, view ClientView) string {
 	cli := model.Get("cli")
 	if cli.Nullish() {
 		return `claude --dangerously-skip-permissions -p "[` + kind + `] ` + task + `"`
@@ -19,7 +19,7 @@ func command(model j.Value, kind, task string, view ClientView) string {
 		parts = append(parts, arg, value)
 	}
 	if template != "" {
-		tokens := strings.FieldsFunc(template, func(r rune) bool { return r == '\ufeff' || r != '\u0085' && unicode.IsSpace(r) })
+		tokens := strings.FieldsFunc(template, unicode.IsSpace)
 		missing := []string{}
 		for _, item := range view.Unattended {
 			found := false

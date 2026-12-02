@@ -6,18 +6,17 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // Groupchat re-derives transcript, bound and hook facts from the actual
 // groupchat result instead of trusting candidate booleans.
 func Groupchat(op string, originalInputs, raw json.RawMessage) (map[string]any, error) {
 	var in fixtures.GroupchatInput
-	if err := text16.Unmarshal(originalInputs, &in); err != nil {
+	if err := json.Unmarshal(originalInputs, &in); err != nil {
 		return nil, err
 	}
 	var value fixtures.GroupchatResult
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	fields := map[string]any{}

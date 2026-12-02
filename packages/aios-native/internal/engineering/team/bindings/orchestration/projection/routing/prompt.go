@@ -2,7 +2,7 @@ package routing
 
 import (
 	"context"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 )
 
@@ -12,11 +12,11 @@ func PromptSection(ctx context.Context, raw []byte, clients ClientRegistry) (str
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	route, err := j.Parse(raw)
+	route, err := p.Parse(raw)
 	if err != nil {
 		return "", err
 	}
-	kind := id(j.First(route.Get("taskType"), route.Get("resolvedType")))
+	kind := id(p.First(route.Get("taskType"), route.Get("resolvedType")))
 	model := id(route.Get("modelId"))
 	if kind == "" || model == "" {
 		return "", nil

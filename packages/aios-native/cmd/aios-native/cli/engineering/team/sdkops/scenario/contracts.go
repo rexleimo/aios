@@ -20,8 +20,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Request struct {
@@ -117,7 +116,7 @@ func (b Bindings) workflow(ctx context.Context, request Request, fixture Prepare
 	if b.Application.Workflow == nil || b.Application.Workflow.Host == nil {
 		return nil, errors.New("canonical public Workflow plan owner unavailable")
 	}
-	options, err := text16.Marshal(map[string]any{"title": fixture.Plan.Title, "objective": fixture.Plan.Title, "source": "original readonly null-plan fixture"})
+	options, err := p.MarshalJSONValue(map[string]any{"title": fixture.Plan.Title, "objective": fixture.Plan.Title, "source": "original readonly null-plan fixture"})
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +131,7 @@ func (b Bindings) staleEvidence(ctx context.Context, scenarioID string, gate ope
 	if gate.Binding == nil || gate.Binding.Activation == "" {
 		return nil, errors.New("issued canonical Workflow command is required before stale-token injection")
 	}
-	parameters, err := text16.Marshal(map[string]any{"activationId": gate.Binding.Activation})
+	parameters, err := p.MarshalJSONValue(map[string]any{"activationId": gate.Binding.Activation})
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +139,7 @@ func (b Bindings) staleEvidence(ctx context.Context, scenarioID string, gate ope
 	if err != nil {
 		return nil, err
 	}
-	value, err := j.Parse(stored)
+	value, err := p.Parse(stored)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +153,7 @@ func (b Bindings) staleEvidence(ctx context.Context, scenarioID string, gate ope
 	if err = notify("before"); err != nil {
 		return nil, err
 	}
-	command.Set("executionToken", j.Str(command.Get("executionToken").Text+"-unissued"))
+	command.Set("executionToken", p.Str(command.Get("executionToken").Text+"-unissued"))
 	raw, err := command.MarshalJSON()
 	if err != nil {
 		return nil, err
@@ -176,11 +175,11 @@ func (b Bindings) replay(ctx context.Context, fixture PreparedCase) (any, error)
 			return map[string]any{"replayAdmitted": false, "cleanupError": err.Error()}, nil
 		}
 	}
-	plan, err := j.Parse(fixture.ReplayPlan)
+	plan, err := p.Parse(fixture.ReplayPlan)
 	if err != nil {
 		return nil, err
 	}
-	replay, err := j.Parse(fixture.ReplayDocument)
+	replay, err := p.Parse(fixture.ReplayDocument)
 	if fixture.ReplayDirectory != "" {
 		replay, err = state.LoadReplayDocument(fixture.ReplayDirectory, fixture.ReplayRelative)
 	}

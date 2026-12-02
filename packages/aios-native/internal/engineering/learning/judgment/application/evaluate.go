@@ -39,12 +39,12 @@ func Evaluate(ctx context.Context, in Input, raw json.RawMessage, output string)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Decision: value.Get("decision").JSString(), Gate: value.Get("gate").JSString(), Reason: value.Get("reason").JSString()}, nil
+	return Result{Decision: value.Get("decision").String(), Gate: value.Get("gate").String(), Reason: value.Get("reason").String()}, nil
 }
 
 func optionalText(value c.Value) string {
 	if value.Nullish() {
 		return ""
 	}
-	return value.JSString()
+	return value.String()
 }

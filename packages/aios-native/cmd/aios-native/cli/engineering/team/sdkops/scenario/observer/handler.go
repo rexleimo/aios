@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario/observer/facts"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,30 +26,6 @@ type Host struct {
 
 func New(setup scenario.Setup) *Host {
 	return &Host{Setup: setup, effects: map[string][]map[string]any{}}
-}
-
-type observation struct {
-	ScenarioID   string         `json:"scenarioId"`
-	Op           string         `json:"op"`
-	Directory    string         `json:"directory"`
-	ValueSHA256  string         `json:"valueSHA256"`
-	Kind         string         `json:"kind"`
-	File         string         `json:"file"`
-	SHA256       string         `json:"sha256"`
-	Session      string         `json:"session"`
-	Row          map[string]any `json:"row"`
-	ActivationID string         `json:"activationId"`
-	Nonce        string         `json:"nonce"`
-	Command      string         `json:"command"`
-	Args         []string       `json:"args"`
-}
-
-func supported(op string) bool {
-	switch op {
-	case "file-policy", "normalize-work-options", "normalize-iteration", "normalize-handoff", "extract-handoff", "normalize-groupchat-config", "groupchat-rounds", "parse-harness-output", "retry-blocked", "persist-dispatch", "workflow-bind", "team-operations", "invoke-client", "pi-rpc", "normalize-outcome", "work", "build-dispatch-plan", "dispatch-jobs", "journal", "groupchat", "snapshot-rollback", "harness-command", "quota", "cadence-backoff":
-		return true
-	}
-	return false
 }
 
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +54,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var originalRequest scenario.Request
-	if err = text16.Unmarshal(original, &originalRequest); err != nil || originalRequest.Op != request.Op || originalRequest.ScenarioID != request.ScenarioID {
+	if err = json.Unmarshal(original, &originalRequest); err != nil || originalRequest.Op != request.Op || originalRequest.ScenarioID != request.ScenarioID {
 		http.Error(w, "original operation identity mismatch", 409)
 		return
 	}
@@ -212,7 +188,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "groupchat" {
 		var original scenario.Request
-		if err = text16.Unmarshal(input, &original); err != nil {
+		if err = json.Unmarshal(input, &original); err != nil {
 			return err
 		}
 		fields, readErr := facts.Groupchat(request.Op, original.Inputs, raw)
@@ -225,7 +201,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "snapshot-rollback" {
 		var original scenario.Request
-		if err = text16.Unmarshal(input, &original); err != nil {
+		if err = json.Unmarshal(input, &original); err != nil {
 			return err
 		}
 		fields, readErr := facts.Snapshot(request.Op, original.Inputs, raw, h.Setup.Workspace)
@@ -247,7 +223,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "work" || request.Op == "build-dispatch-plan" {
 		var original scenario.Request
-		if err = text16.Unmarshal(input, &original); err != nil {
+		if err = json.Unmarshal(input, &original); err != nil {
 			return err
 		}
 		fields, readErr := facts.Planning(request.Op, original.Inputs, raw, h.Setup.Workspace)
@@ -278,7 +254,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "workflow-bind" {
 		var value map[string]any
-		if err = text16.Unmarshal(raw, &value); err != nil {
+		if err = json.Unmarshal(raw, &value); err != nil {
 			return err
 		}
 		if binding, ok := value["rexBinding"].(map[string]any); ok {
@@ -291,7 +267,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 				return readErr
 			}
 			var plan map[string]any
-			if err = text16.Unmarshal(rawPlan, &plan); err != nil {
+			if err = json.Unmarshal(rawPlan, &plan); err != nil {
 				return err
 			}
 			tasks, _ := plan["tasks"].([]any)
@@ -316,7 +292,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "team-operations" {
 		var value map[string]any
-		if err = text16.Unmarshal(raw, &value); err != nil {
+		if err = json.Unmarshal(raw, &value); err != nil {
 			return err
 		}
 		calls, _ := value["operations"].([]any)
@@ -366,7 +342,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 	}
 	if request.Op == "retry-blocked" {
 		var result map[string]any
-		if err = text16.Unmarshal(raw, &result); err != nil {
+		if err = json.Unmarshal(raw, &result); err != nil {
 			return err
 		}
 		if view, ok := result["replay"].(map[string]any); ok {
@@ -391,7 +367,7 @@ func (h *Host) observe(request observation, fixture scenario.PreparedCase) error
 		observed["earlierEffectsRetained"] = len(order) == 3 && order[0] == "artifact" && order[1] == "event" && order[2] == "checkpoint"
 	}
 	witness := map[string]any{"schemaVersion": 1, "scenarioId": request.ScenarioID, "origin": h.Setup.ObserverOrigin, "observed": observed, "observerPid": os.Getpid(), "requestSHA256": fixture.RequestSHA256, "valueSHA256": request.ValueSHA256, "valuePath": valueFile, "scope": "independent public-value/input and committed storage/authority readbacks; no original process-handle custody, native-selector admission or full-case qualification"}
-	encoded, err := text16.MarshalIndent(witness, "", "  ")
+	encoded, err := p.MarshalIndentJSONValue(witness, "", "  ")
 	if err != nil {
 		return err
 	}

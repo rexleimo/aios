@@ -17,7 +17,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type callbackPhases struct{ relay *callbackRelay }
@@ -51,7 +51,7 @@ func (s callbackSpeakers) Spawn(ctx context.Context, input groupchat.SpawnInput)
 	}
 	result := groupchat.Response{ExitCode: response.ExitCode, Raw: response.Raw, Elapsed: response.Elapsed, Routing: response.Routing, Error: response.Error}
 	if len(response.Handoff) > 0 && string(response.Handoff) != "null" {
-		value, err := j.Parse(response.Handoff)
+		value, err := p.Parse(response.Handoff)
 		if err != nil {
 			return result, err
 		}
@@ -65,12 +65,12 @@ func callbackOperation(ctx context.Context, relay *callbackRelay, op string, raw
 	switch op {
 	case "team-status":
 		owner, ok := app.Operations.(interface {
-			StatusWithLoop(context.Context, j.Value, status.Loop) (application.OperationResult, error)
+			StatusWithLoop(context.Context, p.Value, status.Loop) (application.OperationResult, error)
 		})
 		if !ok {
 			return nil, fmt.Errorf("canonical Team streaming status operations host unavailable")
 		}
-		value, err := j.Parse(raw)
+		value, err := p.Parse(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -78,16 +78,16 @@ func callbackOperation(ctx context.Context, relay *callbackRelay, op string, raw
 		if err != nil {
 			return nil, err
 		}
-		return j.Obj(j.Field("exitCode", j.Num(float64(result.ExitCode)))), nil
+		return p.Obj(p.Field("exitCode", p.Num(float64(result.ExitCode)))), nil
 	case "persist-harness-iteration":
 		return persistenceSDK(ctx, relay, raw)
 	case "todo-enforcer-loop":
-		v, err := j.Parse(raw)
+		v, err := p.Parse(raw)
 		if err != nil {
 			return nil, err
 		}
 		in := operations.EnforcerInput{Root: v.Get("rootDir").Text, Options: v.Get("options")}
-		if n := v.Get("nowMs"); n.Kind == j.Number {
+		if n := v.Get("nowMs"); n.Kind == p.NumberKind {
 			in.Now = func() time.Time { return time.UnixMilli(int64(n.Num)) }
 		}
 		return operations.RunEnforcer(ctx, in, callbackEnforcer{relay})
@@ -107,7 +107,7 @@ func callbackOperation(ctx context.Context, relay *callbackRelay, op string, raw
 		if in.Options.MaxIterations < 1 {
 			in.Options.MaxIterations = 1
 		}
-		value, err := j.Parse(raw)
+		value, err := p.Parse(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -120,7 +120,7 @@ func callbackOperation(ctx context.Context, relay *callbackRelay, op string, raw
 				output any
 			}{{"quota", &in.Options.Pacing.Quota}, {"cadence", &in.Options.Pacing.Cadence}} {
 				v := pacing.Get(entry.key)
-				if v.Kind != j.Object {
+				if v.Kind != p.ObjectKind {
 					continue
 				}
 				if entry.key == "quota" {
@@ -202,51 +202,51 @@ func callbackOperation(ctx context.Context, relay *callbackRelay, op string, raw
 
 type callbackStatus struct{ relay *callbackRelay }
 
-func (p callbackStatus) Open(ctx context.Context, options j.Value) error {
-	return p.relay.call(ctx, "status", map[string]any{"method": "open", "input": options}, nil)
+func (c callbackStatus) Open(ctx context.Context, options p.Value) error {
+	return c.relay.call(ctx, "status", map[string]any{"method": "open", "input": options}, nil)
 }
-func (p callbackStatus) Frame(ctx context.Context, output string) (bool, error) {
+func (c callbackStatus) Frame(ctx context.Context, output string) (bool, error) {
 	var raw json.RawMessage
-	if err := p.relay.call(ctx, "status", map[string]any{"method": "frame", "input": output}, &raw); err != nil {
+	if err := c.relay.call(ctx, "status", map[string]any{"method": "frame", "input": output}, &raw); err != nil {
 		return false, err
 	}
-	reply, err := j.Parse(raw)
+	reply, err := p.Parse(raw)
 	if err != nil {
 		return false, err
 	}
 	more := reply.Get("continue")
-	if more.Kind != j.Boolean {
+	if more.Kind != p.BoolKind {
 		return false, fmt.Errorf("status frame reply requires an explicit boolean continue")
 	}
 	return more.Bool, nil
 }
-func (p callbackStatus) Close(ctx context.Context) error {
-	return p.relay.call(ctx, "status", map[string]any{"method": "close", "input": nil}, nil)
+func (c callbackStatus) Close(ctx context.Context) error {
+	return c.relay.call(ctx, "status", map[string]any{"method": "close", "input": nil}, nil)
 }
 
 type callbackEnforcer struct{ relay *callbackRelay }
 
-func (p callbackEnforcer) call(ctx context.Context, method string, input any) (j.Value, error) {
+func (c callbackEnforcer) call(ctx context.Context, method string, input any) (p.Value, error) {
 	var raw json.RawMessage
-	err := p.relay.call(ctx, "enforcer", map[string]any{"method": method, "input": input}, &raw)
+	err := c.relay.call(ctx, "enforcer", map[string]any{"method": method, "input": input}, &raw)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	return j.Parse(raw)
+	return p.Parse(raw)
 }
-func (p callbackEnforcer) Signals(ctx context.Context, in j.Value) (j.Value, error) {
-	return p.call(ctx, "signals", in)
+func (c callbackEnforcer) Signals(ctx context.Context, in p.Value) (p.Value, error) {
+	return c.call(ctx, "signals", in)
 }
-func (p callbackEnforcer) Log(ctx context.Context, line string) error {
-	_, err := p.call(ctx, "log", line)
+func (c callbackEnforcer) Log(ctx context.Context, line string) error {
+	_, err := c.call(ctx, "log", line)
 	return err
 }
-func (p callbackEnforcer) Telemetry(ctx context.Context, event j.Value) error {
-	_, err := p.call(ctx, "telemetry", event)
+func (c callbackEnforcer) Telemetry(ctx context.Context, event p.Value) error {
+	_, err := c.call(ctx, "telemetry", event)
 	return err
 }
-func (p callbackEnforcer) Wait(ctx context.Context, d time.Duration) error {
-	_, err := p.call(ctx, "wait", map[string]any{"durationMs": d.Milliseconds()})
+func (c callbackEnforcer) Wait(ctx context.Context, d time.Duration) error {
+	_, err := c.call(ctx, "wait", map[string]any{"durationMs": d.Milliseconds()})
 	return err
 }
 

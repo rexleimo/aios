@@ -1,19 +1,20 @@
 package operations
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"math"
 	"strings"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func StatusSkillOptions(v j.Value) j.Value {
+func StatusSkillOptions(v p.Value) p.Value {
 	requested := 0.0
-	if n := v.Get("requestedSkillCandidateLimit"); n.Kind == j.Number && !math.IsNaN(n.Num) && !math.IsInf(n.Num, 0) {
+	if n := v.Get("requestedSkillCandidateLimit"); n.Kind == p.NumberKind && !math.IsNaN(n.Num) && !math.IsInf(n.Num, 0) {
 		requested = math.Max(0, math.Floor(n.Num))
 	}
 	draft := text(v.Get("draftId"))
-	export := v.Get("exportSkillCandidatePatchTemplate").Kind == j.Boolean && v.Get("exportSkillCandidatePatchTemplate").Bool
-	show := v.Get("showSkillCandidates").Kind == j.Boolean && v.Get("showSkillCandidates").Bool || requested > 0 || export || draft != ""
+	export := v.Get("exportSkillCandidatePatchTemplate").Kind == p.BoolKind && v.Get("exportSkillCandidatePatchTemplate").Bool
+	show := v.Get("showSkillCandidates").Kind == p.BoolKind && v.Get("showSkillCandidates").Bool || requested > 0 || export || draft != ""
 	limit := 0.0
 	view := "inline"
 	if show {
@@ -31,5 +32,11 @@ func StatusSkillOptions(v j.Value) j.Value {
 			view = "detail"
 		}
 	}
-	return fields(j.Field("showSkillCandidates", j.Bool(show)), j.Field("skillCandidateLimit", j.Num(limit)), j.Field("skillCandidateView", j.Str(view)), j.Field("exportSkillCandidatePatchTemplate", j.Bool(export && show)), j.Field("draftId", j.Str(draft)))
+	return fields(
+		p.Field("showSkillCandidates", p.Bool(show)),
+		p.Field("skillCandidateLimit", p.Num(limit)),
+		p.Field("skillCandidateView", p.Str(view)),
+		p.Field("exportSkillCandidatePatchTemplate", p.Bool(export && show)),
+		p.Field("draftId", p.Str(draft)),
+	)
 }

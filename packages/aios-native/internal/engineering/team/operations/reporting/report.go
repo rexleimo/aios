@@ -7,14 +7,13 @@ import (
 	"math"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // ReportJSON preserves source object construction order at CLI and MCP boundaries.
 // Report maps remain available to the canonical persistence owner.
 func ReportJSON(report map[string]any) ([]byte, error) {
-	value := j.Obj()
+	value := p.Obj()
 	keys := []string{
 		"blueprint", "description", "taskTitle", "contextSummary", "executionContext", "workItems",
 		"learnEvalOverlay", "dispatchPlan", "dispatchRun", "dispatchEvidence", "dispatchPolicy",
@@ -30,11 +29,11 @@ func ReportJSON(report map[string]any) ([]byte, error) {
 		if !exists {
 			continue
 		}
-		raw, err := text16.Marshal(item)
+		raw, err := p.MarshalJSONValue(item)
 		if err != nil {
 			return nil, err
 		}
-		field, err := j.Parse(raw)
+		field, err := p.Parse(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -42,34 +41,34 @@ func ReportJSON(report map[string]any) ([]byte, error) {
 		value.Set(key, field)
 	}
 	// 未声明扩展沿用原 map 编码顺序；保留字段，但不把它们算作已验证的源码字节契约。
-	raw, err := text16.Marshal(report)
+	raw, err := p.MarshalJSONValue(report)
 	if err != nil {
 		return nil, err
 	}
-	remaining, err := j.Parse(raw)
+	remaining, err := p.Parse(raw)
 	if err != nil {
 		return nil, err
 	}
 	for _, key := range remaining.Keys() {
-		if value.Get(key).Kind == j.Undefined {
+		if value.Get(key).Kind == p.Missing {
 			value.Set(key, remaining.Get(key))
 		}
 	}
-	return j.Stringify(value, 2)
+	return p.Stringify(value, 2)
 }
 
-func orderedFields(value j.Value, keys []string) j.Value {
-	if value.Kind != j.Object {
+func orderedFields(value p.Value, keys []string) p.Value {
+	if value.Kind != p.ObjectKind {
 		return value
 	}
-	out := j.Obj()
+	out := p.Obj()
 	for _, key := range keys {
-		if field := value.Get(key); field.Kind != j.Undefined {
+		if field := value.Get(key); field.Kind != p.Missing {
 			out.Set(key, field)
 		}
 	}
 	for _, key := range value.Keys() {
-		if out.Get(key).Kind == j.Undefined {
+		if out.Get(key).Kind == p.Missing {
 			out.Set(key, value.Get(key))
 		}
 	}
@@ -78,14 +77,14 @@ func orderedFields(value j.Value, keys []string) j.Value {
 
 // reportField restores source construction order for map-valued report sections.
 // It preserves values, unknown extensions and omitted fields.
-func reportField(key string, value j.Value) j.Value {
-	if value.Kind != j.Object {
+func reportField(key string, value p.Value) p.Value {
+	if value.Kind != p.ObjectKind {
 		return value
 	}
 	switch key {
 	case "dispatchRun":
 		value = orderedFields(value, []string{"mode", "runtime", "ok", "executorRegistry", "executorDetails", "jobRuns", "finalOutputs", "error"})
-		if runtime := value.Get("runtime"); runtime.Kind == j.Object {
+		if runtime := value.Get("runtime"); runtime.Kind == p.ObjectKind {
 			value.Set("runtime", orderedFields(runtime, []string{"id", "manifestVersion", "label", "description", "requiresModel", "executionMode"}))
 		}
 		outputs := value.Get("finalOutputs")
@@ -101,29 +100,31 @@ func reportField(key string, value j.Value) j.Value {
 	return value
 }
 
-func val(v j.Value) string { return v.JSString() }
-func or(v j.Value, fallback string) string {
+func val(v p.Value) string { return v.String() }
+func or(v p.Value, fallback string) string {
 	if v.Truthy() {
-		return v.JSString()
+		return v.String()
 	}
 	return fallback
 }
-func trim(v j.Value) string { return text16.TrimSpace(j.Coalesce(v, j.Str("")).JSString()) }
-func finite(v j.Value) bool { return v.Kind == j.Number && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) }
-func integer(v j.Value, fallback float64) string {
+func trim(v p.Value) string { return strings.TrimSpace(p.Coalesce(v, p.Str("")).String()) }
+func finite(v p.Value) bool {
+	return v.Kind == p.NumberKind && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0)
+}
+func integer(v p.Value, fallback float64) string {
 	n := fallback
 	if finite(v) {
 		n = math.Max(0, math.Floor(v.Num))
 	}
-	return j.Num(n).JSString()
+	return p.Num(n).String()
 }
-func list(v j.Value) []j.Value {
-	if v.Kind == j.Array {
+func list(v p.Value) []p.Value {
+	if v.Kind == p.ArrayKind {
 		return v.Items
 	}
 	return nil
 }
-func joined(v j.Value, separator, fallback string) string {
+func joined(v p.Value, separator, fallback string) string {
 	items := list(v)
 	if len(items) == 0 {
 		return fallback
@@ -133,15 +134,15 @@ func joined(v j.Value, separator, fallback string) string {
 		if item.Nullish() {
 			out = append(out, "")
 		} else {
-			out = append(out, item.JSString())
+			out = append(out, item.String())
 		}
 	}
 	return strings.Join(out, separator)
 }
-func object(v j.Value) bool { return v.Kind == j.Object || v.Kind == j.Array }
+func object(v p.Value) bool { return v.Kind == p.ObjectKind || v.Kind == p.ArrayKind }
 
-func Render(plan j.Value) (string, error) {
-	if !object(plan) || plan.Get("phases").Kind != j.Array {
+func Render(plan p.Value) (string, error) {
+	if !object(plan) || plan.Get("phases").Kind != p.ArrayKind {
 		return "", fmt.Errorf("prepared orchestration report requires a phases array")
 	}
 	lines := []string{"ORCHESTRATION BLUEPRINT: " + val(plan.Get("blueprint")), "Task: " + val(plan.Get("taskTitle")), "Description: " + val(plan.Get("description"))}
@@ -276,7 +277,7 @@ func Render(plan j.Value) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func policy(title string, value j.Value) []string {
+func policy(title string, value p.Value) []string {
 	if !value.Truthy() {
 		return nil
 	}

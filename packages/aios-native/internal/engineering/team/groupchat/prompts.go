@@ -3,7 +3,6 @@ package groupchat
 import (
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"regexp"
 	"strings"
 )
@@ -25,27 +24,27 @@ func speakerPrompt(r Request, systemInput SystemInput, items []dag.WorkItem, del
 }
 
 func RolePrompt(in PromptInput) string {
-	task := text16.TrimSpace(in.Task)
+	task := strings.TrimSpace(in.Task)
 	if task == "" {
 		task = "Untitled"
 	}
 	lines := []string{"# Task", "taskTitle: " + task}
 	if in.Context != "" {
-		lines = append(lines, "contextSummary: "+text16.TrimSpace(in.Context))
+		lines = append(lines, "contextSummary: "+strings.TrimSpace(in.Context))
 	}
 	lines = append(lines, "")
 	if len(in.Items) > 0 {
 		lines = append(lines, "## Assigned Work Items")
 		for _, item := range in.Items {
-			kind := text16.TrimSpace(item.Type)
+			kind := strings.TrimSpace(item.Type)
 			if kind == "" {
 				kind = "general"
 			}
-			lines = append(lines, fmt.Sprintf("- [%s] %s: %s", kind, text16.TrimSpace(item.ID), text16.TrimSpace(item.Summary)))
+			lines = append(lines, fmt.Sprintf("- [%s] %s: %s", kind, strings.TrimSpace(item.ID), strings.TrimSpace(item.Summary)))
 		}
 		lines = append(lines, "")
 	}
-	if delivery := text16.TrimSpace(in.Delivered); delivery != "" {
+	if delivery := strings.TrimSpace(in.Delivered); delivery != "" {
 		lines = append(lines, "## Orchestrator-Delivered Context", "Use this delivery for the task. Do not copy raw delivered source text into the JSON handoff; summarize findings and cite ref/hash only.", delivery, "")
 	}
 	lines = append(lines, "## Deliverable", "- Summarize concrete findings.", "- If you touched files, list them in `filesTouched` (relative paths).", "- If blocked or need input, set `status` to `blocked` or `needs-input` and explain in `openQuestions`.", "- Otherwise set `status` to `completed`.", "- Complete the assigned objective, including review, diagnosis or verification when no code changes are needed. Return a no-op only when evidence shows the assigned work is already satisfied.", "- For the final reply, output ONLY the JSON object.", "")
@@ -63,7 +62,7 @@ func ConversationPrompt(history []Entry, role, speaker string) string {
 				lines = append(lines, "", fmt.Sprintf("### Round %d", entry.Round))
 			}
 			h := entry.Handoff
-			summary := text16.TrimSpace(h.Context)
+			summary := strings.TrimSpace(h.Context)
 			if summary == "" {
 				summary = "(none)"
 			}
@@ -80,7 +79,7 @@ func ConversationPrompt(history []Entry, role, speaker string) string {
 				items := append([]string{}, list.items...)
 				if list.trim {
 					for n := range items {
-						items[n] = text16.TrimSpace(items[n])
+						items[n] = strings.TrimSpace(items[n])
 					}
 				}
 				lines = append(lines, "- "+list.label+": "+strings.Join(items, list.separator))
@@ -107,7 +106,7 @@ func StripOutputContract(text string) string {
 		}
 		text = text[:found[0]] + "\n" + text[end:]
 	}
-	return text16.TrimSpace(blankLines.ReplaceAllString(text, "\n\n"))
+	return strings.TrimSpace(blankLines.ReplaceAllString(text, "\n\n"))
 }
 func HandoffContract(role, target string) string {
 	if role == "" {
@@ -136,11 +135,11 @@ func SystemPrompt(in SystemInput) string {
 	lines := []string{first}
 	for _, overlay := range []string{in.Persona, in.User} {
 		if overlay != "" {
-			lines = append(lines, "", text16.TrimSpace(overlay))
+			lines = append(lines, "", strings.TrimSpace(overlay))
 		}
 	}
 	if in.Pinned != "" {
-		lines = append(lines, "", "## Role Memory (Pinned)", "Key findings from prior invocations:", "", text16.TrimSpace(in.Pinned))
+		lines = append(lines, "", "## Role Memory (Pinned)", "Key findings from prior invocations:", "", strings.TrimSpace(in.Pinned))
 	}
 	if in.Routing != "" {
 		lines = append(lines, "", in.Routing, "Use the routed model/protocol for this GroupChat speaker.")

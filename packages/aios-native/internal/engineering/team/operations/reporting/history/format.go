@@ -7,33 +7,32 @@ import (
 	"math"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func text(value j.Value) string { return text16.TrimSpace(j.Coalesce(value, j.Str("")).JSString()) }
-func object(value j.Value) bool { return value.Kind == j.Object || value.Kind == j.Array }
-func array(value j.Value) []j.Value {
-	if value.Kind == j.Array {
+func text(value p.Value) string { return strings.TrimSpace(p.Coalesce(value, p.Str("")).String()) }
+func object(value p.Value) bool { return value.Kind == p.ObjectKind || value.Kind == p.ArrayKind }
+func array(value p.Value) []p.Value {
+	if value.Kind == p.ArrayKind {
 		return value.Items
 	}
 	return nil
 }
-func count(value j.Value) float64 {
-	if value.Kind == j.Number && !math.IsNaN(value.Num) && !math.IsInf(value.Num, 0) {
+func count(value p.Value) float64 {
+	if value.Kind == p.NumberKind && !math.IsNaN(value.Num) && !math.IsInf(value.Num, 0) {
 		return math.Max(0, math.Floor(value.Num))
 	}
 	return 0
 }
-func nullable(value j.Value) j.Value {
+func nullable(value p.Value) p.Value {
 	if normalized := text(value); normalized != "" {
-		return j.Str(normalized)
+		return p.Str(normalized)
 	}
-	return j.Value{Kind: j.Null}
+	return p.Null()
 }
-func number(value j.Value) string { return j.Num(count(value)).JSString() }
-func quality(value j.Value) string {
-	normalized := text16.RootLower(text(value))
+func number(value p.Value) string { return p.Num(count(value)).String() }
+func quality(value p.Value) string {
+	normalized := strings.ToLower(text(value))
 	if normalized == "retry-needed" {
 		return "failed"
 	}
@@ -43,32 +42,39 @@ func quality(value j.Value) string {
 	return normalized
 }
 
-func Insights(value j.Value) j.Value {
+func Insights(value p.Value) p.Value {
 	if !object(value) {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	signals, actions := array(value.Get("signals")), array(value.Get("suggestedActions"))
-	topSignal, topAction := j.Value{}, j.Value{}
+	topSignal, topAction := p.Value{}, p.Value{}
 	if len(signals) > 0 {
 		topSignal = signals[0]
 	}
 	if len(actions) > 0 {
 		topAction = actions[0]
 	}
-	return j.Obj(j.Field("status", nullable(value.Get("status"))), j.Field("score", j.Num(count(value.Get("score")))), j.Field("topSignalId", nullable(topSignal.Get("id"))), j.Field("topSignalSeverity", nullable(topSignal.Get("severity"))), j.Field("signalCount", j.Num(float64(len(signals)))), j.Field("topActionId", nullable(topAction.Get("id"))))
+	return p.Obj(
+		p.Field("status", nullable(value.Get("status"))),
+		p.Field("score", p.Num(count(value.Get("score")))),
+		p.Field("topSignalId", nullable(topSignal.Get("id"))),
+		p.Field("topSignalSeverity", nullable(topSignal.Get("severity"))),
+		p.Field("signalCount", p.Num(float64(len(signals)))),
+		p.Field("topActionId", nullable(topAction.Get("id"))),
+	)
 }
 
-func Line(record j.Value) (string, error) {
+func Line(record p.Value) (string, error) {
 	if record.Nullish() {
-		return "", fmt.Errorf("Cannot read properties of %s (reading 'updatedAt')", record.JSString())
+		return "", fmt.Errorf("Cannot read properties of %s (reading 'updatedAt')", record.String())
 	}
 	updated, status, session, goal := text(record.Get("updatedAt")), text(record.Get("status")), text(record.Get("sessionId")), text(record.Get("goal"))
 	dispatch := "dispatch=none"
 	if value := record.Get("dispatch"); value.Truthy() {
-		if ok := value.Get("ok"); ok.Kind == j.Boolean && ok.Bool {
-			dispatch = "dispatch=ok jobs=" + value.Get("jobCount").JSString()
+		if ok := value.Get("ok"); ok.Kind == p.BoolKind && ok.Bool {
+			dispatch = "dispatch=ok jobs=" + value.Get("jobCount").String()
 		} else {
-			dispatch = "dispatch=blocked blocked=" + value.Get("blockedJobs").JSString() + " jobs=" + value.Get("jobCount").JSString()
+			dispatch = "dispatch=blocked blocked=" + value.Get("blockedJobs").String() + " jobs=" + value.Get("jobCount").String()
 		}
 	}
 	qualityLabel := ""
@@ -152,9 +158,9 @@ func Line(record j.Value) (string, error) {
 		}
 	}
 	if goal != "" {
-		units := text16.Units(goal)
-		if len(units) > 80 {
-			goal = text16.FromUnits(units[:79]) + "..."
+		runes := []rune(goal)
+		if len(runes) > 80 {
+			goal = string(runes[:79]) + "..."
 		}
 		bits = append(bits, "goal=\""+goal+"\"")
 	}

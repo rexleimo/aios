@@ -9,8 +9,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/registry"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/selection"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Catalogue struct{ registry.Catalogue }
@@ -22,28 +21,28 @@ func (c *Catalogue) Facts(ctx context.Context, id string) (selection.ClientFacts
 	if err := ctx.Err(); err != nil {
 		return selection.ClientFacts{}, err
 	}
-	v, err := c.Model(ctx, text16.RootLower(text16.TrimSpace(id)))
+	v, err := c.Model(ctx, strings.ToLower(strings.TrimSpace(id)))
 	return selection.ClientFacts{Relay: v.Relay, Protocols: append([]string{}, v.Protocols...), ModelFlag: v.ModelFlag}, err
 }
 func (c *Catalogue) ProviderClient(ctx context.Context, provider string) (string, error) {
-	v, err := c.Provider(ctx, text16.RootLower(text16.TrimSpace(provider)))
+	v, err := c.Provider(ctx, strings.ToLower(strings.TrimSpace(provider)))
 	return v.Agent, err
 }
 
 // Command is display-only. No caller may parse this string into execution argv.
-func (c *Catalogue) Command(model j.Value, role, task string) string {
+func (c *Catalogue) Command(model p.Value, role, task string) string {
 	cli := model.Get("cli")
 	prompt := fmt.Sprintf(`"[%s] %s"`, role, task)
 	if !cli.Truthy() {
 		return "claude --dangerously-skip-permissions -p " + prompt
 	}
-	stringOf := func(v j.Value) string {
+	stringOf := func(v p.Value) string {
 		if !v.Truthy() {
 			return ""
 		}
-		return v.JSString()
+		return v.String()
 	}
-	command, template := stringOf(cli.Get("command")), text16.TrimSpace(stringOf(cli.Get("argsTemplate")))
+	command, template := stringOf(cli.Get("command")), strings.TrimSpace(stringOf(cli.Get("argsTemplate")))
 	arg, value := stringOf(cli.Get("modelArg")), stringOf(cli.Get("modelValue"))
 	parts := []string{command}
 	if arg != "" && value != "" && !strings.Contains(template, arg) && !strings.Contains(template, value) {

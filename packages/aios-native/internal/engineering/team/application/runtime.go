@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
+	"strings"
 )
 
 // RuntimeView is the source manifest's presentation projection. It grants no
@@ -40,8 +40,8 @@ func RuntimeView(id, mode string) (map[string]any, error) {
 }
 
 func ConfigurePhaseExecutor(dispatch *dag.Dispatch, requested string) error {
-	requested = text16.TrimSpace(requested)
-	spec, err := j.Parse([]byte(executorManifest))
+	requested = strings.TrimSpace(requested)
+	spec, err := p.Parse([]byte(executorManifest))
 	if err != nil {
 		return err
 	}
@@ -63,11 +63,11 @@ func ConfigurePhaseExecutor(dispatch *dag.Dispatch, requested string) error {
 			reason, fallback = "unsupported_phase_executor:"+requested, true
 		}
 	}
-	requestedValue := j.Value{Kind: j.Null}
+	requestedValue := p.Null()
 	if rawRequested != nil {
-		requestedValue = j.Str(requested)
+		requestedValue = p.Str(requested)
 	}
-	raw, err := j.Stringify(j.Obj(j.Field("requested_executor", requestedValue), j.Field("applied_executor", j.Str(applied)), j.Field("reason", j.Str(reason)), j.Field("fallback_applied", j.Bool(fallback))), 0)
+	raw, err := p.Stringify(p.Obj(p.Field("requested_executor", requestedValue), p.Field("applied_executor", p.Str(applied)), p.Field("reason", p.Str(reason)), p.Field("fallback_applied", p.Bool(fallback))), 0)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func ConfigurePhaseExecutor(dispatch *dag.Dispatch, requested string) error {
 // ExecutorMetadata projects the unchanged source executor manifest in manifest
 // order; report strings and historical executor labels confer no launch rights.
 func ExecutorMetadata(jobs []dag.Job) ([]string, []json.RawMessage, error) {
-	spec, err := j.Parse([]byte(executorManifest))
+	spec, err := p.Parse([]byte(executorManifest))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -106,11 +106,11 @@ func ExecutorMetadata(jobs []dag.Job) ([]string, []json.RawMessage, error) {
 			continue
 		}
 		source := spec.Get("executors").Get(id)
-		value := j.Obj(j.Field("id", j.Str(id)), j.Field("manifestVersion", spec.Get("schemaVersion")))
+		value := p.Obj(p.Field("id", p.Str(id)), p.Field("manifestVersion", spec.Get("schemaVersion")))
 		for _, key := range []string{"label", "description", "requiresModel", "executionModes", "jobTypes", "supportedRoles", "outputTypes", "concurrencyMode", "ownershipMode"} {
 			value.Set(key, source.Get(key))
 		}
-		raw, err := j.Stringify(value, 0)
+		raw, err := p.Stringify(value, 0)
 		if err != nil {
 			return nil, nil, err
 		}

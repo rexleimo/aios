@@ -4,12 +4,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func entries(directory string) []os.DirEntry {
@@ -18,7 +16,7 @@ func entries(directory string) []os.DirEntry {
 		return nil
 	}
 	sort.SliceStable(values, func(a, b int) bool {
-		return slices.Compare(text16.Units(values[a].Name()), text16.Units(values[b].Name())) < 0
+		return values[a].Name() < values[b].Name()
 	})
 	return values
 }
@@ -56,7 +54,7 @@ func latestMtime(ctx context.Context, root string) float64 {
 	return latest
 }
 
-func latestDispatch(directory string) j.Value {
+func latestDispatch(directory string) p.Value {
 	files := entries(directory)
 	for n := len(files) - 1; n >= 0; n-- {
 		entry := files[n]
@@ -68,12 +66,12 @@ func latestDispatch(directory string) j.Value {
 		if err != nil {
 			continue
 		}
-		value, err := j.Parse(raw)
+		value, err := p.Parse(raw)
 		if err == nil {
 			return value
 		}
 	}
-	return j.Value{Kind: j.Null}
+	return p.Null()
 }
 
 func sessionPIDs(ctx context.Context, directory string) []float64 {
@@ -98,8 +96,8 @@ func sessionPIDs(ctx context.Context, directory string) []float64 {
 			if err != nil {
 				continue
 			}
-			for _, value := range strings.FieldsFunc(text16.DecodeUTF8(raw), func(r rune) bool { return text16.TrimSpace(string(r)) == "" }) {
-				pids = appendPID(pids, j.Str(value))
+			for _, value := range strings.Fields(string(raw)) {
+				pids = appendPID(pids, p.Str(value))
 			}
 		}
 	}

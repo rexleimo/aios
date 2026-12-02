@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // RouteRequest contains resolved business inputs. Client/provider interpretation,
@@ -57,7 +58,7 @@ func (h *RouteHandler) Handle(ctx context.Context, request RouteRequest) (RouteR
 	options := request.Options
 	options.Mode, options.Dispatch, options.Preflight = request.ExecutionMode, "local", "auto"
 	options.Format, options.JSON = "json", true
-	if options.Mode == "live" && text16.TrimSpace(options.PlanPath) == "" {
+	if options.Mode == "live" && strings.TrimSpace(options.PlanPath) == "" {
 		// The original routed entry refuses this before orchestration effects.
 		response.ExitCode = 1
 		response.Output = "[workflow] live routed execution requires a persisted policy plan."
@@ -77,7 +78,7 @@ func (h *RouteHandler) Handle(ctx context.Context, request RouteRequest) (RouteR
 		// identity. This handler never replays or ingests a Provider response.
 		return response, err
 	}
-	encoded, err := text16.MarshalIndent(result.Report, "", "  ")
+	encoded, err := p.MarshalIndentJSONValue(result.Report, "", "  ")
 	if err != nil {
 		return response, err
 	}

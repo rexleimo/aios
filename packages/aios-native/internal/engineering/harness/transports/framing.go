@@ -3,8 +3,8 @@ package transports
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"sync"
 )
 
@@ -21,7 +21,7 @@ func (f *Framer) line(raw []byte) {
 		return
 	}
 	var obj map[string]any
-	if err := text16.Unmarshal(raw, &obj); err != nil {
+	if err := json.Unmarshal(raw, &obj); err != nil {
 		if f.ParseError != nil {
 			f.ParseError(append([]byte{}, raw...), err)
 		}

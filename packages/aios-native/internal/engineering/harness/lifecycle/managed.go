@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -99,7 +98,7 @@ func (m *ManagedTurns) Execute(ctx context.Context, in TurnInput) (Turn, error) 
 		stdout, stderr := m.Transcript.Transcript()
 		printed = stdout + stderr
 	}
-	raw := text16.TrimSpace(printed)
+	raw := strings.TrimSpace(printed)
 	intercepted, err := m.compress(context.WithoutCancel(ctx), in, "post_receive", printed)
 	if err != nil {
 		return Turn{}, err

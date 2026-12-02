@@ -8,7 +8,7 @@ import (
 
 	c "github.com/rexleimo/aios/packages/aios-native/internal/engineering/learning/compatibility"
 	d "github.com/rexleimo/aios/packages/aios-native/internal/engineering/learning/judgment"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 const StageQuestionID = "verifiable_evidence"
@@ -18,17 +18,17 @@ func StageQuestions() c.Value {
 }
 func Precheck(envelope c.Value) c.Value {
 	evidence := envelope.Get("evidence")
-	if evidence.Kind != j.Array || len(evidence.Items) == 0 {
+	if evidence.Kind != p.ArrayKind || len(evidence.Items) == 0 {
 		return c.O("ok", false, "reason", "envelope carries no evidence items")
 	}
 	count := 0
 	for _, item := range evidence.Items {
 		refs := item.Get("refs")
-		if refs.Kind != j.Array {
+		if refs.Kind != p.ArrayKind {
 			continue
 		}
 		for _, ref := range refs.Items {
-			if d.Trim(j.First(ref, c.V("")).JSString()) != "" {
+			if d.Trim(p.First(ref, c.V("")).String()) != "" {
 				count++
 				break
 			}
@@ -95,9 +95,9 @@ func EvaluateGate(ctx context.Context, in GateInput) (c.Value, error) {
 		if kind.Nullish() {
 			kind = null
 		}
-		_ = evidence.Append(c.O("kind", kind, "refs", j.Coalesce(item.Get("refs"), c.A())))
+		evidence.Items = append(evidence.Items, c.O("kind", kind, "refs", p.Coalesce(item.Get("refs"), c.A())))
 	}
-	in.Ask.State = c.V(c.Stringify(c.O("capability", j.First(in.Command.Get("capabilityId"), null), "stage", j.First(in.Command.Get("stageId"), null), "provider", j.First(in.Command.Get("provider").Get("id"), null), "evidence", evidence), 0))
+	in.Ask.State = c.V(c.Stringify(c.O("capability", p.First(in.Command.Get("capabilityId"), null), "stage", p.First(in.Command.Get("stageId"), null), "provider", p.First(in.Command.Get("provider").Get("id"), null), "evidence", evidence), 0))
 	in.Ask.Questions = StageQuestions()
 	answer, e := d.Ask(ctx, in.Ask)
 	if e != nil {
@@ -115,8 +115,8 @@ func EvaluateGate(ctx context.Context, in GateInput) (c.Value, error) {
 		if policy == "allow" {
 			decision = "advance"
 		}
-		proposal := c.O("ok", false, "reason", answer.Get("reason"), "message", answer.Get("message"), "requestId", j.First(answer.Get("requestId"), null))
-		return result(decision, "judgment-unavailable", fmt.Sprintf("judgment client refused the call (%s: %s); onJudgmentError=%s", answer.Get("reason").JSString(), answer.Get("message").JSString(), policy), proposal, precheck), nil
+		proposal := c.O("ok", false, "reason", answer.Get("reason"), "message", answer.Get("message"), "requestId", p.First(answer.Get("requestId"), null))
+		return result(decision, "judgment-unavailable", fmt.Sprintf("judgment client refused the call (%s: %s); onJudgmentError=%s", answer.Get("reason").String(), answer.Get("message").String(), policy), proposal, precheck), nil
 	}
 	vc := availability.Get("vendorConfig")
 	risk := in.Risk

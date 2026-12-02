@@ -14,8 +14,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/clarity"
 	pg "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/planning"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	jv "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type EntropyRequest = entropybinding.Request
@@ -24,14 +23,14 @@ type EntropyPort interface {
 }
 
 func truthyEnv(value string) bool {
-	switch text16.RootLower(text16.TrimSpace(value)) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "1", "true", "yes", "on":
 		return true
 	}
 	return false
 }
 func entropyEnabled(env map[string]string) bool {
-	switch text16.RootLower(text16.TrimSpace(env["AIOS_ENTROPY_AUTO"])) {
+	switch strings.ToLower(strings.TrimSpace(env["AIOS_ENTROPY_AUTO"])) {
 	case "0", "false", "no", "off":
 		return false
 	}
@@ -39,38 +38,38 @@ func entropyEnabled(env map[string]string) bool {
 }
 
 func (h *Host) ProjectReport(ctx context.Context, prepared application.Preparation, report map[string]any) error {
-	raw, err := text16.Marshal(report)
+	raw, err := jv.MarshalJSONValue(report)
 	if err != nil {
 		return err
 	}
-	document, err := j.Parse(raw)
+	document, err := jv.Parse(raw)
 	if err != nil {
 		return err
 	}
 	dispatch, run := document.Get("dispatchPlan"), document.Get("dispatchRun")
 	now := time.Now()
 	manifest := p.Capabilities(dispatch, prepared.Options.Mode, text(run.Get("runtime").Get("id")), now)
-	learn := j.Value{Kind: j.Null}
+	learn := jv.Null()
 	var policy *Policy
 	_, defaultPreparation := prepared.Details.(*preparationState)
 	if details, ok := prepared.Details.(*preparationState); ok {
 		learn = details.learn
 		runs := []dag.Run{}
-		if run.Get("jobRuns").Kind == j.Array {
-			encoded, err := j.Stringify(run.Get("jobRuns"), 0)
+		if run.Get("jobRuns").Kind == jv.ArrayKind {
+			encoded, err := jv.Stringify(run.Get("jobRuns"), 0)
 			if err != nil {
 				return err
 			}
-			if err = text16.Unmarshal(encoded, &runs); err != nil {
+			if err = json.Unmarshal(encoded, &runs); err != nil {
 				return err
 			}
 		}
-		policy = pg.BuildPolicy(details.learn, details.overlay, prepared.Dispatch, runs, run.Truthy(), text(run.Get("error")), run.Get("ok").Kind == j.Boolean && run.Get("ok").Bool)
+		policy = pg.BuildPolicy(details.learn, details.overlay, prepared.Dispatch, runs, run.Truthy(), text(run.Get("error")), run.Get("ok").Kind == jv.BoolKind && run.Get("ok").Bool)
 		policy = pg.ReleaseGuard(pg.EffectivePolicy(policy, details.preflight, details.learn), details.preflight)
 	} else if existing, ok := report["effectiveDispatchPolicy"].(*Policy); ok {
 		policy = existing
 	}
-	gate := j.Value{Kind: j.Null}
+	gate := jv.Null()
 	if defaultPreparation && prepared.Options.Mode == "live" && run.Truthy() {
 		gate = clarity.Evaluate(prepared.Options.Session, learn, run, h.config.Context.Env)
 		if gate.Get("needsHuman").Bool {
@@ -85,7 +84,7 @@ func (h *Host) ProjectReport(ctx context.Context, prepared application.Preparati
 		}
 		report["clarityGate"] = gate
 	}
-	if defaultPreparation && prepared.Options.Mode == "live" && run.Truthy() && run.Get("ok").Kind == j.Boolean && run.Get("ok").Bool && prepared.Options.Session != "" && entropyEnabled(h.config.Context.Env) {
+	if defaultPreparation && prepared.Options.Mode == "live" && run.Truthy() && run.Get("ok").Kind == jv.BoolKind && run.Get("ok").Bool && prepared.Options.Session != "" && entropyEnabled(h.config.Context.Env) {
 		if h.config.Entropy == nil {
 			return fmt.Errorf("canonical entropy-gc observation/effect binding unavailable")
 		}
@@ -97,7 +96,7 @@ func (h *Host) ProjectReport(ctx context.Context, prepared application.Preparati
 		if err != nil {
 			return err
 		}
-		value, err := j.Parse(raw)
+		value, err := jv.Parse(raw)
 		if err != nil {
 			return err
 		}
@@ -113,23 +112,23 @@ func (h *Host) ProjectReport(ctx context.Context, prepared application.Preparati
 	return nil
 }
 
-func (h *Host) clarityEvidence(ctx context.Context, session string, gate j.Value, now time.Time) j.Value {
-	result := func(value map[string]any) j.Value {
-		raw, _ := text16.Marshal(value)
-		out, _ := j.Parse(raw)
+func (h *Host) clarityEvidence(ctx context.Context, session string, gate jv.Value, now time.Time) jv.Value {
+	result := func(value map[string]any) jv.Value {
+		raw, _ := jv.MarshalJSONValue(value)
+		out, _ := jv.Parse(raw)
 		return out
 	}
 	if session == "" {
 		return result(map[string]any{"persisted": false, "reason": "session-required"})
 	}
-	fail := func(err error) j.Value {
+	fail := func(err error) jv.Value {
 		return result(map[string]any{"persisted": false, "mode": "contextdb", "eventKind": "orchestration.human-gate", "error": err.Error()})
 	}
 	if err := h.config.Context.Open(); err != nil {
 		return fail(err)
 	}
 	metrics := gate.Get("metrics")
-	values := func(value j.Value) []string {
+	values := func(value jv.Value) []string {
 		out := []string{}
 		for _, raw := range value.Items {
 			if value := text(raw); value != "" {
@@ -154,9 +153,9 @@ func (h *Host) clarityEvidence(ctx context.Context, session string, gate j.Value
 	eventID := fmt.Sprintf("%s#%v", session, event["seq"])
 	evidence := []string{"event=" + eventID, "needsHuman=true"}
 	for _, key := range []string{"blockedCheckpoints", "blockedCheckpointsTotal", "blockedCheckpointsExcluded", "conflictingRecommendations", "filesTouched"} {
-		evidence = append(evidence, key+"="+metrics.Get(key).JSString())
+		evidence = append(evidence, key+"="+metrics.Get(key).String())
 	}
-	evidence = append(evidence, "riskSignals="+metrics.Get("riskSignalCount").JSString(), "sensitiveCommands="+fmt.Sprint(len(metrics.Get("sensitiveCommandSignals").Items)), "externalWrites="+fmt.Sprint(len(metrics.Get("externalWriteSignals").Items)), "boundaries="+fmt.Sprint(len(metrics.Get("boundaryCrossingSignals").Items)))
+	evidence = append(evidence, "riskSignals="+metrics.Get("riskSignalCount").String(), "sensitiveCommands="+fmt.Sprint(len(metrics.Get("sensitiveCommandSignals").Items)), "externalWrites="+fmt.Sprint(len(metrics.Get("externalWriteSignals").Items)), "boundaries="+fmt.Sprint(len(metrics.Get("boundaryCrossingSignals").Items)))
 	checkpoint, err := h.config.Context.Data.WriteCheckpoint(ctx, contextdb.Record{"sessionId": session, "summary": summary, "status": "blocked", "nextActions": values(gate.Get("nextActions")), "artifacts": []string{}, "telemetry": contextdb.Record{"verification": contextdb.Record{"result": "partial", "evidence": strings.Join(evidence, "; ")}, "retryCount": 0, "elapsedMs": 0, "failureCategory": "clarity-needs-input", "cost": contextdb.Record{}}})
 	if err != nil {
 		return fail(err)

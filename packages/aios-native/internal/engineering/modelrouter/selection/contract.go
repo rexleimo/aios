@@ -7,12 +7,11 @@ import (
 	"strings"
 
 	r "github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func nativeID(value, registry j.Value) (result string, err error) {
-	if registry.Get("targetRefVersion").Kind == j.Undefined {
+func nativeID(value, registry p.Value) (result string, err error) {
+	if registry.Get("targetRefVersion").Kind == p.Missing {
 		return id(value), nil
 	}
 	defer func() {
@@ -31,13 +30,13 @@ func nativeID(value, registry j.Value) (result string, err error) {
 	if target.Kind != "model" {
 		return "", fmt.Errorf("UNSUPPORTED_NATIVE_TARGET: Native model routing does not support %s targets; use the gateway or select a concrete model", target.Kind)
 	}
-	return id(j.Str(target.ID)), nil
+	return id(p.Str(target.ID)), nil
 }
 
-func (s *Service) candidates(decision j.Value) ([]string, error) {
+func (s *Service) candidates(decision p.Value) ([]string, error) {
 	registry := s.config.Registry
 	fallback := decision.Get("rule").Get("fallback")
-	concrete := fallback.Kind != j.Array
+	concrete := fallback.Kind != p.ArrayKind
 	if concrete {
 		fallback = decision.Get("fallback")
 	}
@@ -61,7 +60,7 @@ func (s *Service) candidates(decision j.Value) ([]string, error) {
 	}
 	if !decision.Get("rule").Get("fallback").Truthy() && !decision.Get("fallback").Truthy() {
 		general := rule(registry, "general")
-		values := append([]j.Value{general.Get("primary")}, general.Get("fallback").Items...)
+		values := append([]p.Value{general.Get("primary")}, general.Get("fallback").Items...)
 		for _, raw := range values {
 			key, err := nativeID(raw, registry)
 			if err != nil {
@@ -78,8 +77,8 @@ func (s *Service) candidates(decision j.Value) ([]string, error) {
 	return out, nil
 }
 
-func finiteNumber(value j.Value) float64 {
-	number := value.JSNumber()
+func finiteNumber(value p.Value) float64 {
+	number := value.Number()
 	if math.IsNaN(number) || math.IsInf(number, 0) {
 		return 0
 	}
@@ -87,23 +86,23 @@ func finiteNumber(value j.Value) float64 {
 }
 func (s *Service) availability(key string, protocols []r.Protocol) (string, string) {
 	models := s.config.Availability.Get("models")
-	record := j.Value{}
+	record := p.Value{}
 	if len(protocols) > 0 {
 		record = models.Get(key + "@" + string(protocols[0]))
 	}
 	if !record.Truthy() {
 		record = models.Get(key)
 	}
-	if record.Kind != j.Object && record.Kind != j.Array {
+	if record.Kind != p.ObjectKind && record.Kind != p.ArrayKind {
 		return "unknown", "no-evidence"
 	}
 	updated := finiteNumber(record.Get("updatedAt"))
 	ttl, cooldown := 600000.0, 300000.0
-	if value := s.config.AvailabilityLimits.Get("ttlMs"); value.Kind != j.Undefined {
-		ttl = value.JSNumber()
+	if value := s.config.AvailabilityLimits.Get("ttlMs"); value.Kind != p.Missing {
+		ttl = value.Number()
 	}
-	if value := s.config.AvailabilityLimits.Get("cooldownMs"); value.Kind != j.Undefined {
-		cooldown = value.JSNumber()
+	if value := s.config.AvailabilityLimits.Get("cooldownMs"); value.Kind != p.Missing {
+		cooldown = value.Number()
 	}
 	if updated == 0 || s.config.NowMS-updated > ttl {
 		return "unknown", "stale"
@@ -124,44 +123,44 @@ func (s *Service) availability(key string, protocols []r.Protocol) (string, stri
 
 // ApplyClientContract is the single model fallback policy for native workers.
 // Explicit user selection remains authoritative, including incompatible models.
-func (s *Service) ApplyClientContract(ctx context.Context, decision j.Value, client string) (j.Value, error) {
+func (s *Service) ApplyClientContract(ctx context.Context, decision p.Value, client string) (p.Value, error) {
 	out := r.Clone(decision)
-	if out.Kind != j.Object && out.Kind != j.Array {
+	if out.Kind != p.ObjectKind && out.Kind != p.ArrayKind {
 		return out, nil
 	}
 	if yes(out.Get("explicit")) {
-		out.Set("contractMode", j.Str("explicit"))
+		out.Set("contractMode", p.Str("explicit"))
 		out.Set("requestedModelId", out.Get("modelId"))
 		return out, nil
 	}
-	client = id(j.Str(client))
+	client = id(p.Str(client))
 	if client == "" {
 		return out, nil
 	}
 	facts, err := s.config.Clients.Facts(ctx, client)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	chain, err := s.candidates(out)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	skipped := j.Arr()
+	skipped := p.Arr()
 	reason := r.StringOr(out.Get("reason"), "")
 	selected, degraded, availabilityReason := "", false, ""
 	for _, key := range chain {
 		if !facts.Relay {
-			out.Set("ownDefaultModel", j.Bool(true))
+			out.Set("ownDefaultModel", p.Bool(true))
 			out.Set("skipped", skipped)
-			out.Set("reason", j.Str(text16.TrimSpace(reason+" [client="+client+" uses own default model]")))
+			out.Set("reason", p.Str(strings.TrimSpace(reason+" [client="+client+" uses own default model]")))
 			return out, nil
 		}
 		protocols := r.Protocols(model(s.config.Registry, key))
 		compatible := len(protocols) == 0
 		ps := []string{}
-		for _, p := range protocols {
-			ps = append(ps, string(p))
-			compatible = compatible || contains(facts.Protocols, string(p))
+		for _, proto := range protocols {
+			ps = append(ps, string(proto))
+			compatible = compatible || contains(facts.Protocols, string(proto))
 		}
 		why := ""
 		if !compatible {
@@ -183,7 +182,7 @@ func (s *Service) ApplyClientContract(ctx context.Context, decision j.Value, cli
 			}
 		}
 		if why != "" {
-			skipped.Items = append(skipped.Items, j.Obj(j.Field("modelId", j.Str(key)), j.Field("clientId", j.Str(client)), j.Field("reason", j.Str(why))))
+			skipped.Items = append(skipped.Items, p.Obj(p.Field("modelId", p.Str(key)), p.Field("clientId", p.Str(client)), p.Field("reason", p.Str(why))))
 			continue
 		}
 		selected = key
@@ -196,7 +195,7 @@ func (s *Service) ApplyClientContract(ctx context.Context, decision j.Value, cli
 			why := str(row.Get("reason"))
 			parts = append(parts, str(row.Get("modelId"))+"="+why)
 			if strings.HasPrefix(why, "channel-unavailable") {
-				out.Set("channelDown", j.Bool(true))
+				out.Set("channelDown", p.Bool(true))
 			}
 		}
 		if len(skipped.Items) > 0 && strings.HasPrefix(str(skipped.Items[0].Get("reason")), "client-protocol-mismatch") {
@@ -205,22 +204,22 @@ func (s *Service) ApplyClientContract(ctx context.Context, decision j.Value, cli
 		if len(parts) == 0 {
 			parts = append(parts, "unknown")
 		}
-		out.Set("reason", j.Str(text16.TrimSpace(reason+" [no client-compatible channel for "+client+": "+strings.Join(parts, ",")+"]")))
+		out.Set("reason", p.Str(strings.TrimSpace(reason+" [no client-compatible channel for "+client+": "+strings.Join(parts, ",")+"]")))
 		return out, nil
 	}
 	if degraded {
-		out.Set("degradedChannel", j.Bool(true))
-		out.Set("availabilityReason", j.Str(availabilityReason))
+		out.Set("degradedChannel", p.Bool(true))
+		out.Set("availabilityReason", p.Str(availabilityReason))
 	}
 	if selected == str(out.Get("modelId")) {
 		if degraded {
-			out.Set("reason", j.Str(text16.TrimSpace(reason+" [channel degraded: "+availabilityReason+"]")))
+			out.Set("reason", p.Str(strings.TrimSpace(reason+" [channel degraded: "+availabilityReason+"]")))
 		}
 		return out, nil
 	}
 	out.Set("requestedModelId", out.Get("modelId"))
-	out.Set("modelId", j.Str(selected))
+	out.Set("modelId", p.Str(selected))
 	out.Set("model", model(s.config.Registry, selected))
-	out.Set("reason", j.Str(text16.TrimSpace(reason+" [retarget "+str(out.Get("requestedModelId"))+"->"+selected+" for client="+client+"]")))
+	out.Set("reason", p.Str(strings.TrimSpace(reason+" [retarget "+str(out.Get("requestedModelId"))+"->"+selected+" for client="+client+"]")))
 	return out, nil
 }

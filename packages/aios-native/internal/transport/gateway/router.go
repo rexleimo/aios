@@ -11,7 +11,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/selection"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Router resolves requests to ordered RouteCandidates using config + modelrouter/selection.
@@ -55,7 +55,7 @@ func buildSelectionService(cfg Config) (*selection.Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("marshal selection registry: %w", err)
 	}
-	regVal, err := j.Parse(raw)
+	regVal, err := p.Parse(raw)
 	if err != nil {
 		return nil, fmt.Errorf("parse selection registry: %w", err)
 	}
@@ -288,10 +288,10 @@ func parseSelector(raw string) (t *registry.Target, err error) {
 		}
 	}()
 	if strings.HasPrefix(raw, "aios") {
-		return registry.Wire(j.Str(raw)), nil
+		return registry.Wire(p.Str(raw)), nil
 	}
 	if raw == "auto" || strings.HasPrefix(raw, "model:") || strings.HasPrefix(raw, "group:") {
-		return registry.Persisted(j.Str(raw), j.Obj(j.Field("targetRefVersion", j.Num(1)))), nil
+		return registry.Persisted(p.Str(raw), p.Obj(p.Field("targetRefVersion", p.Num(1)))), nil
 	}
 	return nil, nil
 }
@@ -299,8 +299,8 @@ func parseSelector(raw string) (t *registry.Target, err error) {
 func normalizeProtocols(raw []string) []registry.Protocol {
 	out := make([]registry.Protocol, 0, len(raw))
 	for _, s := range raw {
-		if p := registry.NormalizeProtocol(j.Str(s)); p != "" && !registry.HasProtocol(out, p) {
-			out = append(out, p)
+		if proto := registry.NormalizeProtocol(p.Str(s)); proto != "" && !registry.HasProtocol(out, proto) {
+			out = append(out, proto)
 		}
 	}
 	return out

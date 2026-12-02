@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // DispatchFixHint uses the original learning action/target facts for display.
 // Its next command remains a suggestion; it cannot authorize retry or replay.
-func DispatchFixHint(session string, hindsight j.Value, latest string, now time.Time) j.Value {
+func DispatchFixHint(session string, hindsight p.Value, latest string, now time.Time) p.Value {
 	pairs, repeated, regressions := count(hindsight.Get("pairsAnalyzed")), count(hindsight.Get("repeatedBlockedTurns")), count(hindsight.Get("regressions"))
 	if pairs <= 0 || repeated == 0 && regressions == 0 {
 		return value(nil)
@@ -31,25 +31,25 @@ func DispatchFixHint(session string, hindsight j.Value, latest string, now time.
 		return value(nil)
 	}
 	target := facts().Get("targets").Get(targetID)
-	parts := []string{"pairs=" + j.Num(pairs).JSString()}
+	parts := []string{"pairs=" + p.Num(pairs).String()}
 	if repeated > 0 {
-		parts = append(parts, "repeatBlocked="+j.Num(repeated).JSString())
+		parts = append(parts, "repeatBlocked="+p.Num(repeated).String())
 	}
 	if regressions > 0 {
-		parts = append(parts, "regressions="+j.Num(regressions).JSString())
+		parts = append(parts, "regressions="+p.Num(regressions).String())
 	}
 	if failure != "" {
 		parts = append(parts, "topFailure="+failure)
 	}
 	next := first(target.Get("nextCommand"), value(nil))
 	if session != "" {
-		next = j.Str("aios orchestrate --session " + s(j.Str(session)) + " --dispatch local --execute dry-run --format json")
+		next = p.Str("aios orchestrate --session " + s(p.Str(session)) + " --dispatch local --execute dry-run --format json")
 	}
-	title := first(target.Get("title"), j.Str(targetID))
-	return object("schemaVersion", 1, "generatedAt", iso(now), "sessionId", first(j.Str(s(j.Str(session))), value(nil)), "targetId", targetID, "targetType", first(target.Get("targetType"), value(nil)), "title", title, "evidence", strings.Join(parts, " "), "nextCommand", next, "nextArtifact", first(j.Str(s(j.Str(latest))), value(nil)))
+	title := first(target.Get("title"), p.Str(targetID))
+	return object("schemaVersion", 1, "generatedAt", iso(now), "sessionId", first(p.Str(s(p.Str(session))), value(nil)), "targetId", targetID, "targetType", first(target.Get("targetType"), value(nil)), "title", title, "evidence", strings.Join(parts, " "), "nextCommand", next, "nextArtifact", first(p.Str(s(p.Str(latest))), value(nil)))
 }
 
-func recommendation(in j.Value) j.Value {
+func recommendation(in p.Value) p.Value {
 	data := facts()
 	target := data.Get("targets").Get(s(in.Get("targetId")))
 	out := object("kind", in.Get("kind"), "targetType", in.Get("targetType"), "targetId", in.Get("targetId"), "title", first(in.Get("title"), target.Get("title"), in.Get("targetId")), "reason", in.Get("reason"), "evidence", in.Get("evidence"), "priority", number(data.Get("basePriorities").Get(s(in.Get("kind"))))+count(in.Get("priority")))
@@ -59,15 +59,15 @@ func recommendation(in j.Value) j.Value {
 	if in.Get("nextArtifact").Truthy() {
 		out.Set("nextArtifact", in.Get("nextArtifact"))
 	}
-	if draft := in.Get("draftAction"); draft.Kind == j.Object {
+	if draft := in.Get("draftAction"); draft.Kind == p.ObjectKind {
 		out.Set("draftAction", draft)
 	}
 	return out
 }
-func finish(recs []j.Value) j.Value {
-	strength := func(v j.Value) float64 {
+func finish(recs []p.Value) p.Value {
+	strength := func(v p.Value) float64 {
 		total := 0.0
-		for _, match := range regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`).FindAllString(first(v.Get("evidence"), j.Str("")).JSString(), -1) {
+		for _, match := range regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`).FindAllString(first(v.Get("evidence"), p.Str("")).String(), -1) {
 			n, _ := strconv.ParseFloat(match, 64)
 			total += n
 		}
@@ -98,11 +98,11 @@ func finish(recs []j.Value) j.Value {
 func replayCommand(session string) string {
 	return "aios orchestrate --session " + session + " --dispatch local --execute dry-run --format json"
 }
-func num(value j.Value) string { return j.Num(number(value)).JSString() }
+func num(value p.Value) string { return p.Num(number(value)).String() }
 
-func recommendations(summary j.Value) j.Value {
-	recs := []j.Value{}
-	add := func(input j.Value) { recs = append(recs, recommendation(input)) }
+func recommendations(summary p.Value) p.Value {
+	recs := []p.Value{}
+	add := func(input p.Value) { recs = append(recs, recommendation(input)) }
 	sample, signals, session := summary.Get("sample"), summary.Get("signals"), summary.Get("session")
 	verification, retry, dispatch := signals.Get("verification"), signals.Get("retry"), signals.Get("dispatch")
 	commands := facts().Get("commands")
@@ -120,7 +120,7 @@ func recommendations(summary j.Value) j.Value {
 	if number(verification.Get("knownCount")) == 0 || number(verification.Get("unknownRate")) >= 0.5 {
 		add(object("kind", "fix", "targetType", "gate", "targetId", "gate.verification-results", "title", "wire real verification results", "reason", "Most checkpoints are still unknown, so learn-eval cannot trust the outcome signal yet.", "evidence", "unknown="+num(verification.Get("counts").Get("unknown"))+"/"+num(sample.Get("analyzedCheckpoints")), "nextCommand", commands.Get("verification"), "priority", 50))
 	}
-	dominant := j.Value{}
+	dominant := p.Value{}
 	if values := signals.Get("failures").Get("top").Items; len(values) > 0 {
 		dominant = values[0]
 	}
@@ -141,7 +141,7 @@ func recommendations(summary j.Value) j.Value {
 			add(input)
 		}
 	} else if blocked > 0 {
-		add(object("kind", "fix", "targetType", "gate", "targetId", "gate.blocked-triage", "title", "blocked-path triage gate", "reason", "Blocked checkpoints exist without a clear dominant failure category; add a preflight gate or runbook.", "evidence", "blocked="+j.Num(blocked).JSString(), "nextCommand", commands.Get("qualityFix"), "priority", 30))
+		add(object("kind", "fix", "targetType", "gate", "targetId", "gate.blocked-triage", "title", "blocked-path triage gate", "reason", "Blocked checkpoints exist without a clear dominant failure category; add a preflight gate or runbook.", "evidence", "blocked="+p.Num(blocked).String(), "nextCommand", commands.Get("qualityFix"), "priority", 30))
 	}
 	if number(retry.Get("average")) >= 2 || number(retry.Get("max")) >= 3 {
 		add(object("kind", "fix", "targetType", "runbook", "targetId", "runbook.retry-budget-policy", "title", "retry budget policy", "reason", "Retries are trending high; add retry limits and a standard escalation path.", "evidence", "avg="+num(retry.Get("average"))+" max="+num(retry.Get("max")), "nextCommand", commands.Get("doctor"), "priority", 20))
@@ -163,12 +163,12 @@ func recommendations(summary j.Value) j.Value {
 			already = already || (s(rec.Get("kind")) == "fix" && s(rec.Get("targetId")) == s(action.Get("targetId")))
 		}
 		if !already {
-			evidence := []string{"pairs=" + j.Num(pairs).JSString()}
+			evidence := []string{"pairs=" + p.Num(pairs).String()}
 			if repeated > 0 {
-				evidence = append(evidence, "repeatBlocked="+j.Num(repeated).JSString())
+				evidence = append(evidence, "repeatBlocked="+p.Num(repeated).String())
 			}
 			if regressions > 0 {
-				evidence = append(evidence, "regressions="+j.Num(regressions).JSString())
+				evidence = append(evidence, "regressions="+p.Num(regressions).String())
 			}
 			if failure != "" {
 				evidence = append(evidence, "topFailure="+failure)
@@ -178,7 +178,7 @@ func recommendations(summary j.Value) j.Value {
 				input.Set(key, action.Get(key))
 			}
 			if s(action.Get("targetType")) == "runbook" {
-				input.Set("nextCommand", j.Str(replayCommand(s(session.Get("sessionId")))))
+				input.Set("nextCommand", p.Str(replayCommand(s(session.Get("sessionId")))))
 			}
 			add(input)
 		}
@@ -187,8 +187,8 @@ func recommendations(summary j.Value) j.Value {
 	if number(sample.Get("telemetryCheckpoints")) >= 3 && number(verification.Get("knownCount")) >= 3 && number(verification.Get("passRate")) >= 0.8 && number(verification.Get("counts").Get("failed")) == 0 && number(verification.Get("counts").Get("partial")) == 0 && blocked == 0 && number(dispatch.Get("blockedRuns")) == 0 && number(retry.Get("average")) <= 1 && regressions == 0 && repeated == 0 {
 		context := "learn-eval promotion candidate for feature; passRate=" + num(verification.Get("passRate")) + "; retries=" + num(retry.Get("average"))
 		goalArgument := ""
-		if goal := session.Get("goal"); goal.Kind != j.Undefined {
-			raw, _ := j.Stringify(goal, 0)
+		if goal := session.Get("goal"); goal.Kind != p.Missing {
+			raw, _ := p.Stringify(goal, 0)
 			goalArgument = string(raw)
 		}
 		command := "aios orchestrate feature --task " + goalArgument + " --context " + q(context)
@@ -198,7 +198,7 @@ func recommendations(summary j.Value) j.Value {
 	if number(dispatch.Get("runs")) > 0 && number(dispatch.Get("blockedRuns")) == 0 {
 		used := []string{}
 		for _, item := range dispatch.Get("executorUsage").Items {
-			used = append(used, item.Get("executor").JSString()+"="+num(item.Get("count")))
+			used = append(used, item.Get("executor").String()+"="+num(item.Get("count")))
 		}
 		executors := strings.Join(used, ",")
 		if executors == "" {

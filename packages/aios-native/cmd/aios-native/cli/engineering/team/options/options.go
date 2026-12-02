@@ -5,9 +5,8 @@ import (
 	"fmt"
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"math"
 	"strings"
 )
@@ -27,8 +26,8 @@ func integerPrefix(raw string) int {
 	return int(n)
 }
 
-func ParseHistory(args []string) (j.Value, bool, error) {
-	options := j.Obj(j.Field("provider", j.Str("codex")), j.Field("limit", j.Num(10)), j.Field("concurrency", j.Num(4)), j.Field("fast", j.Bool(false)), j.Field("qualityFailedOnly", j.Bool(false)), j.Field("qualityCategory", j.Str("")), j.Field("qualityCategoryPrefix", j.Str("")), j.Field("qualityCategoryPrefixMode", j.Str("any")), j.Field("draftId", j.Str("")), j.Field("since", j.Str("")), j.Field("status", j.Str("")), j.Field("json", j.Bool(false)))
+func ParseHistory(args []string) (p.Value, bool, error) {
+	options := p.Obj(p.Field("provider", p.Str("codex")), p.Field("limit", p.Num(10)), p.Field("concurrency", p.Num(4)), p.Field("fast", p.Bool(false)), p.Field("qualityFailedOnly", p.Bool(false)), p.Field("qualityCategory", p.Str("")), p.Field("qualityCategoryPrefix", p.Str("")), p.Field("qualityCategoryPrefixMode", p.Str("any")), p.Field("draftId", p.Str("")), p.Field("since", p.Str("")), p.Field("status", p.Str("")), p.Field("json", p.Bool(false)))
 	fields := map[string]string{"--provider": "provider", "--limit": "limit", "--concurrency": "concurrency", "--quality-category": "qualityCategory", "--quality-category-prefix": "qualityCategoryPrefix", "--quality-category-prefix-mode": "qualityCategoryPrefixMode", "--draft-id": "draftId", "--since": "since", "--status": "status"}
 	flags := map[string]string{"--fast": "fast", "--quality-failed-only": "qualityFailedOnly", "--json": "json"}
 	help := false
@@ -42,7 +41,7 @@ func ParseHistory(args []string) (j.Value, bool, error) {
 			continue
 		}
 		if field, ok := flags[token]; ok {
-			options.Set(field, j.Bool(true))
+			options.Set(field, p.Bool(true))
 			continue
 		}
 		field, ok := fields[token]
@@ -59,23 +58,23 @@ func ParseHistory(args []string) (j.Value, bool, error) {
 		if value == "" {
 			continue
 		}
-		normalized := text16.TrimSpace(value)
+		normalized := strings.TrimSpace(value)
 		switch field {
 		case "provider":
-			options.Set(field, j.Str(text16.RootLower(normalized)))
-			options.Set("providerExplicit", j.Bool(true))
+			options.Set(field, p.Str(strings.ToLower(normalized)))
+			options.Set("providerExplicit", p.Bool(true))
 		case "limit", "concurrency":
 			parsed := operations.DecimalPrefix(value)
 			if math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed <= 0 {
 				return options, false, fmt.Errorf("%s must be a positive integer", token)
 			}
-			options.Set(field, j.Num(parsed))
+			options.Set(field, p.Num(parsed))
 		case "qualityCategoryPrefixMode":
-			normalized = text16.RootLower(normalized)
+			normalized = strings.ToLower(normalized)
 			if normalized != "any" && normalized != "all" {
 				return options, false, fmt.Errorf("--quality-category-prefix-mode must be one of: any, all")
 			}
-			options.Set(field, j.Str(normalized))
+			options.Set(field, p.Str(normalized))
 		case "since":
 			if normalized != "" {
 				at, ok := dates.Parse(normalized)
@@ -84,16 +83,16 @@ func ParseHistory(args []string) (j.Value, bool, error) {
 				}
 				normalized = at.UTC().Format("2006-01-02T15:04:05.000Z")
 			}
-			options.Set(field, j.Str(normalized))
+			options.Set(field, p.Str(normalized))
 		default:
-			options.Set(field, j.Str(normalized))
+			options.Set(field, p.Str(normalized))
 		}
 	}
 	return options, help, nil
 }
 
-func ParseCandidates(args []string) (j.Value, bool, error) {
-	options := j.Obj(j.Field("action", j.Str("export")), j.Field("provider", j.Str("codex")), j.Field("sessionId", j.Str("")), j.Field("resumeSessionId", j.Str("")), j.Field("skillCandidateLimit", j.Num(0)), j.Field("draftId", j.Str("")), j.Field("outputPath", j.Str("")), j.Field("json", j.Bool(false)))
+func ParseCandidates(args []string) (p.Value, bool, error) {
+	options := p.Obj(p.Field("action", p.Str("export")), p.Field("provider", p.Str("codex")), p.Field("sessionId", p.Str("")), p.Field("resumeSessionId", p.Str("")), p.Field("skillCandidateLimit", p.Num(0)), p.Field("draftId", p.Str("")), p.Field("outputPath", p.Str("")), p.Field("json", p.Bool(false)))
 	fields := map[string]string{"--provider": "provider", "--session": "sessionId", "--resume": "resumeSessionId", "--draft-id": "draftId", "--output": "outputPath"}
 	help := false
 	action := false
@@ -115,15 +114,15 @@ func ParseCandidates(args []string) (j.Value, bool, error) {
 				if math.IsNaN(number) || math.IsInf(number, 0) || number <= 0 {
 					return options, false, fmt.Errorf("--skill-candidate-limit must be a positive integer")
 				}
-				options.Set("skillCandidateLimit", j.Num(number))
+				options.Set("skillCandidateLimit", p.Num(number))
 			} else {
 				if field == "provider" {
 					if value != "" {
-						options.Set(field, j.Str(text16.RootLower(text16.TrimSpace(value))))
-						options.Set("providerExplicit", j.Bool(true))
+						options.Set(field, p.Str(strings.ToLower(strings.TrimSpace(value))))
+						options.Set("providerExplicit", p.Bool(true))
 					}
 				} else {
-					options.Set(field, j.Str(text16.TrimSpace(value)))
+					options.Set(field, p.Str(strings.TrimSpace(value)))
 				}
 			}
 			continue
@@ -132,14 +131,14 @@ func ParseCandidates(args []string) (j.Value, bool, error) {
 		case "-h", "--help":
 			help = true
 		case "--json":
-			options.Set("json", j.Bool(true))
+			options.Set("json", p.Bool(true))
 		default:
 			if !action && !strings.HasPrefix(token, "-") {
-				name := strings.ToLower(text16.TrimSpace(args[n]))
+				name := strings.ToLower(strings.TrimSpace(args[n]))
 				if name != "list" && name != "export" {
 					return options, false, fmt.Errorf("team skill-candidates action must be one of: list, export")
 				}
-				options.Set("action", j.Str(name))
+				options.Set("action", p.Str(name))
 				action = true
 			}
 		}
@@ -245,7 +244,7 @@ func Parse(command string, args []string) (domain.Options, bool, error) {
 			o.Format = "json"
 		}
 	}
-	o.Format = strings.ToLower(text16.TrimSpace(o.Format))
+	o.Format = strings.ToLower(strings.TrimSpace(o.Format))
 	if command == "team" {
 		if o.Concurrency <= 0 {
 			o.Concurrency = 3

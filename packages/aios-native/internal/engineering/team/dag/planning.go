@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"regexp"
 	"strings"
 )
@@ -65,7 +64,7 @@ func Blueprint(raw []byte, name, title, summary string, items []WorkItem) (Plan,
 	return p, nil
 }
 func NormalizePath(p string) string {
-	return strings.TrimLeft(strings.TrimPrefix(strings.ReplaceAll(text16.TrimSpace(p), "\\", "/"), "./"), "/")
+	return strings.TrimLeft(strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(p), "\\", "/"), "./"), "/")
 }
 func prefixes(raw []string) []string {
 	out := []string{}

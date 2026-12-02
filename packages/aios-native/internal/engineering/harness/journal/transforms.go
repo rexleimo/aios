@@ -2,24 +2,24 @@ package journal
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-func SourceControl(session j.Value, v j.Value, now time.Time) j.Value {
+func SourceControl(session p.Value, v p.Value, now time.Time) p.Value {
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
-	stop := v.Get("stopRequested").Kind == j.Boolean && v.Get("stopRequested").Bool
-	requested := j.Value{Kind: j.Null}
+	stop := v.Get("stopRequested").Kind == p.BoolKind && v.Get("stopRequested").Bool
+	requested := p.Null()
 	if stop {
-		requested = j.Str(sourceText(v.Get("requestedAt"), stamp))
+		requested = p.Str(sourceText(v.Get("requestedAt"), stamp))
 	}
-	return j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("kind", j.Str("solo-harness.control")), j.Field("sessionId", j.Str(sourceText(session, ""))), j.Field("stopRequested", j.Bool(stop)), j.Field("reason", j.Str(sourceText(v.Get("reason"), ""))), j.Field("requestedAt", requested), j.Field("updatedAt", j.Str(sourceText(v.Get("updatedAt"), stamp))))
+	return p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("kind", p.Str("solo-harness.control")), p.Field("sessionId", p.Str(sourceText(session, ""))), p.Field("stopRequested", p.Bool(stop)), p.Field("reason", p.Str(sourceText(v.Get("reason"), ""))), p.Field("requestedAt", requested), p.Field("updatedAt", p.Str(sourceText(v.Get("updatedAt"), stamp))))
 }
-func IterationFilename(value j.Value, log bool) string {
-	number := j.Num(sourceNumber(value, 1)).JSString()
+func IterationFilename(value p.Value, log bool) string {
+	number := p.Num(sourceNumber(value, 1)).String()
 	for len(number) < 4 {
 		number = "0" + number
 	}
@@ -29,57 +29,57 @@ func IterationFilename(value j.Value, log bool) string {
 	}
 	return "iteration-" + number + suffix
 }
-func ReadJSON(file string) j.Value {
+func ReadJSON(file string) p.Value {
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	return value
 }
 
 // Transform is a closed adapter for source pure journal exports.
-func Transform(method string, args []j.Value, now time.Time) (j.Value, error) {
-	arg := func(index int) j.Value {
+func Transform(method string, args []p.Value, now time.Time) (p.Value, error) {
+	arg := func(index int) p.Value {
 		if index < len(args) {
 			return args[index]
 		}
-		return j.Value{}
+		return p.Value{}
 	}
 	switch method {
 	case "normalizeText":
 		if text := sourceText(arg(0), ""); text != "" {
-			return j.Str(text), nil
+			return p.Str(text), nil
 		}
 		fallback := arg(1)
-		if fallback.Kind == j.Undefined {
-			fallback = j.Str("")
+		if fallback.Kind == p.Missing {
+			fallback = p.Str("")
 		}
 		return fallback, nil
 	case "normalizeAbsolutePath":
 		text := sourceText(arg(0), "")
 		if text == "" {
-			return j.Str(""), nil
+			return p.Str(""), nil
 		}
 		absolute, err := filepath.Abs(text)
-		return j.Str(absolute), err
+		return p.Str(absolute), err
 	case "toPosixPath":
 		text := ""
 		if v := arg(0); v.Truthy() {
-			text = v.JSString()
+			text = v.String()
 		}
-		return j.Str(strings.ReplaceAll(text, "\\", "/")), nil
+		return p.Str(strings.ReplaceAll(text, "\\", "/")), nil
 	case "formatRelativePath":
-		return j.Str(RelativePath(sourceText(arg(0), ""), sourceText(arg(1), ""))), nil
+		return p.Str(RelativePath(sourceText(arg(0), ""), sourceText(arg(1), ""))), nil
 	case "normalizeStringArray":
 		return sourceStrings(arg(0)), nil
 	case "normalizeStage":
-		return j.Str(sourceStage(arg(0), false)), nil
+		return p.Str(sourceStage(arg(0), false)), nil
 	case "normalizeOptionalStage":
-		return j.Str(sourceStage(arg(0), true)), nil
+		return p.Str(sourceStage(arg(0), true)), nil
 	case "normalizeRunSummary":
 		return SourceSummary(arg(0), now)
 	case "normalizeIterationOutcome":
@@ -91,9 +91,9 @@ func Transform(method string, args []j.Value, now time.Time) (j.Value, error) {
 	case "defaultControl":
 		return SourceControl(arg(0), arg(1), now), nil
 	case "defaultBackoff":
-		return fields(map[string]j.Value{"consecutiveInfraFailures": j.Num(0), "nextDelayMs": j.Num(0), "until": j.Value{Kind: j.Null}}), nil
+		return fields(map[string]p.Value{"consecutiveInfraFailures": p.Num(0), "nextDelayMs": p.Num(0), "until": p.Null()}), nil
 	case "iterationFileName", "iterationLogFileName":
-		return j.Str(IterationFilename(arg(0), method == "iterationLogFileName")), nil
+		return p.Str(IterationFilename(arg(0), method == "iterationLogFileName")), nil
 	case "renderObjectiveMarkdown":
 		input := arg(0)
 		labels := map[string]string{"objective": "(empty)", "provider": "(unknown)", "profile": "(unknown)"}
@@ -105,8 +105,8 @@ func Transform(method string, args []j.Value, now time.Time) (j.Value, error) {
 				resolved[key] = sourceText(v, fallback)
 			}
 		}
-		return j.Str(fmt.Sprintf("# Solo Harness Objective\n\n- Objective: %s\n- Provider: %s\n- Profile: %s\n", resolved["objective"], resolved["provider"], resolved["profile"])), nil
+		return p.Str(fmt.Sprintf("# Solo Harness Objective\n\n- Objective: %s\n- Provider: %s\n- Profile: %s\n", resolved["objective"], resolved["provider"], resolved["profile"])), nil
 	default:
-		return j.Value{}, fmt.Errorf("unsupported journal transform: %s", method)
+		return p.Value{}, fmt.Errorf("unsupported journal transform: %s", method)
 	}
 }

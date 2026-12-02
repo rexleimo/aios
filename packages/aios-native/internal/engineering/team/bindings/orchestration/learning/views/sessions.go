@@ -7,25 +7,25 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
 
-func text(v j.Value) string { return text16.TrimSpace(j.Coalesce(v, j.Str("")).JSString()) }
-func object(v j.Value) bool { return v.Kind == j.Object || v.Kind == j.Array }
-func safeJSON(file string) j.Value {
+func text(v p.Value) string { return strings.TrimSpace(p.Coalesce(v, p.Str("")).String()) }
+func object(v p.Value) bool { return v.Kind == p.ObjectKind || v.Kind == p.ArrayKind }
+func safeJSON(file string) p.Value {
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
-	v, err := j.Parse([]byte(text16.DecodeUTF8(raw)))
+	v, err := p.Parse(raw)
 	if err != nil {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	return v
 }
@@ -36,7 +36,7 @@ func descending(values []string) {
 
 // Sessions preserves the source scan window: only the first limit*4 directory
 // names are inspected before agent filtering and timestamp-string sorting.
-func (o *Operations) Sessions(ctx context.Context, data *store.Store, agent string, limit int) ([]j.Value, error) {
+func (o *Operations) Sessions(ctx context.Context, data *store.Store, agent string, limit int) ([]p.Value, error) {
 	now := time.Now
 	if o.CacheNow != nil {
 		now = o.CacheNow
@@ -48,7 +48,7 @@ func (o *Operations) Sessions(ctx context.Context, data *store.Store, agent stri
 		scan = limit * 4
 	}
 	names = names[:scan]
-	records := []j.Value{}
+	records := []p.Value{}
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -57,7 +57,7 @@ func (o *Operations) Sessions(ctx context.Context, data *store.Store, agent stri
 		if !object(meta) || agent != "" && text(meta.Get("agent")) != agent {
 			continue
 		}
-		row := j.Obj()
+		row := p.Obj()
 		for _, key := range meta.Keys() {
 			row.Set(key, meta.Get(key))
 		}
@@ -69,8 +69,8 @@ func (o *Operations) Sessions(ctx context.Context, data *store.Store, agent stri
 		if stamp == "" {
 			stamp = text(meta.Get("createdAt"))
 		}
-		row.Set("sessionId", j.Str(id))
-		row.Set("updatedAt", j.Str(stamp))
+		row.Set("sessionId", p.Str(id))
+		row.Set("updatedAt", p.Str(stamp))
 		records = append(records, row)
 	}
 	c := collate.New(language.AmericanEnglish)

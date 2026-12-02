@@ -11,9 +11,9 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/worktree"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func (h *Host) EnsureSession(ctx context.Context, o harness.Options) (string, string, error) {
@@ -24,7 +24,7 @@ func (h *Host) EnsureSession(ctx context.Context, o harness.Options) (string, st
 	if err != nil {
 		return "", "", err
 	}
-	session := text16.TrimSpace(o.Session)
+	session := strings.TrimSpace(o.Session)
 	if session == "" {
 		session = profile.Agent + "-" + h.config.Clock.Now().UTC().Format("20060102T150405Z") + "-solo"
 	}
@@ -33,7 +33,7 @@ func (h *Host) EnsureSession(ctx context.Context, o harness.Options) (string, st
 		return "", "", err
 	}
 	if meta == nil {
-		goal := text16.TrimSpace(o.Objective)
+		goal := strings.TrimSpace(o.Objective)
 		if goal == "" {
 			goal = "Solo harness: " + session
 		}

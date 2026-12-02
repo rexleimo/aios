@@ -2,9 +2,10 @@ package observer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -33,7 +34,7 @@ func (h *Host) effect(ctx context.Context, request observation, fixture scenario
 			return errors.New("actual artifact readback hash differs")
 		}
 		var document map[string]any
-		if err = text16.Unmarshal(raw, &document); err != nil {
+		if err = json.Unmarshal(raw, &document); err != nil {
 			return err
 		}
 		_, rewritten := document["dispatchEvidence"]
@@ -59,20 +60,20 @@ func (h *Host) effect(ctx context.Context, request observation, fixture scenario
 			return err
 		}
 		found := false
-		want, err := text16.Marshal(request.Row)
+		want, err := p.MarshalJSONValue(request.Row)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			actual, err := text16.Marshal(row)
+			actual, err := p.MarshalJSONValue(row)
 			if err != nil {
 				return err
 			}
 			var left, right any
-			if err = text16.Unmarshal(actual, &left); err != nil {
+			if err = json.Unmarshal(actual, &left); err != nil {
 				return err
 			}
-			if err = text16.Unmarshal(want, &right); err != nil {
+			if err = json.Unmarshal(want, &right); err != nil {
 				return err
 			}
 			if reflect.DeepEqual(left, right) {
@@ -117,7 +118,7 @@ func (h *Host) journalEffect(request observation) error {
 
 func replayWithinCurrent(view map[string]any, fixture scenario.PreparedCase) bool {
 	var plan map[string]any
-	if text16.Unmarshal(fixture.ReplayPlan, &plan) != nil {
+	if json.Unmarshal(fixture.ReplayPlan, &plan) != nil {
 		return false
 	}
 	current := map[string]bool{}

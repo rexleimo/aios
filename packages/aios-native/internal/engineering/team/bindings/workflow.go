@@ -9,7 +9,7 @@ import (
 	executionlifecycle "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"io"
 )
 
@@ -23,7 +23,7 @@ var _ turn.WorkflowPort = Workflow{}
 func (w Workflow) EvaluateApply(ctx context.Context, in turn.WorkflowRequest) (turn.WorkflowView, error) {
 	request := workflow.DeclaredTurn{Message: workflow.Text(in.Options.Prompt), Client: workflow.Text(in.Options.Agent), SessionID: workflow.Text(in.Options.Session)}
 	if in.ExplicitIntent != nil {
-		raw, err := text16.Marshal(text16.String(*in.ExplicitIntent))
+		raw, err := p.MarshalJSONValue(*in.ExplicitIntent)
 		if err != nil {
 			return turn.WorkflowView{}, err
 		}

@@ -5,8 +5,7 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	jv "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -45,9 +44,9 @@ type Policy struct {
 	Notes       []string     `json:"notes"`
 }
 
-func text(v j.Value) string { return text16.TrimSpace(j.First(v, j.Str("")).JSString()) }
-func numeric(v j.Value) float64 {
-	if v.Kind != j.Number {
+func text(v jv.Value) string { return strings.TrimSpace(jv.First(v, jv.Str("")).String()) }
+func numeric(v jv.Value) float64 {
+	if v.Kind != jv.NumberKind {
 		return 0
 	}
 	return v.Num
@@ -74,15 +73,15 @@ func sourceAction(kind, command, source string) Action {
 	return Action{Type: kind, Command: command, SourceID: id}
 }
 
-func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run, hasRun bool, runError string, runOK bool) *Policy {
+func BuildPolicy(report, overlay jv.Value, dispatch *dag.Dispatch, runs []dag.Run, hasRun bool, runError string, runOK bool) *Policy {
 	if report.Nullish() && overlay.Nullish() && dispatch == nil && !hasRun {
 		return nil
 	}
 	recs := report.Get("recommendations").Get("all")
-	if overlay.Get("appliedRecommendations").Kind == j.Array {
+	if overlay.Get("appliedRecommendations").Kind == jv.ArrayKind {
 		recs = overlay.Get("appliedRecommendations")
 	}
-	fix, observe := []j.Value{}, []j.Value{}
+	fix, observe := []jv.Value{}, []jv.Value{}
 	for _, rec := range recs.Items {
 		switch rec.Get("kind").Text {
 		case "fix":
@@ -102,7 +101,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 	for _, rec := range fix {
 		blockedPath = blockedPath || text(rec.Get("targetId")) == "runbook.dispatch-merge-triage"
 	}
-	session := text(j.First(report.Get("session").Get("sessionId"), overlay.Get("sourceSessionId")))
+	session := text(jv.First(report.Get("session").Get("sessionId"), overlay.Get("sourceSessionId")))
 	command := "aios doctor"
 	if session != "" {
 		command = "aios orchestrate --session " + session + " --dispatch local --execute dry-run --format json"
@@ -113,7 +112,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 				return
 			}
 		}
-		fix = append(fix, j.Obj(j.Field("kind", j.Str("fix")), j.Field("targetId", j.Str(id)), j.Field("nextCommand", j.Str(command)), j.Field("nextArtifact", signals.Get("latestArtifactPath"))))
+		fix = append(fix, jv.Obj(jv.Field("kind", jv.Str("fix")), jv.Field("targetId", jv.Str(id)), jv.Field("nextCommand", jv.Str(command)), jv.Field("nextArtifact", signals.Get("latestArtifactPath"))))
 	}
 	if blockedPath {
 		appendFix("runbook.dispatch-merge-triage", command)
@@ -132,7 +131,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 		if len(fix) != 1 {
 			plural += "s"
 		}
-		p.Notes = append(p.Notes, "Blocked by "+j.Num(float64(len(fix))).JSString()+" fix "+plural+".")
+		p.Notes = append(p.Notes, "Blocked by "+jv.Num(float64(len(fix))).String()+" fix "+plural+".")
 	} else if numeric(signals.Get("runs")) > 0 || hasRun {
 		p.Status = "ready"
 		p.Notes = append(p.Notes, "Observed dispatch evidence is available for the current executor path.")
@@ -144,7 +143,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 		p.Notes = append(p.Notes, "Observed merge-gate blockage suggests serial triage before parallel execution.")
 	}
 	if runtimeUnavailable {
-		runError = text16.TrimSpace(runError)
+		runError = strings.TrimSpace(runError)
 		if runError == "" {
 			runError = "runtime returned ok=false"
 		}
@@ -156,7 +155,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 	for _, rec := range observe {
 		p.Advisories = addString(p.Advisories, text(rec.Get("targetId")))
 	}
-	all := append([]j.Value{}, fix...)
+	all := append([]jv.Value{}, fix...)
 	for _, rec := range recs.Items {
 		if rec.Get("kind").Text != "fix" {
 			all = append(all, rec)
@@ -168,7 +167,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 			if !rec.Get(field.key).Truthy() {
 				continue
 			}
-			command := rec.Get(field.key).JSString()
+			command := rec.Get(field.key).String()
 			key := field.kind + ":" + command
 			if !seen[key] {
 				seen[key] = true
@@ -184,14 +183,14 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 			}
 		}
 		for _, run := range runs {
-			if id := text16.TrimSpace(run.Executor); id != "" {
+			if id := strings.TrimSpace(run.Executor); id != "" {
 				counts[id]++
 			}
 		}
 		ids := []string{}
 		if dispatch.ExecutorDetails != nil && len(*dispatch.ExecutorDetails) > 0 {
 			for _, raw := range *dispatch.ExecutorDetails {
-				if v, err := j.Parse(raw); err == nil {
+				if v, err := jv.Parse(raw); err == nil {
 					ids = append(ids, text(v.Get("id")))
 				}
 			}
@@ -217,7 +216,7 @@ func BuildPolicy(report, overlay j.Value, dispatch *dag.Dispatch, runs []dag.Run
 	return p
 }
 
-func EffectivePolicy(raw *Policy, preflight *Preflight, report j.Value) *Policy {
+func EffectivePolicy(raw *Policy, preflight *Preflight, report jv.Value) *Policy {
 	if raw == nil {
 		return nil
 	}

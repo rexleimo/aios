@@ -13,7 +13,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func factNumber(value any) float64 {
@@ -42,7 +41,7 @@ func cadenceAbort(raw json.RawMessage, workspace string) (map[string]any, bool, 
 	var value struct {
 		SessionDir string `json:"sessionDir"`
 	}
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, false, err
 	}
 	if strings.TrimSpace(value.SessionDir) == "" {
@@ -57,7 +56,7 @@ func cadenceAbort(raw json.RawMessage, workspace string) (map[string]any, bool, 
 		return nil, false, err
 	}
 	var summary map[string]any
-	if err = text16.Unmarshal(summaryRaw, &summary); err != nil {
+	if err = json.Unmarshal(summaryRaw, &summary); err != nil {
 		return nil, false, err
 	}
 	journalDir := filepath.Join(value.SessionDir, "artifacts", "worker-journal")
@@ -80,7 +79,7 @@ func cadenceAbort(raw json.RawMessage, workspace string) (map[string]any, bool, 
 			return nil, false, err
 		}
 		var record ledgerRecord
-		if err = text16.Unmarshal(rawRecord, &record); err != nil {
+		if err = json.Unmarshal(rawRecord, &record); err != nil {
 			return nil, false, err
 		}
 		records = append(records, record)
@@ -132,7 +131,7 @@ func cadenceAbort(raw json.RawMessage, workspace string) (map[string]any, bool, 
 func Pacing(op string, raw json.RawMessage, workspace string) (map[string]any, error) {
 	if op == "quota" {
 		var value fixtures.QuotaResult
-		if err := text16.Unmarshal(raw, &value); err != nil {
+		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, err
 		}
 		return map[string]any{"materialSlots": value.Quota.Used, "usedSlots": value.Quota.Used, "reasonCode": value.Decision.Reason, "actualChargedSpend": value.Charged, "actualQuotaState": value.Quota}, nil
@@ -143,7 +142,7 @@ func Pacing(op string, raw json.RawMessage, workspace string) (map[string]any, e
 		return fields, nil
 	}
 	var value fixtures.CadenceResult
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	return map[string]any{"cadenceClass": value.Cadence.Class, "untilMs": value.Cadence.Until, "nextDelayMs": value.Backoff.Delay, "actualBackoffHistory": value.History, "abortObservation": "requires actual lifecycle.Run abort path; scheduling result alone grants no abort claim"}, nil

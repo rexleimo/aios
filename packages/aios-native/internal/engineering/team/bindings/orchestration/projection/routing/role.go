@@ -10,8 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 //go:embed native-model-templates.json
@@ -26,18 +25,18 @@ type ClientRegistry interface {
 	Presentation(context.Context, string, string) (ClientView, error)
 }
 
-func str(v j.Value) string                       { return text16.TrimSpace(j.Coalesce(v, j.Str("")).JSString()) }
-func id(v j.Value) string                        { return text16.RootLower(str(v)) }
-func model(registry j.Value, key string) j.Value { return registry.Get("models").Get(key) }
-func rule(registry j.Value, kind string) j.Value {
+func str(v p.Value) string                       { return strings.TrimSpace(p.Coalesce(v, p.Str("")).String()) }
+func id(v p.Value) string                        { return strings.ToLower(str(v)) }
+func model(registry p.Value, key string) p.Value { return registry.Get("models").Get(key) }
+func rule(registry p.Value, kind string) p.Value {
 	for _, row := range registry.Get("routingRules").Items {
 		if id(row.Get("taskType")) == kind {
 			return row
 		}
 	}
-	return j.Value{}
+	return p.Value{}
 }
-func fallback(registry, r j.Value) []string {
+func fallback(registry, r p.Value) []string {
 	keys := []string{}
 	for _, raw := range r.Get("fallback").Items {
 		key := id(raw)
@@ -56,12 +55,12 @@ func fallback(registry, r j.Value) []string {
 	return keys
 }
 
-func Role(ctx context.Context, role, description string, env map[string]string, clients ClientRegistry) (j.Value, error) {
-	registry, err := j.Parse(templateBytes)
+func Role(ctx context.Context, role, description string, env map[string]string, clients ClientRegistry) (p.Value, error) {
+	registry, err := p.Parse(templateBytes)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	role = id(j.Str(role))
+	role = id(p.Str(role))
 	defaults := registry.Get("roleDefaults").Get(role)
 	kind := id(defaults.Get("taskType"))
 	if kind == "" {
@@ -74,7 +73,7 @@ func Role(ctx context.Context, role, description string, env map[string]string, 
 	key, reason := "", ""
 	explicit := false
 	envKey := "AIOS_MODEL_" + regexp.MustCompile(`[^A-Z0-9]+`).ReplaceAllString(strings.ToUpper(role), "_")
-	if override := id(j.Str(env[envKey])); override != "" && !model(registry, override).Nullish() {
+	if override := id(p.Str(env[envKey])); override != "" && !model(registry, override).Nullish() {
 		key, reason, explicit = override, "env override "+envKey+" for role=\""+role+"\"", true
 	}
 	if key == "" {
@@ -99,7 +98,7 @@ func Role(ctx context.Context, role, description string, env map[string]string, 
 			reason = "no routing rule for taskType=\"" + kind + "\", using active model"
 		} else {
 			override := env["AIOS_MODEL_"+strings.ReplaceAll(strings.ToUpper(kind), "-", "_")]
-			key = id(j.Str(override))
+			key = id(p.Str(override))
 			if key == "" {
 				key = id(r.Get("primary"))
 			}
@@ -131,11 +130,11 @@ func Role(ctx context.Context, role, description string, env map[string]string, 
 	m := model(registry, key)
 	provider := id(m.Get("provider"))
 	if clients == nil {
-		return j.Value{}, fmt.Errorf("canonical Execution model/client registry view unavailable")
+		return p.Value{}, fmt.Errorf("canonical Execution model/client registry view unavailable")
 	}
 	view, err := clients.Presentation(ctx, provider, str(m.Get("cli").Get("command")))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	label := str(m.Get("label"))
 	if label == "" {
@@ -148,20 +147,20 @@ func Role(ctx context.Context, role, description string, env map[string]string, 
 	if speed == "" {
 		speed = "unknown"
 	}
-	protocols := j.Arr()
+	protocols := p.Arr()
 	for _, raw := range m.Get("protocols").Items {
 		if value := id(raw); value != "" {
-			protocols.Items = append(protocols.Items, j.Str(value))
+			protocols.Items = append(protocols.Items, p.Str(value))
 		}
 	}
 	if len(protocols.Items) == 0 {
 		if value := id(m.Get("protocol")); value != "" {
-			protocols.Items = append(protocols.Items, j.Str(value))
+			protocols.Items = append(protocols.Items, p.Str(value))
 		}
 	}
-	fallbacks := j.Arr()
+	fallbacks := p.Arr()
 	for _, value := range fallback(registry, r) {
-		fallbacks.Items = append(fallbacks.Items, j.Str(value))
+		fallbacks.Items = append(fallbacks.Items, p.Str(value))
 	}
 	contract := ""
 	if explicit {
@@ -173,14 +172,14 @@ func Role(ctx context.Context, role, description string, env map[string]string, 
 	if description == "" {
 		description = kind
 	}
-	out := j.Obj(
-		j.Field("role", j.Str(role)), j.Field("taskType", j.Str(kind)), j.Field("modelId", j.Str(key)), j.Field("modelLabel", j.Str(label)),
-		j.Field("provider", j.Str(provider)), j.Field("clientId", j.Str(view.Client)), j.Field("explicit", j.Bool(explicit)), j.Field("contractMode", j.Str(contract)),
-		j.Field("modelProtocols", protocols), j.Field("requestedModelId", j.Str(key)), j.Field("executionClientId", j.Str(view.Client)), j.Field("skipped", j.Arr()),
-		j.Field("ownDefaultModel", j.Bool(false)), j.Field("degradedChannel", j.Bool(false)), j.Field("channelDown", j.Bool(false)), j.Field("incompatible", j.Value{Kind: j.Null}),
-		j.Field("reason", j.Str(reason)), j.Field("cost", j.Str(cost)), j.Field("speed", j.Str(speed)), j.Field("contextWindow", j.Str(str(m.Get("contextWindow")))),
-		j.Field("cliCommand", j.Str(command(m, kind, description, view))), j.Field("fallback", fallbacks), j.Field("profile", j.Str("")), j.Field("confidence", j.Value{Kind: j.Null}),
-		j.Field("matchedSignals", j.Arr()), j.Field("why", j.Arr()), j.Field("recommendedPhases", j.Arr()), j.Field("intentGate", j.Value{Kind: j.Null}),
+	out := p.Obj(
+		p.Field("role", p.Str(role)), p.Field("taskType", p.Str(kind)), p.Field("modelId", p.Str(key)), p.Field("modelLabel", p.Str(label)),
+		p.Field("provider", p.Str(provider)), p.Field("clientId", p.Str(view.Client)), p.Field("explicit", p.Bool(explicit)), p.Field("contractMode", p.Str(contract)),
+		p.Field("modelProtocols", protocols), p.Field("requestedModelId", p.Str(key)), p.Field("executionClientId", p.Str(view.Client)), p.Field("skipped", p.Arr()),
+		p.Field("ownDefaultModel", p.Bool(false)), p.Field("degradedChannel", p.Bool(false)), p.Field("channelDown", p.Bool(false)), p.Field("incompatible", p.Null()),
+		p.Field("reason", p.Str(reason)), p.Field("cost", p.Str(cost)), p.Field("speed", p.Str(speed)), p.Field("contextWindow", p.Str(str(m.Get("contextWindow")))),
+		p.Field("cliCommand", p.Str(command(m, kind, description, view))), p.Field("fallback", fallbacks), p.Field("profile", p.Str("")), p.Field("confidence", p.Null()),
+		p.Field("matchedSignals", p.Arr()), p.Field("why", p.Arr()), p.Field("recommendedPhases", p.Arr()), p.Field("intentGate", p.Null()),
 	)
 	return out, nil
 }

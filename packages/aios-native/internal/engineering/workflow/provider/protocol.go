@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 const Prefix = "AIOS_REX_EVIDENCE="
@@ -115,22 +114,21 @@ func SkillEnvelope(output, activationID, capabilityID string) (p.Value, error) {
 	return value, nil
 }
 
-// Skill retains a Wave-9 compatibility adapter returning jsonvalue.Value for
-// internal/engineering/learning/judgment/application/evaluate.go.
-func Skill(output, activationID, capabilityID string) (j.Value, error) {
+// Skill parses and validates a skill output rex evidence envelope.
+func Skill(output, activationID, capabilityID string) (p.Value, error) {
 	value, err := SkillEnvelope(output, activationID, capabilityID)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if value.Nullish() {
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
 	evidence, err := Evidence(value.Get("evidence"))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	value.Set("evidence", evidence)
-	return j.Parse(p.Bytes(value, 0))
+	return value, nil
 }
 func Agent(output string, command p.Value) (p.Value, error) {
 	provider := command.Get("provider")

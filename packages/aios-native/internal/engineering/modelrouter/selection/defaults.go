@@ -2,7 +2,8 @@ package selection
 
 import (
 	_ "embed"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Native CLI aliases have their own canonical reference templates. Gateway disk
@@ -11,4 +12,4 @@ import (
 //go:embed native-model-templates.json
 var templateJSON []byte
 
-func DefaultTemplates() (j.Value, error) { return j.Parse(templateJSON) }
+func DefaultTemplates() (p.Value, error) { return p.Parse(templateJSON) }

@@ -2,6 +2,7 @@ package bindings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -14,7 +15,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type dispatchWriteFault struct{ calls, fail int }
@@ -41,7 +41,7 @@ func readEvidenceObject(t *testing.T, file string) map[string]any {
 		t.Fatal(err)
 	}
 	var value map[string]any
-	if err = text16.Unmarshal(raw, &value); err != nil {
+	if err = json.Unmarshal(raw, &value); err != nil {
 		t.Fatal(err)
 	}
 	return value
@@ -58,7 +58,7 @@ func evidenceLines(t *testing.T, file string) []map[string]any {
 			continue
 		}
 		var row map[string]any
-		if err = text16.Unmarshal([]byte(line), &row); err != nil {
+		if err = json.Unmarshal([]byte(line), &row); err != nil {
 			t.Fatal(err)
 		}
 		rows = append(rows, row)

@@ -11,7 +11,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestHUDCanonicalReadMatchesOriginalStateThroughPublicSDK(t *testing.T) {
@@ -100,17 +100,17 @@ func TestHUDCanonicalReadMatchesOriginalStateThroughPublicSDK(t *testing.T) {
 			defer data.Close()
 
 			owner := &views.Operations{Context: data, Registry: registry, Now: func() time.Time { return at }}
-			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-hud-state")), j.Field("inputs", parseJSON(t, row.options))), 0)
+			request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("team-hud-state")), p.Field("inputs", parseJSON(t, row.options))), 0)
 			var output bytes.Buffer
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			native, _ := j.Stringify(actual, 0)
-			source, _ := j.Stringify(parseJSON(t, row.expected), 0)
+			native, _ := p.Stringify(actual, 0)
+			source, _ := p.Stringify(parseJSON(t, row.expected), 0)
 			if !bytes.Equal(native, source) {
 				t.Fatalf("original HUD state changed\nnative=%s\nsource=%s", native, source)
 			}

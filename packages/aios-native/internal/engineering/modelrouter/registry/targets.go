@@ -2,12 +2,12 @@ package registry
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"net/url"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Target struct{ Kind, ID, Ref string }
@@ -28,11 +28,11 @@ func Component(id string) string {
 	return out.String()
 }
 func EncodeID(id string) string {
-	if id == "" || len(text16.Units(id)) > 512 {
+	if id == "" || utf8.RuneCountInString(id) > 512 {
 		invalid("A nonempty target ID of at most 512 characters is required")
 	}
-	for _, unit := range text16.Units(id) {
-		if unit < 32 || unit == 127 {
+	for _, r := range id {
+		if r < 32 || r == 127 {
 			invalid("A nonempty target ID of at most 512 characters is required")
 		}
 	}
@@ -70,18 +70,18 @@ func Reference(kind, id string) *Target {
 	}
 	return &Target{kind, id, kind + ":" + EncodeID(id)}
 }
-func Persisted(value, registry j.Value) *Target {
+func Persisted(value, registry p.Value) *Target {
 	version := registry.Get("targetRefVersion")
-	if version.Kind != j.Undefined && (version.Kind != j.Number || version.Num != 1) {
+	if version.Kind != p.Missing && (version.Kind != p.NumberKind || version.Num != 1) {
 		invalid("Unsupported target reference version")
 	}
-	if value.Nullish() || value.Kind == j.String && value.Text == "" {
+	if value.Nullish() || value.Kind == p.StringKind && value.Text == "" {
 		return nil
 	}
-	if value.Kind != j.String {
+	if value.Kind != p.StringKind {
 		invalid("Target reference must be a string")
 	}
-	if version.Kind == j.Number && version.Num == 1 {
+	if version.Kind == p.NumberKind && version.Num == 1 {
 		if value.Text == "auto" {
 			return Reference("auto", "")
 		}
@@ -93,11 +93,11 @@ func Persisted(value, registry j.Value) *Target {
 	}
 	return Reference("model", value.Text)
 }
-func Wire(value j.Value) *Target {
-	if value.Nullish() || value.Kind == j.String && value.Text == "" {
+func Wire(value p.Value) *Target {
+	if value.Nullish() || value.Kind == p.StringKind && value.Text == "" {
 		return nil
 	}
-	if value.Kind != j.String {
+	if value.Kind != p.StringKind {
 		invalid("model must be a string")
 	}
 	if value.Text == "aios-auto" {

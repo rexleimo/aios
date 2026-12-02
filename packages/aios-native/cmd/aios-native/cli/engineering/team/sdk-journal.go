@@ -11,10 +11,10 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -33,7 +33,7 @@ func persistenceSDK(ctx context.Context, relay *callbackRelay, raw json.RawMessa
 		NativeContinuity  bool            `json:"nativeContinuity"`
 		NativeCheckpoint  bool            `json:"nativeCheckpoint"`
 	}
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -45,15 +45,15 @@ func persistenceSDK(ctx context.Context, relay *callbackRelay, raw json.RawMessa
 		return nil, err
 	}
 	defer owner.Close()
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return nil, err
 	}
 	extra := value.Get("extraLogEntries")
-	invalidExtra := extra.Kind != j.Undefined && extra.Kind != j.Array && extra.Kind != j.String
+	invalidExtra := extra.Kind != p.Missing && extra.Kind != p.ArrayKind && extra.Kind != p.StringKind
 	var logs []any
-	if extra.Kind == j.Array {
-		if err = text16.Unmarshal(in.Logs, &logs); err != nil {
+	if extra.Kind == p.ArrayKind {
+		if err = json.Unmarshal(in.Logs, &logs); err != nil {
 			return nil, err
 		}
 	}
@@ -61,7 +61,7 @@ func persistenceSDK(ctx context.Context, relay *callbackRelay, raw json.RawMessa
 	if err != nil {
 		return nil, err
 	}
-	session := text16.TrimSpace(in.Session)
+	session := strings.TrimSpace(in.Session)
 	store := journal.Store{WorkspaceRoot: in.Root, Session: session, SessionDir: owner.SessionPaths(session).Dir, Now: func() time.Time { return now }}
 	port := &callbackHarness{relay: relay}
 	if in.ObserveWrites || invalidExtra {
@@ -122,16 +122,16 @@ func journalSDK(raw json.RawMessage) (any, bool, error) {
 		Reason     string         `json:"reason"`
 		Now        *int64         `json:"nowMs"`
 	}
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, true, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return nil, true, err
 	}
 	session := ""
 	if v := value.Get("sessionId"); !v.Nullish() {
-		session = text16.TrimSpace(v.JSString())
+		session = strings.TrimSpace(v.String())
 	}
 	if in.Root == "" {
 		in.Root, _ = os.Getwd()
@@ -190,8 +190,8 @@ func journalSDK(raw json.RawMessage) (any, bool, error) {
 		if v.Nullish() {
 			v = value.Get("summary")
 		}
-		v.Set("sessionId", j.Str(session))
-		if n := value.Get("iteration"); n.Kind != j.Undefined {
+		v.Set("sessionId", p.Str(session))
+		if n := value.Get("iteration"); n.Kind != p.Missing {
 			v.Set("iteration", n)
 		}
 		out, err := store.AppendSource(v, in.Logs)
@@ -214,7 +214,7 @@ func journalSDK(raw json.RawMessage) (any, bool, error) {
 	case "request-stop", "clear-stop":
 		reason := in.Reason
 		if in.Action == "request-stop" {
-			if value.Get("reason").Kind == j.Undefined {
+			if value.Get("reason").Kind == p.Missing {
 				reason = "operator-request"
 			}
 		} else {

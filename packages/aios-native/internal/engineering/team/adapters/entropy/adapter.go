@@ -10,8 +10,8 @@ import (
 
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/lifecycle/govern/entropy"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Request struct {
@@ -61,5 +61,5 @@ func (a Adapter) Execute(ctx context.Context, request Request) (json.RawMessage,
 	if err != nil {
 		return nil, err
 	}
-	return text16.Marshal(report)
+	return p.MarshalJSONValue(report)
 }

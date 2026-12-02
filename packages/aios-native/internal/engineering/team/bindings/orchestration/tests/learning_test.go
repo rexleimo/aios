@@ -10,7 +10,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type fixtureRegistry struct {
@@ -325,7 +325,7 @@ func TestLearningFullOriginalNodeReportsFromActualCanonicalStores(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			encoded, err := j.Stringify(actual, 0)
+			encoded, err := p.Stringify(actual, 0)
 			if err != nil {
 				t.Fatal(err)
 			}

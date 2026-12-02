@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type lessonGroup struct {
@@ -34,7 +34,7 @@ func token(text string) string {
 	}
 	return text
 }
-func draftGroups(lessons j.Value) []lessonGroup {
+func draftGroups(lessons p.Value) []lessonGroup {
 	groups := []lessonGroup{}
 	indices := map[string]int{}
 	for _, lesson := range lessons.Items {
@@ -83,12 +83,12 @@ func draftGroups(lessons j.Value) []lessonGroup {
 	return filtered
 }
 
-func draftRecommendations(summary j.Value, recs []j.Value) []j.Value {
+func draftRecommendations(summary p.Value, recs []p.Value) []p.Value {
 	dispatch := summary.Get("signals").Get("dispatch")
 	hindsight := dispatch.Get("hindsight")
 	groups := draftGroups(hindsight.Get("lessons"))
 	if len(groups) == 0 {
-		return []j.Value{}
+		return []p.Value{}
 	}
 	g := groups[0]
 	session := s(summary.Get("session").Get("sessionId"))
@@ -104,10 +104,10 @@ func draftRecommendations(summary j.Value, recs []j.Value) []j.Value {
 		}
 		return strings.Join(values[:min(4, len(values))], ",")
 	}
-	countText := j.Num(float64(g.count)).JSString()
-	evidence := []string{"kind=" + g.kind, "failure=" + g.failure, "lessons=" + countText, "jobs=" + j.Num(float64(len(g.jobs))).JSString(), "workItems=" + j.Num(float64(len(g.refs))).JSString()}
+	countText := p.Num(float64(g.count)).String()
+	evidence := []string{"kind=" + g.kind, "failure=" + g.failure, "lessons=" + countText, "jobs=" + p.Num(float64(len(g.jobs))).String(), "workItems=" + p.Num(float64(len(g.refs))).String()}
 	if len(groups) > 1 {
-		evidence = append(evidence, "groups="+j.Num(float64(len(groups))).JSString())
+		evidence = append(evidence, "groups="+p.Num(float64(len(groups))).String())
 	}
 	topHint := "Review the distilled lesson and keep it in advisory mode until manually approved."
 	memoHint := "Review dispatch hindsight evidence before promoting this workflow."
@@ -115,7 +115,7 @@ func draftRecommendations(summary j.Value, recs []j.Value) []j.Value {
 		topHint, memoHint = g.hints[0], g.hints[0]
 	}
 	memoText := "[hindsight-draft] session=" + showSession + " kind=" + kind + " failure=" + failure + " count=" + countText + " jobs=" + join(g.jobs) + " workItems=" + join(g.refs) + "; hint=" + memoHint + " #hindsight #draft #dispatch"
-	drafts := []j.Value{recommendation(object("kind", "observe", "targetType", "sample", "targetId", "draft.memo."+kind+"."+failure, "title", "hindsight memo candidate", "reason", "High-confidence hindsight lesson cluster detected. Review this memo draft before persisting it. "+topHint, "evidence", strings.Join(evidence, " "), "nextCommand", "aios memo add "+q(memoText), "draftAction", object("kind", "memo-add", "text", memoText), "nextArtifact", latest, "priority", 20))}
+	drafts := []p.Value{recommendation(object("kind", "observe", "targetType", "sample", "targetId", "draft.memo."+kind+"."+failure, "title", "hindsight memo candidate", "reason", "High-confidence hindsight lesson cluster detected. Review this memo draft before persisting it. "+topHint, "evidence", strings.Join(evidence, " "), "nextCommand", "aios memo add "+q(memoText), "draftAction", object("kind", "memo-add", "text", memoText), "nextArtifact", latest, "priority", 20))}
 	actions := facts().Get("actions")
 	if target := s(actions.Get("HINDSIGHT_DRAFT_GATE_TARGETS").Get(g.failure)); target != "" {
 		exists := false
@@ -126,7 +126,7 @@ func draftRecommendations(summary j.Value, recs []j.Value) []j.Value {
 			drafts = append(drafts, recommendation(object("kind", "observe", "targetType", "gate", "targetId", "draft.gate."+kind+"."+failure, "title", "hindsight gate candidate", "reason", "Hindsight evidence is stable enough to draft "+target+"; keep manual review in the loop before enforcing it.", "evidence", strings.Join(append(append([]string{}, evidence...), "candidate="+target), " "), "nextCommand", facts().Get("commands").Get("qualityFix"), "draftAction", object("kind", "quality-gate", "mode", "pre-pr", "candidateTargetId", target), "nextArtifact", latest, "priority", 15)))
 		}
 	}
-	if candidate := actions.Get("HINDSIGHT_DRAFT_SKILL_PATCH_CANDIDATES").Get(g.failure); candidate.Kind == j.Object {
+	if candidate := actions.Get("HINDSIGHT_DRAFT_SKILL_PATCH_CANDIDATES").Get(g.failure); candidate.Kind == p.ObjectKind {
 		target := "draft.skill." + kind + "." + failure
 		skill, scope, patchHint := s(candidate.Get("skillId")), s(candidate.Get("scope")), s(candidate.Get("patchHint"))
 		if skill == "" {
@@ -145,7 +145,7 @@ func draftRecommendations(summary j.Value, recs []j.Value) []j.Value {
 		}
 		artifact := object("schemaVersion", 1, "kind", "learn-eval.skill-candidate", "sessionId", showSession, "lessonCluster", object("kind", kind, "failureClass", failure, "count", g.count, "jobIds", g.jobs[:min(4, len(g.jobs))], "workItemRefs", g.refs[:min(4, len(g.refs))], "hints", g.hints[:min(4, len(g.hints))]), "candidate", object("skillId", skill, "scope", scope, "patchHint", patchHint), "evidence", object("sourceArtifactPath", artifactPath), "review", object("status", "candidate", "mode", "manual", "sourceDraftTargetId", target))
 		if generated := s(first(hindsight.Get("generatedAt"), summary.Get("session").Get("updatedAt"))); generated != "" {
-			artifact.Set("generatedAt", j.Str(generated))
+			artifact.Set("generatedAt", p.Str(generated))
 		}
 		drafts = append(drafts, recommendation(object("kind", "observe", "targetType", "sample", "targetId", target, "title", "hindsight skill patch candidate", "reason", "Hindsight evidence suggests a reusable "+s(candidate.Get("skillId"))+" patch candidate; keep manual review before editing skill docs.", "evidence", strings.Join(append(append([]string{}, evidence...), "skill="+s(candidate.Get("skillId")), "scope="+s(candidate.Get("scope"))), " "), "nextCommand", "aios memo add "+q(skillMemo), "draftAction", object("kind", "skill-candidate", "skillId", candidate.Get("skillId"), "scope", candidate.Get("scope"), "patchHint", candidate.Get("patchHint"), "failureClass", g.failure, "lessonKind", g.kind, "artifactDraft", artifact, "text", skillMemo), "nextArtifact", latest, "priority", 14)))
 	}

@@ -8,8 +8,6 @@ import (
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	plan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/policy"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -24,33 +22,33 @@ type runtimePlan struct {
 	tasks map[string]string
 }
 
-func (p *runtimePlan) active(ctx context.Context) (j.Value, error) {
+func (p *runtimePlan) active(ctx context.Context) (plan.Value, error) {
 	inspection, err := p.host.Workflow.Host.Inspect(ctx)
 	if err != nil {
-		return j.Value{}, err
+		return plan.Value{}, err
 	}
 	if !inspection.LegacyView.Present || inspection.LegacyView.Null {
-		return j.Value{}, nil
+		return plan.Value{}, nil
 	}
-	value, err := j.Parse(inspection.LegacyView.Value)
+	value, err := plan.Parse(inspection.LegacyView.Value)
 	if err != nil {
-		return j.Value{}, err
+		return plan.Value{}, err
 	}
 	if !policy.Usable(value) {
-		return j.Value{}, nil
+		return plan.Value{}, nil
 	}
 	return value, nil
 }
-func (p *runtimePlan) command(ctx context.Context, kind string, value j.Value) (j.Value, error) {
+func (p *runtimePlan) command(ctx context.Context, kind string, value plan.Value) (plan.Value, error) {
 	raw, err := value.RawJSON()
 	if err != nil {
-		return j.Value{}, err
+		return plan.Value{}, err
 	}
 	out, err := p.host.Workflow.Host.Plan(ctx, workflow.PlanOperation{Kind: workflow.PlanOperationKind(kind), Parameters: raw})
 	if err != nil {
-		return j.Value{}, err
+		return plan.Value{}, err
 	}
-	return j.Parse(out)
+	return plan.Parse(out)
 }
 func (p *runtimePlan) Prepare(ctx context.Context, in lifecycle.TurnInput) error {
 	p.mu.Lock()
@@ -60,7 +58,7 @@ func (p *runtimePlan) Prepare(ctx context.Context, in lifecycle.TurnInput) error
 	if err != nil || v.Nullish() {
 		return err
 	}
-	var task j.Value
+	var task plan.Value
 	for _, candidate := range v.Get("tasks").Items {
 		if candidate.Get("status").Text == "in_progress" {
 			task = candidate
@@ -80,7 +78,7 @@ func (p *runtimePlan) Prepare(ctx context.Context, in lifecycle.TurnInput) error
 	}
 	id := task.Get("id").Text
 	if task.Get("status").Text != "in_progress" {
-		if _, err = p.command(ctx, "task", j.Obj(j.Field("taskId", j.Str(id)), j.Field("status", j.Str("in_progress")))); err != nil {
+		if _, err = p.command(ctx, "task", plan.Obj(plan.Field("taskId", plan.Str(id)), plan.Field("status", plan.Str("in_progress")))); err != nil {
 			return err
 		}
 	}
@@ -89,10 +87,10 @@ func (p *runtimePlan) Prepare(ctx context.Context, in lifecycle.TurnInput) error
 	p.mu.Unlock()
 	return nil
 }
-func (p *runtimePlan) targetChanges(ctx context.Context, task j.Value) bool {
+func (p *runtimePlan) targetChanges(ctx context.Context, task plan.Value) bool {
 	targets := []string{}
 	for _, v := range task.Get("targets").Items {
-		if s := text16.TrimSpace(v.JSString()); s != "" {
+		if s := strings.TrimSpace(v.String()); s != "" {
 			targets = append(targets, s)
 		}
 	}
@@ -107,7 +105,7 @@ func (p *runtimePlan) targetChanges(ctx context.Context, task j.Value) bool {
 	}
 	names := map[string]bool{}
 	for _, line := range strings.Split(changed, "\n") {
-		names[text16.TrimSpace(line)] = true
+		names[strings.TrimSpace(line)] = true
 	}
 	for _, target := range targets {
 		if filepath.IsAbs(target) {
@@ -136,23 +134,23 @@ func (p *runtimePlan) Complete(ctx context.Context, in lifecycle.TurnInput, i sc
 		id = i.TaskID
 	}
 	lines := append([]string{}, i.Evidence...)
-	if summary := text16.TrimSpace(i.Summary); summary != "" {
-		units := text16.Units(summary)
-		if len(units) > 240 {
-			units = units[:240]
+	if summary := strings.TrimSpace(i.Summary); summary != "" {
+		runes := []rune(summary)
+		if len(runes) > 240 {
+			runes = runes[:240]
 		}
-		lines = append(lines, "iter="+j.Num(float64(i.Iteration)).JSString()+" outcome="+i.Outcome+": "+text16.FromUnits(units))
+		lines = append(lines, "iter="+plan.Num(float64(i.Iteration)).String()+" outcome="+i.Outcome+": "+string(runes))
 	}
 	for n, line := range lines {
 		if n >= 5 {
 			break
 		}
-		if line = text16.TrimSpace(line); line != "" {
-			_, _ = p.command(ctx, "add-evidence", j.Obj(j.Field("kind", j.Str("note")), j.Field("value", j.Str(line))))
+		if line = strings.TrimSpace(line); line != "" {
+			_, _ = p.command(ctx, "add-evidence", plan.Obj(plan.Field("kind", plan.Str("note")), plan.Field("value", plan.Str(line))))
 		}
 	}
 	hard := i.Outcome == "failed" || i.Outcome == "blocked" || i.FailureClass == "runtime-error" || i.FailureClass == "safety-gate" || i.FailureClass == "no-progress" || i.FailureClass == "tool-error"
-	var task j.Value
+	var task plan.Value
 	for _, candidate := range v.Get("tasks").Items {
 		if candidate.Get("id").Text == id {
 			task = candidate
@@ -171,11 +169,11 @@ func (p *runtimePlan) Complete(ctx context.Context, in lifecycle.TurnInput, i sc
 	status := ""
 	if hard && id != "" {
 		status = "blocked"
-	} else if success && !task.Nullish() && (len(i.Evidence) > 0 || len(i.KeyChanges) > 0 || text16.TrimSpace(i.Summary) != "") && p.targetChanges(ctx, task) {
+	} else if success && !task.Nullish() && (len(i.Evidence) > 0 || len(i.KeyChanges) > 0 || strings.TrimSpace(i.Summary) != "") && p.targetChanges(ctx, task) {
 		status = "done"
 	}
 	if status != "" {
-		if _, err = p.command(ctx, "task", j.Obj(j.Field("taskId", j.Str(id)), j.Field("status", j.Str(status)))); err != nil {
+		if _, err = p.command(ctx, "task", plan.Obj(plan.Field("taskId", plan.Str(id)), plan.Field("status", plan.Str(status)))); err != nil {
 			return err
 		}
 	}
@@ -183,7 +181,7 @@ func (p *runtimePlan) Complete(ctx context.Context, in lifecycle.TurnInput, i sc
 	if err != nil {
 		return err
 	}
-	next, err := j.Parse(inspection.LegacyView.Value)
+	next, err := plan.Parse(inspection.LegacyView.Value)
 	if err != nil {
 		return err
 	}

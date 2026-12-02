@@ -12,7 +12,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestSDKStatusStreamRejectsMissingContinuationAndJoinsAfterErrorsOrEOF(t *testing.T) {
@@ -31,7 +31,7 @@ func TestSDKStatusStreamRejectsMissingContinuationAndJoinsAfterErrorsOrEOF(t *te
 		t.Run(scenario.name, func(t *testing.T) {
 			data, sessionID := seedStatusWorkspace(t, nil)
 			defer data.Close()
-			options, err := j.Parse([]byte(`{"sessionId":"` + sessionID + `","provider":"codex","preset":"minimal","watch":true,"intervalMs":"auto"}`))
+			options, err := p.Parse([]byte(`{"sessionId":"` + sessionID + `","provider":"codex","preset":"minimal","watch":true,"intervalMs":"auto"}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +79,7 @@ func TestSDKStatusStreamRejectsMissingContinuationAndJoinsAfterErrorsOrEOF(t *te
 				}
 				switch message.Type {
 				case "call":
-					call, err := j.Parse(message.Inputs)
+					call, err := p.Parse(message.Inputs)
 					if err != nil {
 						t.Fatal(err)
 					}

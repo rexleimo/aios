@@ -13,7 +13,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type harnessInput struct {
@@ -335,7 +334,7 @@ func runHarnessNested(workspace string, in harnessInput) (harnessResult, error) 
 // never synthesizes provider argv or a Node fallback.
 func HarnessCommand(workspace string, raw json.RawMessage) (harnessResult, error) {
 	var in harnessInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return harnessResult{}, err
 	}
 	switch {

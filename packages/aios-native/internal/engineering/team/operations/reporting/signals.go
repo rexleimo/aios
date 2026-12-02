@@ -6,8 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -15,14 +14,15 @@ import (
 // These keys define display order. The renderer does not grant these capabilities.
 var capabilityKeys = []string{"read", "write", "network", "browser", "sideEffect"}
 
-func level(value j.Value) string {
-	switch normalized := text16.RootLower(trim(value)); normalized {
+func level(value p.Value) string {
+	switch normalized := strings.ToLower(trim(value)); normalized {
 	case "yes", "no", "unknown":
 		return normalized
 	}
 	return "unknown"
 }
-func capabilities(raw j.Value) []string {
+
+func capabilities(raw p.Value) []string {
 	if !object(raw) {
 		return nil
 	}
@@ -94,8 +94,9 @@ func capabilities(raw j.Value) []string {
 	}
 	return append(lines, "")
 }
-func workStatus(value j.Value) string {
-	switch text16.RootLower(text16.TrimSpace(j.First(value, j.Str("")).JSString())) {
+
+func workStatus(value p.Value) string {
+	switch strings.ToLower(strings.TrimSpace(p.First(value, p.Str("")).String())) {
 	case "done", "completed", "simulated":
 		return "done"
 	case "running":
@@ -106,6 +107,7 @@ func workStatus(value j.Value) string {
 		return "queued"
 	}
 }
+
 func sortedCounts(counts map[string]int) string {
 	keys := []string{}
 	for key := range counts {
@@ -124,7 +126,8 @@ func sortedCounts(counts map[string]int) string {
 	}
 	return strings.Join(out, ", ")
 }
-func telemetry(value j.Value) []string {
+
+func telemetry(value p.Value) []string {
 	if !object(value) {
 		return nil
 	}
@@ -145,13 +148,13 @@ func telemetry(value j.Value) []string {
 	}
 	schema := "1"
 	if v := value.Get("schemaVersion"); finite(v) {
-		schema = j.Num(math.Floor(v.Num)).JSString()
+		schema = p.Num(math.Floor(v.Num)).String()
 	}
 	lines := []string{"Work-Item Telemetry:", "- schemaVersion=" + schema, "- totals total=" + count("total") + " queued=" + count("queued") + " running=" + count("running") + " blocked=" + count("blocked") + " done=" + count("done")}
 	byType := map[string][2]int{}
 	failures, retries := map[string]int{}, map[string]int{}
 	for _, item := range items {
-		kind := text16.TrimSpace(or(item.Get("itemType"), "unknown"))
+		kind := strings.TrimSpace(or(item.Get("itemType"), "unknown"))
 		if kind == "" {
 			kind = "unknown"
 		}
@@ -162,11 +165,11 @@ func telemetry(value j.Value) []string {
 			counts[1]++
 		}
 		byType[kind] = counts
-		failure := text16.TrimSpace(or(item.Get("failureClass"), "none"))
+		failure := strings.TrimSpace(or(item.Get("failureClass"), "none"))
 		if state == "blocked" && failure != "" && failure != "none" {
 			failures[failure]++
 		}
-		retry := text16.TrimSpace(or(item.Get("retryClass"), "none"))
+		retry := strings.TrimSpace(or(item.Get("retryClass"), "none"))
 		if retry != "" && retry != "none" {
 			retries[retry]++
 		}
@@ -193,13 +196,14 @@ func telemetry(value j.Value) []string {
 	}
 	return append(lines, "")
 }
-func insights(value j.Value) []string {
+
+func insights(value p.Value) []string {
 	if !object(value) {
 		return nil
 	}
 	runtime := value.Get("runtime")
 	if !object(runtime) {
-		runtime = j.Obj()
+		runtime = p.Obj()
 	}
 	lines := []string{"Dispatch Insights:", "- status=" + or(value.Get("status"), "attention") + " score=" + integer(value.Get("score"), 0), "- runtime=" + or(runtime.Get("id"), "unknown") + " executionMode=" + or(runtime.Get("executionMode"), "none") + " mode=" + or(runtime.Get("mode"), "none")}
 	signals := list(value.Get("signals"))

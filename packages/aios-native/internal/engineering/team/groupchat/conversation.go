@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 	"sync"
 )
@@ -108,7 +107,7 @@ func Normalize(c Config) Config {
 	if c.TimeoutMS <= 0 {
 		c.TimeoutMS = 600000
 	}
-	c.Session = text16.TrimSpace(c.Session)
+	c.Session = strings.TrimSpace(c.Session)
 	if c.Session == "" {
 		c.Session = "groupchat"
 	}

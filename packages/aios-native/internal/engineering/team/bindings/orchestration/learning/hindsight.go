@@ -2,7 +2,7 @@ package learning
 
 import (
 	"context"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"sort"
 	"strings"
 	"time"
@@ -10,13 +10,13 @@ import (
 
 // Hindsight projects an explicit ordered artifact observation set. HUD and
 // preparation share analysis; callers retain canonical path and registry ownership.
-func Hindsight(ctx context.Context, meta j.Value, references []j.Value, artifacts map[string]j.Value, registry Registry, now time.Time) (j.Value, error) {
+func Hindsight(ctx context.Context, meta p.Value, references []p.Value, artifacts map[string]p.Value, registry Registry, now time.Time) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	provider, team, err := registry.FromRuntime(ctx, strings.ToLower(s(first(meta.Get("agent"), meta.Get("session").Get("agent")))))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	rows := []evidence{}
 	for _, ref := range references {
@@ -28,13 +28,13 @@ func Hindsight(ctx context.Context, meta j.Value, references []j.Value, artifact
 type dispatchRecord struct {
 	path, persisted, mode string
 	ok                    bool
-	turns                 []j.Value
+	turns                 []p.Value
 	order                 []string
-	byID                  map[string]j.Value
+	byID                  map[string]p.Value
 }
 type transition struct {
 	kind     string
-	from, to j.Value
+	from, to p.Value
 }
 type pair struct {
 	from, to    string
@@ -42,15 +42,15 @@ type pair struct {
 	transitions []transition
 }
 
-func extractRecord(path string, artifact j.Value) dispatchRecord {
-	telemetry := map[string]j.Value{}
+func extractRecord(path string, artifact p.Value) dispatchRecord {
+	telemetry := map[string]p.Value{}
 	for _, item := range artifact.Get("workItemTelemetry").Get("items").Items {
 		if id := s(item.Get("itemId")); id != "" {
 			telemetry[id] = item
 		}
 	}
 	run := artifact.Get("dispatchRun")
-	record := dispatchRecord{path: s(j.Str(path)), persisted: s(artifact.Get("persistedAt")), mode: s(first(run.Get("mode"), run.Get("executionMode"))), ok: truth(run.Get("ok")), turns: []j.Value{}, order: []string{}, byID: map[string]j.Value{}}
+	record := dispatchRecord{path: s(p.Str(path)), persisted: s(artifact.Get("persistedAt")), mode: s(first(run.Get("mode"), run.Get("executionMode"))), ok: truth(run.Get("ok")), turns: []p.Value{}, order: []string{}, byID: map[string]p.Value{}}
 	for _, job := range run.Get("jobRuns").Items {
 		id := s(job.Get("jobId"))
 		if id == "" {
@@ -81,7 +81,7 @@ func extractRecord(path string, artifact j.Value) dispatchRecord {
 		if state == "" {
 			state = "queued"
 		}
-		row := object("jobId", id, "jobType", kind, "role", role, "status", state, "normalizedStatus", status(job.Get("status")), "turnId", s(job.Get("turnId")), "workItemRefs", unique(job.Get("workItemRefs")), "attempts", count(job.Get("attempts")), "failureClass", failure, "retryClass", retry, "error", clip(first(job.Get("output").Get("error"), job.Get("output").Get("rawOutput"), j.Str("")).JSString(), 300))
+		row := object("jobId", id, "jobType", kind, "role", role, "status", state, "normalizedStatus", status(job.Get("status")), "turnId", s(job.Get("turnId")), "workItemRefs", unique(job.Get("workItemRefs")), "attempts", count(job.Get("attempts")), "failureClass", failure, "retryClass", retry, "error", clip(first(job.Get("output").Get("error"), job.Get("output").Get("rawOutput"), p.Str("")).String(), 300))
 		record.turns = append(record.turns, row)
 		if _, ok := record.byID[id]; !ok {
 			record.order = append(record.order, id)
@@ -91,9 +91,9 @@ func extractRecord(path string, artifact j.Value) dispatchRecord {
 	return record
 }
 
-func buildHindsight(meta j.Value, evidenceRows []evidence, provider string, teamProvider bool, now time.Time) (j.Value, error) {
+func buildHindsight(meta p.Value, evidenceRows []evidence, provider string, teamProvider bool, now time.Time) (p.Value, error) {
 	session := s(first(meta.Get("sessionId"), meta.Get("session").Get("sessionId")))
-	references := []j.Value{}
+	references := []p.Value{}
 	selected := []evidence{}
 	seen := map[string]bool{}
 	for _, entry := range evidenceRows {
@@ -134,14 +134,14 @@ func buildHindsight(meta j.Value, evidenceRows []evidence, provider string, team
 	repeatedJobs, repeatedFailures := map[string]float64{}, map[string]float64{}
 	for n := 0; n < len(loaded)-1 && len(pairs) < 3; n++ {
 		older, newer := loaded[n+1], loaded[n]
-		p := pair{from: older.path, to: newer.path, transitions: []transition{}}
+		pr := pair{from: older.path, to: newer.path, transitions: []transition{}}
 		for _, id := range older.order {
 			from := older.byID[id]
 			to, ok := newer.byID[id]
 			if !ok {
 				continue
 			}
-			p.compared++
+			pr.compared++
 			fromState, toState := s(from.Get("normalizedStatus")), s(to.Get("normalizedStatus"))
 			kind := ""
 			if fromState == "blocked" && toState == "done" {
@@ -152,7 +152,7 @@ func buildHindsight(meta j.Value, evidenceRows []evidence, provider string, team
 				kind = "regression"
 			}
 			if kind != "" {
-				p.transitions = append(p.transitions, transition{kind: kind, from: from, to: to})
+				pr.transitions = append(pr.transitions, transition{kind: kind, from: from, to: to})
 			}
 			if kind == "resolved" {
 				increment(&out, "resolvedBlockedTurns", 1)
@@ -167,13 +167,13 @@ func buildHindsight(meta j.Value, evidenceRows []evidence, provider string, team
 			}
 		}
 		increment(&out, "pairsAnalyzed", 1)
-		increment(&out, "comparedJobs", float64(p.compared))
-		pairs = append(pairs, p)
+		increment(&out, "comparedJobs", float64(pr.compared))
+		pairs = append(pairs, pr)
 	}
 	jobs, failures := sortedCounts(repeatedJobs, "jobId"), sortedCounts(repeatedFailures, "failureClass")
 	out.Set("topRepeatedJobs", value(jobs[:min(5, len(jobs))]))
 	out.Set("topRepeatedFailureClasses", value(failures[:min(5, len(failures))]))
-	artifacts := []j.Value{}
+	artifacts := []p.Value{}
 	for _, record := range loaded {
 		artifacts = append(artifacts, object("artifactPath", record.path, "persistedAt", record.persisted, "ok", record.ok, "mode", record.mode, "turns", len(record.turns)))
 	}
@@ -183,8 +183,8 @@ func buildHindsight(meta j.Value, evidenceRows []evidence, provider string, team
 	return out, nil
 }
 
-func distill(pairs []pair, session, provider string, teamProvider bool) []j.Value {
-	lessons := []j.Value{}
+func distill(pairs []pair, session, provider string, teamProvider bool) []p.Value {
+	lessons := []p.Value{}
 	for _, pair := range pairs {
 		for _, t := range pair.transitions {
 			if t.kind != "repeat-blocked" && t.kind != "regression" {
@@ -194,7 +194,7 @@ func distill(pairs []pair, session, provider string, teamProvider bool) []j.Valu
 			if len(refs.Items) == 0 {
 				refs = t.to.Get("workItemRefs")
 			}
-			part := func(path string, turn j.Value) j.Value {
+			part := func(path string, turn p.Value) p.Value {
 				return object("artifactPath", path, "turnId", turn.Get("turnId"), "status", turn.Get("normalizedStatus"), "attempts", turn.Get("attempts"), "failureClass", turn.Get("failureClass"), "retryClass", turn.Get("retryClass"), "error", turn.Get("error"))
 			}
 			commands := []string{}

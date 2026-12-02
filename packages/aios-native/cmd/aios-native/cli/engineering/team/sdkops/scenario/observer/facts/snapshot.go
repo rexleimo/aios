@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func snapshotRead(workspace, name string) string {
@@ -22,11 +21,11 @@ func snapshotRead(workspace, name string) string {
 // instead of trusting the candidate's own summary.
 func Snapshot(op string, originalInputs, raw json.RawMessage, workspace string) (map[string]any, error) {
 	var in fixtures.SnapshotInput
-	if err := text16.Unmarshal(originalInputs, &in); err != nil {
+	if err := json.Unmarshal(originalInputs, &in); err != nil {
 		return nil, err
 	}
 	var value fixtures.SnapshotResult
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	fields := map[string]any{}

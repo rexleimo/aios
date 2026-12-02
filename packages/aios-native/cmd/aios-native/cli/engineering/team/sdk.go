@@ -9,8 +9,7 @@ import (
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"io"
 	"time"
 )
@@ -40,12 +39,12 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if !ok {
 			return errors.New("canonical Team enforcer operations host unavailable")
 		}
-		value, err := j.Parse(request.Inputs)
+		value, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
 		options := value.Get("options")
-		if options.Kind == j.Undefined {
+		if options.Kind == p.Missing {
 			options = value
 		}
 		result, err = owner.Enforce(ctx, options)
@@ -57,7 +56,7 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if !ok {
 			return errors.New("canonical Team watchdog operations host unavailable")
 		}
-		options, err := j.Parse(request.Inputs)
+		options, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
@@ -69,7 +68,7 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		default:
 			var value application.OperationResult
 			value, err = owner.WatchdogRun(ctx, options)
-			result = j.Obj(j.Field("exitCode", j.Num(float64(value.ExitCode))))
+			result = p.Obj(p.Field("exitCode", p.Num(float64(value.ExitCode))))
 		}
 		if err != nil {
 			return err
@@ -79,24 +78,24 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if !ok {
 			return errors.New("canonical Team status operations host unavailable")
 		}
-		options, err := j.Parse(request.Inputs)
+		options, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
-		if strict := options.Get("watch"); strict.Kind == j.Boolean && strict.Bool && !options.Get("json").Bool && !options.Get("exportSkillCandidatePatchTemplate").Bool {
+		if strict := options.Get("watch"); strict.Kind == p.BoolKind && strict.Bool && !options.Get("json").Bool && !options.Get("exportSkillCandidatePatchTemplate").Bool {
 			return errors.New("collaboration SDK watch requires an explicit terminal stream binding")
 		}
 		value, err := owner.Status(ctx, options)
 		if err != nil {
 			return err
 		}
-		result = j.Obj(j.Field("exitCode", j.Num(float64(value.ExitCode))))
+		result = p.Obj(p.Field("exitCode", p.Num(float64(value.ExitCode))))
 	case "team-hud-state":
 		owner, ok := app.Operations.(application.HUDPort)
 		if !ok {
 			return errors.New("canonical Team HUD operations host unavailable")
 		}
-		options, err := j.Parse(request.Inputs)
+		options, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
@@ -109,7 +108,7 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if !ok {
 			return errors.New("canonical Team history operations host unavailable")
 		}
-		options, err := j.Parse(request.Inputs)
+		options, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
@@ -117,12 +116,12 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if err != nil {
 			return err
 		}
-		result = j.Obj(j.Field("exitCode", j.Num(float64(value.ExitCode))))
+		result = p.Obj(p.Field("exitCode", p.Num(float64(value.ExitCode))))
 	case "skill-candidates-list", "skill-candidates-export":
 		if app.Operations == nil {
 			return errors.New("canonical Team operations host unavailable")
 		}
-		options, err := j.Parse(request.Inputs)
+		options, err := p.Parse(request.Inputs)
 		if err != nil {
 			return err
 		}
@@ -134,7 +133,7 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		if err != nil {
 			return err
 		}
-		result = j.Obj(j.Field("exitCode", j.Num(float64(value.ExitCode))), j.Field("result", value.Result))
+		result = p.Obj(p.Field("exitCode", p.Num(float64(value.ExitCode))), p.Field("result", value.Result))
 	case "work", "orchestrate":
 		var o domain.Options
 		if err := json.Unmarshal(request.Inputs, &o); err != nil {
@@ -152,39 +151,39 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 		}
 		result = r
 	case "normalize-work-options":
-		raw, parseErr := j.Parse(request.Inputs)
+		raw, parseErr := p.Parse(request.Inputs)
 		if parseErr != nil {
 			return parseErr
 		}
-		r, err := domain.NormalizeWorkValue(raw, j.Obj())
+		r, err := domain.NormalizeWorkValue(raw, p.Obj())
 		if err != nil {
 			return err
 		}
 		result = r
 	case "build-dispatch-plan":
-		var p dag.Plan
-		if err := json.Unmarshal(request.Inputs, &p); err != nil {
+		var planDoc dag.Plan
+		if err := json.Unmarshal(request.Inputs, &planDoc); err != nil {
 			return err
 		}
-		if p.Phases == nil {
+		if planDoc.Phases == nil {
 			var o domain.Options
 			if err := json.Unmarshal(request.Inputs, &o); err != nil {
 				return err
 			}
 			var err error
-			p, err = dag.Blueprint(dag.BlueprintJSON, o.Blueprint, o.Task, o.Context, o.WorkItems)
+			planDoc, err = dag.Blueprint(dag.BlueprintJSON, o.Blueprint, o.Task, o.Context, o.WorkItems)
 			if err != nil {
 				return err
 			}
 		}
-		d, err := dag.LocalPlan(p)
+		d, err := dag.LocalPlan(planDoc)
 		if err != nil {
 			return err
 		}
 		result = d
 	case "normalize-iteration":
 		var in map[string]any
-		if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+		if err := json.Unmarshal(request.Inputs, &in); err != nil {
 			return err
 		}
 		i, err := scheduling.Normalize(in, time.Now())
@@ -223,7 +222,7 @@ func SDK(ctx context.Context, input io.Reader, output io.Writer, app domain.Appl
 			return errors.New("unsupported collaboration SDK operation: " + request.Op)
 		}
 	}
-	encoded, err := text16.Marshal(result)
+	encoded, err := p.MarshalJSONValue(result)
 	if err != nil {
 		return err
 	}

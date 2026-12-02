@@ -14,8 +14,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/clarity"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *testing.T) {
@@ -42,11 +41,11 @@ func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *
 	if result.ExitCode != 0 {
 		t.Fatal(result)
 	}
-	encoded, err := text16.Marshal(result.Report)
+	encoded, err := p.MarshalJSONValue(result.Report)
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := j.Parse(encoded)
+	report, err := p.Parse(encoded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,11 +61,11 @@ func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *
 	for n, event := range events {
 		if event["kind"] == "orchestration.human-gate" {
 			human = n
-			raw, err := text16.Marshal(event)
+			raw, err := p.MarshalJSONValue(event)
 			if err != nil {
 				t.Fatal(err)
 			}
-			value, err := j.Parse(raw)
+			value, err := p.Parse(raw)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,7 +84,7 @@ func TestPublicSimulationPersistsClarityBeforeDispatchThroughCanonicalStores(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	cleared := clarity.Evaluate("synthetic", learn, j.Obj(), map[string]string{})
+	cleared := clarity.Evaluate("synthetic", learn, p.Obj(), map[string]string{})
 	if cleared.Get("metrics").Get("blockedCheckpointsExcluded").Num != 1 {
 		t.Fatal("clarity checkpoint feeds its own blocking threshold", cleared)
 	}

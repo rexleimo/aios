@@ -11,7 +11,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *testing.T) {
@@ -47,7 +47,7 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 		preserve []string
 		put      map[string]string
 		options  string
-		check    func(t *testing.T, actual j.Value)
+		check    func(t *testing.T, actual p.Value)
 	}
 
 	steps := []step{
@@ -55,7 +55,7 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 			name:    "initial-read",
 			clock:   baseStamp,
 			options: `{"provider":"codex"}`,
-			check: func(t *testing.T, actual j.Value) {
+			check: func(t *testing.T, actual p.Value) {
 				if actual.Get("selection").Get("sessionId").Text != "s-01" {
 					t.Fatalf("expected s-01, got %s", actual.Get("selection").Get("sessionId").Text)
 				}
@@ -75,7 +75,7 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 				".aios/context-db/sessions/s-02/meta.json": `{"sessionId":"s-02","agent":"codex-cli","status":"running","createdAt":"2026-04-01T10:00:10.000Z","updatedAt":"2026-04-01T10:00:10.000Z"}`,
 			},
 			options: `{"provider":"codex"}`,
-			check: func(t *testing.T, actual j.Value) {
+			check: func(t *testing.T, actual p.Value) {
 				if actual.Get("selection").Get("sessionId").Text != "s-01" {
 					t.Fatalf("session index should stay cached within 30s TTL; got %s", actual.Get("selection").Get("sessionId").Text)
 				}
@@ -89,7 +89,7 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 				".aios/context-db/sessions/s-01/l2-events.jsonl":      "{\"id\":\"ev-1\",\"seq\":1,\"ts\":\"2026-04-01T10:00:00.000Z\",\"kind\":\"verification.quality-gate\",\"turn\":{\"turnId\":\"t-1\",\"outcome\":\"passed\",\"environment\":\"local\",\"nextStateRefs\":[]}}\n{\"id\":\"ev-2\",\"seq\":2,\"ts\":\"2026-04-01T10:00:15.000Z\",\"kind\":\"verification.quality-gate\",\"turn\":{\"turnId\":\"t-2\",\"outcome\":\"failed\",\"environment\":\"local\",\"nextStateRefs\":[\"category:test\"]}}\n{\"id\":\"ev-3\",\"seq\":3,\"kind\":\"other\"}\n",
 			},
 			options: `{"provider":"codex"}`,
-			check: func(t *testing.T, actual j.Value) {
+			check: func(t *testing.T, actual p.Value) {
 				if actual.Get("selection").Get("sessionId").Text != "s-01" {
 					t.Fatalf("expected s-01, got %s", actual.Get("selection").Get("sessionId").Text)
 				}
@@ -105,7 +105,7 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 			name:    "session-index-refreshes-after-30s-ttl",
 			clock:   baseStamp.Add(31 * time.Second),
 			options: `{"provider":"codex"}`,
-			check: func(t *testing.T, actual j.Value) {
+			check: func(t *testing.T, actual p.Value) {
 				if actual.Get("selection").Get("sessionId").Text != "s-02" {
 					t.Fatalf("session index should refresh after 30s TTL; got %s", actual.Get("selection").Get("sessionId").Text)
 				}
@@ -133,12 +133,12 @@ func TestHUDRepeatedFileTailAndSessionIndexCacheMatchesOriginalPublicSDK(t *test
 					t.Fatal(err)
 				}
 			}
-			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-hud-state")), j.Field("inputs", parseJSON(t, s.options))), 0)
+			request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("team-hud-state")), p.Field("inputs", parseJSON(t, s.options))), 0)
 			var output bytes.Buffer
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -219,17 +219,17 @@ func TestCandidateLatestNameCachePreservesOriginalRepeatedReadQuirks(t *testing.
 			}
 			owner.Now = func() time.Time { return at }
 			owner.CacheNow = func() time.Time { return time.UnixMilli(step.cacheMs) }
-			result, err := owner.Candidates(context.Background(), "list", j.Obj(j.Field("sessionId", j.Str("synthetic")), j.Field("json", j.Bool(true))))
+			result, err := owner.Candidates(context.Background(), "list", p.Obj(p.Field("sessionId", p.Str("synthetic")), p.Field("json", p.Bool(true))))
 			if err != nil {
 				t.Fatal(err)
 			}
 			expectedVal := parseJSON(t, step.expected)
-			actual, _ := j.Stringify(result.Result, 0)
-			expected, _ := j.Stringify(expectedVal, 0)
+			actual, _ := p.Stringify(result.Result, 0)
+			expected, _ := p.Stringify(expectedVal, 0)
 			if !bytes.Equal(actual, expected) {
 				t.Fatalf("original repeated-read cache contract changed\nnative=%s\nsource=%s", actual, expected)
 			}
-			expectedStdout, _ := j.Stringify(expectedVal, 2)
+			expectedStdout, _ := p.Stringify(expectedVal, 2)
 			if result.Output != string(expectedStdout)+"\n" {
 				t.Fatalf("cache changed public output\nnative=%q\nsource=%q", result.Output, string(expectedStdout)+"\n")
 			}

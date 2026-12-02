@@ -7,27 +7,27 @@ import (
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-type evidence struct{ record, artifact j.Value }
+type evidence struct{ record, artifact p.Value }
 
-func artifactPath(v j.Value) string {
+func artifactPath(v p.Value) string {
 	path := s(v)
 	if regexp.MustCompile(`(?i)(?:^|/)artifacts/dispatch-run-.*\.json$`).MatchString(strings.ReplaceAll(path, "\\", "/")) {
 		return path
 	}
 	return ""
 }
-func evidenceToken(v j.Value, key string) string {
-	match := regexp.MustCompile(key + `=([^;]+)`).FindStringSubmatch(j.First(v, j.Str("")).JSString())
+func evidenceToken(v p.Value, key string) string {
+	match := regexp.MustCompile(key + `=([^;]+)`).FindStringSubmatch(p.First(v, p.Str("")).String())
 	if len(match) < 2 {
 		return ""
 	}
-	return s(j.Str(match[1]))
+	return s(p.Str(match[1]))
 }
-func firstArtifact(values j.Value) string {
-	if values.Kind != j.Array {
+func firstArtifact(values p.Value) string {
+	if values.Kind != p.ArrayKind {
 		return ""
 	}
 	for _, v := range values.Items {
@@ -38,10 +38,10 @@ func firstArtifact(values j.Value) string {
 	return ""
 }
 
-func collect(root, session string, checkpoints, events []j.Value) ([]evidence, error) {
+func collect(root, session string, checkpoints, events []p.Value) ([]evidence, error) {
 	order := []string{}
-	candidates := map[string]j.Value{}
-	put := func(path string, v j.Value) {
+	candidates := map[string]p.Value{}
+	put := func(path string, v p.Value) {
 		if _, ok := candidates[path]; !ok {
 			order = append(order, path)
 		}
@@ -50,7 +50,7 @@ func collect(root, session string, checkpoints, events []j.Value) ([]evidence, e
 	for _, checkpoint := range checkpoints {
 		path := firstArtifact(checkpoint.Get("artifacts"))
 		if path == "" {
-			path = artifactPath(j.Str(evidenceToken(checkpoint.Get("telemetry").Get("verification").Get("evidence"), "artifact")))
+			path = artifactPath(p.Str(evidenceToken(checkpoint.Get("telemetry").Get("verification").Get("evidence"), "artifact")))
 		}
 		if path == "" {
 			continue
@@ -63,7 +63,7 @@ func collect(root, session string, checkpoints, events []j.Value) ([]evidence, e
 		put(path, object("artifactPath", path, "checkpointSeq", checkpoint.Get("seq"), "checkpointTs", checkpoint.Get("ts"), "eventId", eventID))
 	}
 	for _, event := range events {
-		if event.Get("kind").Kind != j.String || event.Get("kind").Text != "orchestration.dispatch-run" {
+		if event.Get("kind").Kind != p.StringKind || event.Get("kind").Text != "orchestration.dispatch-run" {
 			continue
 		}
 		path := firstArtifact(event.Get("refs"))
@@ -71,11 +71,11 @@ func collect(root, session string, checkpoints, events []j.Value) ([]evidence, e
 			continue
 		}
 		candidate := candidates[path]
-		if candidate.Kind != j.Object {
-			candidate = j.Obj()
+		if candidate.Kind != p.ObjectKind {
+			candidate = p.Obj()
 		}
-		candidate.Set("artifactPath", j.Str(path))
-		candidate.Set("eventId", first(candidate.Get("eventId"), j.Str(session+"#"+event.Get("seq").JSString())))
+		candidate.Set("artifactPath", p.Str(path))
+		candidate.Set("eventId", first(candidate.Get("eventId"), p.Str(session+"#"+event.Get("seq").String())))
 		candidate.Set("eventTs", event.Get("ts"))
 		candidate.Set("eventText", event.Get("text"))
 		put(path, candidate)
@@ -96,31 +96,31 @@ func collect(root, session string, checkpoints, events []j.Value) ([]evidence, e
 			}
 		}
 		executors := run.Get("executorRegistry")
-		if executors.Kind != j.Array {
+		if executors.Kind != p.ArrayKind {
 			executors = list()
 		}
 		seq := candidate.Get("checkpointSeq")
-		if seq.Kind != j.Number || math.IsInf(seq.Num, 0) || math.IsNaN(seq.Num) {
+		if seq.Kind != p.NumberKind || math.IsInf(seq.Num, 0) || math.IsNaN(seq.Num) {
 			seq = value(nil)
 		}
-		timestamp := first(artifact.Get("persistedAt"), candidate.Get("eventTs"), candidate.Get("checkpointTs"), j.Str("")).JSString()
-		row := object("artifactPath", path, "eventId", j.Coalesce(candidate.Get("eventId"), value(nil)), "checkpointSeq", seq, "ts", timestamp, "ok", truth(run.Get("ok")), "blockedJobs", blocked, "jobCount", len(jobs), "executors", executors, "finalOutputs", len(run.Get("finalOutputs").Items), "workItems", workItems(artifact))
+		timestamp := first(artifact.Get("persistedAt"), candidate.Get("eventTs"), candidate.Get("checkpointTs"), p.Str("")).String()
+		row := object("artifactPath", path, "eventId", p.Coalesce(candidate.Get("eventId"), value(nil)), "checkpointSeq", seq, "ts", timestamp, "ok", truth(run.Get("ok")), "blockedJobs", blocked, "jobCount", len(jobs), "executors", executors, "finalOutputs", len(run.Get("finalOutputs").Items), "workItems", workItems(artifact))
 		rows = append(rows, evidence{record: row, artifact: artifact})
 	}
 	sort.SliceStable(rows, func(a, b int) bool {
-		return compare(rows[b].record.Get("ts").JSString(), rows[a].record.Get("ts").JSString()) < 0
+		return compare(rows[b].record.Get("ts").String(), rows[a].record.Get("ts").String()) < 0
 	})
 	return rows, nil
 }
 
-func workItems(artifact j.Value) j.Value {
+func workItems(artifact p.Value) p.Value {
 	items := artifact.Get("workItemTelemetry").Get("items").Items
 	byType := map[string][2]float64{}
 	typeOrder := []string{}
 	failures, retries := map[string]float64{}, map[string]float64{}
 	done, blocked := 0, 0
 	for _, item := range items {
-		kind := s(first(item.Get("itemType"), j.Str("unknown")))
+		kind := s(first(item.Get("itemType"), p.Str("unknown")))
 		if kind == "" {
 			kind = "unknown"
 		}
@@ -133,7 +133,7 @@ func workItems(artifact j.Value) j.Value {
 		if state == "blocked" {
 			counts[1]++
 			blocked++
-			failure := s(first(item.Get("failureClass"), j.Str("none")))
+			failure := s(first(item.Get("failureClass"), p.Str("none")))
 			if failure != "" && failure != "none" {
 				failures[failure]++
 			}
@@ -142,12 +142,12 @@ func workItems(artifact j.Value) j.Value {
 			done++
 		}
 		byType[kind] = counts
-		retry := s(first(item.Get("retryClass"), j.Str("none")))
+		retry := s(first(item.Get("retryClass"), p.Str("none")))
 		if retry != "" && retry != "none" {
 			retries[retry]++
 		}
 	}
-	types := []j.Value{}
+	types := []p.Value{}
 	for _, kind := range typeOrder {
 		counts := byType[kind]
 		types = append(types, object("itemType", kind, "total", counts[0], "blocked", counts[1]))

@@ -13,7 +13,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type contextOwner struct {
@@ -83,7 +83,7 @@ func TestPublicDefaultActivePlanDeliveryOrderingAndPrivateTextBoundary(t *testin
 			if result.ExitCode != 0 {
 				t.Fatal(result)
 			}
-			raw, err := text16.Marshal(result.Report)
+			raw, err := p.MarshalJSONValue(result.Report)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -11,8 +11,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Registry is a read-only canonical Execution registry view. Learning never
@@ -21,32 +20,32 @@ type Registry interface {
 	FromRuntime(context.Context, string) (provider string, teamSupported bool, err error)
 }
 
-func Build(ctx context.Context, data *store.Store, session string, limit int, now time.Time, registry Registry) (j.Value, error) {
+func Build(ctx context.Context, data *store.Store, session string, limit int, now time.Time, registry Registry) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if data == nil {
-		return j.Value{}, errors.New("canonical ContextDB session paths required")
+		return p.Value{}, errors.New("canonical ContextDB session paths required")
 	}
 	paths := data.SessionPaths(session)
 	metaRaw, err := os.ReadFile(paths.Meta)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	meta, err := j.Parse([]byte(text16.DecodeUTF8(metaRaw)))
+	meta, err := p.Parse(metaRaw)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if meta.Nullish() {
-		return j.Value{}, fmt.Errorf("Cannot read properties of null (reading 'sessionId')")
+		return p.Value{}, fmt.Errorf("Cannot read properties of null (reading 'sessionId')")
 	}
 	checkpoints, err := strictRecords(paths.Checkpoints, false)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	events, err := strictRecords(paths.Events, true)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if limit <= 0 {
 		limit = 10
@@ -54,21 +53,21 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 	selected := checkpoints[max(0, len(checkpoints)-limit):]
 	dispatch, err := collect(data.WorkspaceRoot, session, selected, events)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	provider, teamProvider := "", false
 	runtime := strings.ToLower(s(first(meta.Get("agent"), meta.Get("session").Get("agent"))))
 	if registry != nil {
 		provider, teamProvider, err = registry.FromRuntime(ctx, runtime)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	} else if turn.Member(runtime, turn.RuntimeIDs) {
-		return j.Value{}, errors.New("canonical Execution runtime/provider registry view unavailable")
+		return p.Value{}, errors.New("canonical Execution runtime/provider registry view unavailable")
 	}
 	hindsight, err := buildHindsight(meta, dispatch, provider, teamProvider, now)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	statuses := object("running", 0, "blocked", 0, "done", 0)
 	verification := object("unknown", 0, "passed", 0, "failed", 0, "partial", 0)
@@ -77,18 +76,18 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 	telemetryCount, known, retryTotal, retryMax, elapsedTotal, elapsedCount, elapsedMax := 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 	for _, checkpoint := range selected {
 		if checkpoint.Nullish() {
-			return j.Value{}, fmt.Errorf("Cannot read properties of null (reading 'status')")
+			return p.Value{}, fmt.Errorf("Cannot read properties of null (reading 'status')")
 		}
 		state := checkpoint.Get("status")
 		key := "running"
-		if state.Kind == j.String && (state.Text == "running" || state.Text == "blocked" || state.Text == "done") {
+		if state.Kind == p.StringKind && (state.Text == "running" || state.Text == "blocked" || state.Text == "done") {
 			key = state.Text
 		}
 		increment(&statuses, key, 1)
 		telemetry := checkpoint.Get("telemetry")
 		result := telemetry.Get("verification").Get("result")
 		resultKey := "unknown"
-		if result.Kind == j.String && (result.Text == "unknown" || result.Text == "passed" || result.Text == "failed" || result.Text == "partial") {
+		if result.Kind == p.StringKind && (result.Text == "unknown" || result.Text == "passed" || result.Text == "failed" || result.Text == "partial") {
 			resultKey = result.Text
 		}
 		increment(&verification, resultKey, 1)
@@ -102,7 +101,7 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 		retry := count(telemetry.Get("retryCount"))
 		retryTotal += retry
 		retryMax = max(retryMax, retry)
-		if elapsed := telemetry.Get("elapsedMs"); elapsed.Kind == j.Number && number(elapsed) == elapsed.Num && elapsed.Num >= 0 {
+		if elapsed := telemetry.Get("elapsedMs"); elapsed.Kind == p.NumberKind && number(elapsed) == elapsed.Num && elapsed.Num >= 0 {
 			n := count(elapsed)
 			elapsedTotal += n
 			elapsedCount++
@@ -117,9 +116,9 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 		increment(&cost, "usd", max(0, number(telemetry.Get("cost").Get("usd"))))
 	}
 	if number(cost.Get("totalTokens")) == 0 {
-		cost.Set("totalTokens", j.Num(number(cost.Get("inputTokens"))+number(cost.Get("outputTokens"))))
+		cost.Set("totalTokens", p.Num(number(cost.Get("inputTokens"))+number(cost.Get("outputTokens"))))
 	}
-	cost.Set("usd", j.Num(rounded(number(cost.Get("usd")), 4)))
+	cost.Set("usd", p.Num(rounded(number(cost.Get("usd")), 4)))
 	executors, itemFailures, itemRetries := map[string]float64{}, map[string]float64{}, map[string]float64{}
 	types := map[string][2]float64{}
 	blockedJobs, totalItems, blockedItems, doneItems, successful, blockedRuns := 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
@@ -132,7 +131,7 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 			blockedRuns++
 		}
 		for _, executor := range r.Get("executors").Items {
-			executors[executor.JSString()]++
+			executors[executor.String()]++
 		}
 		work := r.Get("workItems")
 		totalItems += count(work.Get("total"))
@@ -159,7 +158,7 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 			}
 		}
 	}
-	byType := []j.Value{}
+	byType := []p.Value{}
 	for kind, n := range types {
 		byType = append(byType, object("itemType", kind, "total", n[0], "blocked", n[1], "blockedRate", rounded(average(n[1], n[0]), 2)))
 	}
@@ -175,10 +174,10 @@ func Build(ctx context.Context, data *store.Store, session string, limit int, no
 	})
 	latestArtifact, latestEvent := value(nil), value(nil)
 	if len(dispatch) > 0 {
-		latestArtifact = j.Coalesce(dispatch[0].record.Get("artifactPath"), value(nil))
-		latestEvent = j.Coalesce(dispatch[0].record.Get("eventId"), value(nil))
+		latestArtifact = p.Coalesce(dispatch[0].record.Get("artifactPath"), value(nil))
+		latestEvent = p.Coalesce(dispatch[0].record.Get("eventId"), value(nil))
 	}
-	sessionView := j.Obj()
+	sessionView := p.Obj()
 	for _, key := range []string{"sessionId", "agent", "project", "goal", "updatedAt"} {
 		sessionView.Set(key, meta.Get(key))
 	}

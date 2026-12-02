@@ -7,7 +7,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/selection"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application/phase"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	plan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // ModelRouting delegates prepared route/client and argv policy to Gateway's
@@ -33,11 +33,11 @@ func NewModelRouting(env map[string]string) (*ModelRouting, error) {
 	return &ModelRouting{service: service}, nil
 }
 
-func routeValue(job dag.Job) (j.Value, error) {
+func routeValue(job dag.Job) (plan.Value, error) {
 	if len(job.Launch.ModelRouting) == 0 {
-		return j.Value{Kind: j.Null}, nil
+		return plan.Null(), nil
 	}
-	return j.Parse(job.Launch.ModelRouting)
+	return plan.Parse(job.Launch.ModelRouting)
 }
 
 func (p *ModelRouting) Client(ctx context.Context, worker string, job dag.Job) (string, error) {

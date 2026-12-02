@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/fixtures"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 var journalRecordName = regexp.MustCompile(`^iteration-(\d+)\.json$`)
@@ -20,7 +20,7 @@ var journalRecordName = regexp.MustCompile(`^iteration-(\d+)\.json$`)
 // candidate's Latest projection or cross-read flag.
 func Journal(op string, raw json.RawMessage, workspace string) (map[string]any, error) {
 	var value fixtures.JournalResult
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	fields := map[string]any{}
@@ -52,7 +52,7 @@ func Journal(op string, raw json.RawMessage, workspace string) (map[string]any, 
 	fields["ledgerLastIteration"] = latest
 	recordRaw, readErr := os.ReadFile(filepath.Join(dir, file))
 	var record map[string]any
-	unreadable := readErr != nil || !json.Valid(recordRaw) || text16.Unmarshal(recordRaw, &record) != nil
+	unreadable := readErr != nil || !json.Valid(recordRaw) || json.Unmarshal(recordRaw, &record) != nil
 	fields["recordUnreadable"] = unreadable
 	if unreadable {
 		return fields, nil
@@ -70,16 +70,16 @@ func Journal(op string, raw json.RawMessage, workspace string) (map[string]any, 
 }
 
 func equalJSON(left, right map[string]any) bool {
-	a, err := text16.Marshal(left)
+	a, err := p.MarshalJSONValue(left)
 	if err != nil {
 		return false
 	}
-	b, err := text16.Marshal(right)
+	b, err := p.MarshalJSONValue(right)
 	if err != nil {
 		return false
 	}
 	var av, bv any
-	if text16.Unmarshal(a, &av) != nil || text16.Unmarshal(b, &bv) != nil {
+	if json.Unmarshal(a, &av) != nil || json.Unmarshal(b, &bv) != nil {
 		return false
 	}
 	return reflect.DeepEqual(av, bv)

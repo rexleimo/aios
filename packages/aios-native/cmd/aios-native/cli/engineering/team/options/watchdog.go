@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Registry validation stays with the canonical operations owner, as on the
 // other Team CLI paths; this parser does not duplicate provider catalogue facts.
-func ParseWatchdog(args []string) (j.Value, bool, error) {
-	options := j.Obj(j.Field("provider", j.Str("codex")), j.Field("sessionId", j.Str("")), j.Field("resumeSessionId", j.Str("")), j.Field("workers", j.Num(2)), j.Field("json", j.Bool(false)))
+func ParseWatchdog(args []string) (p.Value, bool, error) {
+	options := p.Obj(p.Field("provider", p.Str("codex")), p.Field("sessionId", p.Str("")), p.Field("resumeSessionId", p.Str("")), p.Field("workers", p.Num(2)), p.Field("json", p.Bool(false)))
 	raw := map[string]string{}
 	positionals := []string{}
 	help := false
@@ -26,7 +25,7 @@ func ParseWatchdog(args []string) (j.Value, bool, error) {
 		case "-h", "--help":
 			help = true
 		case "--json":
-			options.Set("json", j.Bool(true))
+			options.Set("json", p.Bool(true))
 		case "--provider", "--session", "--resume", "--workers":
 			if !explicit {
 				if n+1 >= len(args) {
@@ -43,16 +42,16 @@ func ParseWatchdog(args []string) (j.Value, bool, error) {
 		}
 	}
 	if len(positionals) > 0 {
-		options.Set("sessionId", j.Str(text16.TrimSpace(positionals[0])))
+		options.Set("sessionId", p.Str(strings.TrimSpace(positionals[0])))
 	}
 	for _, flag := range []struct{ token, field string }{{"--provider", "provider"}, {"--session", "sessionId"}, {"--resume", "resumeSessionId"}} {
 		if value := raw[flag.token]; value != "" {
-			value = text16.TrimSpace(value)
+			value = strings.TrimSpace(value)
 			if flag.field == "provider" {
-				value = text16.RootLower(value)
-				options.Set("providerExplicit", j.Bool(true))
+				value = strings.ToLower(value)
+				options.Set("providerExplicit", p.Bool(true))
 			}
-			options.Set(flag.field, j.Str(value))
+			options.Set(flag.field, p.Str(value))
 		}
 	}
 	if value := raw["--workers"]; value != "" {
@@ -60,7 +59,7 @@ func ParseWatchdog(args []string) (j.Value, bool, error) {
 		if math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed <= 0 {
 			return options, false, fmt.Errorf("--workers must be a positive integer")
 		}
-		options.Set("workers", j.Num(parsed))
+		options.Set("workers", p.Num(parsed))
 	}
 	if options.Get("sessionId").Text == "" {
 		options.Set("sessionId", options.Get("resumeSessionId"))

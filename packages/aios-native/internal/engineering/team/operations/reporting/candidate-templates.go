@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func candidateSkillPath(root, skill string) string {
@@ -31,11 +31,11 @@ func candidateSkillPath(root, skill string) string {
 
 // CandidateTemplate renders a manual review document. It never applies the
 // displayed patch or promotes a candidate into a skill or a memo record.
-func CandidateTemplate(state, options j.Value) string {
+func CandidateTemplate(state, options p.Value) string {
 	items := CandidateItems(state, options)
 	session := candidateText(state.Get("selection").Get("sessionId"), trim(state.Get("session").Get("sessionId")))
 	stamp := candidateText(options.Get("generatedAt"), time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
-	lines := []string{"# Skill Candidate Patch Templates", "", "- generatedAt: " + stamp, "- sessionId: " + candidateText(j.Str(session), "(none)"), fmt.Sprintf("- candidateCount: %d", len(items)), ""}
+	lines := []string{"# Skill Candidate Patch Templates", "", "- generatedAt: " + stamp, "- sessionId: " + candidateText(p.Str(session), "(none)"), fmt.Sprintf("- candidateCount: %d", len(items)), ""}
 	if len(items) == 0 {
 		return strings.Join(append(lines, "No skill-candidate artifacts were available for patch-template export."), "\n")
 	}
@@ -52,7 +52,7 @@ func CandidateTemplate(state, options j.Value) string {
 		}
 		draft, artifact := candidateText(candidate.Get("sourceDraftTargetId"), "(missing)"), candidateText(candidate.Get("artifactPath"), "(missing)")
 		skillPath := candidateSkillPath(trim(options.Get("rootDir")), skill)
-		lines = append(lines, fmt.Sprintf("## Candidate %d: %s / %s", index+1, skill, failure), "- scope: "+scope, "- lesson: "+lesson, "- sourceDraftTargetId: "+draft, "- artifactPath: "+artifact, "- suggestedSkillFile: "+skillPath, "- patchHint: "+hint, "", "```diff", "*** Begin Patch", "*** Update File: "+skillPath, "@@", "+## Candidate: "+failure+" ("+scope+") [manual-review]", "+- Trigger: "+lesson, "+- Patch hint: "+hint, "+- Evidence artifact: "+artifact, "+- Source draft target: "+draft, "+- Session: "+candidateText(j.Str(session), "(missing)"), "*** End Patch", "```")
+		lines = append(lines, fmt.Sprintf("## Candidate %d: %s / %s", index+1, skill, failure), "- scope: "+scope, "- lesson: "+lesson, "- sourceDraftTargetId: "+draft, "- artifactPath: "+artifact, "- suggestedSkillFile: "+skillPath, "- patchHint: "+hint, "", "```diff", "*** Begin Patch", "*** Update File: "+skillPath, "@@", "+## Candidate: "+failure+" ("+scope+") [manual-review]", "+- Trigger: "+lesson, "+- Patch hint: "+hint, "+- Evidence artifact: "+artifact, "+- Source draft target: "+draft, "+- Session: "+candidateText(p.Str(session), "(missing)"), "*** End Patch", "```")
 		if index < len(items)-1 {
 			lines = append(lines, "")
 		}

@@ -11,8 +11,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestStatusCLIOriginalParserAndActualTerminalOutput(t *testing.T) {
@@ -89,12 +88,12 @@ func TestStatusCLIOriginalParserAndActualTerminalOutput(t *testing.T) {
 			if err != nil || help != row.help {
 				t.Fatalf("ParseStatus(%v) = (%v, %v, %v), want help=%v err=nil", row.args, value, help, err, row.help)
 			}
-			selected := j.Obj()
+			selected := p.Obj()
 			for _, field := range fields {
 				selected.Set(field, value.Get(field))
 			}
-			actual, _ := j.Stringify(selected, 0)
-			expected, _ := j.Stringify(parseJSON(t, row.expected), 0)
+			actual, _ := p.Stringify(selected, 0)
+			expected, _ := p.Stringify(parseJSON(t, row.expected), 0)
 			if !bytes.Equal(actual, expected) {
 				t.Fatalf("original status options\nnative=%s\nsource=%s", actual, expected)
 			}
@@ -153,7 +152,7 @@ func TestStatusCLIOriginalParserAndActualTerminalOutput(t *testing.T) {
 			exitCode: 0,
 			stdout: func() string {
 				v := parseJSON(t, `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:00.000Z","selection":{"sessionId":"s-01","provider":"codex","agent":"codex-cli","source":"provider-latest"},"session":{"sessionId":"s-01","agent":"codex-cli","status":"running","goal":"Terminal status","createdAt":"2026-04-01T11:00:00.000Z","updatedAt":"2026-04-01T11:59:00.000Z"},"sessionState":null,"latestCheckpoint":{"seq":1,"status":"running","summary":"Active"},"latestDispatch":null,"latestHarnessRun":null,"harnessControl":{"schemaVersion":1,"kind":"solo-harness.control","sessionId":"s-01","stopRequested":false,"reason":"","requestedAt":null,"updatedAt":"2026-04-01T12:00:00.000Z"},"harnessSuggestedCommands":[],"latestSkillCandidate":null,"recentSkillCandidates":[],"latestQualityGate":null,"dispatchHindsight":{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:00.000Z","sessionId":"s-01","provider":"codex","artifacts":[],"pairsAnalyzed":0,"comparedJobs":0,"resolvedBlockedTurns":0,"repeatedBlockedTurns":0,"regressions":0,"topRepeatedJobs":[],"topRepeatedFailureClasses":[],"lessons":[]},"dispatchFixHint":null,"suggestedCommands":["aios orchestrate --session s-01 --dispatch local --execute dry-run","aios learn-eval --session s-01"],"warnings":["No dispatch artifact found for this session yet."]}`)
-				b, _ := j.Stringify(v, 2)
+				b, _ := p.Stringify(v, 2)
 				return string(b) + "\n"
 			}(),
 		},
@@ -184,8 +183,8 @@ func TestStatusCLIOriginalParserAndActualTerminalOutput(t *testing.T) {
 					t.Fatal("source status exit changed", err)
 				}
 			}
-			if output.String() != text16.UTF8(row.stdout) || stderr.Len() != 0 {
-				t.Fatalf("actual CLI status bytes\nnative=%q\nsource=%q\nstderr=%q", output.String(), text16.UTF8(row.stdout), stderr.String())
+			if output.String() != row.stdout || stderr.Len() != 0 {
+				t.Fatalf("actual CLI status bytes\nnative=%q\nsource=%q\nstderr=%q", output.String(), row.stdout, stderr.String())
 			}
 		})
 	}

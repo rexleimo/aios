@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/selection"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type stubClients struct {
@@ -21,9 +21,9 @@ func (s *stubClients) ProviderClient(_ context.Context, provider string) (string
 	return s.providers[provider], nil
 }
 
-func mustParse(t *testing.T, raw string) j.Value {
+func mustParse(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, err := j.Parse([]byte(raw))
+	v, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatalf("parse json: %v", err)
 	}
@@ -44,7 +44,7 @@ func newTestClients() *stubClients {
 	}
 }
 
-func newTestRegistry(t *testing.T) j.Value {
+func newTestRegistry(t *testing.T) p.Value {
 	return mustParse(t, `{
 		"activeModel": "claude-sonnet",
 		"models": {
@@ -66,7 +66,7 @@ func newTestRegistry(t *testing.T) j.Value {
 
 func TestNewValidationAndDefaultTemplates(t *testing.T) {
 	tmpl, err := selection.DefaultTemplates()
-	if err != nil || tmpl.Kind != j.Object || !tmpl.Get("models").Get("claude-sonnet").Truthy() {
+	if err != nil || tmpl.Kind != p.ObjectKind || !tmpl.Get("models").Get("claude-sonnet").Truthy() {
 		t.Fatalf("DefaultTemplates failed: err=%v", err)
 	}
 	if _, err := selection.New(selection.Config{}); err == nil {
@@ -186,7 +186,7 @@ func TestRouteTaskExecutionClientAndArguments(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	routed, err := svc.RouteTask(ctx, selection.Task{Type: "code-review", Worker: "claude"}, func(m j.Value, role, task string) string {
+	routed, err := svc.RouteTask(ctx, selection.Task{Type: "code-review", Worker: "claude"}, func(m p.Value, role, task string) string {
 		return "cmd:" + m.Get("id").Text + ":" + role
 	})
 	if err != nil {

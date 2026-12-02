@@ -3,6 +3,7 @@ package team_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"path/filepath"
 	"reflect"
@@ -12,15 +13,10 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-type reportCase struct {
-	name     string
-	input    string
-	expected string
-}
+type reportCase struct{ name, input, expected string }
 
 const noSessionReport = `ORCHESTRATION BLUEPRINT: feature
 Task: Untitled task
@@ -293,35 +289,35 @@ func TestNativeCLIForwardsOriginalDeclaredOptions(t *testing.T) {
 	}
 
 	for n, c := range cases {
-		t.Run(c.command+"-"+j.Num(float64(n)).JSString(), func(t *testing.T) {
+		t.Run(c.command+"-"+p.Num(float64(n)).String(), func(t *testing.T) {
 			options, help, err := cli.Parse(c.command, c.args)
 			if err != nil || help {
 				t.Fatal(options, help, err)
 			}
-			raw, err := text16.Marshal(options)
+			raw, err := p.MarshalJSONValue(options)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var actual any
 			if c.fullNormalizedWork {
-				value, err := j.Parse(raw)
+				value, err := p.Parse(raw)
 				if err != nil {
 					t.Fatal(err)
 				}
-				normalized, err := domain.NormalizeWorkValue(value, j.Obj())
+				normalized, err := domain.NormalizeWorkValue(value, p.Obj())
 				if err != nil {
 					t.Fatal(err)
 				}
-				raw, err = j.Stringify(normalized, 0)
+				raw, err = p.Stringify(normalized, 0)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = text16.Unmarshal(raw, &actual); err != nil {
+				if err = json.Unmarshal(raw, &actual); err != nil {
 					t.Fatal(err)
 				}
 			} else {
 				var value map[string]any
-				if err = text16.Unmarshal(raw, &value); err != nil {
+				if err = json.Unmarshal(raw, &value); err != nil {
 					t.Fatal(err)
 				}
 				selected := map[string]any{}
@@ -330,10 +326,9 @@ func TestNativeCLIForwardsOriginalDeclaredOptions(t *testing.T) {
 				}
 				actual = selected
 			}
-			want := map[string]any{}
-			if c.fullNormalizedWork {
-				want = c.expected
-			} else {
+			want := c.expected
+			if !c.fullNormalizedWork {
+				want = map[string]any{}
 				for _, field := range c.fields {
 					want[field] = c.expected[field]
 				}
@@ -345,24 +340,28 @@ func TestNativeCLIForwardsOriginalDeclaredOptions(t *testing.T) {
 	}
 }
 
+func isolateReportEnv(t *testing.T) (string, string) {
+	t.Helper()
+	root, install := t.TempDir(), t.TempDir()
+	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
+		t.Setenv(key, root)
+	}
+	t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
+	t.Setenv("AIOS_NO_WORKSPACE_REGISTRY", "1")
+	return root, install
+}
+
 func TestPublicWorkExplicitTextFormatOverridesJsonFlag(t *testing.T) {
-	expected := noSessionReport
 	for _, flags := range [][]string{{"--json", "--format", "text"}, {"--format", "text", "--json"}} {
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
-			root := t.TempDir()
-			install := t.TempDir()
-			for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
-				t.Setenv(key, root)
-			}
-			t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
-			t.Setenv("AIOS_NO_WORKSPACE_REGISTRY", "1")
+			root, install := isolateReportEnv(t)
 			var output bytes.Buffer
 			args := append([]string{"--task", "Untitled task", "--dry-run"}, flags...)
 			if err := cli.Run(context.Background(), "work", args, bytes.NewReader(nil), cli.Config{Workspace: root, Installation: install, Output: &output, Error: io.Discard}); err != nil {
 				t.Fatal(err)
 			}
-			if output.String() != text16.UTF8(expected)+"\n" {
-				t.Fatalf("explicit source format was overridden by json boolean\nnative=%q\nsource=%q", output.String(), text16.UTF8(expected)+"\n")
+			if output.String() != noSessionReport+"\n" {
+				t.Fatalf("explicit source format was overridden by json boolean\nnative=%q\nsource=%q", output.String(), noSessionReport+"\n")
 			}
 		})
 	}
@@ -371,7 +370,7 @@ func TestPublicWorkExplicitTextFormatOverridesJsonFlag(t *testing.T) {
 func TestPreparedTextReportsMatchOriginalNodeIncludingUTF16(t *testing.T) {
 	for _, row := range sourceReports(t) {
 		t.Run(row.name, func(t *testing.T) {
-			input, err := j.Parse([]byte(row.input))
+			input, err := p.Parse([]byte(row.input))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -379,7 +378,7 @@ func TestPreparedTextReportsMatchOriginalNodeIncludingUTF16(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(text16.Units(actual), text16.Units(row.expected)) {
+			if !reflect.DeepEqual([]rune(actual), []rune(row.expected)) {
 				t.Fatalf("source report mismatch\nnative=%q\nsource=%q", actual, row.expected)
 			}
 		})
@@ -387,19 +386,12 @@ func TestPreparedTextReportsMatchOriginalNodeIncludingUTF16(t *testing.T) {
 }
 
 func TestDefaultPublicCLITextReportMatchesOriginalStdoutBytes(t *testing.T) {
-	expected := noSessionReport
-	root := t.TempDir()
-	install := t.TempDir()
-	for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AIOS_PROJECT_ROOT"} {
-		t.Setenv(key, root)
-	}
-	t.Setenv("AIOS_PROJECT_STATE_DIR", filepath.Join(root, ".aios"))
-	t.Setenv("AIOS_NO_WORKSPACE_REGISTRY", "1")
+	root, install := isolateReportEnv(t)
 	var output bytes.Buffer
 	if err := cli.Run(context.Background(), "orchestrate", nil, bytes.NewReader(nil), cli.Config{Workspace: root, Installation: install, Output: &output, Error: io.Discard}); err != nil {
 		t.Fatal(err)
 	}
-	if output.String() != text16.UTF8(expected)+"\n" {
-		t.Fatalf("default stdout mismatch\nnative=%q\nsource=%q", output.String(), text16.UTF8(expected)+"\n")
+	if output.String() != noSessionReport+"\n" {
+		t.Fatalf("default stdout mismatch\nnative=%q\nsource=%q", output.String(), noSessionReport+"\n")
 	}
 }

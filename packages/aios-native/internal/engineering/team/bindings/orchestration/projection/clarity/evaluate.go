@@ -1,7 +1,7 @@
 package clarity
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"math"
 	"regexp"
 	"strconv"
@@ -16,14 +16,14 @@ func Positive(text string, fallback int) int {
 	}
 	return value
 }
-func num(v j.Value) float64 {
-	if v.Kind == j.Number && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num) {
+func num(v p.Value) float64 {
+	if v.Kind == p.NumberKind && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num) {
 		return v.Num
 	}
 	return 0
 }
-func decimal(value float64) string { return j.Num(value).JSString() }
-func Evaluate(session string, report, run j.Value, env map[string]string) j.Value {
+func decimal(value float64) string { return p.Num(value).String() }
+func Evaluate(session string, report, run p.Value, env map[string]string) p.Value {
 	threshold, maxFiles := Positive(env["AIOS_HUMAN_GATE_BLOCKED_THRESHOLD"], 2), Positive(env["AIOS_HUMAN_GATE_MAX_FILES"], 25)
 	total := num(report.Get("status").Get("counts").Get("blocked"))
 	excluded := 0.0
@@ -39,7 +39,7 @@ func Evaluate(session string, report, run j.Value, env map[string]string) j.Valu
 	touched := files(run)
 	payload, boundary := snippets(run, false), snippets(run, true)
 	commands, boundaries := patternSignals(payload, sensitive), patternSignals(boundary, boundaries)
-	external := j.Arr()
+	external := p.Arr()
 	for _, file := range touched {
 		value := strings.ReplaceAll(file, "\\", "/")
 		if regexp.MustCompile(`^[A-Za-z]:/`).MatchString(value) || strings.HasPrefix(value, "/") || strings.HasPrefix(value, "~") || strings.HasPrefix(value, "../") || strings.Contains(value, "/../") {

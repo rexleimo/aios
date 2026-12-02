@@ -16,8 +16,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type journalCrashInput struct {
@@ -71,7 +70,7 @@ func journalKind(name, dir string) (string, string) {
 // The fixture selects a fault point; it never reorders the commit itself.
 func (b Bindings) journal(ctx context.Context, request Request, setup Setup) (any, error) {
 	var in journalCrashInput
-	if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+	if err := json.Unmarshal(request.Inputs, &in); err != nil {
 		return nil, err
 	}
 	crashFixture := in.Iteration > 0 || in.FaultAfter != "" || in.FaultBefore != "" || in.StaleSummary
@@ -107,7 +106,7 @@ func (b Bindings) journal(ctx context.Context, request Request, setup Setup) (an
 	}
 	if in.StaleSummary {
 		stale := map[string]any{"schemaVersion": 1, "lastIteration": 0, "updatedAt": "2026-01-01T00:00:00.000Z"}
-		raw, err := text16.MarshalIndent(stale, "", "  ")
+		raw, err := p.MarshalIndentJSONValue(stale, "", "  ")
 		if err != nil {
 			return nil, err
 		}
@@ -154,7 +153,7 @@ type cadenceAbortResult struct {
 // source abort threshold. It never invents an abort from scheduling alone.
 func (b Bindings) cadence(ctx context.Context, request Request, setup Setup) (any, error) {
 	var in fixtures.PacingInput
-	if err := text16.Unmarshal(request.Inputs, &in); err != nil {
+	if err := json.Unmarshal(request.Inputs, &in); err != nil {
 		return nil, err
 	}
 	if in.FailureCount < 5 {
@@ -195,8 +194,8 @@ type finiteEnforcerEffects struct {
 	telemetryFail bool
 }
 
-func (e *finiteEnforcerEffects) Signals(context.Context, j.Value) (j.Value, error) {
-	return j.Parse([]byte(`{"commitAgeMinutes":5,"fileActivityAgeMinutes":5,"logAgeMinutes":5,"cpuState":"idle"}`))
+func (e *finiteEnforcerEffects) Signals(context.Context, p.Value) (p.Value, error) {
+	return p.Parse([]byte(`{"commitAgeMinutes":5,"fileActivityAgeMinutes":5,"logAgeMinutes":5,"cpuState":"idle"}`))
 }
 
 func (e *finiteEnforcerEffects) Log(_ context.Context, line string) error {
@@ -207,7 +206,7 @@ func (e *finiteEnforcerEffects) Log(_ context.Context, line string) error {
 	return nil
 }
 
-func (e *finiteEnforcerEffects) Telemetry(context.Context, j.Value) error {
+func (e *finiteEnforcerEffects) Telemetry(context.Context, p.Value) error {
 	if e.telemetryFail {
 		return errors.New("telemetry unavailable")
 	}
@@ -221,14 +220,14 @@ func (e *finiteEnforcerEffects) Wait(ctx context.Context, _ time.Duration) error
 // runFiniteEnforcer drives the canonical idle/nudge loop with finite signal,
 // log, telemetry and wait effects. The effects surface has no launch method, so
 // no model can be started from this path.
-func runFiniteEnforcer(ctx context.Context, raw json.RawMessage, workspace string) (j.Value, error) {
+func runFiniteEnforcer(ctx context.Context, raw json.RawMessage, workspace string) (p.Value, error) {
 	var in enforcerFixtureInput
 	if err := json.Unmarshal(raw, &in); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	options, err := j.Parse(in.Inputs.Options)
+	options, err := p.Parse(in.Inputs.Options)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	root := in.Inputs.Root
 	if root == "" {
@@ -236,16 +235,16 @@ func runFiniteEnforcer(ctx context.Context, raw json.RawMessage, workspace strin
 	}
 	audit := filepath.Join(workspace, ".aios", "synthetic-enforcer")
 	if err = os.MkdirAll(audit, 0700); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	output := &strings.Builder{}
 	value, err := operations.RunEnforcer(ctx, operations.EnforcerInput{Root: root, Options: options, Now: func() time.Time { return time.UnixMilli(1700000000000) }}, &finiteEnforcerEffects{output: output, telemetryFail: in.Inputs.TelemetryUnavailable})
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if output.Len() > 0 {
 		if err = os.WriteFile(filepath.Join(audit, "enforcer.log"), []byte(output.String()), 0600); err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	}
 	return value, nil

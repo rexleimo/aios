@@ -90,11 +90,10 @@ To enable the optional module hook, run
 - stdout/stderr are interpreted as UTF-8, matching the existing Node server. The
   runtime does not change the user's console code page.
 
-The module uses `golang.org/x/sys/windows` for Job Objects, pure Go
-`modernc.org/sqlite` for SQLite/FTS5, and `github.com/ebitengine/purego` for ICU's
-public C APIs. Shared UTF-16/UTF-8 compatibility and generated Unicode 17 casing
-and classification tables preserve JavaScript boundaries independently of the Go
-toolchain. Browser semantics and the client runner remain pending.
+The module uses `golang.org/x/sys/windows` for Job Objects and pure Go
+`modernc.org/sqlite` for SQLite/FTS5, with standard Go UTF-8 text and `encoding/json`
+serialization (no ICU, purego, or V8/UTF-16 compatibility layers). Browser semantics
+and the client runner remain pending.
 
 SQLite 1.58.0 and libc 1.75.6 provide the upstream interrupted-sleep correction
 required to preserve `busy_timeout=5000` during Go runtime preemption on Linux.
@@ -144,8 +143,8 @@ dist/native/linux-x64/aios-native contextdb session:new --workspace /path/to/pro
 
 The CLI directly uses Go filesystem and SQLite code; Node is only the test oracle.
 Existing `.aios/context-db`, legacy `memory/context-db`, state-root overrides,
-canonical JSONL/Markdown, SQLite tables and rebuild behavior are retained. Shared
-UTF-16 JSON and UTF-8 text boundaries preserve the existing stored data semantics.
+canonical JSONL/Markdown, SQLite tables and rebuild behavior are retained using
+standard Go UTF-8 JSON and text handling.
 Hygiene prune/compact retain the existing `--dry-run` restriction.
 
 `genealogy:serve` retains static assets and local API contracts. Pass `--no-open`

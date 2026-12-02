@@ -12,8 +12,7 @@ import (
 	"strings"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type rawRef struct {
@@ -21,23 +20,23 @@ type rawRef struct {
 	bytes    int
 }
 
-func (r *rawRef) pointer() j.Value {
-	return j.Obj(j.Field("ref_id", j.Str(r.id)), j.Field("kind", j.Str("raw")), j.Field("sha256", j.Str(r.hash)), j.Field("bytes", j.Num(float64(r.bytes))))
+func (r *rawRef) pointer() p.Value {
+	return p.Obj(p.Field("ref_id", p.Str(r.id)), p.Field("kind", p.Str("raw")), p.Field("sha256", p.Str(r.hash)), p.Field("bytes", p.Num(float64(r.bytes))))
 }
 func sanitize(s string) string {
 	if s == "" {
 		s = "default"
 	}
-	units := text16.Units(s)
-	if len(units) > 128 {
-		units = units[:128]
+	runes := []rune(s)
+	if len(runes) > 128 {
+		runes = runes[:128]
 	}
-	for i, c := range units {
+	for i, c := range runes {
 		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-') {
-			units[i] = '_'
+			runes[i] = '_'
 		}
 	}
-	return text16.FromUnits(units)
+	return string(runes)
 }
 
 // StateRoot mirrors the canonical environment state-root resolver. Relative
@@ -54,7 +53,7 @@ func StateRoot(workspace string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	raw := j.Trim(os.Getenv("AIOS_PROJECT_STATE_DIR"))
+	raw := strings.TrimSpace(os.Getenv("AIOS_PROJECT_STATE_DIR"))
 	if raw == "" {
 		return filepath.Join(root, ".aios"), nil
 	}
@@ -85,7 +84,7 @@ func StateRoot(workspace string) (string, error) {
 	return filepath.Abs(raw)
 }
 func iso(now func() time.Time) string { return now().UTC().Format("2006-01-02T15:04:05.000Z") }
-func writeRef(workspace, session string, host j.Value, kind, source, raw, command, tool string, cwd j.Value, strategy string, now func() time.Time) (*rawRef, error) {
+func writeRef(workspace, session string, host p.Value, kind, source, raw, command, tool string, cwd p.Value, strategy string, now func() time.Time) (*rawRef, error) {
 	root, err := StateRoot(workspace)
 	if err != nil {
 		return nil, err
@@ -94,7 +93,7 @@ func writeRef(workspace, session string, host j.Value, kind, source, raw, comman
 	if err = os.MkdirAll(root, 0777); err != nil {
 		return nil, err
 	}
-	body := []byte(text16.UTF8(raw))
+	body := []byte(raw)
 	sum := sha256.Sum256(body)
 	hash := hex.EncodeToString(sum[:])
 	stamp := iso(now)
@@ -112,12 +111,12 @@ func writeRef(workspace, session string, host j.Value, kind, source, raw, comman
 		prefix = "raw"
 	}
 	id := strings.ReplaceAll(sanitize(prefix), ".", "-") + "-" + digits + "-" + hash[:12]
-	meta := j.Obj(j.Field("ref_id", j.Str(id)), j.Field("session_id", j.Str(sanitize(session))), j.Field("host", host),
-		j.Field("kind", j.Str(kind)), j.Field("source", j.Str(source)), j.Field("command", j.Str(command)), j.Field("tool", j.Str(tool)),
-		j.Field("cwd", cwd), j.Field("created_at", j.Str(iso(now))), j.Field("ttl_days", j.Num(30)), j.Field("raw_bytes", j.Num(float64(len(body)))),
-		j.Field("sha256", j.Str(hash)), j.Field("redaction_status", j.Str("not_scanned")), j.Field("contains_secret_signal", j.Bool(false)),
-		j.Field("privacy_level", j.Str("unknown")), j.Field("strategy", j.Str(strategy)))
-	encoded, err := j.Stringify(meta, 2)
+	meta := p.Obj(p.Field("ref_id", p.Str(id)), p.Field("session_id", p.Str(sanitize(session))), p.Field("host", host),
+		p.Field("kind", p.Str(kind)), p.Field("source", p.Str(source)), p.Field("command", p.Str(command)), p.Field("tool", p.Str(tool)),
+		p.Field("cwd", cwd), p.Field("created_at", p.Str(iso(now))), p.Field("ttl_days", p.Num(30)), p.Field("raw_bytes", p.Num(float64(len(body)))),
+		p.Field("sha256", p.Str(hash)), p.Field("redaction_status", p.Str("not_scanned")), p.Field("contains_secret_signal", p.Bool(false)),
+		p.Field("privacy_level", p.Str("unknown")), p.Field("strategy", p.Str(strategy)))
+	encoded, err := p.Stringify(meta, 2)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +128,7 @@ func writeRef(workspace, session string, host j.Value, kind, source, raw, comman
 	}
 	return &rawRef{id: id, hash: hash, bytes: len(body)}, nil
 }
-func writeMetrics(workspace, session string, p j.Value, kind string, m j.Value, ref *rawRef, now func() time.Time) error {
+func writeMetrics(workspace, session string, pkt p.Value, kind string, m p.Value, ref *rawRef, now func() time.Time) error {
 	root, err := StateRoot(workspace)
 	if err != nil {
 		return err
@@ -138,31 +137,31 @@ func writeMetrics(workspace, session string, p j.Value, kind string, m j.Value, 
 	if err = os.MkdirAll(filepath.Dir(file), 0777); err != nil {
 		return err
 	}
-	refs := p.Get("refs")
-	first := j.Value{}
+	refs := pkt.Get("refs")
+	first := p.Value{}
 	if len(refs.Items) > 0 {
 		first = refs.Items[0].Get("ref_id")
 	}
-	refID := j.Str("")
+	refID := p.Str("")
 	if ref != nil {
-		refID = j.Str(ref.id)
+		refID = p.Str(ref.id)
 	}
-	metric := p.Get("metrics")
-	record := j.Obj(j.Field("ts", j.Str(iso(now))), j.Field("session_id", j.Str(session)), j.Field("host", p.Get("host")), j.Field("source", p.Get("source")), j.Field("kind", j.Str(kind)),
-		j.Field("event_kind", j.First(m.Get("eventKind"), p.Get("event_kind"), j.Str(event(kind)))),
-		j.Field("client_id", j.First(m.Get("clientId"), p.Get("client_id"), p.Get("host"))), j.Field("agent_id", j.First(m.Get("agentId"), p.Get("agent_id"), j.Str(""))),
-		j.Field("host_level", j.First(m.Get("hostLevel"), p.Get("host_level"), j.Str(""))), j.Field("layer", j.First(m.Get("layer"), p.Get("layer"), j.Str("refs"))),
-		j.Field("mode", j.First(m.Get("mode"), p.Get("mode"), j.Str(""))), j.Field("fallback_reason", j.First(m.Get("fallbackReason"), p.Get("fallback_reason"), j.Str(""))),
-		j.Field("uncontrolled", j.Bool(isTrue(m.Get("uncontrolled")) || isTrue(p.Get("uncontrolled")))),
-		j.Field("policy_violation", j.Bool(isTrue(m.Get("policyViolation")) || isTrue(p.Get("policy_violation")))),
-		j.Field("compliance_status", j.First(m.Get("complianceStatus"), p.Get("compliance_status"), j.Str(""))), j.Field("ref_id", j.First(first, refID, j.Str(""))))
+	metric := pkt.Get("metrics")
+	record := p.Obj(p.Field("ts", p.Str(iso(now))), p.Field("session_id", p.Str(session)), p.Field("host", pkt.Get("host")), p.Field("source", pkt.Get("source")), p.Field("kind", p.Str(kind)),
+		p.Field("event_kind", p.First(m.Get("eventKind"), pkt.Get("event_kind"), p.Str(event(kind)))),
+		p.Field("client_id", p.First(m.Get("clientId"), pkt.Get("client_id"), pkt.Get("host"))), p.Field("agent_id", p.First(m.Get("agentId"), pkt.Get("agent_id"), p.Str(""))),
+		p.Field("host_level", p.First(m.Get("hostLevel"), pkt.Get("host_level"), p.Str(""))), p.Field("layer", p.First(m.Get("layer"), pkt.Get("layer"), p.Str("refs"))),
+		p.Field("mode", p.First(m.Get("mode"), pkt.Get("mode"), p.Str(""))), p.Field("fallback_reason", p.First(m.Get("fallbackReason"), pkt.Get("fallback_reason"), p.Str(""))),
+		p.Field("uncontrolled", p.Bool(isTrue(m.Get("uncontrolled")) || isTrue(pkt.Get("uncontrolled")))),
+		p.Field("policy_violation", p.Bool(isTrue(m.Get("policyViolation")) || isTrue(pkt.Get("policy_violation")))),
+		p.Field("compliance_status", p.First(m.Get("complianceStatus"), pkt.Get("compliance_status"), p.Str(""))), p.Field("ref_id", p.First(first, refID, p.Str(""))))
 	for _, k := range []string{"raw_bytes", "compact_bytes", "saved_bytes", "saving_ratio", "strategy", "raw_tokens_estimate", "compact_tokens_estimate"} {
 		record.Set(k, metric.Get(k))
 	}
-	record.Set("refs_count", j.Num(float64(len(refs.Items))))
-	record.Set("safety_requires_human", j.Bool(isTrue(p.Get("safety").Get("requires_human"))))
-	record.Set("raw_contains_sentinel", j.Bool(false))
-	b, err := j.Stringify(record, 0)
+	record.Set("refs_count", p.Num(float64(len(refs.Items))))
+	record.Set("safety_requires_human", p.Bool(isTrue(pkt.Get("safety").Get("requires_human"))))
+	record.Set("raw_contains_sentinel", p.Bool(false))
+	b, err := p.Stringify(record, 0)
 	if err != nil {
 		return err
 	}
@@ -213,7 +212,7 @@ func RecordUncontrolledTurnWithMetadata(ctx context.Context, in UncontrolledTurn
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	client := text16.TrimSpace(in.ClientID)
+	client := strings.TrimSpace(in.ClientID)
 	if client == "" {
 		return errUncontrolledClientRequired
 	}
@@ -221,10 +220,10 @@ func RecordUncontrolledTurnWithMetadata(ctx context.Context, in UncontrolledTurn
 	if session == "" {
 		session = "default"
 	}
-	raw := len(text16.UTF8(in.Text))
+	raw := len(in.Text)
 	tokens := math.Ceil(float64(raw) / 4)
-	metadata := j.Obj(j.Field("eventKind", j.Str("uncontrolled_host_output")), j.Field("clientId", j.Str(client)), j.Field("agentId", j.Str(in.Metadata.AgentID)), j.Field("hostLevel", j.Str(in.Metadata.HostLevel)), j.Field("mode", j.Str(in.Metadata.Mode)), j.Field("fallbackReason", j.Str("missing "+in.Event+" turn compression: "+in.Cause)), j.Field("uncontrolled", j.Bool(true)), j.Field("policyViolation", j.Bool(true)), j.Field("complianceStatus", j.Str("non_compliant")))
-	metrics := j.Obj(j.Field("raw_bytes", j.Num(float64(raw))), j.Field("compact_bytes", j.Num(float64(raw))), j.Field("saved_bytes", j.Num(0)), j.Field("saving_ratio", j.Num(0)), j.Field("raw_tokens_estimate", j.Num(tokens)), j.Field("compact_tokens_estimate", j.Num(tokens)), j.Field("strategy", j.Str("uncontrolled-host-output")))
-	packet := j.Obj(j.Field("host", j.Str(client)), j.Field("source", j.Str("agent")), j.Field("event_kind", j.Str("uncontrolled_host_output")), j.Field("refs", j.Arr()), j.Field("uncontrolled", j.Bool(true)), j.Field("safety", j.Obj(j.Field("requires_human", j.Bool(false)))), j.Field("metrics", metrics))
+	metadata := p.Obj(p.Field("eventKind", p.Str("uncontrolled_host_output")), p.Field("clientId", p.Str(client)), p.Field("agentId", p.Str(in.Metadata.AgentID)), p.Field("hostLevel", p.Str(in.Metadata.HostLevel)), p.Field("mode", p.Str(in.Metadata.Mode)), p.Field("fallbackReason", p.Str("missing "+in.Event+" turn compression: "+in.Cause)), p.Field("uncontrolled", p.Bool(true)), p.Field("policyViolation", p.Bool(true)), p.Field("complianceStatus", p.Str("non_compliant")))
+	metrics := p.Obj(p.Field("raw_bytes", p.Num(float64(raw))), p.Field("compact_bytes", p.Num(float64(raw))), p.Field("saved_bytes", p.Num(0)), p.Field("saving_ratio", p.Num(0)), p.Field("raw_tokens_estimate", p.Num(tokens)), p.Field("compact_tokens_estimate", p.Num(tokens)), p.Field("strategy", p.Str("uncontrolled-host-output")))
+	packet := p.Obj(p.Field("host", p.Str(client)), p.Field("source", p.Str("agent")), p.Field("event_kind", p.Str("uncontrolled_host_output")), p.Field("refs", p.Arr()), p.Field("uncontrolled", p.Bool(true)), p.Field("safety", p.Obj(p.Field("requires_human", p.Bool(false)))), p.Field("metrics", metrics))
 	return writeMetrics(in.Workspace, session, packet, "agent.uncontrolled_host_output", metadata, nil, time.Now)
 }

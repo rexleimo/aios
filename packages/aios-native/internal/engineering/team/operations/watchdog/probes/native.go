@@ -12,22 +12,22 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Native struct{ Caller execution.LaunchContext }
 
-func (n Native) Observe(ctx context.Context, input j.Value) (j.Value, error) {
+func (n Native) Observe(ctx context.Context, input p.Value) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	age, err := n.commitAge(ctx, input.Get("workspaceRoot").JSString(), input.Get("nowMs").JSNumber())
+	age, err := n.commitAge(ctx, input.Get("workspaceRoot").String(), input.Get("nowMs").Number())
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	state := "unknown"
 	for _, raw := range input.Get("workerPids").Items {
-		pid := raw.JSNumber()
+		pid := raw.Number()
 		if math.IsNaN(pid) || math.IsInf(pid, 0) || pid <= 0 || math.Trunc(pid) != pid {
 			continue
 		}
@@ -39,10 +39,10 @@ func (n Native) Observe(ctx context.Context, input j.Value) (j.Value, error) {
 			break
 		}
 	}
-	return j.Obj(j.Field("commitAgeMinutes", age), j.Field("cpuState", j.Str(state))), nil
+	return p.Obj(p.Field("commitAgeMinutes", age), p.Field("cpuState", p.Str(state))), nil
 }
 
-func (n Native) commitAge(ctx context.Context, root string, now float64) (j.Value, error) {
+func (n Native) commitAge(ctx context.Context, root string, now float64) (p.Value, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	caller := n.Caller
@@ -51,20 +51,20 @@ func (n Native) commitAge(ctx context.Context, root string, now float64) (j.Valu
 	if result.Capture != nil {
 		proof := result.Capture.Proof
 		if proof.CleanupError != nil || !proof.OwnedTreeGone || !proof.InputJoined || !proof.ReadersJoined {
-			return j.Value{}, errors.Join(err, errors.New("watchdog Git observation cleanup unproved"))
+			return p.Value{}, errors.Join(err, errors.New("watchdog Git observation cleanup unproved"))
 		}
 		if cleanup := result.Capture.Close(); cleanup != nil {
-			return j.Value{}, errors.Join(err, cleanup)
+			return p.Value{}, errors.Join(err, cleanup)
 		}
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return j.Value{}, ctx.Err()
+			return p.Value{}, ctx.Err()
 		}
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
 	if result.ExitCode != 0 {
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
 	text := strings.TrimSpace(result.ProtocolOutput)
 	end := 0
@@ -79,11 +79,11 @@ func (n Native) commitAge(ctx context.Context, root string, now float64) (j.Valu
 		end = i + 1
 	}
 	if end == 0 {
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
 	seconds, parseErr := strconv.ParseFloat(text[:end], 64)
 	if parseErr != nil || seconds <= 0 || math.IsInf(seconds, 0) || math.IsNaN(seconds) {
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
-	return j.Num(math.Floor(math.Max(0, now-seconds*1000) / 60000)), nil
+	return p.Num(math.Floor(math.Max(0, now-seconds*1000) / 60000)), nil
 }

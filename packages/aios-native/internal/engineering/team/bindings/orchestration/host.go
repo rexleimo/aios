@@ -17,7 +17,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // PreparationPort is supplied by the source preparation owner. It retains
@@ -90,7 +90,7 @@ func (h *Host) BeginExecution(ctx context.Context, prepared application.Preparat
 	if details, ok := prepared.Details.(*preparationState); ok && details.context.observed && len(details.context.observation.Packet) > 0 {
 		mutation, err := h.config.ContextDelivery.Begin(ctx, details.context.request, details.context.observation)
 		if err != nil {
-			mutation, _ = text16.Marshal(map[string]any{"available": false, "reason": err.Error()})
+			mutation, _ = p.MarshalJSONValue(map[string]any{"available": false, "reason": err.Error()})
 		}
 		details.context.mutation = mutation
 	}
@@ -129,6 +129,6 @@ func (h *Host) Warn(_ context.Context, message string) error {
 	if h.config.Warnings == nil {
 		return nil
 	}
-	_, err := fmt.Fprintln(h.config.Warnings, text16.UTF8(message))
+	_, err := fmt.Fprintln(h.config.Warnings, message)
 	return err
 }

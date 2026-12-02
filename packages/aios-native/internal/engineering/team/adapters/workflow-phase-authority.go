@@ -11,8 +11,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
 	workflow "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type PhaseAuthority struct {
@@ -35,7 +33,7 @@ func (a PhaseAuthority) BindPhase(ctx context.Context, root string, plan dag.Pla
 	}
 	parts := []string{}
 	for _, part := range []string{plan.Title, responsibility} {
-		if part = text16.TrimSpace(part); part != "" {
+		if part = strings.TrimSpace(part); part != "" {
 			parts = append(parts, part)
 		}
 	}
@@ -49,13 +47,13 @@ func (a PhaseAuthority) BindPhase(ctx context.Context, root string, plan dag.Pla
 	}
 	intent := p.Of(nil)
 	if job.Launch.Editable {
-		intent = j.Str("implement")
+		intent = p.Str("implement")
 	}
 	raw, err := host.Software(ctx, "evaluate", p.Bytes(p.Object("request", p.Object("message", message, "explicitIntent", intent)), 0))
 	if err != nil {
 		return operations.Binding{}, err
 	}
-	evaluation, err := j.Parse(raw)
+	evaluation, err := p.Parse(raw)
 	if err != nil {
 		return operations.Binding{}, err
 	}
@@ -78,7 +76,7 @@ func (a PhaseAuthority) BindPhase(ctx context.Context, root string, plan dag.Pla
 		// Keep the original typed error, including PublicationError.TransactionID.
 		return operations.Binding{}, err
 	}
-	stored, err := j.Parse(raw)
+	stored, err := p.Parse(raw)
 	if err != nil {
 		return operations.Binding{}, err
 	}

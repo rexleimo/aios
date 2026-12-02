@@ -19,8 +19,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/adapters"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	plan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func write(t *testing.T, root, name, content string) {
@@ -35,15 +34,15 @@ func write(t *testing.T, root, name, content string) {
 }
 func raw(t *testing.T, value any) json.RawMessage {
 	t.Helper()
-	data, err := text16.Marshal(value)
+	data, err := plan.MarshalJSONValue(value)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return data
 }
-func value(t *testing.T, input any) j.Value {
+func value(t *testing.T, input any) plan.Value {
 	t.Helper()
-	v, err := j.Parse(raw(t, input))
+	v, err := plan.Parse(raw(t, input))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func repository(t *testing.T, root string) {
 		}
 	}
 }
-func prepareDefault(t *testing.T, root, requirement string) (*collaboration.Application, application.Preparation, delivery.ContextRequest, []byte, j.Value) {
+func prepareDefault(t *testing.T, root, requirement string) (*collaboration.Application, application.Preparation, delivery.ContextRequest, []byte, plan.Value) {
 	t.Helper()
 	app := defaultApp(t, root)
 	request := delivery.ContextRequest{Root: root, TaskID: "delivery-task", Budget: 20000, Mode: "observe", Persist: true}
@@ -137,11 +136,11 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 	write(t, root, "required.md", "actual context 😀\n")
 	write(t, root, "ignored/change.txt", "before")
 	app, prepared, _, packet, report := prepareDefault(t, root, "required.md")
-	p, err := j.Parse(packet)
+	p, err := plan.Parse(packet)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPacketBytes, err := j.Stringify(p, 2)
+	wantPacketBytes, err := plan.Stringify(p, 2)
 	if err != nil || string(packet) != string(wantPacketBytes)+"\n" {
 		t.Fatalf("packet file formatting mismatch: %v", err)
 	}
@@ -156,15 +155,15 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	receiptVal, err := j.Parse(receipt)
+	receiptVal, err := plan.Parse(receipt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantReceiptBytes, err := j.Stringify(receiptVal, 2)
+	wantReceiptBytes, err := plan.Stringify(receiptVal, 2)
 	if err != nil || string(receipt) != string(wantReceiptBytes)+"\n" {
 		t.Fatalf("receipt file formatting mismatch: %v", err)
 	}
-	contextValue, err := j.Parse(prepared.Plan.ExecutionContext)
+	contextValue, err := plan.Parse(prepared.Plan.ExecutionContext)
 	if err != nil || contextValue.Get("packetRef").Text != report.Get("packetRef").Text || contextValue.Get("receiptRef").Text != receiptRef {
 		t.Fatalf("actual default delivered refs mismatch: %s %v", prepared.Plan.ExecutionContext, err)
 	}
@@ -182,7 +181,7 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 		t.Fatal(err)
 	}
 	result := value(t, final).Get("reconciliation")
-	actualWire, _ := j.Stringify(result, 0)
+	actualWire, _ := plan.Stringify(result, 0)
 	ledger, err := os.ReadFile(filepath.Join(root, ".aios/sessions/delivery-session/changed-files.jsonl"))
 	if err != nil || !bytes.Contains(ledger, []byte("ignored/change.txt")) {
 		t.Fatalf("actual BeginExecution snapshot/ledger absent: %v %s", err, ledger)
@@ -214,11 +213,11 @@ func TestDefaultContextPortExactOriginalArtifactsAndReconciliation(t *testing.T)
 	if err != nil {
 		t.Fatalf("actual persisted reconciliation unreadable: %v", err)
 	}
-	reconciledVal, err := j.Parse(reconciled)
+	reconciledVal, err := plan.Parse(reconciled)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantReconciled, _ := j.Stringify(reconciledVal, 2)
+	wantReconciled, _ := plan.Stringify(reconciledVal, 2)
 	if string(reconciled) != string(wantReconciled)+"\n" || !reconciledVal.Get("wouldBlock").Bool {
 		t.Fatalf("persisted reconciliation file invalid: %s", reconciled)
 	}

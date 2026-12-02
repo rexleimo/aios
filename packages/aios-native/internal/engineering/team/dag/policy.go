@@ -2,8 +2,7 @@ package dag
 
 import (
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 )
 
@@ -57,15 +56,15 @@ func OwnedPrefixes(phase Phase, job Job) []string {
 	}
 	return ps
 }
-func handoffText(value j.Value) string {
+func handoffText(value p.Value) string {
 	if value.Nullish() {
 		return ""
 	}
-	return text16.TrimSpace(value.JSString())
+	return strings.TrimSpace(value.String())
 }
-func handoffList(value j.Value) []string {
+func handoffList(value p.Value) []string {
 	out := []string{}
-	if value.Kind == j.Array {
+	if value.Kind == p.ArrayKind {
 		for _, item := range value.Items {
 			if text := handoffText(item); text != "" {
 				out = append(out, text)
@@ -79,12 +78,10 @@ func handoffList(value j.Value) []string {
 	return out
 }
 
-// 中文注释：status 先按原值做闭集匹配，文本转换统一使用已有 jsonvalue，
-// 保留嵌套数组 String() 和 UTF-16 孤立代理项，不做近似 trim/join。
-func NormalizeHandoff(raw j.Value) Handoff {
+func NormalizeHandoff(raw p.Value) Handoff {
 	status := "ready"
 	v := raw.Get("status")
-	if v.Kind == j.String {
+	if v.Kind == p.StringKind {
 		switch v.Text {
 		case "ready", "blocked", "needs-input", "completed":
 			status = v.Text
@@ -93,14 +90,14 @@ func NormalizeHandoff(raw j.Value) Handoff {
 	return Handoff{1, status, handoffText(raw.Get("fromRole")), handoffText(raw.Get("toRole")), handoffText(raw.Get("taskTitle")), handoffText(raw.Get("contextSummary")), handoffList(raw.Get("findings")), handoffList(raw.Get("filesTouched")), handoffList(raw.Get("openQuestions")), handoffList(raw.Get("recommendations"))}
 }
 func (h Handoff) MarshalJSON() ([]byte, error) {
-	list := func(items []string) j.Value {
-		v := j.Arr()
+	list := func(items []string) p.Value {
+		v := p.Arr()
 		for _, item := range items {
-			v.Items = append(v.Items, j.Str(item))
+			v.Items = append(v.Items, p.Str(item))
 		}
 		return v
 	}
-	return j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(float64(h.SchemaVersion))), j.Field("status", j.Str(h.Status)), j.Field("fromRole", j.Str(h.From)), j.Field("toRole", j.Str(h.To)), j.Field("taskTitle", j.Str(h.Task)), j.Field("contextSummary", j.Str(h.Context)), j.Field("findings", list(h.Findings)), j.Field("filesTouched", list(h.Files)), j.Field("openQuestions", list(h.Questions)), j.Field("recommendations", list(h.Recommendations))), 0)
+	return p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(float64(h.SchemaVersion))), p.Field("status", p.Str(h.Status)), p.Field("fromRole", p.Str(h.From)), p.Field("toRole", p.Str(h.To)), p.Field("taskTitle", p.Str(h.Task)), p.Field("contextSummary", p.Str(h.Context)), p.Field("findings", list(h.Findings)), p.Field("filesTouched", list(h.Files)), p.Field("openQuestions", list(h.Questions)), p.Field("recommendations", list(h.Recommendations))), 0)
 }
 func AutoReview(p Plan, j Job, deps []Run) (Run, bool) {
 	if (j.Role != "reviewer" && j.Role != "security-reviewer") || len(deps) == 0 {

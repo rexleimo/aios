@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 	"os"
 	"path/filepath"
@@ -89,7 +88,7 @@ func copyTarget(from, to string) error {
 	return closeErr
 }
 func CreateSnapshot(root, session string, j dag.Job, phase dag.Phase, now time.Time) (string, *Snapshot, error) {
-	session = text16.TrimSpace(session)
+	session = strings.TrimSpace(session)
 	prefixes := dag.OwnedPrefixes(phase, j)
 	targets := []string{}
 	seen := map[string]bool{}
@@ -104,7 +103,7 @@ func CreateSnapshot(root, session string, j dag.Job, phase dag.Phase, now time.T
 		return "", nil, nil
 	}
 	stamp := now.UTC().Format("20060102T150405Z")
-	slug := regexp.MustCompile(`[^a-z0-9._-]+`).ReplaceAllString(text16.RootLower(text16.TrimSpace(j.ID)), "_")
+	slug := regexp.MustCompile(`[^a-z0-9._-]+`).ReplaceAllString(strings.ToLower(strings.TrimSpace(j.ID)), "_")
 	if len(slug) > 120 {
 		slug = slug[:120]
 	}
@@ -121,11 +120,11 @@ func CreateSnapshot(root, session string, j dag.Job, phase dag.Phase, now time.T
 	if err := os.MkdirAll(filepath.Join(root, backup), 0755); err != nil {
 		return "", nil, err
 	}
-	role := text16.TrimSpace(j.Role)
+	role := strings.TrimSpace(j.Role)
 	if role == "" {
-		role = text16.TrimSpace(phase.Role)
+		role = strings.TrimSpace(phase.Role)
 	}
-	snapshot := &Snapshot{1, "orchestration.pre-mutation-snapshot", now.UTC().Format("2006-01-02T15:04:05.000Z"), session, text16.TrimSpace(j.ID), text16.TrimSpace(phase.ID), role, []Target{}, backup, "Restore manually from " + backup + " using " + manifest + " target metadata.", nil}
+	snapshot := &Snapshot{1, "orchestration.pre-mutation-snapshot", now.UTC().Format("2006-01-02T15:04:05.000Z"), session, strings.TrimSpace(j.ID), strings.TrimSpace(phase.ID), role, []Target{}, backup, "Restore manually from " + backup + " using " + manifest + " target metadata.", nil}
 	for _, p := range targets {
 		info, err := os.Lstat(filepath.Join(root, p))
 		if os.IsNotExist(err) {

@@ -1,10 +1,10 @@
 package hud
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func watchdogLine(state j.Value) string {
+func watchdogLine(state p.Value) string {
 	value := state.Get("watchdog")
 	if !object(value) {
 		return ""
@@ -21,18 +21,19 @@ func watchdogLine(state j.Value) string {
 	}
 	return join(parts, " ")
 }
-func watchLine(value j.Value) string {
+
+func watchLine(value p.Value) string {
 	if !object(value) {
 		return ""
 	}
 	render, data := text(value.Get("renderIntervalLabel")), text(value.Get("dataRefreshLabel"))
-	milliseconds := func(v j.Value) string {
+	milliseconds := func(v p.Value) string {
 		if finite(v) {
 			n := count(v)
 			if n < 1 {
 				n = 1
 			}
-			return j.Num(n).JSString() + "ms"
+			return p.Num(n).String() + "ms"
 		}
 		return ""
 	}
@@ -57,7 +58,7 @@ func watchLine(value j.Value) string {
 	if strictTrue(value.Get("stalled")) {
 		threshold := "0"
 		if finite(value.Get("stalledThresholdMs")) {
-			threshold = j.Num(count(value.Get("stalledThresholdMs"))).JSString()
+			threshold = p.Num(count(value.Get("stalledThresholdMs"))).String()
 			if count(value.Get("stalledThresholdMs")) < 1 {
 				threshold = "1"
 			}

@@ -1,18 +1,24 @@
 package hud
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func sessionLine(state j.Value) string {
+func sessionLine(state p.Value) string {
 	session, selection := state.Get("session"), state.Get("selection")
 	parts := []string{}
 	for _, entry := range []struct {
 		key   string
-		value j.Value
-	}{{"session", first(selection.Get("sessionId"), session.Get("sessionId"))}, {"provider", selection.Get("provider")}, {"agent", first(selection.Get("agent"), session.Get("agent"))}, {"status", session.Get("status")}, {"updatedAt", session.Get("updatedAt")}} {
+		value p.Value
+	}{
+		{"session", first(selection.Get("sessionId"), session.Get("sessionId"))},
+		{"provider", selection.Get("provider")},
+		{"agent", first(selection.Get("agent"), session.Get("agent"))},
+		{"status", session.Get("status")},
+		{"updatedAt", session.Get("updatedAt")},
+	} {
 		if value := text(entry.value); value != "" {
 			parts = append(parts, entry.key+"="+value)
 		}
@@ -22,7 +28,8 @@ func sessionLine(state j.Value) string {
 	}
 	return strings.Join(parts, " | ")
 }
-func telemetry(value j.Value) string {
+
+func telemetry(value p.Value) string {
 	if !object(value) {
 		return ""
 	}
@@ -54,25 +61,27 @@ func telemetry(value j.Value) string {
 	}
 	return strings.Join(parts, " ")
 }
-func checkpointLine(state j.Value) string {
+
+func checkpointLine(state p.Value) string {
 	checkpoint := state.Get("latestCheckpoint")
 	if !checkpoint.Truthy() {
 		return "Checkpoint: (none)"
 	}
 	seq := ""
 	if finite(checkpoint.Get("seq")) {
-		seq = "#" + checkpoint.Get("seq").JSString()
+		seq = "#" + checkpoint.Get("seq").String()
 	}
-	telemetry, summary := telemetry(checkpoint.Get("telemetry")), Clip(checkpoint.Get("summary"), 120)
-	if telemetry != "" {
-		telemetry = "[" + telemetry + "]"
+	telemetryText, summary := telemetry(checkpoint.Get("telemetry")), Clip(checkpoint.Get("summary"), 120)
+	if telemetryText != "" {
+		telemetryText = "[" + telemetryText + "]"
 	}
 	if summary != "" {
 		summary = "- " + summary
 	}
-	return join([]string{"Checkpoint:", seq, text(checkpoint.Get("status")), telemetry, summary}, " ")
+	return join([]string{"Checkpoint:", seq, text(checkpoint.Get("status")), telemetryText, summary}, " ")
 }
-func harnessLine(state j.Value) string {
+
+func harnessLine(state p.Value) string {
 	harness := state.Get("latestHarnessRun")
 	if !object(harness) {
 		return ""
@@ -101,10 +110,11 @@ func harnessLine(state j.Value) string {
 		}
 		parts = append(parts, "worktree="+value)
 	}
-	return Clip(j.Str("Harness: "+strings.Join(parts, " ")), 220)
+	return Clip(p.Str("Harness: "+strings.Join(parts, " ")), 220)
 }
-func outcome(raw j.Value) string {
-	value := text16.RootLower(text(raw))
+
+func outcome(raw p.Value) string {
+	value := strings.ToLower(text(raw))
 	if value == "retry-needed" {
 		return "failed"
 	}
@@ -113,13 +123,14 @@ func outcome(raw j.Value) string {
 	}
 	return value
 }
-func qualityLine(state j.Value, minimal bool) string {
+
+func qualityLine(state p.Value, minimal bool) string {
 	value := state.Get("latestQualityGate")
 	if !object(value) {
 		return ""
 	}
-	outcome := outcome(value.Get("outcome"))
-	if outcome == "" || minimal && outcome == "ok" {
+	out := outcome(value.Get("outcome"))
+	if out == "" || minimal && out == "ok" {
 		return ""
 	}
 	if minimal {
@@ -127,18 +138,19 @@ func qualityLine(state j.Value, minimal bool) string {
 		if category := text(value.Get("categoryRef")); category != "" {
 			suffix = "(" + category + ")"
 		}
-		return "quality=" + outcome + suffix
+		return "quality=" + out + suffix
 	}
 	category := text(value.Get("failureCategory"))
 	if category == "" {
 		category = strings.TrimPrefix(text(value.Get("categoryRef")), "category:")
 	}
 	if category != "" {
-		return "Quality: " + outcome + " (" + category + ")"
+		return "Quality: " + out + " (" + category + ")"
 	}
-	return "Quality: " + outcome
+	return "Quality: " + out
 }
-func candidateLine(state j.Value, minimal bool) string {
+
+func candidateLine(state p.Value, minimal bool) string {
 	value := state.Get("latestSkillCandidate")
 	if !object(value) {
 		return ""
@@ -158,7 +170,17 @@ func candidateLine(state j.Value, minimal bool) string {
 		return "skill=" + skill
 	}
 	parts := []string{}
-	for _, entry := range []struct{ key, label string }{{"skillId", "skill"}, {"scope", "scope"}, {"failureClass", "failure"}, {"lessonCount", "lessons"}, {"reviewMode", "review"}, {"reviewStatus", "status"}, {"sourceDraftTargetId", "draft"}, {"sourceArtifactPath", "source"}, {"artifactPath", "artifact"}} {
+	for _, entry := range []struct{ key, label string }{
+		{"skillId", "skill"},
+		{"scope", "scope"},
+		{"failureClass", "failure"},
+		{"lessonCount", "lessons"},
+		{"reviewMode", "review"},
+		{"reviewStatus", "status"},
+		{"sourceDraftTargetId", "draft"},
+		{"sourceArtifactPath", "source"},
+		{"artifactPath", "artifact"},
+	} {
 		normalized := text(value.Get(entry.key))
 		if entry.key == "lessonCount" {
 			if count(value.Get(entry.key)) <= 0 {
@@ -176,5 +198,5 @@ func candidateLine(state j.Value, minimal bool) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return Clip(j.Str("SkillCandidate: "+strings.Join(parts, " ")), 260)
+	return Clip(p.Str("SkillCandidate: "+strings.Join(parts, " ")), 260)
 }

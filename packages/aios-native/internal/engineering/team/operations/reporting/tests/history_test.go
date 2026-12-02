@@ -7,12 +7,12 @@ import (
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func mustJSON(t *testing.T, raw string) j.Value {
+func mustJSON(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, err := j.Parse([]byte(raw))
+	v, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatalf("parse fixture json: %v", err)
 	}
@@ -140,10 +140,10 @@ func TestOriginalHistoryProjectionAndSourceErrorsThroughPublicSDK(t *testing.T) 
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			request, err := j.Stringify(j.Obj(
-				j.Field("schemaVersion", j.Num(1)),
-				j.Field("op", j.Str(tc.op)),
-				j.Field("inputs", mustJSON(t, tc.inputs)),
+			request, err := p.Stringify(p.Obj(
+				p.Field("schemaVersion", p.Num(1)),
+				p.Field("op", p.Str(tc.op)),
+				p.Field("inputs", mustJSON(t, tc.inputs)),
 			), 0)
 			if err != nil {
 				t.Fatal(err)
@@ -159,12 +159,12 @@ func TestOriginalHistoryProjectionAndSourceErrorsThroughPublicSDK(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := j.Stringify(actual, 0)
-			want, _ := j.Stringify(mustJSON(t, tc.expected), 0)
+			got, _ := p.Stringify(actual, 0)
+			want, _ := p.Stringify(mustJSON(t, tc.expected), 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("original history projection changed\nnative=%s\nsource=%s", got, want)
 			}

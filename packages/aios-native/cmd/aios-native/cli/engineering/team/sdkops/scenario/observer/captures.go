@@ -2,11 +2,12 @@ package observer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/adapters"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -79,7 +80,7 @@ func (h *Host) capture(request observation, fixture scenario.PreparedCase) error
 		return err
 	}
 	var capture map[string]any
-	if err = text16.Unmarshal(raw, &capture); err != nil {
+	if err = json.Unmarshal(raw, &capture); err != nil {
 		return err
 	}
 	marker, err := os.ReadFile(filepath.Join(request.Directory, "owner.json"))
@@ -87,7 +88,7 @@ func (h *Host) capture(request observation, fixture scenario.PreparedCase) error
 		return err
 	}
 	var owner struct{ Nonce string }
-	if err = text16.Unmarshal(marker, &owner); err != nil {
+	if err = json.Unmarshal(marker, &owner); err != nil {
 		return err
 	}
 	duplex := request.Op == "pi-rpc" && capture["kind"] == "aios.execution-duplex-capture.v1"
@@ -149,7 +150,7 @@ func (h *Host) capture(request observation, fixture scenario.PreparedCase) error
 
 func (h *Host) invocationFacts(request observation, fixture scenario.PreparedCase, raw []byte) (map[string]any, error) {
 	var value map[string]any
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	values, _ := value["invocations"].([]any)
@@ -194,9 +195,9 @@ func (h *Host) invocationFacts(request observation, fixture scenario.PreparedCas
 		if err != nil {
 			return nil, err
 		}
-		facts["stdout"] = text16.DecodeUTF8(stdout)
-		facts["stderr"] = text16.DecodeUTF8(stderr)
-		facts["rawStdoutPreserved"] = value["protocolOutput"] == text16.DecodeUTF8(stdout)
+		facts["stdout"] = string(stdout)
+		facts["stderr"] = string(stderr)
+		facts["rawStdoutPreserved"] = value["protocolOutput"] == string(stdout)
 		facts["receiptFabricated"] = value["receipt"] != nil || value["evidenceReceipt"] != nil
 		if fixture.CaptureProbe != nil && len(captures) == 2 {
 			rows, err := clientEvents(fixture.ClientEvents)
@@ -234,11 +235,11 @@ func (h *Host) invocationFacts(request observation, fixture scenario.PreparedCas
 			expected = append(expected, plan.RoutedExtraArgs...)
 			expected = append(expected, "-")
 			var actual []string
-			encoded, err := text16.Marshal(value["executedArgs"])
+			encoded, err := p.MarshalJSONValue(value["executedArgs"])
 			if err != nil {
 				return nil, err
 			}
-			if err = text16.Unmarshal(encoded, &actual); err != nil {
+			if err = json.Unmarshal(encoded, &actual); err != nil {
 				return nil, err
 			}
 			facts["fallbackFinalArgvPreserved"] = supported && len(captures) == 3 && reflect.DeepEqual(expected, last["args"]) && reflect.DeepEqual(actual, last["args"])

@@ -4,9 +4,9 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // journalHost connects public inspection and stop requests to the same ContextDB
@@ -19,7 +19,7 @@ func journalHost(workspace string) (*bindings.Host, error) {
 	}
 	if workspace == "" {
 		workspace = cwd
-		if configured := text16.TrimSpace(os.Getenv("AIOS_PROJECT_ROOT")); configured != "" {
+		if configured := strings.TrimSpace(os.Getenv("AIOS_PROJECT_ROOT")); configured != "" {
 			if !filepath.IsAbs(configured) {
 				configured = filepath.Join(cwd, configured)
 			}
@@ -28,7 +28,7 @@ func journalHost(workspace string) (*bindings.Host, error) {
 			}
 		}
 	}
-	installation := text16.TrimSpace(os.Getenv("AIOS_ROOT_DIR"))
+	installation := strings.TrimSpace(os.Getenv("AIOS_ROOT_DIR"))
 	if installation == "" {
 		executable, err := os.Executable()
 		if err != nil {

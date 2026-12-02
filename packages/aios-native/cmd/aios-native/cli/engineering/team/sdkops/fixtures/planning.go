@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type PlanningInput struct {
@@ -24,7 +23,7 @@ type PlanningResult struct {
 
 func BuildDispatchPlan(raw json.RawMessage) (PlanningResult, error) {
 	var in PlanningInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return PlanningResult{}, err
 	}
 	if in.Readiness != "" {

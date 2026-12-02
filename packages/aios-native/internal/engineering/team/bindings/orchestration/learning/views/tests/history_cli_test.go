@@ -10,8 +10,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestHistoryCLIOriginalParserAndActualSessionOutput(t *testing.T) {
@@ -99,12 +98,12 @@ func TestHistoryCLIOriginalParserAndActualSessionOutput(t *testing.T) {
 			if err != nil || help != row.help {
 				t.Fatalf("ParseHistory(%v) = (%v, %v, %v), want help=%v err=nil", row.args, value, help, err, row.help)
 			}
-			selected := j.Obj()
+			selected := p.Obj()
 			for _, field := range fields {
 				selected.Set(field, value.Get(field))
 			}
-			actual, _ := j.Stringify(selected, 0)
-			expected, _ := j.Stringify(parseJSON(t, row.expected), 0)
+			actual, _ := p.Stringify(selected, 0)
+			expected, _ := p.Stringify(parseJSON(t, row.expected), 0)
 			if !bytes.Equal(actual, expected) {
 				t.Fatalf("original history options\nnative=%s\nsource=%s", actual, expected)
 			}
@@ -137,7 +136,7 @@ func TestHistoryCLIOriginalParserAndActualSessionOutput(t *testing.T) {
 			args: []string{"--provider", "codex", "--limit", "5", "--json"},
 			stdout: func() string {
 				v := parseJSON(t, `{"schemaVersion":1,"generatedAt":"2026-04-01T12:00:00.000Z","provider":"codex","agent":"codex-cli","limit":5,"fast":false,"qualityFailedOnly":false,"qualityCategory":null,"qualityCategoryPrefix":null,"qualityCategoryPrefixes":null,"qualityCategoryPrefixMode":"any","draftId":null,"since":null,"status":null,"summary":{"total":1,"dispatchBlocked":0,"hindsightUnstable":0,"topFailures":[],"topQualityFailures":[],"topFixHints":[],"topJobs":[],"topSkillCandidates":[],"topInsightSignals":[]},"records":[{"sessionId":"s-01","updatedAt":"2026-04-01T10:30:00.000Z","status":"completed","goal":"Verify CLI","dispatchInsights":null,"dispatch":null,"dispatchHindsight":{"pairsAnalyzed":0,"comparedJobs":0,"resolvedBlockedTurns":0,"repeatedBlockedTurns":0,"regressions":0,"topFailureClass":null,"topRepeatedJobId":null},"qualityGate":null,"dispatchFixHint":null,"skillCandidate":null}]}`)
-				b, _ := j.Stringify(v, 2)
+				b, _ := p.Stringify(v, 2)
 				return string(b) + "\n"
 			}(),
 		},
@@ -162,8 +161,8 @@ func TestHistoryCLIOriginalParserAndActualSessionOutput(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if output.String() != text16.UTF8(row.stdout) || stderr.Len() != 0 {
-				t.Fatalf("actual CLI history bytes\nnative=%q\nsource=%q\nstderr=%q", output.String(), text16.UTF8(row.stdout), stderr.String())
+			if output.String() != row.stdout || stderr.Len() != 0 {
+				t.Fatalf("actual CLI history bytes\nnative=%q\nsource=%q\nstderr=%q", output.String(), row.stdout, stderr.String())
 			}
 		})
 	}

@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -16,29 +17,28 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	jv "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type preparationState struct {
-	learn, overlay j.Value
+	learn, overlay jv.Value
 	preflight      *Preflight
 	context        contextPreparation
 	replayArtifact string
 }
 
-func overlayFor(report j.Value, requested string) (j.Value, error) {
+func overlayFor(report jv.Value, requested string) (jv.Value, error) {
 	recs := report.Get("recommendations").Get("all")
-	selected := j.Value{Kind: j.Null}
+	selected := jv.Null()
 	if requested != "" {
 		for _, rec := range recs.Items {
-			if rec.Get("targetId").Kind == j.String && rec.Get("targetId").Text == requested {
+			if rec.Get("targetId").Kind == jv.StringKind && rec.Get("targetId").Text == requested {
 				selected = rec
 				break
 			}
 		}
 		if selected.Nullish() {
-			return j.Value{}, fmt.Errorf("Unknown learn-eval recommendation: %s", requested)
+			return jv.Value{}, fmt.Errorf("Unknown learn-eval recommendation: %s", requested)
 		}
 	} else {
 		for _, rec := range recs.Items {
@@ -48,15 +48,15 @@ func overlayFor(report j.Value, requested string) (j.Value, error) {
 			}
 		}
 	}
-	ids := j.Arr()
+	ids := jv.Arr()
 	for _, rec := range recs.Items {
 		ids.Items = append(ids.Items, rec.Get("targetId"))
 	}
-	var selectedID = j.Value{Kind: j.Null}
+	selectedID := jv.Null()
 	if !selected.Nullish() {
 		selectedID = selected.Get("targetId")
 	}
-	return j.Obj(j.Field("sourceSessionId", report.Get("session").Get("sessionId")), j.Field("sourceGoal", report.Get("session").Get("goal")), j.Field("selectedRecommendationId", selectedID), j.Field("appliedRecommendationIds", ids), j.Field("appliedRecommendations", recs)), nil
+	return jv.Obj(jv.Field("sourceSessionId", report.Get("session").Get("sessionId")), jv.Field("sourceGoal", report.Get("session").Get("goal")), jv.Field("selectedRecommendationId", selectedID), jv.Field("appliedRecommendationIds", ids), jv.Field("appliedRecommendations", recs)), nil
 }
 
 func (h *Host) recoveryCommands(ctx context.Context, session string) ([]string, error) {
@@ -64,7 +64,7 @@ func (h *Host) recoveryCommands(ctx context.Context, session string) ([]string, 
 		return []string{}, nil
 	}
 	commands := []string{"aios learn-eval --session " + session, "aios orchestrate --session " + session + " --dispatch local --execute dry-run --format json", "aios hud --session " + session + " --preset full"}
-	runtime := strings.ToLower(text16.TrimSpace(h.config.Context.Env["AIOS_SUBAGENT_CLIENT"]))
+	runtime := strings.ToLower(strings.TrimSpace(h.config.Context.Env["AIOS_SUBAGENT_CLIENT"]))
 	provider := ""
 	if runtime != "" && h.config.Registry != nil {
 		var err error
@@ -80,7 +80,7 @@ func (h *Host) recoveryCommands(ctx context.Context, session string) ([]string, 
 		if err != nil {
 			workers = 2
 		}
-		command := "aios team --resume " + session + " --retry-blocked --provider " + provider + " --workers " + j.Num(float64(workers)).JSString() + " --dry-run"
+		command := "aios team --resume " + session + " --retry-blocked --provider " + provider + " --workers " + jv.Num(float64(workers)).String() + " --dry-run"
 		commands = append(commands[:2], append([]string{command}, commands[2:]...)...)
 	}
 	return commands, nil
@@ -119,13 +119,13 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 		if recs := overlay.Get("appliedRecommendations").Items; len(recs) > 0 {
 			top := []string{}
 			for _, rec := range recs[:min(3, len(recs))] {
-				top = append(top, "["+rec.Get("kind").JSString()+"] "+rec.Get("targetId").JSString())
+				top = append(top, "["+rec.Get("kind").String()+"] "+rec.Get("targetId").String())
 			}
 			selected := text(overlay.Get("selectedRecommendationId"))
 			if selected == "" {
 				selected = "none"
 			}
-			context := "learn-eval overlay: session=" + overlay.Get("sourceSessionId").JSString() + "; selected=" + selected + "; top=" + strings.Join(top, ", ")
+			context := "learn-eval overlay: session=" + overlay.Get("sourceSessionId").String() + "; selected=" + selected + "; top=" + strings.Join(top, ", ")
 			if o.Context != "" {
 				o.Context += " | " + context
 			} else {
@@ -142,7 +142,7 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 			return prepared, err
 		}
 		counts := map[string]any{"pairsAnalyzed": numeric(hindsight.Get("pairsAnalyzed")), "repeatedBlockedTurns": numeric(hindsight.Get("repeatedBlockedTurns")), "regressions": numeric(hindsight.Get("regressions"))}
-		message := "[guard] refusing live --retry-blocked for session " + o.Resume + ": dispatch hindsight pairs=" + hindsight.Get("pairsAnalyzed").JSString() + " repeatBlocked=" + hindsight.Get("repeatedBlockedTurns").JSString() + " regressions=" + hindsight.Get("regressions").JSString()
+		message := "[guard] refusing live --retry-blocked for session " + o.Resume + ": dispatch hindsight pairs=" + hindsight.Get("pairsAnalyzed").String() + " repeatBlocked=" + hindsight.Get("repeatedBlockedTurns").String() + " regressions=" + hindsight.Get("regressions").String()
 		first := "aios learn-eval --session " + o.Resume
 		if len(commands) > 0 {
 			first = commands[0]
@@ -164,7 +164,7 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 			prefix = "[warn] --retry-blocked: session "
 		}
 		if prefix != "" {
-			warning := prefix + o.Resume + " has unstable dispatch hindsight (pairs=" + hindsight.Get("pairsAnalyzed").JSString() + " repeatBlocked=" + hindsight.Get("repeatedBlockedTurns").JSString() + " regressions=" + hindsight.Get("regressions").JSString() + ")"
+			warning := prefix + o.Resume + " has unstable dispatch hindsight (pairs=" + hindsight.Get("pairsAnalyzed").String() + " repeatBlocked=" + hindsight.Get("repeatedBlockedTurns").String() + " regressions=" + hindsight.Get("regressions").String() + ")"
 			if err := h.Warn(ctx, warning); err != nil {
 				return prepared, err
 			}
@@ -209,7 +209,7 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 	plan.Serial = effective != nil && effective.Parallelism == "serial-only"
 	plan.RuntimeClient = o.Client
 	if plan.RuntimeClient == "" {
-		plan.RuntimeClient = text16.TrimSpace(h.config.Context.Env["AIOS_SUBAGENT_CLIENT"])
+		plan.RuntimeClient = strings.TrimSpace(h.config.Context.Env["AIOS_SUBAGENT_CLIENT"])
 	}
 	plan.ExecutionContext, err = contextBytes(contextPreparation)
 	if err != nil {
@@ -236,7 +236,7 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 				if err != nil {
 					return prepared, err
 				}
-				dispatch.Jobs[n].Launch.ModelRouting, err = j.Stringify(route, 0)
+				dispatch.Jobs[n].Launch.ModelRouting, err = jv.Stringify(route, 0)
 				if err != nil {
 					return prepared, err
 				}
@@ -267,11 +267,11 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 		if o.Dispatch != "local" {
 			return prepared, fmt.Errorf("--retry-blocked requires --dispatch local")
 		}
-		raw, err := text16.Marshal(dispatch)
+		raw, err := jv.MarshalJSONValue(dispatch)
 		if err != nil {
 			return prepared, err
 		}
-		document, err := j.Parse(raw)
+		document, err := jv.Parse(raw)
 		if err != nil {
 			return prepared, err
 		}
@@ -281,19 +281,19 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 		}
 		view := projected.Get("replay")
 		if !view.Get("enabled").Bool {
-			return prepared, fmt.Errorf("Cannot apply --retry-blocked for session %s: %s", session, view.Get("reason").JSString())
+			return prepared, fmt.Errorf("Cannot apply --retry-blocked for session %s: %s", session, view.Get("reason").String())
 		}
 		// Runtime consumes its typed scheduling view. The report retains the full
 		// source document, including empty seeds and open historical output fields.
-		raw, err = j.Stringify(projected.Get("dispatchPlan"), 0)
+		raw, err = jv.Stringify(projected.Get("dispatchPlan"), 0)
 		if err != nil {
 			return prepared, err
 		}
-		if err = text16.Unmarshal(raw, &dispatch); err != nil {
+		if err = json.Unmarshal(raw, &dispatch); err != nil {
 			return prepared, err
 		}
 		prepared.Projection["dispatchPlan"] = projected.Get("dispatchPlan")
-		view.Set("sessionId", j.Str(session))
+		view.Set("sessionId", jv.Str(session))
 		prepared.Projection["retryReplay"] = view
 		details.replayArtifact = text(replay.Get("artifactPath"))
 	}
@@ -319,19 +319,19 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 	}
 	prepared.Projection["dispatchPolicy"], prepared.Projection["dispatchPreflight"], prepared.Projection["effectiveDispatchPolicy"] = rawPolicy, preflight, effective
 	if o.Mode == "live" && !(prepared.Readiness == "blocked" && !o.Force) {
-		raw, err := text16.Marshal(dispatch)
+		raw, err := jv.MarshalJSONValue(dispatch)
 		if err != nil {
 			return prepared, err
 		}
-		document, err := j.Parse(raw)
+		document, err := jv.Parse(raw)
 		if err != nil {
 			return prepared, err
 		}
-		raw, err = text16.Marshal(originalOptions)
+		raw, err = jv.MarshalJSONValue(originalOptions)
 		if err != nil {
 			return prepared, err
 		}
-		options, err := j.Parse(raw)
+		options, err := jv.Parse(raw)
 		if err != nil {
 			return prepared, err
 		}
@@ -339,11 +339,11 @@ func (h *Host) prepareDefault(ctx context.Context, o application.Options, inspec
 		if !guard.Nullish() {
 			var report map[string]any
 			if o.Format == "json" {
-				raw, err := j.Stringify(guard, 0)
+				raw, err := jv.Stringify(guard, 0)
 				if err != nil {
 					return prepared, err
 				}
-				if err = text16.Unmarshal(raw, &report); err != nil {
+				if err = json.Unmarshal(raw, &report); err != nil {
 					return prepared, err
 				}
 			} else if err = h.Warn(ctx, p.CapabilityWarning(guard)); err != nil {

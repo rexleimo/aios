@@ -7,11 +7,11 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/history"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
 )
 
-func (o *Operations) History(ctx context.Context, raw j.Value) (application.OperationResult, error) {
+func (o *Operations) History(ctx context.Context, raw p.Value) (application.OperationResult, error) {
 	if err := ctx.Err(); err != nil {
 		return application.OperationResult{}, err
 	}
@@ -44,7 +44,7 @@ func (o *Operations) History(ctx context.Context, raw j.Value) (application.Oper
 	if err != nil {
 		return application.OperationResult{}, err
 	}
-	selected := []j.Value{}
+	selected := []p.Value{}
 	since, sinceOK := dates.Parse(options.Since)
 	for _, meta := range sessions {
 		if options.Status != "" && text(meta.Get("status")) != options.Status {
@@ -65,7 +65,7 @@ func (o *Operations) History(ctx context.Context, raw j.Value) (application.Oper
 	if !options.QualityFilter() {
 		selected = selected[:min(len(selected), limit)]
 	}
-	records := []j.Value{}
+	records := []p.Value{}
 	for _, meta := range selected {
 		if err := ctx.Err(); err != nil {
 			return application.OperationResult{}, err
@@ -82,18 +82,18 @@ func (o *Operations) History(ctx context.Context, raw j.Value) (application.Oper
 	if options.QualityFilter() || options.Draft != "" {
 		records = records[:min(len(records), limit)]
 	}
-	rows := j.Arr(records...)
-	prefixes := j.Value{Kind: j.Null}
+	rows := p.Arr(records...)
+	prefixes := p.Null()
 	if len(options.Prefixes) > 0 {
-		prefixes = j.Arr()
+		prefixes = p.Arr()
 		for _, prefix := range options.Prefixes {
-			prefixes.Items = append(prefixes.Items, j.Str(prefix))
+			prefixes.Items = append(prefixes.Items, p.Str(prefix))
 		}
 	}
-	report := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("generatedAt", j.Str(o.clock().UTC().Format("2006-01-02T15:04:05.000Z"))), j.Field("provider", j.Str(provider)), j.Field("agent", j.Str(agent)), j.Field("limit", j.Num(math.Max(1, options.Limit))), j.Field("fast", j.Bool(options.Fast)), j.Field("qualityFailedOnly", j.Bool(options.QualityFailedOnly)), j.Field("qualityCategory", nullable(j.Str(options.Category))), j.Field("qualityCategoryPrefix", nullable(j.Str(options.Prefix))), j.Field("qualityCategoryPrefixes", prefixes), j.Field("qualityCategoryPrefixMode", j.Str(options.PrefixMode)), j.Field("draftId", nullable(j.Str(options.Draft))), j.Field("since", nullable(j.Str(options.Since))), j.Field("status", nullable(j.Str(options.Status))), j.Field("summary", history.Summary(rows)), j.Field("records", rows))
+	report := p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("generatedAt", p.Str(o.clock().UTC().Format("2006-01-02T15:04:05.000Z"))), p.Field("provider", p.Str(provider)), p.Field("agent", p.Str(agent)), p.Field("limit", p.Num(math.Max(1, options.Limit))), p.Field("fast", p.Bool(options.Fast)), p.Field("qualityFailedOnly", p.Bool(options.QualityFailedOnly)), p.Field("qualityCategory", nullable(p.Str(options.Category))), p.Field("qualityCategoryPrefix", nullable(p.Str(options.Prefix))), p.Field("qualityCategoryPrefixes", prefixes), p.Field("qualityCategoryPrefixMode", p.Str(options.PrefixMode)), p.Field("draftId", nullable(p.Str(options.Draft))), p.Field("since", nullable(p.Str(options.Since))), p.Field("status", nullable(p.Str(options.Status))), p.Field("summary", history.Summary(rows)), p.Field("records", rows))
 	output := ""
 	if options.JSON {
-		encoded, err := j.Stringify(report, 2)
+		encoded, err := p.Stringify(report, 2)
 		if err != nil {
 			return application.OperationResult{}, err
 		}

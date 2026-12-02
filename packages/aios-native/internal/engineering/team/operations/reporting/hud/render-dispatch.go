@@ -1,12 +1,13 @@
 package hud
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"math"
 	"strings"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func dispatchLine(state j.Value) string {
+func dispatchLine(state p.Value) string {
 	value := state.Get("latestDispatch")
 	if !value.Truthy() {
 		return "Dispatch: (none)"
@@ -20,7 +21,7 @@ func dispatchLine(state j.Value) string {
 		if executor.Nullish() {
 			executors = append(executors, "")
 		} else {
-			executors = append(executors, executor.JSString())
+			executors = append(executors, executor.String())
 		}
 	}
 	executorLabel := "none"
@@ -33,7 +34,8 @@ func dispatchLine(state j.Value) string {
 	}
 	return join([]string{"Dispatch:", status, "mode=" + label(value.Get("mode"), "unknown"), "jobs=" + numeric(value.Get("jobCount"), "0"), "blocked=" + numeric(value.Get("blockedJobs"), "0"), "executors=" + executorLabel, artifact}, " ")
 }
-func insightsLine(state j.Value) string {
+
+func insightsLine(state p.Value) string {
 	value := state.Get("latestDispatch").Get("dispatchInsights")
 	if !object(value) {
 		return ""
@@ -57,9 +59,10 @@ func insightsLine(state j.Value) string {
 	if len(actions) > 0 {
 		actionLabel = strings.Join(actions, ", ")
 	}
-	return Clip(j.Str("Dispatch Insights: status="+label(value.Get("status"), "attention")+" score="+integer(value.Get("score"))+" signals="+signalLabel+" actions="+actionLabel), 260)
+	return Clip(p.Str("Dispatch Insights: status="+label(value.Get("status"), "attention")+" score="+integer(value.Get("score"))+" signals="+signalLabel+" actions="+actionLabel), 260)
 }
-func minimalProgress(state j.Value) string {
+
+func minimalProgress(state p.Value) string {
 	dispatch := state.Get("latestDispatch")
 	progress := normalizedProgress(dispatch.Get("jobProgress"))
 	if !dispatch.Truthy() || progress.Nullish() {
@@ -71,7 +74,7 @@ func minimalProgress(state j.Value) string {
 			parts = append(parts, entry.label+"="+integer(progress.Get(entry.key)))
 		}
 	}
-	tools := []j.Value{}
+	tools := []p.Value{}
 	for _, tool := range items(dispatch.Get("toolProgress")) {
 		if text(tool.Get("tool")) != "" && !normalizedProgress(tool).Nullish() {
 			tools = append(tools, tool)
@@ -80,20 +83,22 @@ func minimalProgress(state j.Value) string {
 	if len(tools) > 0 {
 		parts = append(parts, "tool="+text(tools[0].Get("tool"))+":"+integer(tools[0].Get("done"))+"/"+integer(tools[0].Get("total")))
 		if len(tools) > 1 {
-			parts = append(parts, "+"+j.Num(float64(len(tools)-1)).JSString())
+			parts = append(parts, "+"+p.Num(float64(len(tools)-1)).String())
 		}
 	}
 	return strings.Join(parts, " ")
 }
-func progressLine(state j.Value) string {
+
+func progressLine(state p.Value) string {
 	progress := normalizedProgress(state.Get("latestDispatch").Get("jobProgress"))
 	if progress.Nullish() {
 		return ""
 	}
-	return "Dispatch Progress: jobs total=" + integer(progress.Get("total")) + " done=" + integer(progress.Get("done")) + " running=" + integer(progress.Get("running")) + " blocked=" + integer(progress.Get("blocked")) + " queued=" + integer(progress.Get("queued")) + " completion=" + j.Num(math.Floor(progress.Get("completionRatio").Num*100+0.5)).JSString() + "%"
+	return "Dispatch Progress: jobs total=" + integer(progress.Get("total")) + " done=" + integer(progress.Get("done")) + " running=" + integer(progress.Get("running")) + " blocked=" + integer(progress.Get("blocked")) + " queued=" + integer(progress.Get("queued")) + " completion=" + p.Num(math.Floor(progress.Get("completionRatio").Num*100+0.5)).String() + "%"
 }
-func toolLine(state j.Value) string {
-	tools := []j.Value{}
+
+func toolLine(state p.Value) string {
+	tools := []p.Value{}
 	for _, tool := range items(state.Get("latestDispatch").Get("toolProgress")) {
 		if text(tool.Get("tool")) != "" && !normalizedProgress(tool).Nullish() {
 			tools = append(tools, tool)
@@ -107,11 +112,12 @@ func toolLine(state j.Value) string {
 		top = append(top, text(tool.Get("tool"))+" "+integer(tool.Get("done"))+"/"+integer(tool.Get("total"))+" (r="+integer(tool.Get("running"))+" b="+integer(tool.Get("blocked"))+" q="+integer(tool.Get("queued"))+")")
 	}
 	if len(tools) > 3 {
-		top = append(top, "+"+j.Num(float64(len(tools)-3)).JSString()+" more")
+		top = append(top, "+"+p.Num(float64(len(tools)-3)).String()+" more")
 	}
-	return Clip(j.Str("Tool Progress: "+strings.Join(top, " | ")), 220)
+	return Clip(p.Str("Tool Progress: "+strings.Join(top, " | ")), 220)
 }
-func hindsightLine(state j.Value) string {
+
+func hindsightLine(state p.Value) string {
 	value := state.Get("dispatchHindsight")
 	if !object(value) || count(value.Get("pairsAnalyzed")) <= 0 {
 		return ""
@@ -127,9 +133,10 @@ func hindsightLine(state j.Value) string {
 		}
 		return strings.Join(out, ", ")
 	}
-	return Clip(j.Str("Dispatch Hindsight: pairs="+integer(value.Get("pairsAnalyzed"))+" comparedJobs="+integer(value.Get("comparedJobs"))+" repeatBlocked="+integer(value.Get("repeatedBlockedTurns"))+" regressions="+integer(value.Get("regressions"))+" resolved="+integer(value.Get("resolvedBlockedTurns"))+" topFailures="+top("topRepeatedFailureClasses", "failureClass")+" topJobs="+top("topRepeatedJobs", "jobId")), 200)
+	return Clip(p.Str("Dispatch Hindsight: pairs="+integer(value.Get("pairsAnalyzed"))+" comparedJobs="+integer(value.Get("comparedJobs"))+" repeatBlocked="+integer(value.Get("repeatedBlockedTurns"))+" regressions="+integer(value.Get("regressions"))+" resolved="+integer(value.Get("resolvedBlockedTurns"))+" topFailures="+top("topRepeatedFailureClasses", "failureClass")+" topJobs="+top("topRepeatedJobs", "jobId")), 200)
 }
-func fixLine(state j.Value) string {
+
+func fixLine(state p.Value) string {
 	value := state.Get("dispatchFixHint")
 	if !object(value) || text(value.Get("targetId")) == "" {
 		return ""
@@ -145,9 +152,10 @@ func fixLine(state j.Value) string {
 	if len(suffix) > 0 {
 		end = " " + strings.Join(suffix, " ")
 	}
-	return Clip(j.Str("FixHint: ["+text(value.Get("targetId"))+"] "+label(value.Get("title"), text(value.Get("targetId")))+end), 200)
+	return Clip(p.Str("FixHint: ["+text(value.Get("targetId"))+"] "+label(value.Get("title"), text(value.Get("targetId")))+end), 200)
 }
-func workLine(state j.Value) string {
+
+func workLine(state p.Value) string {
 	totals := state.Get("latestDispatch").Get("workItems")
 	if !totals.Truthy() {
 		return ""
@@ -155,7 +163,7 @@ func workLine(state j.Value) string {
 	parts := []string{}
 	for _, key := range []string{"total", "queued", "running", "blocked", "done"} {
 		if finite(totals.Get(key)) {
-			parts = append(parts, key+"="+totals.Get(key).JSString())
+			parts = append(parts, key+"="+totals.Get(key).String())
 		}
 	}
 	if len(parts) == 0 {
@@ -163,7 +171,8 @@ func workLine(state j.Value) string {
 	}
 	return "WorkItems: " + strings.Join(parts, " ")
 }
-func blockedLines(state j.Value) []string {
+
+func blockedLines(state p.Value) []string {
 	rows := items(state.Get("latestDispatch").Get("blocked"))
 	if len(rows) == 0 {
 		return nil
@@ -192,21 +201,22 @@ func blockedLines(state j.Value) []string {
 		if len(suffix) > 0 {
 			extra = " " + strings.Join(suffix, " ")
 		}
-		turn, error := "", ""
+		turn, errText := "", ""
 		if text(job.Get("turnId")) != "" {
 			turn = " turn=" + Clip(job.Get("turnId"), 90)
 		}
 		if text(job.Get("error")) != "" {
-			error = ": " + Clip(job.Get("error"), 120)
+			errText = ": " + Clip(job.Get("error"), 120)
 		}
-		lines = append(lines, "- "+job.Get("jobId").JSString()+" ("+label(job.Get("role"), "unknown")+"/"+label(job.Get("jobType"), "unknown")+extra+")"+turn+error)
+		lines = append(lines, "- "+job.Get("jobId").String()+" ("+label(job.Get("role"), "unknown")+"/"+label(job.Get("jobType"), "unknown")+extra+")"+turn+errText)
 	}
 	if len(rows) > 10 {
-		lines = append(lines, "- +"+j.Num(float64(len(rows)-10)).JSString()+" more")
+		lines = append(lines, "- +"+p.Num(float64(len(rows)-10)).String()+" more")
 	}
 	return lines
 }
-func lessonLines(state j.Value) []string {
+
+func lessonLines(state p.Value) []string {
 	rows := items(state.Get("dispatchHindsight").Get("lessons"))
 	if len(rows) == 0 {
 		return nil

@@ -10,8 +10,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"strings"
 	"time"
@@ -107,19 +106,19 @@ func (r Runner) ExecutePhase(ctx context.Context, plan dag.Plan, job dag.Job, ph
 			return dag.Run{}, err
 		}
 	}
-	namespace := text16.TrimSpace(job.Launch.Agent)
+	namespace := strings.TrimSpace(job.Launch.Agent)
 	port := r.Compression
 	if port == nil {
 		port = hooks.Native{Level: "L2", AgentID: namespace, CWD: r.Root}
 	}
-	executionContext := j.Value{}
+	executionContext := p.Value{}
 	if len(plan.ExecutionContext) > 0 {
-		executionContext, err = j.Parse(plan.ExecutionContext)
+		executionContext, err = p.Parse(plan.ExecutionContext)
 		if err != nil {
 			return dag.Run{}, err
 		}
 	}
-	session := text16.TrimSpace(job.ID)
+	session := strings.TrimSpace(job.ID)
 	if session == "" {
 		session = "subagent-turn"
 	}
@@ -162,16 +161,16 @@ func (r Runner) ExecutePhase(ctx context.Context, plan dag.Plan, job dag.Job, ph
 	if err = result.Capture.Close(); err != nil {
 		return dag.Run{}, errors.Join(invokeErr, err)
 	}
-	raw := text16.TrimSpace(result.ProtocolOutput + "\n" + result.Diagnostics)
+	raw := strings.TrimSpace(result.ProtocolOutput + "\n" + result.Diagnostics)
 	output := raw
-	if structured := text16.TrimSpace(string(result.Structured)); structured != "" {
+	if structured := strings.TrimSpace(string(result.Structured)); structured != "" {
 		output = structured
 	}
 	// Source prefers nonempty Codex last-message; missing/empty files keep the
 	// exact stdout/stderr fallback. Resource release belongs to its profile.
 	if invocation.Profile != nil && invocation.Profile.CodexOutput.LastMessagePath != "" {
 		if raw, readErr := os.ReadFile(invocation.Profile.CodexOutput.LastMessagePath); readErr == nil {
-			if last := text16.TrimSpace(string(raw)); last != "" {
+			if last := strings.TrimSpace(string(raw)); last != "" {
 				output = last
 			}
 		}

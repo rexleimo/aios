@@ -7,81 +7,77 @@ import (
 	"sort"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func replayText(value j.Value) (string, error) {
+func replayText(value p.Value) (string, error) {
 	if !value.Truthy() {
 		return "", nil
 	}
-	if err := value.CheckCoercion(); err != nil {
-		return "", err
-	}
-	return text16.TrimSpace(value.JSString()), nil
+	return strings.TrimSpace(value.String()), nil
 }
 
-func replayObject(value j.Value) j.Value {
-	result := j.Obj()
+func replayObject(value p.Value) p.Value {
+	result := p.Obj()
 	for _, key := range value.Keys() {
 		result.Set(key, value.Get(key))
 	}
 	return result
 }
 
-func artifactSeed(value j.Value) (j.Value, error) {
+func artifactSeed(value p.Value) (p.Value, error) {
 	id, err := replayText(value.Get("jobId"))
 	if err != nil || id == "" {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	status, err := replayText(value.Get("status"))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if strings.EqualFold(status, "blocked") || strings.EqualFold(status, "needs-input") {
-		return j.Value{}, nil
+		return p.Value{}, nil
 	}
-	result := j.Obj()
+	result := p.Obj()
 	for _, key := range []string{"jobId", "jobType", "role", "executor", "executorLabel", "status"} {
 		text, err := replayText(value.Get(key))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		if key == "jobId" && text == "" {
-			return j.Value{}, nil
+			return p.Value{}, nil
 		}
 		if key == "status" {
 			if strings.EqualFold(text, "blocked") || strings.EqualFold(text, "needs-input") {
-				return j.Value{}, nil
+				return p.Value{}, nil
 			}
 			if text == "" {
 				text = "completed"
 			}
 		}
-		result.Set(key, j.Str(text))
+		result.Set(key, p.Str(text))
 	}
-	deps := j.Arr()
-	if values := value.Get("dependsOn"); values.Kind == j.Array {
+	deps := p.Arr()
+	if values := value.Get("dependsOn"); values.Kind == p.ArrayKind {
 		for _, item := range values.Items {
 			text, err := replayText(item)
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if text != "" {
-				deps.Items = append(deps.Items, j.Str(text))
+				deps.Items = append(deps.Items, p.Str(text))
 			}
 		}
 	}
 	result.Set("dependsOn", deps)
 	for _, row := range []struct {
 		key      string
-		fallback j.Value
+		fallback p.Value
 	}{
-		{"inputSummary", j.Obj(j.Field("dependencyCount", j.Num(0)), j.Field("inputTypes", j.Arr()))},
-		{"output", j.Obj(j.Field("outputType", j.Str("handoff")))},
+		{"inputSummary", p.Obj(p.Field("dependencyCount", p.Num(0)), p.Field("inputTypes", p.Arr()))},
+		{"output", p.Obj(p.Field("outputType", p.Str("handoff")))},
 	} {
 		v := value.Get(row.key)
-		if v.Kind == j.Object || v.Kind == j.Array {
+		if v.Kind == p.ObjectKind || v.Kind == p.ArrayKind {
 			v = replayObject(v)
 		} else {
 			v = row.fallback
@@ -93,17 +89,17 @@ func artifactSeed(value j.Value) (j.Value, error) {
 
 // LoadReplayDocument preserves the artifact loader's projection, which differs
 // from the scheduler's seed defaults. Stored output remains data, never a permit.
-func LoadReplayDocument(artifactDir, relativeDir string) (j.Value, error) {
+func LoadReplayDocument(artifactDir, relativeDir string) (p.Value, error) {
 	entries, err := os.ReadDir(artifactDir)
 	if os.IsNotExist(err) {
-		return j.Value{Kind: j.Null}, nil
+		return p.Null(), nil
 	}
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	names := []string{}
 	for _, entry := range entries {
-		name := strings.ToLower(text16.TrimSpace(entry.Name()))
+		name := strings.ToLower(strings.TrimSpace(entry.Name()))
 		if !entry.IsDir() && strings.HasPrefix(name, "dispatch-run-") && strings.HasSuffix(name, ".json") {
 			names = append(names, entry.Name())
 		}
@@ -115,30 +111,30 @@ func LoadReplayDocument(artifactDir, relativeDir string) (j.Value, error) {
 			continue
 		}
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		document, err := j.Parse(raw)
+		document, err := p.Parse(raw)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
-		blocked, seeds := j.Arr(), j.Arr()
+		blocked, seeds := p.Arr(), p.Arr()
 		seen := map[string]bool{}
 		jobs := document.Get("dispatchRun").Get("jobRuns")
-		if jobs.Kind != j.Array {
+		if jobs.Kind != p.ArrayKind {
 			continue
 		}
 		for _, job := range jobs.Items {
 			status, err := replayText(job.Get("status"))
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if strings.EqualFold(status, "blocked") || strings.EqualFold(status, "needs-input") {
 				id, err := replayText(job.Get("jobId"))
 				if err != nil {
-					return j.Value{}, err
+					return p.Value{}, err
 				}
 				if id != "" && !seen[id] {
-					blocked.Items = append(blocked.Items, j.Str(id))
+					blocked.Items = append(blocked.Items, p.Str(id))
 					seen[id] = true
 				}
 			}
@@ -149,48 +145,48 @@ func LoadReplayDocument(artifactDir, relativeDir string) (j.Value, error) {
 		for _, job := range jobs.Items {
 			seed, err := artifactSeed(job)
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
-			if seed.Kind != j.Undefined {
+			if seed.Kind != p.Missing {
 				seeds.Items = append(seeds.Items, seed)
 			}
 		}
-		return j.Obj(j.Field("artifactPath", j.Str(filepath.ToSlash(filepath.Join(relativeDir, name)))), j.Field("blockedJobIds", blocked), j.Field("seedJobRuns", seeds)), nil
+		return p.Obj(p.Field("artifactPath", p.Str(filepath.ToSlash(filepath.Join(relativeDir, name)))), p.Field("blockedJobIds", blocked), p.Field("seedJobRuns", seeds)), nil
 	}
-	return j.Value{Kind: j.Null}, nil
+	return p.Null(), nil
 }
 
 // ApplyReplayDocument keeps open report fields and executor registry metadata.
 // This projection never authorizes starting a process; GuardReplay owns that gate.
-func ApplyReplayDocument(plan, replay j.Value) (j.Value, error) {
-	blockedIDs, replayIDs, seedIDs := j.Arr(), j.Arr(), j.Arr()
+func ApplyReplayDocument(plan, replay p.Value) (p.Value, error) {
+	blockedIDs, replayIDs, seedIDs := p.Arr(), p.Arr(), p.Arr()
 	blocked := map[string]bool{}
-	if values := replay.Get("blockedJobIds"); values.Kind == j.Array {
+	if values := replay.Get("blockedJobIds"); values.Kind == p.ArrayKind {
 		for _, value := range values.Items {
 			id, err := replayText(value)
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if id != "" {
-				blockedIDs.Items = append(blockedIDs.Items, j.Str(id))
+				blockedIDs.Items = append(blockedIDs.Items, p.Str(id))
 				blocked[id] = true
 			}
 		}
 	}
-	view := j.Obj(j.Field("enabled", j.Bool(false)))
-	result := j.Obj(j.Field("dispatchPlan", plan), j.Field("replay", view))
+	view := p.Obj(p.Field("enabled", p.Bool(false)))
+	result := p.Obj(p.Field("dispatchPlan", plan), p.Field("replay", view))
 	if len(blockedIDs.Items) == 0 {
-		view.Set("reason", j.Str("no-blocked-jobs"))
+		view.Set("reason", p.Str("no-blocked-jobs"))
 		result.Set("replay", view)
 		return result, nil
 	}
-	jobs, registry, details := j.Arr(), j.Arr(), j.Arr()
+	jobs, registry, details := p.Arr(), p.Arr(), p.Arr()
 	current, executors := map[string]bool{}, map[string]bool{}
-	if values := plan.Get("jobs"); values.Kind == j.Array {
+	if values := plan.Get("jobs"); values.Kind == p.ArrayKind {
 		for _, job := range values.Items {
 			id, err := replayText(job.Get("jobId"))
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if blocked[id] {
 				jobs.Items = append(jobs.Items, job)
@@ -198,26 +194,26 @@ func ApplyReplayDocument(plan, replay j.Value) (j.Value, error) {
 				current[id] = true
 				name, err := replayText(job.Get("launchSpec").Get("executor"))
 				if err != nil {
-					return j.Value{}, err
+					return p.Value{}, err
 				}
 				if name != "" && !executors[name] {
-					registry.Items = append(registry.Items, j.Str(name))
+					registry.Items = append(registry.Items, p.Str(name))
 					executors[name] = true
 				}
 			}
 		}
 	}
 	if len(jobs.Items) == 0 {
-		view.Set("reason", j.Str("blocked-jobs-not-found-in-current-plan"))
+		view.Set("reason", p.Str("blocked-jobs-not-found-in-current-plan"))
 		view.Set("blockedJobIds", blockedIDs)
 		result.Set("replay", view)
 		return result, nil
 	}
-	if values := plan.Get("executorDetails"); values.Kind == j.Array {
+	if values := plan.Get("executorDetails"); values.Kind == p.ArrayKind {
 		for _, value := range values.Items {
 			id, err := replayText(value.Get("id"))
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if executors[id] {
 				details.Items = append(details.Items, value)
@@ -225,23 +221,23 @@ func ApplyReplayDocument(plan, replay j.Value) (j.Value, error) {
 		}
 	}
 	if len(details.Items) > 0 {
-		registry = j.Arr()
+		registry = p.Arr()
 		for _, value := range details.Items {
 			registry.Items = append(registry.Items, value.Get("id"))
 		}
 	}
-	seeds, queue := j.Arr(), j.Arr()
+	seeds, queue := p.Arr(), p.Arr()
 	for _, spec := range []struct {
-		values j.Value
+		values p.Value
 		seed   bool
 	}{{replay.Get("seedJobRuns"), true}, {plan.Get("workItemQueue").Get("entries"), false}} {
-		if spec.values.Kind != j.Array {
+		if spec.values.Kind != p.ArrayKind {
 			continue
 		}
 		for _, value := range spec.values.Items {
 			id, err := replayText(value.Get("jobId"))
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			if spec.seed && !current[id] {
 				seeds.Items = append(seeds.Items, replayObject(value))
@@ -253,19 +249,19 @@ func ApplyReplayDocument(plan, replay j.Value) (j.Value, error) {
 	}
 	next := replayObject(plan)
 	notes := plan.Get("notes")
-	if notes.Kind != j.Array {
-		notes = j.Arr()
+	if notes.Kind != p.ArrayKind {
+		notes = p.Arr()
 	}
-	notes.Items = append(append([]j.Value{}, notes.Items...), j.Str(fmt.Sprintf("Retry-blocked replay from %s: jobs=%d, seedDeps=%d.", replay.Get("artifactPath").JSString(), len(jobs.Items), len(seeds.Items))))
+	notes.Items = append(append([]p.Value{}, notes.Items...), p.Str(fmt.Sprintf("Retry-blocked replay from %s: jobs=%d, seedDeps=%d.", replay.Get("artifactPath").String(), len(jobs.Items), len(seeds.Items))))
 	next.Set("notes", notes)
 	next.Set("executorRegistry", registry)
 	next.Set("executorDetails", details)
 	workQueue := replayObject(plan.Get("workItemQueue"))
-	workQueue.Set("enabled", j.Bool(len(queue.Items) > 0))
+	workQueue.Set("enabled", p.Bool(len(queue.Items) > 0))
 	workQueue.Set("entries", queue)
 	next.Set("workItemQueue", workQueue)
 	next.Set("jobs", jobs)
 	next.Set("seedJobRuns", seeds)
-	view = j.Obj(j.Field("enabled", j.Bool(true)), j.Field("artifactPath", replay.Get("artifactPath")), j.Field("blockedJobIds", blockedIDs), j.Field("replayJobIds", replayIDs), j.Field("seedJobIds", seedIDs))
-	return j.Obj(j.Field("dispatchPlan", next), j.Field("replay", view)), nil
+	view = p.Obj(p.Field("enabled", p.Bool(true)), p.Field("artifactPath", replay.Get("artifactPath")), p.Field("blockedJobIds", blockedIDs), p.Field("replayJobIds", replayIDs), p.Field("seedJobIds", seedIDs))
+	return p.Obj(p.Field("dispatchPlan", next), p.Field("replay", view)), nil
 }

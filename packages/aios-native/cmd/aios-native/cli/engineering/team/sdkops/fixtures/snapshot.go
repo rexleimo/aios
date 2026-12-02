@@ -9,7 +9,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // SnapshotInput is the original finite snapshot-rollback fixture surface.
@@ -63,7 +62,7 @@ func snapshotMutate(root, target string) error {
 // finite workspace; it never re-implements manifest ordering or validation.
 func Snapshot(raw json.RawMessage, workspace string) (SnapshotResult, error) {
 	var in SnapshotInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return SnapshotResult{}, err
 	}
 	if len(in.Targets) == 0 {

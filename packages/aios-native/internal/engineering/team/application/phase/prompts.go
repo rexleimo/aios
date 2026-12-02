@@ -9,8 +9,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/groupchat"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	wfplan "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type BriefRequest struct {
@@ -31,7 +30,7 @@ type Prompts struct{ Materials PromptMaterials }
 
 var _ PromptPort = Prompts{}
 
-func trim(value string) string { return text16.TrimSpace(value) }
+func trim(value string) string { return strings.TrimSpace(value) }
 func refs(job dag.Job) []string {
 	values := []string{}
 	for _, ref := range job.Launch.WorkRefs {
@@ -74,9 +73,9 @@ func (p Prompts) Build(ctx context.Context, plan dag.Plan, job dag.Job, phase da
 	if err != nil {
 		return Prepared{}, err
 	}
-	contextValue := j.Obj()
+	contextValue := wfplan.Obj()
 	if len(plan.ExecutionContext) > 0 {
-		contextValue, err = j.Parse(plan.ExecutionContext)
+		contextValue, err = wfplan.Parse(plan.ExecutionContext)
 		if err != nil {
 			return Prepared{}, err
 		}
@@ -122,7 +121,7 @@ func (p Prompts) Build(ctx context.Context, plan dag.Plan, job dag.Job, phase da
 	if binding != nil && binding.WorkItem != "" {
 		user = append(user, "rexWorkItem: "+trim(binding.WorkItem), "rexActivation: "+trim(binding.Activation))
 	}
-	prefixJSON, err := text16.Marshal(prefixes)
+	prefixJSON, err := wfplan.MarshalJSONValue(prefixes)
 	if err != nil {
 		return Prepared{}, err
 	}
@@ -137,7 +136,7 @@ func (p Prompts) Build(ctx context.Context, plan dag.Plan, job dag.Job, phase da
 		if run.Output.Payload == nil {
 			continue
 		}
-		raw, err := text16.Marshal(run.Output.Payload)
+		raw, err := wfplan.MarshalJSONValue(run.Output.Payload)
 		if err != nil {
 			return Prepared{}, err
 		}

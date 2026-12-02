@@ -11,7 +11,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 	"io"
 	"os"
@@ -247,7 +247,7 @@ func TestRuntimeTaskBookkeepingUsesCanonicalWorkflowWithoutActivation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := j.Parse(inspection.LegacyView.Value)
+	before, err := p.Parse(inspection.LegacyView.Value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestRuntimeTaskBookkeepingUsesCanonicalWorkflowWithoutActivation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	after, err := j.Parse(inspection.LegacyView.Value)
+	after, err := p.Parse(inspection.LegacyView.Value)
 	if err != nil {
 		t.Fatal(err)
 	}

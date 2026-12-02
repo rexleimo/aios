@@ -11,7 +11,7 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
@@ -28,7 +28,7 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 		name     string
 		op       string
 		inputs   string
-		expected j.Value
+		expected p.Value
 	}{
 		{
 			name:     "filter-by-draft-id",
@@ -46,19 +46,19 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 			name:     "details-standalone-with-limit",
 			op:       "skill-candidates-details",
 			inputs:   `{"state":` + baseState + `,"options":{"standalone":true,"limit":1}}`,
-			expected: j.Str("Skill Candidates:\n- skill=fixture-skill scope=repo failure=timeout lessons=3 review=manual/candidate draft=draft-1 artifact=.aios/cand-1.json hint=\"Avoid external fixtures\""),
+			expected: p.Str("Skill Candidates:\n- skill=fixture-skill scope=repo failure=timeout lessons=3 review=manual/candidate draft=draft-1 artifact=.aios/cand-1.json hint=\"Avoid external fixtures\""),
 		},
 		{
 			name:     "details-embedded-empty-state",
 			op:       "skill-candidates-details",
 			inputs:   `{"state":{},"options":{}}`,
-			expected: j.Str("\nSkill Candidates:\n- (none)"),
+			expected: p.Str("\nSkill Candidates:\n- (none)"),
 		},
 		{
 			name:   "template-single-candidate",
 			op:     "skill-candidates-template",
 			inputs: `{"state":` + baseState + `,"options":{"draftId":"draft-1","generatedAt":"2026-04-01T12:00:00.000Z"}}`,
-			expected: j.Str("# Skill Candidate Patch Templates\n\n" +
+			expected: p.Str("# Skill Candidate Patch Templates\n\n" +
 				"- generatedAt: 2026-04-01T12:00:00.000Z\n" +
 				"- sessionId: sess-42\n" +
 				"- candidateCount: 1\n\n" +
@@ -86,7 +86,7 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 			name:   "template-empty-candidates",
 			op:     "skill-candidates-template",
 			inputs: `{"state":{"selection":{"sessionId":"sess-42"}},"options":{"generatedAt":"2026-04-01T12:00:00.000Z"}}`,
-			expected: j.Str("# Skill Candidate Patch Templates\n\n" +
+			expected: p.Str("# Skill Candidate Patch Templates\n\n" +
 				"- generatedAt: 2026-04-01T12:00:00.000Z\n" +
 				"- sessionId: sess-42\n" +
 				"- candidateCount: 0\n\n" +
@@ -185,10 +185,10 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			request, err := j.Stringify(j.Obj(
-				j.Field("schemaVersion", j.Num(1)),
-				j.Field("op", j.Str(tc.op)),
-				j.Field("inputs", mustJSON(t, tc.inputs)),
+			request, err := p.Stringify(p.Obj(
+				p.Field("schemaVersion", p.Num(1)),
+				p.Field("op", p.Str(tc.op)),
+				p.Field("inputs", mustJSON(t, tc.inputs)),
 			), 0)
 			if err != nil {
 				t.Fatal(err)
@@ -197,15 +197,15 @@ func TestCandidateOriginalSourceProjectionThroughPublicSDK(t *testing.T) {
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, domain.Application{}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := j.Stringify(actual, 0)
+			got, err := p.Stringify(actual, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := j.Stringify(tc.expected, 0)
+			want, err := p.Stringify(tc.expected, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,16 +286,16 @@ func TestCandidateTemplateExportOriginalPathAndActualUTF8Bytes(t *testing.T) {
 			if err := os.WriteFile(skillPath, []byte("Unmodified fixture skill.\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
-			inputs := j.Obj(
-				j.Field("rootDir", j.Str(root)),
-				j.Field("now", j.Str("2026-04-01T12:34:56.000Z")),
-				j.Field("state", mustJSON(t, tc.state)),
-				j.Field("options", mustJSON(t, tc.options)),
+			inputs := p.Obj(
+				p.Field("rootDir", p.Str(root)),
+				p.Field("now", p.Str("2026-04-01T12:34:56.000Z")),
+				p.Field("state", mustJSON(t, tc.state)),
+				p.Field("options", mustJSON(t, tc.options)),
 			)
-			request, err := j.Stringify(j.Obj(
-				j.Field("schemaVersion", j.Num(1)),
-				j.Field("op", j.Str("skill-candidates-template-export")),
-				j.Field("inputs", inputs),
+			request, err := p.Stringify(p.Obj(
+				p.Field("schemaVersion", p.Num(1)),
+				p.Field("op", p.Str("skill-candidates-template-export")),
+				p.Field("inputs", inputs),
 			), 0)
 			if err != nil {
 				t.Fatal(err)
@@ -304,12 +304,12 @@ func TestCandidateTemplateExportOriginalPathAndActualUTF8Bytes(t *testing.T) {
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, domain.Application{}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := j.Stringify(actual, 0)
-			want, _ := j.Stringify(mustJSON(t, tc.expected), 0)
+			got, _ := p.Stringify(actual, 0)
+			want, _ := p.Stringify(mustJSON(t, tc.expected), 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("source export return native=%s source=%s", got, want)
 			}
@@ -334,26 +334,26 @@ func TestCandidateTemplateExportOriginalPathAndActualUTF8Bytes(t *testing.T) {
 }
 
 func TestCandidateTemplateFailureAndCancellationCannotPublishSuccess(t *testing.T) {
-	state, err := j.Parse([]byte(`{"selection":{"sessionId":"synthetic"},"latestSkillCandidate":{"skillId":"fixture"}}`))
+	state, err := p.Parse([]byte(`{"selection":{"sessionId":"synthetic"},"latestSkillCandidate":{"skillId":"fixture"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	failure := errors.New("original candidate writer failure")
 	calls := 0
 	exporter := reporting.CandidateExporter{Root: t.TempDir(), Write: func(string, []byte) error { calls++; return failure }}
-	result, err := exporter.Export(context.Background(), state, j.Obj())
-	if err != failure || result.Kind != j.Undefined || calls != 1 {
+	result, err := exporter.Export(context.Background(), state, p.Obj())
+	if err != failure || result.Kind != p.Missing || calls != 1 {
 		t.Fatal("original writer error or success barrier lost", result, err, calls)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = exporter.Export(ctx, state, j.Obj())
+	_, err = exporter.Export(ctx, state, p.Obj())
 	if err != context.Canceled || calls != 1 {
 		t.Fatal("cancelled export wrote or flattened original cancellation", err, calls)
 	}
-	before, _ := j.Stringify(state, 0)
+	before, _ := p.Stringify(state, 0)
 	_ = reporting.CandidateFilter(state, "missing")
-	after, _ := j.Stringify(state, 0)
+	after, _ := p.Stringify(state, 0)
 	if !bytes.Equal(before, after) {
 		t.Fatal("candidate view modified original prepared state")
 	}

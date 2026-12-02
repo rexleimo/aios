@@ -3,25 +3,30 @@ package history
 import (
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func Record(meta, state j.Value) j.Value {
+func Record(meta, state p.Value) p.Value {
 	updated := text(meta.Get("updatedAt"))
 	if updated == "" {
 		updated = text(meta.Get("createdAt"))
 	}
-	dispatch := j.Value{Kind: j.Null}
+	dispatch := p.Null()
 	if value := state.Get("latestDispatch"); value.Truthy() {
-		dispatch = j.Obj(j.Field("ok", j.Bool(strictTrue(value.Get("ok")))), j.Field("jobCount", j.Num(count(value.Get("jobCount")))), j.Field("blockedJobs", j.Num(count(value.Get("blockedJobs")))), j.Field("artifactPath", j.Str(text(value.Get("artifactPath")))))
+		dispatch = p.Obj(
+			p.Field("ok", p.Bool(strictTrue(value.Get("ok")))),
+			p.Field("jobCount", p.Num(count(value.Get("jobCount")))),
+			p.Field("blockedJobs", p.Num(count(value.Get("blockedJobs")))),
+			p.Field("artifactPath", p.Str(text(value.Get("artifactPath")))),
+		)
 	}
-	hindsight := j.Value{Kind: j.Null}
+	hindsight := p.Null()
 	if value := state.Get("dispatchHindsight"); object(value) {
-		hindsight = j.Obj()
+		hindsight = p.Obj()
 		for _, key := range []string{"pairsAnalyzed", "comparedJobs", "resolvedBlockedTurns", "repeatedBlockedTurns", "regressions"} {
-			hindsight.Set(key, j.Num(count(value.Get(key))))
+			hindsight.Set(key, p.Num(count(value.Get(key))))
 		}
-		failure, job := j.Value{}, j.Value{}
+		failure, job := p.Value{}, p.Value{}
 		if rows := array(value.Get("topRepeatedFailureClasses")); len(rows) > 0 {
 			failure = rows[0].Get("failureClass")
 		}
@@ -31,24 +36,35 @@ func Record(meta, state j.Value) j.Value {
 		hindsight.Set("topFailureClass", nullable(failure))
 		hindsight.Set("topRepeatedJobId", nullable(job))
 	}
-	project := func(value j.Value, fields []string) j.Value {
+	project := func(value p.Value, fields []string) p.Value {
 		if !object(value) {
-			return j.Value{Kind: j.Null}
+			return p.Null()
 		}
-		out := j.Obj()
+		out := p.Obj()
 		for _, key := range fields {
 			if key == "lessonCount" {
-				out.Set(key, j.Num(count(value.Get(key))))
+				out.Set(key, p.Num(count(value.Get(key))))
 			} else {
 				out.Set(key, nullable(value.Get(key)))
 			}
 		}
 		return out
 	}
-	return j.Obj(j.Field("sessionId", j.Str(text(meta.Get("sessionId")))), j.Field("updatedAt", j.Str(updated)), j.Field("status", j.Str(text(meta.Get("status")))), j.Field("goal", j.Str(text(meta.Get("goal")))), j.Field("dispatchInsights", Insights(state.Get("latestDispatch").Get("dispatchInsights"))), j.Field("dispatch", dispatch), j.Field("dispatchHindsight", hindsight), j.Field("qualityGate", project(state.Get("latestQualityGate"), []string{"outcome", "categoryRef", "failureCategory"})), j.Field("dispatchFixHint", project(state.Get("dispatchFixHint"), []string{"targetId", "evidence", "nextCommand", "nextArtifact"})), j.Field("skillCandidate", project(state.Get("latestSkillCandidate"), []string{"skillId", "scope", "failureClass", "lessonKind", "lessonCount", "reviewMode", "reviewStatus", "sourceDraftTargetId", "artifactPath"})))
+	return p.Obj(
+		p.Field("sessionId", p.Str(text(meta.Get("sessionId")))),
+		p.Field("updatedAt", p.Str(updated)),
+		p.Field("status", p.Str(text(meta.Get("status")))),
+		p.Field("goal", p.Str(text(meta.Get("goal")))),
+		p.Field("dispatchInsights", Insights(state.Get("latestDispatch").Get("dispatchInsights"))),
+		p.Field("dispatch", dispatch),
+		p.Field("dispatchHindsight", hindsight),
+		p.Field("qualityGate", project(state.Get("latestQualityGate"), []string{"outcome", "categoryRef", "failureCategory"})),
+		p.Field("dispatchFixHint", project(state.Get("dispatchFixHint"), []string{"targetId", "evidence", "nextCommand", "nextArtifact"})),
+		p.Field("skillCandidate", project(state.Get("latestSkillCandidate"), []string{"skillId", "scope", "failureClass", "lessonKind", "lessonCount", "reviewMode", "reviewStatus", "sourceDraftTargetId", "artifactPath"})),
+	)
 }
 
-func Render(report j.Value) (string, error) {
+func Render(report p.Value) (string, error) {
 	labels := []string{}
 	if report.Get("qualityFailedOnly").Bool {
 		labels = append(labels, "quality-gate failed only")

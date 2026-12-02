@@ -7,7 +7,6 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 	"time"
 )
@@ -106,7 +105,7 @@ func (s InvocationSpeaker) Speak(ctx context.Context, r Request) (response Respo
 	if result.Diagnostics != "" {
 		streams = append(streams, result.Diagnostics)
 	}
-	raw := text16.TrimSpace(strings.Join(streams, "\n"))
+	raw := strings.TrimSpace(strings.Join(streams, "\n"))
 	if s.RedactText != nil {
 		raw = s.RedactText(raw)
 	}
@@ -128,11 +127,11 @@ func (s InvocationSpeaker) Speak(ctx context.Context, r Request) (response Respo
 		if r.Item != nil && r.Item.Title != "" {
 			task = r.Item.Title
 		}
-		units := text16.Units(raw)
-		if len(units) > 500 {
-			units = units[:500]
+		runes := []rune(raw)
+		if len(runes) > 500 {
+			runes = runes[:500]
 		}
-		handoff = dag.EmptyHandoff(status, r.Role, "planner", task, text16.FromUnits(units))
+		handoff = dag.EmptyHandoff(status, r.Role, "planner", task, string(runes))
 		handoff.Recommendations = []string{recommendation}
 	}
 	response = Response{ExitCode: result.ExitCode, Handoff: &handoff, Raw: raw, Elapsed: now().Sub(start).Milliseconds()}

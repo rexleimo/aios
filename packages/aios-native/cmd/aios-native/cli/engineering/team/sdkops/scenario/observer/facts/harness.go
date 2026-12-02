@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type harnessTurn struct {
@@ -40,7 +38,7 @@ type harnessValue struct {
 // lifecycle result and turn trace.
 func Harness(op string, raw json.RawMessage) (map[string]any, error) {
 	var value harnessValue
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	fields := map[string]any{}

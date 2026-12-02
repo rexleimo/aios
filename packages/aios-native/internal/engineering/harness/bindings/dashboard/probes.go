@@ -10,7 +10,6 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 // NativeProbes calls Execution's canonical capture owner with an explicit
@@ -53,11 +52,11 @@ func (p NativeProbes) Probe(ctx context.Context, host string) (map[string]any, e
 	}
 	output := result.ProtocolOutput + result.Diagnostics
 	if !regexp.MustCompile(`[0-9]+\.[0-9]+`).MatchString(output) {
-		units := text16.Units(text16.TrimSpace(output))
-		view["detail"] = host + " returned an unparsable version contract (host_unsupported): " + text16.FromUnits(units[:min(200, len(units))])
+		runes := []rune(strings.TrimSpace(output))
+		view["detail"] = host + " returned an unparsable version contract (host_unsupported): " + string(runes[:min(200, len(runes))])
 		return view, nil
 	}
-	first := strings.Split(text16.TrimSpace(output), "\n")[0]
+	first := strings.Split(strings.TrimSpace(output), "\n")[0]
 	view["ok"], view["status"], view["detail"] = true, "ok", host+" "+strings.TrimSuffix(first, "\r")
 	return view, nil
 }

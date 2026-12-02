@@ -7,8 +7,7 @@ import (
 	"strings"
 
 	c "github.com/rexleimo/aios/packages/aios-native/internal/engineering/learning/compatibility"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Value = c.Value
@@ -31,8 +30,8 @@ var overrideKeys = []string{"enabled", "model", "actFloor", "confirmFloor", "max
 
 func OverrideKeys() Value { return c.V(overrideKeys) }
 
-func Trim(s string) string  { return text16.TrimSpace(s) }
-func nonempty(v Value) bool { return v.Kind == j.String && Trim(v.Text) != "" }
+func Trim(s string) string  { return strings.TrimSpace(s) }
+func nonempty(v Value) bool { return v.Kind == p.StringKind && Trim(v.Text) != "" }
 func DefaultVendorConfig() Value {
 	return c.O("enabled", false, "model", "jev-latest", "actFloor", .8, "confirmFloor", .5, "maxCallsPerSession", 20, "maxInputChars", 20000, "timeoutMs", 10000, "onJudgmentError", "hold")
 }
@@ -71,10 +70,10 @@ func (o Options) ResolvePath() string {
 }
 func ValidateVendorConfig(raw Value) (Value, []string) {
 	errors := []string{}
-	if raw.Kind != j.Object {
+	if raw.Kind != p.ObjectKind {
 		return c.V(nil), []string{"vendor entry must be an object"}
 	}
-	if raw.Get("enabled").Kind != j.Boolean {
+	if raw.Get("enabled").Kind != p.BoolKind {
 		errors = append(errors, "enabled must be a boolean")
 	}
 	if !nonempty(raw.Get("model")) {
@@ -95,10 +94,10 @@ func ValidateVendorConfig(raw Value) (Value, []string) {
 		}
 	}
 	onError := raw.Get("onJudgmentError")
-	if onError.Kind == j.Undefined {
+	if onError.Kind == p.Missing {
 		onError = c.V("hold")
 	}
-	if onError.Kind != j.String || !c.Contains([]string{"hold", "allow"}, onError.Text) {
+	if onError.Kind != p.StringKind || !c.Contains([]string{"hold", "allow"}, onError.Text) {
 		errors = append(errors, "onJudgmentError must be one of: hold, allow")
 	}
 	if len(errors) > 0 {
@@ -127,17 +126,17 @@ func ReadConfig(o Options) Loaded {
 		r.Warnings = append(r.Warnings, fmt.Sprintf("judgment config is not valid JSON (%s); treating every vendor as disabled", e))
 		return r
 	}
-	if parsed.Kind != j.Object {
+	if parsed.Kind != p.ObjectKind {
 		r.Warnings = append(r.Warnings, "judgment config must be a JSON object; treating every vendor as disabled")
 		return r
 	}
 	version := parsed.Get("schemaVersion")
-	if version.Kind != j.Undefined && (version.Kind != j.Number || version.Num != 1) {
-		r.Warnings = append(r.Warnings, "unknown schemaVersion "+version.JSString()+"; expected 1")
+	if version.Kind != p.Missing && (version.Kind != p.NumberKind || version.Num != 1) {
+		r.Warnings = append(r.Warnings, "unknown schemaVersion "+version.String()+"; expected 1")
 	}
 	vendors := r.Config.Get("vendors")
 	raw := parsed.Get("vendors")
-	if raw.Kind == j.Object {
+	if raw.Kind == p.ObjectKind {
 		for _, k := range raw.Keys() {
 			v, errors := ValidateVendorConfig(raw.Get(k))
 			if len(errors) > 0 {
@@ -151,17 +150,17 @@ func ReadConfig(o Options) Loaded {
 	return r
 }
 func WriteConfig(config Value, o Options) (string, error) {
-	p := o.ResolvePath()
-	if config.Kind == j.Undefined {
-		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
-			return p, err
+	path := o.ResolvePath()
+	if config.Kind == p.Missing {
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return path, err
 		}
-		return p, os.WriteFile(p, []byte("undefined\n"), 0644)
+		return path, os.WriteFile(path, []byte("null\n"), 0644)
 	}
-	return p, c.Write(p, config)
+	return path, c.Write(path, config)
 }
 func VendorConfig(config Value, vendor string) Value {
-	if config.Get("vendors").Kind != j.Object {
+	if config.Get("vendors").Kind != p.ObjectKind {
 		return DefaultVendorConfig()
 	}
 	v, e := ValidateVendorConfig(config.Get("vendors").Get(vendor))
@@ -172,11 +171,11 @@ func VendorConfig(config Value, vendor string) Value {
 }
 func ApplyOverride(config Value, vendor string, overrides Value) (Value, error) {
 	next := VendorConfig(config, vendor)
-	if overrides.Kind == j.Null {
-		return Value{}, c.PropertyAccessError(overrides, "enabled")
+	if overrides.Kind == p.NullKind {
+		return Value{}, c.Fail("invalid-config", "overrides must not be null")
 	}
 	for _, k := range overrideKeys {
-		if v := overrides.Get(k); v.Kind != j.Undefined {
+		if v := overrides.Get(k); v.Kind != p.Missing {
 			next.Set(k, v)
 		}
 	}
@@ -185,7 +184,7 @@ func ApplyOverride(config Value, vendor string, overrides Value) (Value, error) 
 		return Value{}, c.Fail("invalid-config", fmt.Sprintf("invalid judgment config for %q: %s", vendor, strings.Join(errors, "; ")))
 	}
 	vendors := c.O()
-	if config.Get("vendors").Kind == j.Object {
+	if config.Get("vendors").Kind == p.ObjectKind {
 		vendors = c.Spread(config.Get("vendors"))
 	}
 	vendors.Set(vendor, checked)

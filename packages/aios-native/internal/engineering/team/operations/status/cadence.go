@@ -8,49 +8,63 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
-func text(v j.Value) string { return text16.TrimSpace(j.Coalesce(v, j.Str("")).JSString()) }
-func finite(v j.Value) bool { return v.Kind == j.Number && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) }
-func count(v j.Value) float64 {
+func text(v p.Value) string { return strings.TrimSpace(p.Coalesce(v, p.Str("")).String()) }
+func finite(v p.Value) bool {
+	return v.Kind == p.NumberKind && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0)
+}
+func count(v p.Value) float64 {
 	if finite(v) {
 		return math.Max(0, math.Floor(v.Num))
 	}
 	return 0
 }
-func object(v j.Value) bool { return v.Kind == j.Object || v.Kind == j.Array }
-func array(v j.Value) []j.Value {
-	if v.Kind == j.Array {
+func object(v p.Value) bool { return v.Kind == p.ObjectKind || v.Kind == p.ArrayKind }
+func array(v p.Value) []p.Value {
+	if v.Kind == p.ArrayKind {
 		return v.Items
 	}
 	return nil
 }
-func truth(v j.Value) bool { return v.Kind == j.Boolean && v.Bool }
-func clampInterval(v j.Value, fallback float64) float64 {
+func truth(v p.Value) bool { return v.Kind == p.BoolKind && v.Bool }
+func clampInterval(v p.Value, fallback float64) float64 {
 	parsed := operations.DecimalPrefix(text(v))
 	if math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed <= 0 {
 		return fallback
 	}
 	return math.Max(250, parsed)
 }
-func finiteInterval(v j.Value, fallback float64) float64 {
+func finiteInterval(v p.Value, fallback float64) float64 {
 	if finite(v) {
 		return math.Max(1, math.Floor(v.Num))
 	}
 	return fallback
 }
 
-func Cadence(value j.Value, fallback float64) j.Value {
-	if text16.RootLower(text(value)) == "auto" {
-		return j.Obj(j.Field("renderIntervalMs", j.Num(250)), j.Field("renderIntervalLabel", j.Str("auto(250-2000ms)")), j.Field("adaptiveInterval", j.Obj(j.Field("minIntervalMs", j.Num(250)), j.Field("maxIntervalMs", j.Num(2000)), j.Field("backoffMultiplier", j.Num(2)))))
+func Cadence(value p.Value, fallback float64) p.Value {
+	if strings.ToLower(text(value)) == "auto" {
+		return p.Obj(
+			p.Field("renderIntervalMs", p.Num(250)),
+			p.Field("renderIntervalLabel", p.Str("auto(250-2000ms)")),
+			p.Field("adaptiveInterval", p.Obj(
+				p.Field("minIntervalMs", p.Num(250)),
+				p.Field("maxIntervalMs", p.Num(2000)),
+				p.Field("backoffMultiplier", p.Num(2)),
+			)),
+		)
 	}
 	interval := clampInterval(value, fallback)
-	return j.Obj(j.Field("renderIntervalMs", j.Num(interval)), j.Field("renderIntervalLabel", j.Str(j.Num(interval).JSString()+"ms")), j.Field("adaptiveInterval", j.Value{Kind: j.Null}))
+	return p.Obj(
+		p.Field("renderIntervalMs", p.Num(interval)),
+		p.Field("renderIntervalLabel", p.Str(p.Num(interval).String()+"ms")),
+		p.Field("adaptiveInterval", p.Null()),
+	)
 }
-func NextInterval(current, options j.Value) float64 {
+
+func NextInterval(current, options p.Value) float64 {
 	minimum := clampInterval(options.Get("minIntervalMs"), 250)
 	maximum := math.Max(minimum, clampInterval(options.Get("maxIntervalMs"), minimum))
 	if value := options.Get("changed"); value.Truthy() {
@@ -67,36 +81,45 @@ func NextInterval(current, options j.Value) float64 {
 	}
 	return math.Min(maximum, math.Max(minimum, math.Floor(at*m)))
 }
-func WatchMeta(state, options j.Value, now time.Time) j.Value {
-	source := text(j.First(state.Get("latestDispatch").Get("persistedAt"), j.Str("")))
+
+func WatchMeta(state, options p.Value, now time.Time) p.Value {
+	source := text(p.First(state.Get("latestDispatch").Get("persistedAt"), p.Str("")))
 	if source == "" {
-		source = text(j.First(state.Get("session").Get("updatedAt"), j.Str("")))
+		source = text(p.First(state.Get("session").Get("updatedAt"), p.Str("")))
 	}
 	if source == "" {
-		source = text(j.First(state.Get("generatedAt"), j.Str("")))
+		source = text(p.First(state.Get("generatedAt"), p.Str("")))
 	}
-	age := j.Value{Kind: j.Null}
+	age := p.Null()
 	if stamp, ok := dates.Parse(source); ok {
 		nowMS := float64(now.UnixMilli())
-		if raw := options.Get("nowMs"); raw.Kind != j.Undefined {
-			nowMS = raw.JSNumber()
+		if raw := options.Get("nowMs"); raw.Kind != p.Missing {
+			nowMS = raw.Number()
 		}
 		bucket := finiteInterval(options.Get("ageBucketMs"), 10000)
 		delta := math.Max(0, math.Floor(nowMS-float64(stamp.UnixMilli())))
-		age = j.Num(math.Floor(delta/bucket) * bucket)
+		age = p.Num(math.Floor(delta/bucket) * bucket)
 	}
 	render, data := finiteInterval(options.Get("renderIntervalMs"), 1000), finiteInterval(options.Get("dataRefreshMs"), 1000)
 	renderLabel, dataLabel := text(options.Get("renderIntervalLabel")), text(options.Get("dataRefreshLabel"))
 	if renderLabel == "" {
-		renderLabel = j.Num(render).JSString() + "ms"
+		renderLabel = p.Num(render).String() + "ms"
 	}
 	if dataLabel == "" {
-		dataLabel = j.Num(data).JSString() + "ms"
+		dataLabel = p.Num(data).String() + "ms"
 	}
-	return j.Obj(j.Field("renderIntervalMs", j.Num(render)), j.Field("dataRefreshMs", j.Num(data)), j.Field("renderIntervalLabel", j.Str(renderLabel)), j.Field("dataRefreshLabel", j.Str(dataLabel)), j.Field("fast", j.Bool(truth(options.Get("fast")))), j.Field("dataAgeMs", age))
+	return p.Obj(
+		p.Field("renderIntervalMs", p.Num(render)),
+		p.Field("dataRefreshMs", p.Num(data)),
+		p.Field("renderIntervalLabel", p.Str(renderLabel)),
+		p.Field("dataRefreshLabel", p.Str(dataLabel)),
+		p.Field("fast", p.Bool(truth(options.Get("fast")))),
+		p.Field("dataAgeMs", age),
+	)
 }
+
 func allowsCI(env map[string]string) bool {
-	switch strings.ToLower(text16.TrimSpace(env["CI"])) {
+	switch strings.ToLower(strings.TrimSpace(env["CI"])) {
 	case "1", "true", "yes", "on":
 		return true
 	}

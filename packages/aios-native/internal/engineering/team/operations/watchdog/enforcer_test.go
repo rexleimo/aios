@@ -15,39 +15,39 @@ import (
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestActualEnforcerPublicSDKCanonicalSignalsTelemetryAndOriginalLoop(t *testing.T) {
 	const nowMS int64 = 1_700_000_000_000
 	cases := []struct {
 		name      string
-		options   j.Value
-		external  j.Value
-		expected  j.Value
-		waits     j.Value
+		options   p.Value
+		external  p.Value
+		expected  p.Value
+		waits     p.Value
 		logs      []string
 		wantNudge bool
 	}{
 		{
 			name: "one-actual-nudge",
-			options: j.Obj(
-				j.Field("sessionId", j.Str("synthetic")),
-				j.Field("maxIterations", j.Num(1)),
-				j.Field("checkIntervalSeconds", j.Num(5)),
-				j.Field("idleThresholdSeconds", j.Num(120)),
-				j.Field("maxNudgeCount", j.Num(3)),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("synthetic")),
+				p.Field("maxIterations", p.Num(1)),
+				p.Field("checkIntervalSeconds", p.Num(5)),
+				p.Field("idleThresholdSeconds", p.Num(120)),
+				p.Field("maxNudgeCount", p.Num(3)),
 			),
-			external: j.Obj(
-				j.Field("commitAgeMinutes", j.Num(60)),
-				j.Field("cpuState", j.Str("dead")),
+			external: p.Obj(
+				p.Field("commitAgeMinutes", p.Num(60)),
+				p.Field("cpuState", p.Str("dead")),
 			),
-			expected: j.Obj(
-				j.Field("exitCode", j.Num(0)),
-				j.Field("action", j.Str("completed")),
-				j.Field("nudgeCount", j.Num(1)),
+			expected: p.Obj(
+				p.Field("exitCode", p.Num(0)),
+				p.Field("action", p.Str("completed")),
+				p.Field("nudgeCount", p.Num(1)),
 			),
-			waits: j.Arr(j.Num(5000)),
+			waits: p.Arr(p.Num(5000)),
 			logs: []string{
 				"[todo-enforcer] agent idle for 3600s (threshold=120s), sending nudge 1/3",
 				"[todo-enforcer] nudge: You appear to be idle. Review your current task and continue working.",
@@ -56,54 +56,54 @@ func TestActualEnforcerPublicSDKCanonicalSignalsTelemetryAndOriginalLoop(t *test
 		},
 		{
 			name: "active-resets-no-nudge",
-			options: j.Obj(
-				j.Field("sessionId", j.Str("synthetic")),
-				j.Field("maxIterations", j.Num(1)),
-				j.Field("initialNudgeCount", j.Num(2)),
-				j.Field("checkIntervalSeconds", j.Num(7)),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("synthetic")),
+				p.Field("maxIterations", p.Num(1)),
+				p.Field("initialNudgeCount", p.Num(2)),
+				p.Field("checkIntervalSeconds", p.Num(7)),
 			),
-			external: j.Obj(
-				j.Field("commitAgeMinutes", j.Num(60)),
-				j.Field("cpuState", j.Str("active")),
+			external: p.Obj(
+				p.Field("commitAgeMinutes", p.Num(60)),
+				p.Field("cpuState", p.Str("active")),
 			),
-			expected: j.Obj(
-				j.Field("exitCode", j.Num(0)),
-				j.Field("action", j.Str("completed")),
-				j.Field("nudgeCount", j.Num(0)),
+			expected: p.Obj(
+				p.Field("exitCode", p.Num(0)),
+				p.Field("action", p.Str("completed")),
+				p.Field("nudgeCount", p.Num(0)),
 			),
-			waits: j.Arr(j.Num(7000)),
+			waits: p.Arr(p.Num(7000)),
 		},
 		{
 			name: "blocked-at-max-nudges",
-			options: j.Obj(
-				j.Field("sessionId", j.Str("synthetic")),
-				j.Field("maxIterations", j.Num(2)),
-				j.Field("initialNudgeCount", j.Num(3)),
-				j.Field("maxNudgeCount", j.Num(3)),
-				j.Field("checkIntervalSeconds", j.Num(5)),
-				j.Field("idleThresholdSeconds", j.Num(120)),
+			options: p.Obj(
+				p.Field("sessionId", p.Str("synthetic")),
+				p.Field("maxIterations", p.Num(2)),
+				p.Field("initialNudgeCount", p.Num(3)),
+				p.Field("maxNudgeCount", p.Num(3)),
+				p.Field("checkIntervalSeconds", p.Num(5)),
+				p.Field("idleThresholdSeconds", p.Num(120)),
 			),
-			external: j.Obj(
-				j.Field("commitAgeMinutes", j.Num(60)),
-				j.Field("cpuState", j.Str("dead")),
+			external: p.Obj(
+				p.Field("commitAgeMinutes", p.Num(60)),
+				p.Field("cpuState", p.Str("dead")),
 			),
-			expected: j.Obj(
-				j.Field("exitCode", j.Num(2)),
-				j.Field("action", j.Str("blocked")),
-				j.Field("nudgeCount", j.Num(3)),
-				j.Field("idleState", j.Obj(
-					j.Field("isIdle", j.Bool(true)),
-					j.Field("idleSeconds", j.Num(3600)),
-					j.Field("thresholdSeconds", j.Num(120)),
-					j.Field("signals", j.Obj(
-						j.Field("commitAgeMs", j.Num(3600000)),
-						j.Field("fileAgeMs", j.Num(3600000)),
-						j.Field("logAgeMs", j.Num(3600000)),
-						j.Field("cpuActive", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("exitCode", p.Num(2)),
+				p.Field("action", p.Str("blocked")),
+				p.Field("nudgeCount", p.Num(3)),
+				p.Field("idleState", p.Obj(
+					p.Field("isIdle", p.Bool(true)),
+					p.Field("idleSeconds", p.Num(3600)),
+					p.Field("thresholdSeconds", p.Num(120)),
+					p.Field("signals", p.Obj(
+						p.Field("commitAgeMs", p.Num(3600000)),
+						p.Field("fileAgeMs", p.Num(3600000)),
+						p.Field("logAgeMs", p.Num(3600000)),
+						p.Field("cpuActive", p.Bool(false)),
 					)),
 				)),
 			),
-			waits: j.Arr(),
+			waits: p.Arr(),
 			logs: []string{
 				"[todo-enforcer] agent idle after 3 nudges (max=3), escalating to blocked",
 				"[todo-enforcer] BLOCKED: Agent has been idle for 3600s after 3 nudges. Operator intervention required.",
@@ -133,17 +133,17 @@ func TestActualEnforcerPublicSDKCanonicalSignalsTelemetryAndOriginalLoop(t *test
 			}
 			at := time.UnixMilli(nowMS)
 			var logs bytes.Buffer
-			waits := j.Arr()
+			waits := p.Arr()
 			owner := &views.Operations{Context: data, Now: func() time.Time { return at }, EnforcerOutput: &logs, EnforcerWait: func(_ context.Context, d time.Duration) error {
-				waits.Items = append(waits.Items, j.Num(float64(d.Milliseconds())))
+				waits.Items = append(waits.Items, p.Num(float64(d.Milliseconds())))
 				return nil
-			}, WatchdogObservations: func(context.Context, j.Value) (j.Value, error) { return tc.external, nil }}
-			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("todo-enforcer-loop")), j.Field("inputs", j.Obj(j.Field("options", tc.options)))), 0)
+			}, WatchdogObservations: func(context.Context, p.Value) (p.Value, error) { return tc.external, nil }}
+			request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("todo-enforcer-loop")), p.Field("inputs", p.Obj(p.Field("options", tc.options)))), 0)
 			var output bytes.Buffer
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,11 +170,11 @@ func TestActualEnforcerPublicSDKCanonicalSignalsTelemetryAndOriginalLoop(t *test
 			if len(lines) != 1 {
 				t.Fatal("canonical nudge count changed", len(lines))
 			}
-			event, err := j.Parse([]byte(lines[0]))
+			event, err := p.Parse([]byte(lines[0]))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if event.Get("kind").Text != "enforcer.nudge" || event.Get("role").Text != "system" || !strings.Contains(event.Get("text").JSString(), "nudgeCount") {
+			if event.Get("kind").Text != "enforcer.nudge" || event.Get("role").Text != "system" || !strings.Contains(event.Get("text").String(), "nudgeCount") {
 				t.Fatal("canonical telemetry did not contain nudge", string(events))
 			}
 		})
@@ -190,9 +190,9 @@ func TestEnforcerPublicSDKBestEffortTelemetryAndWaitCancellationKeepOriginalErro
 			at := time.Now().Add(2 * time.Hour)
 			sentinel := errors.New("original enforcer wait cancellation")
 			telemetryCalls := 0
-			owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(context.Context, j.Value) (j.Value, error) {
-				return j.Obj(j.Field("commitAgeMinutes", j.Num(60)), j.Field("cpuState", j.Str("dead"))), nil
-			}, EnforcerTelemetry: func(context.Context, j.Value) error {
+			owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(context.Context, p.Value) (p.Value, error) {
+				return p.Obj(p.Field("commitAgeMinutes", p.Num(60)), p.Field("cpuState", p.Str("dead"))), nil
+			}, EnforcerTelemetry: func(context.Context, p.Value) error {
 				telemetryCalls++
 				return errors.New("best effort telemetry rejection")
 			}, EnforcerWait: func(context.Context, time.Duration) error {
@@ -223,9 +223,9 @@ func TestEnforcerNativeTimerCancellationAndWatchdogMissingPortDoNotPublishSucces
 	data := &executioncontext.Context{Workspace: root, Env: map[string]string{"AIOS_PROJECT_STATE_DIR": filepath.Join(root, ".aios")}}
 	defer data.Close()
 	at := time.Now().Add(2 * time.Hour)
-	owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(context.Context, j.Value) (j.Value, error) {
-		return j.Obj(j.Field("commitAgeMinutes", j.Num(60)), j.Field("cpuState", j.Str("dead"))), nil
-	}, EnforcerTelemetry: func(context.Context, j.Value) error { return nil }}
+	owner := &views.Operations{Context: data, Now: func() time.Time { return at }, WatchdogObservations: func(context.Context, p.Value) (p.Value, error) {
+		return p.Obj(p.Field("commitAgeMinutes", p.Num(60)), p.Field("cpuState", p.Str("dead"))), nil
+	}, EnforcerTelemetry: func(context.Context, p.Value) error { return nil }}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	var output bytes.Buffer

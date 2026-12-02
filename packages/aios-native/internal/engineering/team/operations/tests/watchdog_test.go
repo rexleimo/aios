@@ -1,19 +1,21 @@
 package operations_test
 
 import (
-	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 	"testing"
+
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func value(t *testing.T, raw string) j.Value {
+func value(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, e := j.Parse([]byte(raw))
+	v, e := p.Parse([]byte(raw))
 	if e != nil {
 		t.Fatal(e)
 	}
 	return v
 }
+
 func TestWatchdogObservationNeverAuthorizesProcessActions(t *testing.T) {
 	for _, tc := range []struct{ raw, want string }{
 		{`{"paused":true,"blockedJobs":2,"rollbackArtifacts":1}`, "pause"},
@@ -34,6 +36,7 @@ func TestWatchdogObservationNeverAuthorizesProcessActions(t *testing.T) {
 		})
 	}
 }
+
 func TestSkillOptionsRetainSourceCoercionsAndBounds(t *testing.T) {
 	v := operations.StatusSkillOptions(value(t, `{"requestedSkillCandidateLimit":99,"skillCandidateView":"list"}`))
 	if v.Get("skillCandidateLimit").Num != 20 || v.Get("skillCandidateView").Text != "detail" {

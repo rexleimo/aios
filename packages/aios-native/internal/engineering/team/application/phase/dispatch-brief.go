@@ -3,14 +3,12 @@ package phase
 import (
 	"errors"
 	"strings"
-
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 func clean(values []string) []string {
 	out := []string{}
 	for _, value := range values {
-		if value = text16.TrimSpace(value); value != "" {
+		if value = strings.TrimSpace(value); value != "" {
 			out = append(out, value)
 		}
 	}
@@ -28,15 +26,15 @@ func bullets(values []string, fallback string) string {
 // RenderDispatchBrief preserves the original foundation/agents/brief renderer.
 // Only explicit task facts enter this packet; it never reads parent history.
 func RenderDispatchBrief(in BriefRequest) (string, error) {
-	in.Objective = text16.TrimSpace(in.Objective)
+	in.Objective = strings.TrimSpace(in.Objective)
 	if in.Objective == "" {
 		return "", errors.New("invalid dispatch brief: objective is required")
 	}
 	lines := []string{"## Dispatch Brief", "", "Use this brief with the delivered task context and upstream handoffs. Do not rely on inheriting the parent conversation.", "Inspect the workspace and use available tools to discover relevant evidence within existing access permissions. Use general knowledge and reasoning; verify task-specific facts.", "", "- objective: " + in.Objective}
-	if s := text16.TrimSpace(in.WorkItem); s != "" {
+	if s := strings.TrimSpace(in.WorkItem); s != "" {
 		lines = append(lines, "- workItemId: "+s)
 	}
-	if s := text16.TrimSpace(in.Role); s != "" {
+	if s := strings.TrimSpace(in.Role); s != "" {
 		lines = append(lines, "- role: "+s)
 	}
 	lines = append(lines, "- outputSchema: scripts/lib/tooling/specs/registry/agent-handoff.schema.json", "", "### Ownership", bullets(in.Prefixes, "- (none declared: read-only)"), "Ownership limits edits; you may read related dependencies within existing access permissions.", "", "### Acceptance", bullets(in.Acceptance, "- (none declared: report how you verified the task)"), "", "### Upstream refs")

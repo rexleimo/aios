@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/transports"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"strings"
 	"sync"
 	"time"
 )
@@ -104,7 +104,7 @@ func (p *PiTurns) Execute(ctx context.Context, in TurnInput) (Turn, error) {
 		result.Fields = map[string]any{"outcome": "infra-retry", "summary": "Provider output did not include a valid JSON payload for the iteration contract.", "shouldStop": false, "failureClass": "runtime-error", "nextAction": "Retry with stricter output formatting.", "evidence": evidence}
 	}
 	if result.Raw == raw {
-		result.Raw = text16.TrimSpace(raw)
+		result.Raw = strings.TrimSpace(raw)
 	}
 	return result, nil
 }

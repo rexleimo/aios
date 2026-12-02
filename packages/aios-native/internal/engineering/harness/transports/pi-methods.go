@@ -3,8 +3,7 @@ package transports
 import (
 	"context"
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"time"
 )
 
@@ -12,11 +11,11 @@ func (s *PiSession) Prompt(ctx context.Context, message string, options Record) 
 	r := Record{"type": "prompt", "message": message}
 	for k, v := range options {
 		if k == "streamingBehavior" || k == "images" {
-			raw, err := text16.Marshal(v)
+			raw, err := p.MarshalJSONValue(v)
 			if err != nil {
 				return nil, err
 			}
-			value, err := j.Parse(raw)
+			value, err := p.Parse(raw)
 			if err != nil {
 				return nil, err
 			}

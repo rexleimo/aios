@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/clients"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/turn"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"io"
 	"math"
 	"reflect"
@@ -138,7 +138,7 @@ func (s *PiSession) write(record Record) error {
 	if writer == nil || closed {
 		return errors.New("pi RPC session is not running")
 	}
-	raw, err := text16.Marshal(record)
+	raw, err := p.MarshalJSONValue(record)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func key(id any) string {
 	if n, ok := id.(float64); ok && (math.IsNaN(n) || math.IsInf(n, 0)) {
 		return ""
 	}
-	raw, _ := text16.Marshal(id)
+	raw, _ := p.MarshalJSONValue(id)
 	return string(raw)
 }
 func (s *PiSession) handle(record Record) {

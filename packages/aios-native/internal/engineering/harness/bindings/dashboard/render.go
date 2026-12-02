@@ -4,41 +4,40 @@ import (
 	"strconv"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func escape(value string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(value)
 }
-func str(value j.Value) string {
+func str(value p.Value) string {
 	if value.Nullish() {
 		return ""
 	}
-	return escape(value.JSString())
+	return escape(value.String())
 }
-func fallback(value j.Value) string { return str(j.First(value, j.Str(""))) }
+func fallback(value p.Value) string { return str(p.First(value, p.Str(""))) }
 
 // Render retains the existing static document, including source escaping and
-// UTF-16 effectRef truncation. Rendering is presentation, never authority.
-func Render(data j.Value) string {
+// rune effectRef truncation. Rendering is presentation, never authority.
+func Render(data p.Value) string {
 	sessionRows := []string{}
 	for _, session := range data.Get("sessions").Items {
 		pacing := "—"
 		if value := session.Get("pacing"); value.Truthy() {
-			pacing = str(j.First(value.Get("lastDecision").Get("action"), j.Str("-"))) + " / " + str(j.First(value.Get("cadenceClass"), j.Str("-")))
+			pacing = str(p.First(value.Get("lastDecision").Get("action"), p.Str("-"))) + " / " + str(p.First(value.Get("cadenceClass"), p.Str("-")))
 		}
-		sessionRows = append(sessionRows, "\n      <tr>\n        <td>"+str(session.Get("sessionId"))+"</td>\n        <td>"+fallback(session.Get("objective"))+"</td>\n        <td>"+str(session.Get("status"))+"</td>\n        <td>"+str(session.Get("provider"))+"</td>\n        <td>"+escape(session.Get("iterationCount").JSString())+"</td>\n        <td>"+fallback(session.Get("lastOutcome"))+"</td>\n        <td>"+fallback(session.Get("lastFailureClass"))+"</td>\n        <td>"+pacing+"</td>\n      </tr>")
+		sessionRows = append(sessionRows, "\n      <tr>\n        <td>"+str(session.Get("sessionId"))+"</td>\n        <td>"+fallback(session.Get("objective"))+"</td>\n        <td>"+str(session.Get("status"))+"</td>\n        <td>"+str(session.Get("provider"))+"</td>\n        <td>"+escape(session.Get("iterationCount").String())+"</td>\n        <td>"+fallback(session.Get("lastOutcome"))+"</td>\n        <td>"+fallback(session.Get("lastFailureClass"))+"</td>\n        <td>"+pacing+"</td>\n      </tr>")
 	}
 	settlementRows := []string{}
 	settlements := data.Get("rex").Get("settlements").Items
 	for _, row := range settlements {
-		effect := text16.Units(j.First(row.Get("effectRef"), j.Str("")).JSString())
+		effect := []rune(p.First(row.Get("effectRef"), p.Str("")).String())
 		decision := fallback(row.Get("decision"))
 		if row.Get("reason").Truthy() {
 			decision += " (" + str(row.Get("reason")) + ")"
 		}
-		settlementRows = append(settlementRows, "\n      <tr>\n        <td>"+fallback(row.Get("settledAt"))+"</td>\n        <td>"+fallback(row.Get("workflowActivationId"))+"</td>\n        <td>"+str(j.Coalesce(row.Get("turnKey").Get("iteration"), j.Str("")))+"</td>\n        <td>"+decision+"</td>\n        <td>"+fallback(row.Get("outcome"))+"</td>\n        <td><code>"+escape(text16.FromUnits(effect[:min(20, len(effect))]))+"…</code></td>\n      </tr>")
+		settlementRows = append(settlementRows, "\n      <tr>\n        <td>"+fallback(row.Get("settledAt"))+"</td>\n        <td>"+fallback(row.Get("workflowActivationId"))+"</td>\n        <td>"+str(p.Coalesce(row.Get("turnKey").Get("iteration"), p.Str("")))+"</td>\n        <td>"+decision+"</td>\n        <td>"+fallback(row.Get("outcome"))+"</td>\n        <td><code>"+escape(string(effect[:min(20, len(effect))]))+"…</code></td>\n      </tr>")
 	}
 	probeRows := []string{}
 	for _, probe := range data.Get("probes").Items {
@@ -47,13 +46,13 @@ func Render(data j.Value) string {
 	dream := data.Get("dream")
 	dreamParts := []string{}
 	for _, key := range dream.Get("byStatus").Keys() {
-		dreamParts = append(dreamParts, escape(key)+": "+dream.Get("byStatus").Get(key).JSString())
+		dreamParts = append(dreamParts, escape(key)+": "+dream.Get("byStatus").Get(key).String())
 	}
 	dreamSummary := strings.Join(dreamParts, ", ")
 	if dreamSummary == "" {
 		dreamSummary = "none"
 	}
-	return strings.NewReplacer("[[generatedAt]]", str(data.Get("generatedAt")), "[[sessionCount]]", strconv.Itoa(len(sessionRows)), "[[sessionRows]]", strings.Join(sessionRows, "\n"), "[[settlementCount]]", strconv.Itoa(len(settlements)), "[[settlementRows]]", strings.Join(settlementRows, "\n"), "[[workItemCount]]", strconv.Itoa(len(data.Get("rex").Get("workItems").Items)), "[[proposalCount]]", dream.Get("proposalCount").JSString(), "[[dreamSummary]]", dreamSummary, "[[probeRows]]", strings.Join(probeRows, "\n")).Replace(document)
+	return strings.NewReplacer("[[generatedAt]]", str(data.Get("generatedAt")), "[[sessionCount]]", strconv.Itoa(len(sessionRows)), "[[sessionRows]]", strings.Join(sessionRows, "\n"), "[[settlementCount]]", strconv.Itoa(len(settlements)), "[[settlementRows]]", strings.Join(settlementRows, "\n"), "[[workItemCount]]", strconv.Itoa(len(data.Get("rex").Get("workItems").Items)), "[[proposalCount]]", dream.Get("proposalCount").String(), "[[dreamSummary]]", dreamSummary, "[[probeRows]]", strings.Join(probeRows, "\n")).Replace(document)
 }
 
 const document = `<!DOCTYPE html>

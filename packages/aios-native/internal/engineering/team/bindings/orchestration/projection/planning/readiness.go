@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 )
 
 type Readiness struct {
@@ -37,7 +36,7 @@ func PlanReadiness(root, rawPath string, now time.Time) (Readiness, error) {
 		view.Next = []string{"Use a workspace-contained plan artifact path."}
 		return view, nil
 	}
-	pathValue := text16.TrimSpace(rawPath)
+	pathValue := strings.TrimSpace(rawPath)
 	display, absolute := "", ""
 	if pathValue != "" {
 		var err error
@@ -86,13 +85,13 @@ func PlanReadiness(root, rawPath string, now time.Time) (Readiness, error) {
 		view.Next = []string{"Create or pass a readable plan artifact at " + display + " with Progress, Decision Log, Acceptance, and Next Actions sections."}
 		return view, nil
 	}
-	markdown := text16.DecodeUTF8(raw)
+	markdown := string(raw)
 	normalize := func(value string) string {
-		return regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(text16.TrimSpace(value)), "")
+		return regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(strings.TrimSpace(value)), "")
 	}
 	headings := map[string]bool{}
 	for _, line := range strings.Split(markdown, "\n") {
-		line = text16.TrimSpace(line)
+		line = strings.TrimSpace(line)
 		count := 0
 		for count < len(line) && line[count] == '#' {
 			count++
@@ -101,10 +100,10 @@ func PlanReadiness(root, rawPath string, now time.Time) (Readiness, error) {
 			continue
 		}
 		r, _ := utf8.DecodeRuneInString(line[count:])
-		if r != '\ufeff' && (r == '\u0085' || !unicode.IsSpace(r)) {
+		if !unicode.IsSpace(r) {
 			continue
 		}
-		if heading := text16.TrimSpace(line[count:]); heading != "" {
+		if heading := strings.TrimSpace(line[count:]); heading != "" {
 			headings[normalize(heading)] = true
 		}
 	}
@@ -127,8 +126,7 @@ func PlanReadiness(root, rawPath string, now time.Time) (Readiness, error) {
 		return view, nil
 	}
 	summary := "Plan artifact includes required headings: Progress, Decision Log, Acceptance, Next Actions."
-	space := `[\x09-\x0D\x20\xA0\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]*`
-	if regexp.MustCompile(`>` + space + `AIOS Planning Contract \(schema v[23]\)`).MatchString(markdown) {
+	if regexp.MustCompile(`>\s*AIOS Planning Contract \(schema v[23]\)`).MatchString(markdown) {
 		summary = "Plan artifact includes a supported structured planning contract and required headings."
 	}
 	view.Evidence = []map[string]any{{"type": "file", "path": display, "summary": summary, "createdAt": stamp}}
@@ -145,7 +143,7 @@ func OwnershipReadiness(dispatch dag.Dispatch, now time.Time) Readiness {
 		prefixes := []string{}
 		seen := map[string]bool{}
 		for _, prefix := range job.Launch.Prefixes {
-			prefix = strings.ReplaceAll(text16.TrimSpace(prefix), "\\", "/")
+			prefix = strings.ReplaceAll(strings.TrimSpace(prefix), "\\", "/")
 			if !seen[prefix] {
 				seen[prefix] = true
 				prefixes = append(prefixes, prefix)
@@ -159,7 +157,7 @@ func OwnershipReadiness(dispatch dag.Dispatch, now time.Time) Readiness {
 			missing = append(missing, job)
 			continue
 		}
-		id := text16.TrimSpace(job.ID)
+		id := strings.TrimSpace(job.ID)
 		if id == "" {
 			id = "unknown-job"
 		}
@@ -168,7 +166,7 @@ func OwnershipReadiness(dispatch dag.Dispatch, now time.Time) Readiness {
 	if len(missing) > 0 {
 		view.Blocked = append(view.Blocked, "missing_owned_path_prefixes")
 		for _, job := range missing {
-			id := text16.TrimSpace(job.ID)
+			id := strings.TrimSpace(job.ID)
 			if id == "" {
 				id = "unknown-job"
 			}
@@ -178,7 +176,7 @@ func OwnershipReadiness(dispatch dag.Dispatch, now time.Time) Readiness {
 	if len(wildcards) > 0 {
 		view.Blocked = append(view.Blocked, "wildcard_owned_path_prefixes")
 		for _, job := range wildcards {
-			id := text16.TrimSpace(job.ID)
+			id := strings.TrimSpace(job.ID)
 			if id == "" {
 				id = "unknown-job"
 			}

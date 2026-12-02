@@ -3,7 +3,7 @@ package state
 import (
 	"context"
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 )
@@ -30,7 +30,7 @@ func (FileEvidenceWriter) Write(file string, value any) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
 		return err
 	}
-	raw, err := text16.MarshalIndent(value, "", "  ")
+	raw, err := p.MarshalIndentJSONValue(value, "", "  ")
 	if err != nil {
 		return err
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // JournalInput names the original finite journal record fixture. The canonical
@@ -52,7 +52,7 @@ func journalStore(workspace, session string) (journal.Store, error) {
 // store; it never re-implements normalization or ordering.
 func Journal(raw json.RawMessage, workspace string) (JournalResult, error) {
 	var in JournalInput
-	if err := text16.Unmarshal(raw, &in); err != nil {
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return JournalResult{}, err
 	}
 	session := in.SessionID
@@ -73,7 +73,7 @@ func Journal(raw json.RawMessage, workspace string) (JournalResult, error) {
 	record := map[string]any{"schemaVersion": 1, "sessionId": session, "outcome": outcome, "stage": "development", "summary": "finite journal record"}
 	if in.LegacyDirectory {
 		legacy := map[string]any{"schemaVersion": 1, "iteration": 1, "sessionId": session, "outcome": outcome, "stage": "development", "summary": "finite journal record", "selfReport": in.SelfReport, "safeBypass": in.SafeBypass}
-		rawLegacy, err := text16.Marshal(legacy)
+		rawLegacy, err := p.MarshalJSONValue(legacy)
 		if err != nil {
 			return JournalResult{}, err
 		}

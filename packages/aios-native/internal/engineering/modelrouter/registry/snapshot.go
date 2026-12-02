@@ -1,9 +1,9 @@
 package registry
 
-import j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+import p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 
 type Snapshot struct {
-	Document j.Value
+	Document p.Value
 	File     string
 	Text     []byte
 	Revision [32]byte

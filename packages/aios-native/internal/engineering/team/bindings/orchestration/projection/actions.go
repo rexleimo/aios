@@ -1,7 +1,6 @@
 package projection
 
 import (
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
 	"unicode"
 )
@@ -9,7 +8,7 @@ import (
 // ActionTokens mirrors the source CLI fragment lexer. Tokens are data and are
 // never passed to a shell. Semantic command owners decide supported operations.
 func ActionTokens(raw string) []string {
-	raw = text16.TrimSpace(raw)
+	raw = strings.TrimSpace(raw)
 	found := false
 	for _, prefix := range []string{"aios ", "~/.aios/bin/aios ", "node scripts/aios.mjs "} {
 		if strings.HasPrefix(raw, prefix) {
@@ -22,42 +21,42 @@ func ActionTokens(raw string) []string {
 		return nil
 	}
 	tokens := []string{}
-	token := []uint16{}
-	var quote uint16
+	token := []rune{}
+	var quote rune
 	escaping := false
-	for _, unit := range text16.Units(raw) {
+	for _, r := range raw {
 		if escaping {
-			token = append(token, unit)
+			token = append(token, r)
 			escaping = false
 			continue
 		}
-		if unit == '\\' && quote != 0 {
+		if r == '\\' && quote != 0 {
 			escaping = true
 			continue
 		}
 		if quote != 0 {
-			if unit == quote {
+			if r == quote {
 				quote = 0
 			} else {
-				token = append(token, unit)
+				token = append(token, r)
 			}
 			continue
 		}
-		if unit == '\'' || unit == '"' {
-			quote = unit
+		if r == '\'' || r == '"' {
+			quote = r
 			continue
 		}
-		if unit == 0xfeff || unit != 0x85 && unicode.IsSpace(rune(unit)) {
+		if unicode.IsSpace(r) {
 			if len(token) > 0 {
-				tokens = append(tokens, text16.FromUnits(token))
+				tokens = append(tokens, string(token))
 				token = nil
 			}
 			continue
 		}
-		token = append(token, unit)
+		token = append(token, r)
 	}
 	if len(token) > 0 {
-		tokens = append(tokens, text16.FromUnits(token))
+		tokens = append(tokens, string(token))
 	}
 	return tokens
 }

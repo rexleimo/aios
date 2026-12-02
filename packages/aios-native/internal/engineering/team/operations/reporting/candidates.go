@@ -4,44 +4,45 @@ import (
 	"math"
 	"path/filepath"
 	"strings"
+	"unicode"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // CandidateFilter returns a presentation view. Draft IDs never authorize a skill
 // promotion, a memory write, or a workflow transition.
-func CandidateFilter(state j.Value, draft string) j.Value {
-	draft = text16.TrimSpace(draft)
+func CandidateFilter(state p.Value, draft string) p.Value {
+	draft = strings.TrimSpace(draft)
 	if draft == "" || !object(state) {
 		return state
 	}
-	recent := []j.Value{}
+	recent := []p.Value{}
 	for _, candidate := range list(state.Get("recentSkillCandidates")) {
 		if trim(candidate.Get("sourceDraftTargetId")) == draft {
 			recent = append(recent, candidate)
 		}
 	}
-	latest := j.Value{Kind: j.Null}
+	latest := p.Null()
 	if len(recent) > 0 {
 		latest = recent[0]
 	} else if v := state.Get("latestSkillCandidate"); object(v) && trim(v.Get("sourceDraftTargetId")) == draft {
 		latest = v
 	}
-	out := j.Obj()
+	out := p.Obj()
 	for _, key := range state.Keys() {
 		out.Set(key, state.Get(key))
 	}
-	out.Set("recentSkillCandidates", j.Arr(recent...))
+	out.Set("recentSkillCandidates", p.Arr(recent...))
 	out.Set("latestSkillCandidate", latest)
 	return out
 }
-func CandidateItems(state, options j.Value) []j.Value {
+
+func CandidateItems(state, options p.Value) []p.Value {
 	state = CandidateFilter(state, trim(options.Get("draftId")))
 	items := list(state.Get("recentSkillCandidates"))
 	if len(items) == 0 {
 		if latest := state.Get("latestSkillCandidate"); object(latest) {
-			items = []j.Value{latest}
+			items = []p.Value{latest}
 		}
 	}
 	limit := 6.0
@@ -50,35 +51,37 @@ func CandidateItems(state, options j.Value) []j.Value {
 	}
 	return items[:int(math.Min(float64(len(items)), limit))]
 }
-func candidateClip(value j.Value, maximum int, suffix string) string {
-	units := []uint16{}
+
+func candidateClip(value p.Value, maximum int, suffix string) string {
+	runes := []rune{}
 	space := false
-	for _, unit := range text16.Units(j.Coalesce(value, j.Str("")).JSString()) {
-		if text16.IsSpace(rune(unit)) {
-			if len(units) > 0 {
+	for _, r := range []rune(p.Coalesce(value, p.Str("")).String()) {
+		if unicode.IsSpace(r) {
+			if len(runes) > 0 {
 				space = true
 			}
 			continue
 		}
 		if space {
-			units = append(units, ' ')
+			runes = append(runes, ' ')
 			space = false
 		}
-		units = append(units, unit)
+		runes = append(runes, r)
 	}
-	if len(units) <= maximum {
-		return text16.FromUnits(units)
+	if len(runes) <= maximum {
+		return string(runes)
 	}
-	return text16.FromUnits(units[:maximum]) + suffix
+	return string(runes[:maximum]) + suffix
 }
-func candidateText(value j.Value, fallback string) string {
+
+func candidateText(value p.Value, fallback string) string {
 	if text := trim(value); text != "" {
 		return text
 	}
 	return fallback
 }
 
-func CandidateDetails(state, options j.Value) string {
+func CandidateDetails(state, options p.Value) string {
 	lines := []string{"", "Skill Candidates:"}
 	if options.Get("standalone").Truthy() {
 		lines = lines[1:]
@@ -106,7 +109,7 @@ func CandidateDetails(state, options j.Value) string {
 	return strings.Join(lines, "\n")
 }
 
-func CandidateArtifact(root, absolute string, artifact j.Value) (j.Value, error) {
+func CandidateArtifact(root, absolute string, artifact p.Value) (p.Value, error) {
 	relative, err := filepath.Rel(root, absolute)
 	if err != nil {
 		relative = absolute
@@ -117,7 +120,7 @@ func CandidateArtifact(root, absolute string, artifact j.Value) (j.Value, error)
 	valid := object(artifact)
 	source := artifact
 	if !valid {
-		source = j.Value{Kind: j.Null}
+		source = p.Null()
 	}
 	kind := trim(source.Get("kind"))
 	parseError := ""
@@ -127,20 +130,34 @@ func CandidateArtifact(root, absolute string, artifact j.Value) (j.Value, error)
 		parseError = "kind-mismatch"
 	}
 	candidate, cluster, evidence, review := source.Get("candidate"), source.Get("lessonCluster"), source.Get("evidence"), source.Get("review")
-	out := j.Obj(j.Field("artifactPath", j.Str(filepath.ToSlash(relative))), j.Field("persistedAt", j.Str(trim(source.Get("persistedAt")))), j.Field("generatedAt", j.Str(trim(source.Get("generatedAt")))), j.Field("kind", j.Str(kind)), j.Field("skillId", j.Str(trim(candidate.Get("skillId")))), j.Field("scope", j.Str(trim(candidate.Get("scope")))), j.Field("failureClass", j.Str(trim(cluster.Get("failureClass")))), j.Field("lessonKind", j.Str(trim(cluster.Get("kind")))))
+	out := p.Obj(
+		p.Field("artifactPath", p.Str(filepath.ToSlash(relative))),
+		p.Field("persistedAt", p.Str(trim(source.Get("persistedAt")))),
+		p.Field("generatedAt", p.Str(trim(source.Get("generatedAt")))),
+		p.Field("kind", p.Str(kind)),
+		p.Field("skillId", p.Str(trim(candidate.Get("skillId")))),
+		p.Field("scope", p.Str(trim(candidate.Get("scope")))),
+		p.Field("failureClass", p.Str(trim(cluster.Get("failureClass")))),
+		p.Field("lessonKind", p.Str(trim(cluster.Get("kind")))),
+	)
 	count := 0.0
 	if value := cluster.Get("count"); finite(value) {
 		count = math.Max(0, math.Floor(value.Num))
 	}
-	out.Set("lessonCount", j.Num(count))
-	out.Set("patchHint", j.Str(candidateClip(candidate.Get("patchHint"), 200, "...")))
+	out.Set("lessonCount", p.Num(count))
+	out.Set("patchHint", p.Str(candidateClip(candidate.Get("patchHint"), 200, "...")))
 	for _, entry := range []struct {
 		key   string
-		value j.Value
-	}{{"sourceArtifactPath", evidence.Get("sourceArtifactPath")}, {"sourceDraftTargetId", review.Get("sourceDraftTargetId")}, {"reviewStatus", review.Get("status")}, {"reviewMode", review.Get("mode")}} {
-		out.Set(entry.key, j.Str(trim(entry.value)))
+		value p.Value
+	}{
+		{"sourceArtifactPath", evidence.Get("sourceArtifactPath")},
+		{"sourceDraftTargetId", review.Get("sourceDraftTargetId")},
+		{"reviewStatus", review.Get("status")},
+		{"reviewMode", review.Get("mode")},
+	} {
+		out.Set(entry.key, p.Str(trim(entry.value)))
 	}
 	out.Set("raw", source)
-	out.Set("parseError", j.Str(parseError))
+	out.Set("parseError", p.Str(parseError))
 	return out, nil
 }

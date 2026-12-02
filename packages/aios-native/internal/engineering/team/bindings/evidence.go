@@ -12,8 +12,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state/dispatch"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // DispatchEvidence binds the application to the existing ContextDB store.
@@ -32,11 +31,11 @@ type DispatchEvidence struct {
 var _ application.EvidencePort = DispatchEvidence{}
 
 func (e DispatchEvidence) Persist(ctx context.Context, o application.Options, report map[string]any) error {
-	raw, err := text16.Marshal(report)
+	raw, err := p.MarshalJSONValue(report)
 	if err != nil {
 		return err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return err
 	}
@@ -50,7 +49,7 @@ func (e DispatchEvidence) Persist(ctx context.Context, o application.Options, re
 	}
 	run := value.Get("dispatchRun")
 	mode := dispatch.Mode(run)
-	eligible := run.Truthy() && (mode == "dry-run" || mode == "live") && (mode != "live" || run.Get("jobRuns").Kind == j.Array && len(run.Get("jobRuns").Items) > 0) && o.Session != ""
+	eligible := run.Truthy() && (mode == "dry-run" || mode == "live") && (mode != "live" || run.Get("jobRuns").Kind == p.ArrayKind && len(run.Get("jobRuns").Items) > 0) && o.Session != ""
 	if eligible {
 		if e.Data == nil {
 			return errors.New("canonical ContextDB dispatch evidence binding unavailable")

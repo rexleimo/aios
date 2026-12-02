@@ -6,7 +6,7 @@ import (
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type providerRegistry struct{ choices []string }
@@ -19,6 +19,7 @@ func (r providerRegistry) Provider(_ context.Context, name string) (views.Provid
 	}
 	return views.ProviderInfo{Choices: r.choices}, nil
 }
+
 func (r providerRegistry) FromRuntime(_ context.Context, name string) (string, bool, error) {
 	return name, true, nil
 }
@@ -31,74 +32,74 @@ func TestWatchdogOriginalCLIParserAndCanonicalRegistryErrors(t *testing.T) {
 		args     []string
 		help     bool
 		errText  string
-		expected j.Value
+		expected p.Value
 	}{
 		{
 			name: "defaults",
 			args: nil,
-			expected: j.Obj(
-				j.Field("provider", j.Str("codex")),
-				j.Field("sessionId", j.Str("")),
-				j.Field("resumeSessionId", j.Str("")),
-				j.Field("workers", j.Num(2)),
-				j.Field("json", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("codex")),
+				p.Field("sessionId", p.Str("")),
+				p.Field("resumeSessionId", p.Str("")),
+				p.Field("workers", p.Num(2)),
+				p.Field("json", p.Bool(false)),
 			),
 		},
 		{
 			name: "positional-and-json",
 			args: []string{"sess-pos", "--json"},
-			expected: j.Obj(
-				j.Field("provider", j.Str("codex")),
-				j.Field("sessionId", j.Str("sess-pos")),
-				j.Field("resumeSessionId", j.Str("")),
-				j.Field("workers", j.Num(2)),
-				j.Field("json", j.Bool(true)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("codex")),
+				p.Field("sessionId", p.Str("sess-pos")),
+				p.Field("resumeSessionId", p.Str("")),
+				p.Field("workers", p.Num(2)),
+				p.Field("json", p.Bool(true)),
 			),
 		},
 		{
 			name: "explicit-provider-workers-resume",
 			args: []string{"--provider=CLAUDE", "--workers", "4", "--resume", "sess-res"},
-			expected: j.Obj(
-				j.Field("provider", j.Str("claude")),
-				j.Field("sessionId", j.Str("sess-res")),
-				j.Field("resumeSessionId", j.Str("sess-res")),
-				j.Field("workers", j.Num(4)),
-				j.Field("json", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("claude")),
+				p.Field("sessionId", p.Str("sess-res")),
+				p.Field("resumeSessionId", p.Str("sess-res")),
+				p.Field("workers", p.Num(4)),
+				p.Field("json", p.Bool(false)),
 			),
 		},
 		{
 			name: "session-wins-over-resume",
 			args: []string{"--session", "sess-primary", "--resume", "sess-fallback"},
-			expected: j.Obj(
-				j.Field("provider", j.Str("codex")),
-				j.Field("sessionId", j.Str("sess-primary")),
-				j.Field("resumeSessionId", j.Str("sess-fallback")),
-				j.Field("workers", j.Num(2)),
-				j.Field("json", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("codex")),
+				p.Field("sessionId", p.Str("sess-primary")),
+				p.Field("resumeSessionId", p.Str("sess-fallback")),
+				p.Field("workers", p.Num(2)),
+				p.Field("json", p.Bool(false)),
 			),
 		},
 		{
 			name: "help-flag",
 			args: []string{"--help"},
 			help: true,
-			expected: j.Obj(
-				j.Field("provider", j.Str("codex")),
-				j.Field("sessionId", j.Str("")),
-				j.Field("resumeSessionId", j.Str("")),
-				j.Field("workers", j.Num(2)),
-				j.Field("json", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("codex")),
+				p.Field("sessionId", p.Str("")),
+				p.Field("resumeSessionId", p.Str("")),
+				p.Field("workers", p.Num(2)),
+				p.Field("json", p.Bool(false)),
 			),
 		},
 		{
 			name: "dangling-value-triggers-help",
 			args: []string{"--session"},
 			help: true,
-			expected: j.Obj(
-				j.Field("provider", j.Str("codex")),
-				j.Field("sessionId", j.Str("")),
-				j.Field("resumeSessionId", j.Str("")),
-				j.Field("workers", j.Num(2)),
-				j.Field("json", j.Bool(false)),
+			expected: p.Obj(
+				p.Field("provider", p.Str("codex")),
+				p.Field("sessionId", p.Str("")),
+				p.Field("resumeSessionId", p.Str("")),
+				p.Field("workers", p.Num(2)),
+				p.Field("json", p.Bool(false)),
 			),
 		},
 		{
@@ -132,7 +133,7 @@ func TestWatchdogOriginalCLIParserAndCanonicalRegistryErrors(t *testing.T) {
 			if err != nil || help != tc.help {
 				t.Fatalf("err=%v help=%v wantHelp=%v", err, help, tc.help)
 			}
-			projected := j.Obj()
+			projected := p.Obj()
 			for _, field := range fields {
 				projected.Set(field, actual.Get(field))
 			}

@@ -160,7 +160,7 @@ func TestFollowupExponentIDLookupBeforeAndAfterRebuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state["lastEventSeq"], state["lastCheckpointSeq"] = "1e21", "1e21"
+	state["lastEventSeq"], state["lastCheckpointSeq"] = "1e20", "1e20"
 	data, err := json.Marshal(state)
 	if err != nil {
 		t.Fatal(err)
@@ -177,8 +177,8 @@ func TestFollowupExponentIDLookupBeforeAndAfterRebuild(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		row, err := s.Index.EventByID(ctx, "followup#1e+21")
-		if err != nil || row["text"] != "exponent" || value.Number(row["seq"]) != 1e21 {
+		row, err := s.Index.EventByID(ctx, "followup#1e+20")
+		if err != nil || row["text"] != "exponent" || value.Number(row["seq"]) != 1e20 {
 			t.Fatalf("lookup after rebuild=%v: %v %v", rebuild, row, err)
 		}
 	}

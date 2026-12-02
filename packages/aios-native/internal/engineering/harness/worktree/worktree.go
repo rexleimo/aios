@@ -4,17 +4,16 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 func (m *Manager) Prepare(ctx context.Context, root string, o Options) (View, error) {
-	if o.BaseRef = text16.TrimSpace(o.BaseRef); o.BaseRef == "" {
+	if o.BaseRef = strings.TrimSpace(o.BaseRef); o.BaseRef == "" {
 		o.BaseRef = "HEAD"
 	}
-	v := View{Enabled: o.Enabled, BaseRef: o.BaseRef, Session: text16.TrimSpace(o.Session), Objective: text16.TrimSpace(o.Objective)}
+	v := View{Enabled: o.Enabled, BaseRef: o.BaseRef, Session: strings.TrimSpace(o.Session), Objective: strings.TrimSpace(o.Objective)}
 	if !o.Enabled {
 		return v, nil
 	}
@@ -63,7 +62,7 @@ func (m *Manager) Detect(ctx context.Context, v View) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	dirty, changed := text16.TrimSpace(status) != "", text16.TrimSpace(v.InitialHead) != "" && head != v.InitialHead
+	dirty, changed := strings.TrimSpace(status) != "", strings.TrimSpace(v.InitialHead) != "" && head != v.InitialHead
 	return Changes{Changed: dirty || changed, Dirty: dirty, HeadChanged: changed, Status: status, Head: head}, nil
 }
 
@@ -94,7 +93,7 @@ func (m *Manager) Finalize(ctx context.Context, root string, v View, o FinalizeO
 	if err != nil {
 		return v, err
 	}
-	status := strings.ToLower(text16.TrimSpace(o.Status))
+	status := strings.ToLower(strings.TrimSpace(o.Status))
 	preserveStatus := status == "blocked" || status == "human-gate" || status == "stopped" || status == "failed" || status == "backoff"
 	if !o.ForceCleanup && (o.PreserveOnChange && changes.Changed || preserveStatus) {
 		v.Preserved = true

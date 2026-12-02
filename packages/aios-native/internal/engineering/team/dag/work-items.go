@@ -2,7 +2,6 @@ package dag
 
 import (
 	"fmt"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"regexp"
 	"strings"
 )
@@ -10,9 +9,9 @@ import (
 var bulletPrefix = regexp.MustCompile(`^(?:[-*+]\s+|\d+[.)]\s+)`)
 
 func shortTitle(v string) string {
-	units := text16.Units(v)
-	if len(units) > 72 {
-		return text16.FromUnits(units[:71]) + "..."
+	runes := []rune(v)
+	if len(runes) > 72 {
+		return string(runes[:71]) + "..."
 	}
 	return v
 }
@@ -42,7 +41,7 @@ func NormalizeItems(items []WorkItem) []WorkItem {
 	out := []WorkItem{}
 	seen := map[string]bool{}
 	for n, item := range items {
-		item.ID = text16.TrimSpace(item.ID)
+		item.ID = strings.TrimSpace(item.ID)
 		if item.ID == "" {
 			item.ID = fmt.Sprintf("wi.%d", n+1)
 		}
@@ -51,10 +50,10 @@ func NormalizeItems(items []WorkItem) []WorkItem {
 			item.ID = fmt.Sprintf("%s-%d", base, suffix)
 		}
 		seen[item.ID] = true
-		item.Summary = text16.TrimSpace(item.Summary)
-		item.Title = text16.TrimSpace(item.Title)
-		item.Type = text16.TrimSpace(item.Type)
-		item.Source = text16.TrimSpace(item.Source)
+		item.Summary = strings.TrimSpace(item.Summary)
+		item.Title = strings.TrimSpace(item.Title)
+		item.Type = strings.TrimSpace(item.Type)
+		item.Source = strings.TrimSpace(item.Source)
 		if item.Summary == "" {
 			item.Summary = item.Title
 		}
@@ -70,13 +69,13 @@ func NormalizeItems(items []WorkItem) []WorkItem {
 		if item.Source == "" {
 			item.Source = "decomposer-mvp"
 		}
-		item.Status = text16.RootLower(text16.TrimSpace(item.Status))
+		item.Status = strings.ToLower(strings.TrimSpace(item.Status))
 		if item.Status == "" {
 			item.Status = "queued"
 		}
 		deps := []string{}
 		for _, dep := range item.Depends {
-			if dep = text16.TrimSpace(dep); dep != "" && dep != item.ID {
+			if dep = strings.TrimSpace(dep); dep != "" && dep != item.ID {
 				deps = append(deps, dep)
 			}
 		}
@@ -93,7 +92,7 @@ func NormalizeItems(items []WorkItem) []WorkItem {
 func NormalizeHints(raw []string) []string {
 	out := []string{}
 	for _, hint := range raw {
-		candidate := strings.TrimRight(strings.TrimLeft(text16.TrimSpace(hint), "`\"'([{<"), "`\"')]}>.,;:!?")
+		candidate := strings.TrimRight(strings.TrimLeft(strings.TrimSpace(hint), "`\"'([{<"), "`\"')]}>.,;:!?")
 		if candidate == "" || regexp.MustCompile(`(?i)^[a-z]+://`).MatchString(candidate) {
 			continue
 		}

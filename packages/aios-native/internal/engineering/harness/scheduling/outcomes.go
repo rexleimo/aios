@@ -2,8 +2,9 @@
 package scheduling
 
 import (
+	"encoding/json"
 	"errors"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 	"time"
 )
@@ -77,9 +78,6 @@ func Strings(v any) []string {
 	return out
 }
 func Normalize(in map[string]any, now time.Time) (Iteration, error) {
-	if err := validateStrings(in); err != nil {
-		return Iteration{}, err
-	}
 	session := Text(in["sessionId"])
 	if session == "" {
 		return Iteration{}, errors.New("solo iteration outcome requires sessionId")
@@ -193,8 +191,8 @@ func RunStatus(i Iteration) string {
 	return "running"
 }
 func Object(i Iteration) map[string]any {
-	b, _ := text16.Marshal(i)
+	b, _ := p.MarshalJSONValue(i)
 	var m map[string]any
-	_ = text16.Unmarshal(b, &m)
+	_ = json.Unmarshal(b, &m)
 	return m
 }

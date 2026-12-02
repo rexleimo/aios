@@ -2,10 +2,11 @@ package observer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"go/parser"
 	"go/token"
 	"os"
@@ -13,6 +14,30 @@ import (
 	"strconv"
 	"strings"
 )
+
+type observation struct {
+	ScenarioID   string         `json:"scenarioId"`
+	Op           string         `json:"op"`
+	Directory    string         `json:"directory"`
+	ValueSHA256  string         `json:"valueSHA256"`
+	Kind         string         `json:"kind"`
+	File         string         `json:"file"`
+	SHA256       string         `json:"sha256"`
+	Session      string         `json:"session"`
+	Row          map[string]any `json:"row"`
+	ActivationID string         `json:"activationId"`
+	Nonce        string         `json:"nonce"`
+	Command      string         `json:"command"`
+	Args         []string       `json:"args"`
+}
+
+func supported(op string) bool {
+	switch op {
+	case "file-policy", "normalize-work-options", "normalize-iteration", "normalize-handoff", "extract-handoff", "normalize-groupchat-config", "groupchat-rounds", "parse-harness-output", "retry-blocked", "persist-dispatch", "workflow-bind", "team-operations", "invoke-client", "pi-rpc", "normalize-outcome", "work", "build-dispatch-plan", "dispatch-jobs", "journal", "groupchat", "snapshot-rollback", "harness-command", "quota", "cadence-backoff":
+		return true
+	}
+	return false
+}
 
 func (h *Host) authority(ctx context.Context, request observation) error {
 	if request.Op != "workflow-bind" || (request.Kind != "before" && request.Kind != "after") {
@@ -22,7 +47,7 @@ func (h *Host) authority(ctx context.Context, request observation) error {
 	if err != nil {
 		return err
 	}
-	parameters, err := text16.Marshal(map[string]any{"activationId": request.ActivationID})
+	parameters, err := p.MarshalJSONValue(map[string]any{"activationId": request.ActivationID})
 	if err != nil {
 		return err
 	}
@@ -31,14 +56,14 @@ func (h *Host) authority(ctx context.Context, request observation) error {
 		return err
 	}
 	var value map[string]any
-	if err = text16.Unmarshal(stored, &value); err != nil {
+	if err = json.Unmarshal(stored, &value); err != nil {
 		return err
 	}
 	command, ok := value["command"].(map[string]any)
 	if !ok {
 		return errors.New("independent canonical command readback unavailable")
 	}
-	raw, err := text16.Marshal(command)
+	raw, err := p.MarshalJSONValue(command)
 	if err != nil {
 		return err
 	}

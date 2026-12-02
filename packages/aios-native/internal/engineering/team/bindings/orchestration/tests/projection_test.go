@@ -2,30 +2,30 @@ package orchestration_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/clarity"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/routing"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func compareProjection(t *testing.T, got, want j.Value) {
+func compareProjection(t *testing.T, got, want p.Value) {
 	t.Helper()
-	gb, err := j.Stringify(got, 0)
+	gb, err := p.Stringify(got, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := j.Stringify(want, 0)
+	wb, err := p.Stringify(want, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var actual, expected any
-	if err = text16.Unmarshal(gb, &actual); err != nil {
+	if err = json.Unmarshal(gb, &actual); err != nil {
 		t.Fatal(err)
 	}
-	if err = text16.Unmarshal(wb, &expected); err != nil {
+	if err = json.Unmarshal(wb, &expected); err != nil {
 		t.Fatal(err)
 	}
 	diffs := []string{}
@@ -35,9 +35,9 @@ func compareProjection(t *testing.T, got, want j.Value) {
 	}
 }
 
-func parseJSONValue(t *testing.T, raw string) j.Value {
+func parseJSONValue(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, err := j.Parse([]byte(raw))
+	v, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,10 +142,10 @@ func TestNativeRoleRoutingAllOriginalModelOverrides(t *testing.T) {
 	}
 }
 
-func TestNativeClarityOriginalThresholdsSignalsNegationAndUTF16(t *testing.T) {
-	longUTF16Prefix := strings.Repeat("😀", 75) + " auth token " + strings.Repeat("a", 20)
-	// 75*2 = 150 UTF-16 units + 12 (" auth token ") = 162 > 160 -> clipped at 159 UTF-16 units + "..."
-	clippedSample := text16.FromUnits(text16.Units(longUTF16Prefix)[:159]) + "..."
+func TestNativeClarityOriginalThresholdsSignalsNegationAndClip(t *testing.T) {
+	longPrefix := strings.Repeat("😀", 150) + " auth token " + strings.Repeat("a", 20)
+	// 150 + 12 (" auth token ") + 20 = 182 runes > 160 -> clipped at 159 runes + "..."
+	clippedSample := string([]rune(longPrefix)[:159]) + "..."
 
 	cases := []struct {
 		name      string
@@ -236,13 +236,13 @@ func TestNativeClarityOriginalThresholdsSignalsNegationAndUTF16(t *testing.T) {
 			}`,
 		},
 		{
-			name:      "sensitive-external-boundary-and-utf16-clip",
+			name:      "sensitive-external-boundary-and-clip",
 			sessionID: "",
 			report:    `{}`,
 			run: `{
 				"jobRuns":[{
 					"output":{"payload":{
-						"taskTitle":` + mustQuote(t, longUTF16Prefix) + `,
+						"taskTitle":` + mustQuote(t, longPrefix) + `,
 						"recommendations":["Run git push origin main after build"],
 						"filesTouched":["../outside.txt","src/ok.go"]
 					}}
@@ -290,7 +290,7 @@ func TestNativeClarityOriginalThresholdsSignalsNegationAndUTF16(t *testing.T) {
 
 func mustQuote(t *testing.T, s string) string {
 	t.Helper()
-	raw, err := text16.Marshal(s)
+	raw, err := p.MarshalJSONValue(s)
 	if err != nil {
 		t.Fatal(err)
 	}

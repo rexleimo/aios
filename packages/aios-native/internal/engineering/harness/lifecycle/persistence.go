@@ -6,14 +6,15 @@ import (
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
+	"strings"
 	"time"
 )
 
 func object(value any) map[string]any {
-	b, _ := text16.Marshal(value)
+	b, _ := p.MarshalJSONValue(value)
 	m := map[string]any{}
-	_ = text16.Unmarshal(b, &m)
+	_ = json.Unmarshal(b, &m)
 	if m == nil {
 		m = map[string]any{}
 	}
@@ -40,10 +41,10 @@ func (d Dependencies) persist(ctx context.Context, summary map[string]any, i sch
 		return nil, err
 	}
 	logs := []any{}
-	if text16.TrimSpace(turn.Prompt) != "" {
+	if strings.TrimSpace(turn.Prompt) != "" {
 		logs = append(logs, map[string]any{"ts": d.Store.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "kind": "prompt", "text": turn.Prompt})
 	}
-	if text16.TrimSpace(turn.Raw) != "" {
+	if strings.TrimSpace(turn.Raw) != "" {
 		logs = append(logs, map[string]any{"ts": d.Store.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "kind": "response", "text": turn.Raw})
 	}
 	for _, entry := range turn.Logs {

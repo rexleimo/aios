@@ -12,15 +12,14 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/hud"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
 
 type entry struct {
 	signature string
-	value     j.Value
+	value     p.Value
 	hits      int
 }
 type lane struct {
@@ -52,7 +51,7 @@ func (c *Cache) SessionNames(directory string, now time.Time) []string {
 		names := []string{}
 		for _, entry := range entries {
 			if entry.IsDir() {
-				if name := text16.TrimSpace(entry.Name()); name != "" {
+				if name := strings.TrimSpace(entry.Name()); name != "" {
 					names = append(names, name)
 				}
 			}
@@ -110,17 +109,17 @@ func openSignature(file string) (*os.File, string, error) {
 	}
 	return f, fmt.Sprintf("%d:%d:%d", info.ModTime().UnixNano(), changeTime(f, info), info.Size()), nil
 }
-func (c *Cache) JSON(file string) j.Value {
+func (c *Cache) JSON(file string) p.Value {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	key := text16.TrimSpace(file)
+	key := strings.TrimSpace(file)
 	if key == "" {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	f, signature, err := openSignature(file)
 	if err != nil {
 		c.json.drop(key)
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	defer f.Close()
 	if cached := c.json.entries[key]; cached != nil && cached.signature == signature {
@@ -130,16 +129,16 @@ func (c *Cache) JSON(file string) j.Value {
 			return cached.value
 		}
 	}
-	value := j.Value{Kind: j.Null}
+	value := p.Null()
 	if raw, err := io.ReadAll(f); err == nil {
-		if parsed, err := j.Parse([]byte(text16.DecodeUTF8(raw))); err == nil {
+		if parsed, err := p.Parse(raw); err == nil {
 			value = parsed
 		}
 	}
 	c.json.put(key, &entry{signature: signature, value: value}, 64)
 	return value
 }
-func (c *Cache) Tail(file string, maxBytes int, quality bool) j.Value {
+func (c *Cache) Tail(file string, maxBytes int, quality bool) p.Value {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	store := &c.checkpoint
@@ -150,14 +149,14 @@ func (c *Cache) Tail(file string, maxBytes int, quality bool) j.Value {
 	f, signature, err := openSignature(file)
 	if err != nil {
 		store.drop(key)
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	defer f.Close()
 	if cached := store.entries[key]; cached != nil && cached.signature == signature {
 		store.put(key, cached, 32)
 		return cached.value
 	}
-	value := j.Value{Kind: j.Null}
+	value := p.Null()
 	info, err := f.Stat()
 	if err == nil && info.Size() > 0 {
 		length := min(info.Size(), int64(maxBytes))
@@ -165,7 +164,7 @@ func (c *Cache) Tail(file string, maxBytes int, quality bool) j.Value {
 		raw := make([]byte, int(length))
 		_, err = f.ReadAt(raw, start)
 		if err == nil || err == io.EOF {
-			decoded := text16.DecodeUTF8(raw)
+			decoded := string(raw)
 			if start > 0 {
 				at := strings.Index(decoded, "\r\n")
 				if at < 0 {
@@ -179,11 +178,11 @@ func (c *Cache) Tail(file string, maxBytes int, quality bool) j.Value {
 			}
 			lines := strings.Split(decoded, "\n")
 			for n := len(lines) - 1; n >= 0; n-- {
-				line := text16.TrimSpace(lines[n])
+				line := strings.TrimSpace(lines[n])
 				if line == "" {
 					continue
 				}
-				parsed, err := j.Parse([]byte(line))
+				parsed, err := p.Parse([]byte(line))
 				if err != nil {
 					continue
 				}

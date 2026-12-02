@@ -8,8 +8,7 @@ import (
 	"os"
 	"time"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // ErrStopped is an explicit operator/UI stop. Context cancellation remains an
@@ -23,7 +22,7 @@ type NativeLoop struct {
 	Wait          func(context.Context, time.Duration) error
 }
 
-func (n NativeLoop) Watch(ctx context.Context, render Render, options j.Value) (exit int, returned error) {
+func (n NativeLoop) Watch(ctx context.Context, render Render, options p.Value) (exit int, returned error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -66,8 +65,8 @@ func (n NativeLoop) Watch(ctx context.Context, render Render, options j.Value) (
 		}
 	}
 	adaptive := options.Get("adaptiveInterval")
-	if !object(adaptive) || adaptive.Get("enabled").Kind == j.Boolean && !adaptive.Get("enabled").Bool {
-		adaptive = j.Value{Kind: j.Null}
+	if !object(adaptive) || adaptive.Get("enabled").Kind == p.BoolKind && !adaptive.Get("enabled").Bool {
+		adaptive = p.Null()
 	}
 	current := interval
 	if object(adaptive) {
@@ -76,10 +75,10 @@ func (n NativeLoop) Watch(ctx context.Context, render Render, options j.Value) (
 		if maximum < minimum {
 			maximum = minimum
 		}
-		copy := clone(adaptive)
-		copy.Set("minIntervalMs", j.Num(minimum))
-		copy.Set("maxIntervalMs", j.Num(maximum))
-		adaptive = copy
+		copied := p.Clone(adaptive)
+		copied.Set("minIntervalMs", p.Num(minimum))
+		copied.Set("maxIntervalMs", p.Num(maximum))
+		adaptive = copied
 		current = minimum
 	}
 	var ticker *time.Ticker
@@ -114,31 +113,31 @@ func (n NativeLoop) Watch(ctx context.Context, render Render, options j.Value) (
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		text, err := render(ctx)
+		frame, err := render(ctx)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return 0, err
 			}
-			if _, writeErr := fmt.Fprintf(stderr, "Watch render failed: %s\n", text16.UTF8(err.Error())); writeErr != nil {
+			if _, writeErr := fmt.Fprintf(stderr, "Watch render failed: %s\n", err.Error()); writeErr != nil {
 				return 1, writeErr
 			}
 			return 1, nil
 		}
-		changed := first || text != previous
+		changed := first || frame != previous
 		if changed {
 			clear := "\x1b[H"
 			if first {
 				clear = "\x1b[2J\x1b[H"
 			}
-			if _, err = io.WriteString(output, clear+text16.UTF8(text)+"\x1b[K\n\x1b[J"); err != nil {
+			if _, err = io.WriteString(output, clear+frame+"\x1b[K\n\x1b[J"); err != nil {
 				return 0, err
 			}
-			previous, first = text, false
+			previous, first = frame, false
 		}
 		if object(adaptive) {
-			step := clone(adaptive)
-			step.Set("changed", j.Bool(changed))
-			current = NextInterval(j.Num(current), step)
+			step := p.Clone(adaptive)
+			step.Set("changed", p.Bool(changed))
+			current = NextInterval(p.Num(current), step)
 		}
 		if err = wait(duration(current)); err != nil {
 			if errors.Is(err, ErrStopped) {

@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	c "github.com/rexleimo/aios/packages/aios-native/internal/engineering/learning/compatibility"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 const Endpoint = "https://api.typesafe.ai/v1/systemone"
@@ -102,16 +102,16 @@ func Ask(ctx context.Context, in AskInput) (Value, error) {
 	if !HasCredential(in.Options) {
 		return failure("credential-missing", "TYPESAFE_API_KEY is not set in this process"), nil
 	}
-	stateText := j.Coalesce(in.State, c.V("")).JSString()
-	if Trim(stateText) == "" && in.State.Kind != j.Object && in.State.Kind != j.Array {
+	stateText := p.Coalesce(in.State, c.V("")).String()
+	if Trim(stateText) == "" && in.State.Kind != p.ObjectKind && in.State.Kind != p.ArrayKind {
 		return failure("invalid-state", "state must be a non-empty string, object, or array"), nil
 	}
 	questions, errors := ValidateQuestions(in.Questions)
 	if len(errors) > 0 {
 		return failure("invalid-questions", "invalid questions: "+strings.Join(errors, "; ")), nil
 	}
-	body := c.O("state", in.State, "model", j.First(vc.Get("model"), c.V("jev-latest")), "questions", questions)
-	serialized, e := j.Stringify(body, 0)
+	body := c.O("state", in.State, "model", p.First(vc.Get("model"), c.V("jev-latest")), "questions", questions)
+	serialized, e := p.Stringify(body, 0)
 	if e != nil {
 		return Value{}, e
 	}
@@ -120,11 +120,11 @@ func Ask(ctx context.Context, in AskInput) (Value, error) {
 		session = &Session{}
 	}
 	if session.Calls >= vc.Get("maxCallsPerSession").Num {
-		return failure("budget-calls-exceeded", fmt.Sprintf("session call budget exhausted (%s/%s)", j.NumberString(session.Calls), vc.Get("maxCallsPerSession").JSString())), nil
+		return failure("budget-calls-exceeded", fmt.Sprintf("session call budget exhausted (%s/%s)", p.FormatNumber(session.Calls), vc.Get("maxCallsPerSession").String())), nil
 	}
-	length := len(text16.Units(string(serialized)))
+	length := utf8.RuneCount(serialized)
 	if float64(length) > vc.Get("maxInputChars").Num {
-		return failure("budget-input-exceeded", fmt.Sprintf("request is %d chars, over the %s char limit", length, vc.Get("maxInputChars").JSString())), nil
+		return failure("budget-input-exceeded", fmt.Sprintf("request is %d chars, over the %s char limit", length, vc.Get("maxInputChars").String())), nil
 	}
 	if in.TransportUnavailable {
 		return failure("transport-unavailable", "no fetch implementation is available in this runtime"), nil
@@ -197,13 +197,13 @@ func Ask(ctx context.Context, in AskInput) (Value, error) {
 		if e != nil {
 			return failure("invalid-response", fmt.Sprintf("response is not valid JSON (%s)", e), c.O("requestId", requestID)), nil
 		}
-		if payload.Kind != j.Object || payload.Get("answers").Kind != j.Object {
+		if payload.Kind != p.ObjectKind || payload.Get("answers").Kind != p.ObjectKind {
 			return failure("invalid-response", "response is missing an answers map", c.O("requestId", requestID)), nil
 		}
 		answers := c.O()
 		for _, id := range questions.Keys() {
 			answer := payload.Get("answers").Get(id)
-			if answer.Kind == j.Undefined {
+			if answer.Kind == p.Missing {
 				return failure("invalid-response", fmt.Sprintf("response is missing an answer for %q", id), c.O("requestId", requestID)), nil
 			}
 			checked, errors := ValidateAnswer(id, questions.Get(id), answer)

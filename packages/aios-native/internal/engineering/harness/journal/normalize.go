@@ -1,9 +1,9 @@
 package journal
 
 import (
+	"encoding/json"
 	"fmt"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"math"
 	"path/filepath"
 	"sort"
@@ -12,41 +12,41 @@ import (
 	"time"
 )
 
-func sourceText(v j.Value, fallback string) string {
+func sourceText(v p.Value, fallback string) string {
 	if !v.Nullish() {
-		if s := text16.TrimSpace(v.JSString()); s != "" {
+		if s := strings.TrimSpace(v.String()); s != "" {
 			return s
 		}
 	}
 	return fallback
 }
-func sourceNumber(v j.Value, minimum float64) float64 {
-	if v.Kind != j.Number || math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
+func sourceNumber(v p.Value, minimum float64) float64 {
+	if v.Kind != p.NumberKind || math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
 		return minimum
 	}
 	return math.Max(minimum, math.Floor(v.Num))
 }
-func sourceFinite(v j.Value) j.Value {
-	if v.Kind == j.Number && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) {
+func sourceFinite(v p.Value) p.Value {
+	if v.Kind == p.NumberKind && !math.IsNaN(v.Num) && !math.IsInf(v.Num, 0) {
 		return v
 	}
-	return j.Value{Kind: j.Null}
+	return p.Null()
 }
-func sourceStrings(v j.Value) j.Value {
-	result := j.Arr()
+func sourceStrings(v p.Value) p.Value {
+	result := p.Arr()
 	seen := map[string]bool{}
-	if v.Kind == j.Array {
+	if v.Kind == p.ArrayKind {
 		for _, entry := range v.Items {
 			s := sourceText(entry, "")
 			if s != "" && !seen[s] {
-				result.Items = append(result.Items, j.Str(s))
+				result.Items = append(result.Items, p.Str(s))
 				seen[s] = true
 			}
 		}
 	}
 	return result
 }
-func sourceStage(v j.Value, optional bool) string {
+func sourceStage(v p.Value, optional bool) string {
 	s := strings.ToLower(sourceText(v, ""))
 	if optional && s == "" {
 		return ""
@@ -57,20 +57,20 @@ func sourceStage(v j.Value, optional bool) string {
 	}
 	return "development"
 }
-func sourceObject(v j.Value) bool { return v.Kind == j.Object || v.Kind == j.Array }
-func spread(target *j.Value, v j.Value) {
-	if v.Kind == j.Object {
+func sourceObject(v p.Value) bool { return v.Kind == p.ObjectKind || v.Kind == p.ArrayKind }
+func spread(target *p.Value, v p.Value) {
+	if v.Kind == p.ObjectKind {
 		for _, key := range v.Keys() {
 			target.Set(key, v.Get(key))
 		}
-	} else if v.Kind == j.Array {
+	} else if v.Kind == p.ArrayKind {
 		for index, value := range v.Items {
 			target.Set(strconv.Itoa(index), value)
 		}
 	}
 }
-func fields(values map[string]j.Value) j.Value {
-	v := j.Obj()
+func fields(values map[string]p.Value) p.Value {
+	v := p.Obj()
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
@@ -81,117 +81,117 @@ func fields(values map[string]j.Value) j.Value {
 	}
 	return v
 }
-func mapValue(v map[string]any) (j.Value, error) {
-	raw, err := text16.Marshal(v)
+func mapValue(v map[string]any) (p.Value, error) {
+	raw, err := p.MarshalJSONValue(v)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	return j.Parse(raw)
+	return p.Parse(raw)
 }
-func valueMap(v j.Value) (map[string]any, error) {
+func valueMap(v p.Value) (map[string]any, error) {
 	raw, err := v.RawJSON()
 	if err != nil {
 		return nil, err
 	}
 	var result map[string]any
-	err = text16.Unmarshal(raw, &result)
+	err = json.Unmarshal(raw, &result)
 	return result, err
 }
 
-func SourcePacing(v j.Value) j.Value {
+func SourcePacing(v p.Value) p.Value {
 	if !sourceObject(v) {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
-	spend := j.Arr()
-	if raw := v.Get("quota").Get("spend"); raw.Kind == j.Array {
+	spend := p.Arr()
+	if raw := v.Get("quota").Get("spend"); raw.Kind == p.ArrayKind {
 		for _, entry := range raw.Items {
-			ts, slots := entry.Get("ts").JSNumber(), entry.Get("slots").JSNumber()
+			ts, slots := entry.Get("ts").Number(), entry.Get("slots").Number()
 			if !math.IsNaN(ts) && !math.IsNaN(slots) && !math.IsInf(ts, 0) && !math.IsInf(slots, 0) {
-				spend.Items = append(spend.Items, j.Obj(j.Field("ts", j.Num(ts)), j.Field("slots", j.Num(slots))))
+				spend.Items = append(spend.Items, p.Obj(p.Field("ts", p.Num(ts)), p.Field("slots", p.Num(slots))))
 			}
 		}
 	}
-	cadence, decision := j.Value{Kind: j.Null}, j.Value{Kind: j.Null}
+	cadence, decision := p.Null(), p.Null()
 	if c := v.Get("cadence"); sourceObject(c) {
-		class := j.Value{Kind: j.Null}
+		class := p.Null()
 		if text := sourceText(c.Get("cadenceClass"), ""); text != "" {
-			class = j.Str(text)
+			class = p.Str(text)
 		}
-		cadence = j.Obj(j.Field("cadenceClass", class), j.Field("delayMs", j.Num(sourceNumber(c.Get("delayMs"), 0))), j.Field("untilMs", sourceFinite(c.Get("untilMs"))))
+		cadence = p.Obj(p.Field("cadenceClass", class), p.Field("delayMs", p.Num(sourceNumber(c.Get("delayMs"), 0))), p.Field("untilMs", sourceFinite(c.Get("untilMs"))))
 	}
 	if d := v.Get("lastDecision"); sourceObject(d) {
-		class := j.Value{Kind: j.Null}
+		class := p.Null()
 		if text := sourceText(d.Get("cadenceClass"), ""); text != "" {
-			class = j.Str(text)
+			class = p.Str(text)
 		}
-		decision = j.Obj(j.Field("action", j.Str(sourceText(d.Get("action"), ""))), j.Field("reasonCode", j.Str(sourceText(d.Get("reasonCode"), ""))), j.Field("nextWakeMs", j.Num(sourceNumber(d.Get("nextWakeMs"), 0))), j.Field("cadenceClass", class))
+		decision = p.Obj(p.Field("action", p.Str(sourceText(d.Get("action"), ""))), p.Field("reasonCode", p.Str(sourceText(d.Get("reasonCode"), ""))), p.Field("nextWakeMs", p.Num(sourceNumber(d.Get("nextWakeMs"), 0))), p.Field("cadenceClass", class))
 	}
-	return j.Obj(j.Field("quota", j.Obj(j.Field("spend", spend))), j.Field("cadence", cadence), j.Field("consecutiveNoop", j.Num(sourceNumber(v.Get("consecutiveNoop"), 0))), j.Field("lastDecision", decision))
+	return p.Obj(p.Field("quota", p.Obj(p.Field("spend", spend))), p.Field("cadence", cadence), p.Field("consecutiveNoop", p.Num(sourceNumber(v.Get("consecutiveNoop"), 0))), p.Field("lastDecision", decision))
 }
-func SourceWorktree(v j.Value) j.Value {
-	result := j.Obj(j.Field("enabled", j.Bool(v.Get("enabled").Kind == j.Boolean && v.Get("enabled").Bool)))
+func SourceWorktree(v p.Value) p.Value {
+	result := p.Obj(p.Field("enabled", p.Bool(v.Get("enabled").Kind == p.BoolKind && v.Get("enabled").Bool)))
 	for _, key := range []string{"baseRef", "path", "workspacePath", "initialHead", "cleanupReason"} {
 		fallback := ""
 		if key == "baseRef" {
 			fallback = "HEAD"
 		}
 		if key == "cleanupReason" {
-			result.Set("preserved", j.Bool(v.Get("preserved").Kind == j.Boolean && v.Get("preserved").Bool))
+			result.Set("preserved", p.Bool(v.Get("preserved").Kind == p.BoolKind && v.Get("preserved").Bool))
 		}
-		result.Set(key, j.Str(sourceText(v.Get(key), fallback)))
+		result.Set(key, p.Str(sourceText(v.Get(key), fallback)))
 	}
 	return result
 }
-func SourceSummary(v j.Value, now time.Time) (j.Value, error) {
+func SourceSummary(v p.Value, now time.Time) (p.Value, error) {
 	session := sourceText(v.Get("sessionId"), "")
 	if session == "" {
-		return j.Value{}, fmt.Errorf("solo run summary requires sessionId")
+		return p.Value{}, fmt.Errorf("solo run summary requires sessionId")
 	}
-	result := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("kind", j.Str("solo-harness.run-summary")), j.Field("sessionId", j.Str(session)))
+	result := p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("kind", p.Str("solo-harness.run-summary")), p.Field("sessionId", p.Str(session)))
 	for _, entry := range []struct{ key, fallback string }{{"objective", ""}, {"status", "running"}, {"provider", "codex"}, {"clientId", "codex-cli"}, {"profile", "standard"}} {
-		result.Set(entry.key, j.Str(sourceText(v.Get(entry.key), entry.fallback)))
+		result.Set(entry.key, p.Str(sourceText(v.Get(entry.key), entry.fallback)))
 	}
 	for _, key := range []string{"aiosRootDir", "workspaceRoot"} {
 		s := sourceText(v.Get(key), "")
 		if s != "" {
 			absolute, err := filepath.Abs(s)
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 			s = absolute
 		}
-		result.Set(key, j.Str(s))
+		result.Set(key, p.Str(s))
 	}
-	result.Set("iterationCount", j.Num(sourceNumber(v.Get("iterationCount"), 0)))
-	result.Set("lastIteration", j.Num(sourceNumber(v.Get("lastIteration"), 0)))
-	result.Set("lastOutcome", j.Str(sourceText(v.Get("lastOutcome"), "")))
-	result.Set("lastFailureClass", j.Str(sourceText(v.Get("lastFailureClass"), "none")))
-	result.Set("lastStage", j.Str(sourceStage(v.Get("lastStage"), true)))
+	result.Set("iterationCount", p.Num(sourceNumber(v.Get("iterationCount"), 0)))
+	result.Set("lastIteration", p.Num(sourceNumber(v.Get("lastIteration"), 0)))
+	result.Set("lastOutcome", p.Str(sourceText(v.Get("lastOutcome"), "")))
+	result.Set("lastFailureClass", p.Str(sourceText(v.Get("lastFailureClass"), "none")))
+	result.Set("lastStage", p.Str(sourceStage(v.Get("lastStage"), true)))
 	result.Set("latestEvidence", sourceStrings(v.Get("latestEvidence")))
-	result.Set("stopRequested", j.Bool(v.Get("stopRequested").Kind == j.Boolean && v.Get("stopRequested").Bool))
-	backoff := j.Obj(j.Field("consecutiveInfraFailures", j.Num(0)), j.Field("nextDelayMs", j.Num(0)), j.Field("until", j.Value{Kind: j.Null}))
+	result.Set("stopRequested", p.Bool(v.Get("stopRequested").Kind == p.BoolKind && v.Get("stopRequested").Bool))
+	backoff := p.Obj(p.Field("consecutiveInfraFailures", p.Num(0)), p.Field("nextDelayMs", p.Num(0)), p.Field("until", p.Null()))
 	spread(&backoff, v.Get("backoff"))
 	result.Set("backoff", backoff)
 	result.Set("pacing", SourcePacing(v.Get("pacing")))
 	result.Set("worktree", SourceWorktree(v.Get("worktree")))
-	continuity := j.Obj()
+	continuity := p.Obj()
 	for _, key := range []string{"markdownPath", "jsonPath"} {
-		continuity.Set(key, j.Str(sourceText(v.Get("continuity").Get(key), "")))
+		continuity.Set(key, p.Str(sourceText(v.Get("continuity").Get(key), "")))
 	}
 	result.Set("continuity", continuity)
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
-	result.Set("createdAt", j.Str(sourceText(v.Get("createdAt"), stamp)))
-	result.Set("updatedAt", j.Str(sourceText(v.Get("updatedAt"), stamp)))
+	result.Set("createdAt", p.Str(sourceText(v.Get("createdAt"), stamp)))
+	result.Set("updatedAt", p.Str(sourceText(v.Get("updatedAt"), stamp)))
 	return result, nil
 }
-func SourceIteration(v j.Value, now time.Time) (j.Value, error) {
+func SourceIteration(v p.Value, now time.Time) (p.Value, error) {
 	session := sourceText(v.Get("sessionId"), "")
 	if session == "" {
-		return j.Value{}, fmt.Errorf("solo iteration outcome requires sessionId")
+		return p.Value{}, fmt.Errorf("solo iteration outcome requires sessionId")
 	}
-	result := fields(map[string]j.Value{"schemaVersion": j.Num(1), "kind": j.Str("solo-harness.iteration"), "sessionId": j.Str(session), "iteration": j.Num(sourceNumber(v.Get("iteration"), 1)), "stage": j.Str(sourceStage(v.Get("stage"), false)), "shouldStop": j.Bool(v.Get("shouldStop").Kind == j.Boolean && v.Get("shouldStop").Bool)})
+	result := fields(map[string]p.Value{"schemaVersion": p.Num(1), "kind": p.Str("solo-harness.iteration"), "sessionId": p.Str(session), "iteration": p.Num(sourceNumber(v.Get("iteration"), 1)), "stage": p.Str(sourceStage(v.Get("stage"), false)), "shouldStop": p.Bool(v.Get("shouldStop").Kind == p.BoolKind && v.Get("shouldStop").Bool)})
 	for key, fallback := range map[string]string{"outcome": "failed", "summary": "No summary recorded.", "nextAction": "", "failureClass": "none", "backoffAction": "none", "checkpointStatus": "running", "createdAt": now.UTC().Format("2006-01-02T15:04:05.000Z")} {
-		result.Set(key, j.Str(sourceText(v.Get(key), fallback)))
+		result.Set(key, p.Str(sourceText(v.Get(key), fallback)))
 	}
 	for _, key := range []string{"evidence", "keyChanges", "keyLearnings"} {
 		result.Set(key, sourceStrings(v.Get(key)))
@@ -199,7 +199,7 @@ func SourceIteration(v j.Value, now time.Time) (j.Value, error) {
 	return result, nil
 }
 
-func (s Store) AppendSource(v j.Value, entries []any) (map[string]any, error) {
+func (s Store) AppendSource(v p.Value, entries []any) (map[string]any, error) {
 	now, _ := time.Parse(time.RFC3339Nano, s.now())
 	normalized, err := SourceIteration(v, now)
 	if err != nil {

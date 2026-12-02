@@ -7,7 +7,8 @@ import (
 
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/hud"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestOriginalHUDRenderAllPresetsAndWatchMetadataThroughPublicSDK(t *testing.T) {
@@ -154,25 +155,58 @@ func TestOriginalHUDRenderAllPresetsAndWatchMetadataThroughPublicSDK(t *testing.
 				"\n" +
 				"Dispatch: (none)\n",
 		},
+		{
+			name:   "minimal-preset-blocked-zero-jobs",
+			inputs: `{"state":{"selection":{"sessionId":"sess-zero"},"latestDispatch":{"ok":false,"blockedJobs":0}},"options":{"preset":"minimal"}}`,
+			expected: "session=sess-zero\n" +
+				"dispatch=blocked(0)\n",
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			request, _ := j.Stringify(j.Obj(
-				j.Field("schemaVersion", j.Num(1)),
-				j.Field("op", j.Str("team-hud-render")),
-				j.Field("inputs", mustJSON(t, tc.inputs)),
+			request, _ := p.Stringify(p.Obj(
+				p.Field("schemaVersion", p.Num(1)),
+				p.Field("op", p.Str("team-hud-render")),
+				p.Field("inputs", mustJSON(t, tc.inputs)),
 			), 0)
 			var output bytes.Buffer
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{}); err != nil {
 				t.Fatal(err)
 			}
-			result, err := j.Parse(output.Bytes())
+			result, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if result.Kind != j.String || result.Text != tc.expected {
+			if result.Kind != p.StringKind || result.Text != tc.expected {
 				t.Fatalf("original HUD renderer bytes changed\nnative=%q\nsource=%q", result.Text, tc.expected)
+			}
+		})
+	}
+}
+
+func TestHUDMinimalBlockedZeroRendersZeroCount(t *testing.T) {
+	options := mustJSON(t, `{"preset":"minimal"}`)
+	for _, tc := range []struct {
+		name  string
+		state string
+		want  string
+	}{
+		{
+			name:  "explicit-zero-blocked-jobs",
+			state: `{"selection":{"sessionId":"sess-zero"},"latestDispatch":{"ok":false,"blockedJobs":0}}`,
+			want:  "session=sess-zero\ndispatch=blocked(0)\n",
+		},
+		{
+			name:  "missing-blocked-jobs-defaults-to-zero",
+			state: `{"selection":{"sessionId":"sess-missing"},"latestDispatch":{"ok":false}}`,
+			want:  "session=sess-missing\ndispatch=blocked(0)\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := hud.Render(mustJSON(t, tc.state), options)
+			if got != tc.want {
+				t.Fatalf("hud.Render minimal blocked(0) mismatch\ngot=%q\nwant=%q", got, tc.want)
 			}
 		})
 	}

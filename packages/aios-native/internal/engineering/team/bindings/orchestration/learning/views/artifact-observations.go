@@ -12,15 +12,14 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting/hud"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type artifactIndex struct {
 	at, mtime                int64
 	names, dispatchNames     []string
 	latestName, dispatchName string
-	latest, dispatch         j.Value
+	latest, dispatch         p.Value
 }
 
 func (o *Operations) clock() time.Time {
@@ -29,20 +28,20 @@ func (o *Operations) clock() time.Time {
 	}
 	return time.Now()
 }
-func (o *Operations) dispatchSummary(ctx context.Context, data *store.Store, session, provider string, meta j.Value, includeHindsight bool) (j.Value, error) {
+func (o *Operations) dispatchSummary(ctx context.Context, data *store.Store, session, provider string, meta p.Value, includeHindsight bool) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	dispatch, refs, artifacts, err := o.dispatchArtifacts(ctx, data, session, 6)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	candidate, _, err := o.candidateArtifacts(ctx, data, session, 0)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	quality := o.files.Tail(data.SessionPaths(session).Events, 400000, true)
-	hindsight := j.Value{Kind: j.Null}
+	hindsight := p.Null()
 	if includeHindsight {
 		// Hindsight's optional JSON reader ignores absent files but rejects malformed
 		// JSON. Summary catches that failure; ordinary HUD artifact readers stay safe.
@@ -61,7 +60,7 @@ func (o *Operations) dispatchSummary(ctx context.Context, data *store.Store, ses
 					readable = false
 					break
 				}
-				if _, parseErr := j.Parse([]byte(text16.DecodeUTF8(raw))); parseErr != nil {
+				if _, parseErr := p.Parse(raw); parseErr != nil {
 					readable = false
 					break
 				}
@@ -70,11 +69,11 @@ func (o *Operations) dispatchSummary(ctx context.Context, data *store.Store, ses
 		if readable {
 			hindsight, err = learning.Hindsight(ctx, meta, refs, artifacts, o.Registry, o.clock())
 			if err != nil {
-				return j.Value{}, err
+				return p.Value{}, err
 			}
 		}
 	}
-	return j.Obj(j.Field("latestDispatch", dispatch), j.Field("latestSkillCandidate", candidate), j.Field("latestQualityGate", quality), j.Field("dispatchHindsight", hindsight), j.Field("dispatchFixHint", learning.DispatchFixHint(session, hindsight, text(dispatch.Get("artifactPath")), o.clock()))), nil
+	return p.Obj(p.Field("latestDispatch", dispatch), p.Field("latestSkillCandidate", candidate), p.Field("latestQualityGate", quality), p.Field("dispatchHindsight", hindsight), p.Field("dispatchFixHint", learning.DispatchFixHint(session, hindsight, text(dispatch.Get("artifactPath")), o.clock()))), nil
 }
 
 type artifactCache struct {
@@ -84,7 +83,7 @@ type artifactCache struct {
 }
 
 func artifactName(raw, prefix string) bool {
-	value := []byte(text16.TrimSpace(raw))
+	value := []byte(strings.TrimSpace(raw))
 	for i, b := range value {
 		if b >= 'A' && b <= 'Z' {
 			value[i] = b + ('a' - 'A')
@@ -164,20 +163,20 @@ func (o *Operations) artifactIndex(data *store.Store, session string) *artifactI
 	return index
 }
 
-func (o *Operations) candidateArtifacts(ctx context.Context, data *store.Store, session string, limit int) (j.Value, []j.Value, error) {
+func (o *Operations) candidateArtifacts(ctx context.Context, data *store.Store, session string, limit int) (p.Value, []p.Value, error) {
 	c := &o.artifacts
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, nil, err
+		return p.Value{}, nil, err
 	}
 	index := o.artifactIndex(data, session)
 	if len(index.names) == 0 {
-		return j.Value{Kind: j.Null}, []j.Value{}, nil
+		return p.Null(), []p.Value{}, nil
 	}
-	read := func(name string) (j.Value, error) {
+	read := func(name string) (p.Value, error) {
 		if err := ctx.Err(); err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		absolute := filepath.Join(data.SessionPaths(session).Dir, "artifacts", name)
 		return reporting.CandidateArtifact(data.WorkspaceRoot, absolute, safeJSON(absolute))
@@ -186,16 +185,16 @@ func (o *Operations) candidateArtifacts(ctx context.Context, data *store.Store, 
 	if !index.latest.Truthy() {
 		index.latest, err = read(index.latestName)
 		if err != nil {
-			return j.Value{}, nil, err
+			return p.Value{}, nil, err
 		}
 	}
-	recent := []j.Value{}
+	recent := []p.Value{}
 	for _, name := range index.names[:min(len(index.names), max(0, limit))] {
 		item := index.latest
 		if name != index.latestName {
 			item, err = read(name)
 			if err != nil {
-				return j.Value{}, nil, err
+				return p.Value{}, nil, err
 			}
 		}
 		recent = append(recent, item)
@@ -203,17 +202,17 @@ func (o *Operations) candidateArtifacts(ctx context.Context, data *store.Store, 
 	return index.latest, recent, nil
 }
 
-func (o *Operations) dispatchArtifacts(ctx context.Context, data *store.Store, session string, limit int) (j.Value, []j.Value, map[string]j.Value, error) {
+func (o *Operations) dispatchArtifacts(ctx context.Context, data *store.Store, session string, limit int) (p.Value, []p.Value, map[string]p.Value, error) {
 	c := &o.artifacts
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, nil, nil, err
+		return p.Value{}, nil, nil, err
 	}
 	index := o.artifactIndex(data, session)
-	references := []j.Value{}
-	artifacts := map[string]j.Value{}
-	latest := j.Value{Kind: j.Null}
+	references := []p.Value{}
+	artifacts := map[string]p.Value{}
+	latest := p.Null()
 	if len(index.dispatchNames) == 0 {
 		return latest, references, artifacts, nil
 	}
@@ -225,12 +224,12 @@ func (o *Operations) dispatchArtifacts(ctx context.Context, data *store.Store, s
 	latest = index.dispatch
 	for _, name := range index.dispatchNames[:min(len(index.dispatchNames), max(0, limit))] {
 		if err := ctx.Err(); err != nil {
-			return j.Value{}, nil, nil, err
+			return p.Value{}, nil, nil, err
 		}
 		absolute := filepath.Join(directory, name)
 		relative, _ := filepath.Rel(data.WorkspaceRoot, absolute)
 		relative = strings.ReplaceAll(relative, "\\", "/")
-		references = append(references, j.Obj(j.Field("artifactPath", j.Str(relative))))
+		references = append(references, p.Obj(p.Field("artifactPath", p.Str(relative))))
 		if name == index.dispatchName && object(latest.Get("raw")) {
 			artifacts[relative] = latest.Get("raw")
 		} else {

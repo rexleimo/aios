@@ -1,8 +1,7 @@
 package journal
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 	"time"
 )
@@ -15,11 +14,11 @@ func clone(m map[string]any) map[string]any {
 	return out
 }
 func text(m map[string]any, key, fallback string) string {
-	raw, err := text16.Marshal(m[key])
+	raw, err := p.MarshalJSONValue(m[key])
 	if err != nil {
 		return fallback
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return fallback
 	}
@@ -45,7 +44,7 @@ func (s Store) NormalizeSummary(in map[string]any) (map[string]any, error) {
 	return valueMap(normalized)
 }
 func (s Store) Summary() (map[string]any, error) {
-	if sourceText(j.Str(s.Session), "") == "" {
+	if sourceText(p.Str(s.Session), "") == "" {
 		return nil, nil
 	}
 	raw := ReadJSON(s.Paths()["summaryPath"])

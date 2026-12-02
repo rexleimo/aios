@@ -4,19 +4,20 @@ import (
 	"context"
 	"errors"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // StreamPort is an explicit caller-owned watch channel. It carries presentation
 // text and continuation decisions; no process or workflow authority crosses it.
 type StreamPort interface {
-	Open(context.Context, j.Value) error
+	Open(context.Context, p.Value) error
 	Frame(context.Context, string) (bool, error)
 	Close(context.Context) error
 }
+
 type StreamLoop struct{ Port StreamPort }
 
-func (s StreamLoop) Watch(ctx context.Context, render Render, options j.Value) (exit int, returned error) {
+func (s StreamLoop) Watch(ctx context.Context, render Render, options p.Value) (exit int, returned error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}

@@ -4,7 +4,7 @@ package team
 import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Options = application.Options
@@ -26,7 +26,7 @@ type Result = application.Result
 func NormalizeWork(input Options, env map[string]string) (Options, error) {
 	return application.NormalizeWork(input, env)
 }
-func NormalizeWorkValue(raw, env j.Value) (j.Value, error) {
+func NormalizeWorkValue(raw, env p.Value) (p.Value, error) {
 	return application.NormalizeWorkValue(raw, env)
 }
 func Simulate(plan dag.Plan, dispatch dag.Dispatch) []dag.Run {

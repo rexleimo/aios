@@ -3,7 +3,7 @@ package history
 import (
 	"sort"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -22,7 +22,8 @@ func (c *counter) add(key string) {
 	}
 	c.values[key]++
 }
-func (c counter) top(field string) j.Value {
+
+func (c counter) top(field string) p.Value {
 	keys := append([]string{}, c.keys...)
 	comparator := collate.New(language.AmericanEnglish)
 	sort.SliceStable(keys, func(a, b int) bool {
@@ -31,29 +32,29 @@ func (c counter) top(field string) j.Value {
 		}
 		return comparator.CompareString(keys[a], keys[b]) < 0
 	})
-	rows := []j.Value{}
+	rows := []p.Value{}
 	for _, key := range keys[:min(5, len(keys))] {
-		rows = append(rows, j.Obj(j.Field(field, j.Str(key)), j.Field("count", j.Num(float64(c.values[key])))))
+		rows = append(rows, p.Obj(p.Field(field, p.Str(key)), p.Field("count", p.Num(float64(c.values[key])))))
 	}
-	return j.Arr(rows...)
+	return p.Arr(rows...)
 }
 
-func Summary(value j.Value) j.Value {
+func Summary(value p.Value) p.Value {
 	records := array(value)
 	blocked, unstable := 0, 0
 	failures, qualityFailures, fixes, jobs, signals := counter{}, counter{}, counter{}, counter{}, counter{}
 	skillKeys := []string{}
-	skillRows := map[string]j.Value{}
+	skillRows := map[string]p.Value{}
 	skillCounts := map[string]int{}
 	for _, record := range records {
 		if dispatch := record.Get("dispatch"); object(dispatch) {
-			if ok := dispatch.Get("ok"); ok.Kind == j.Boolean && !ok.Bool {
+			if ok := dispatch.Get("ok"); ok.Kind == p.BoolKind && !ok.Bool {
 				blocked++
 			}
 		}
 		hindsight := record.Get("dispatchHindsight")
 		if !object(hindsight) {
-			hindsight = j.Value{}
+			hindsight = p.Value{}
 		}
 		if count(hindsight.Get("pairsAnalyzed")) > 0 && (count(hindsight.Get("repeatedBlockedTurns")) > 0 || count(hindsight.Get("regressions")) > 0) {
 			unstable++
@@ -79,7 +80,12 @@ func Summary(value j.Value) j.Value {
 				key := skill + "::" + suffix
 				if _, exists := skillRows[key]; !exists {
 					skillKeys = append(skillKeys, key)
-					skillRows[key] = j.Obj(j.Field("skillId", j.Str(skill)), j.Field("failureClass", nullable(j.Str(failure))), j.Field("scope", nullable(j.Str(scope))), j.Field("count", j.Num(0)))
+					skillRows[key] = p.Obj(
+						p.Field("skillId", p.Str(skill)),
+						p.Field("failureClass", nullable(p.Str(failure))),
+						p.Field("scope", nullable(p.Str(scope))),
+						p.Field("count", p.Num(0)),
+					)
 				}
 				skillCounts[key]++
 			}
@@ -105,13 +111,23 @@ func Summary(value j.Value) j.Value {
 		if order := comparator.CompareString(text(l.Get("skillId")), text(r.Get("skillId"))); order != 0 {
 			return order < 0
 		}
-		return comparator.CompareString(j.First(l.Get("failureClass"), l.Get("scope"), j.Str("")).JSString(), j.First(r.Get("failureClass"), r.Get("scope"), j.Str("")).JSString()) < 0
+		return comparator.CompareString(p.First(l.Get("failureClass"), l.Get("scope"), p.Str("")).String(), p.First(r.Get("failureClass"), r.Get("scope"), p.Str("")).String()) < 0
 	})
-	skills := []j.Value{}
+	skills := []p.Value{}
 	for _, key := range skillKeys[:min(5, len(skillKeys))] {
 		row := skillRows[key]
-		row.Set("count", j.Num(float64(skillCounts[key])))
+		row.Set("count", p.Num(float64(skillCounts[key])))
 		skills = append(skills, row)
 	}
-	return j.Obj(j.Field("total", j.Num(float64(len(records)))), j.Field("dispatchBlocked", j.Num(float64(blocked))), j.Field("hindsightUnstable", j.Num(float64(unstable))), j.Field("topFailures", failures.top("failureClass")), j.Field("topQualityFailures", qualityFailures.top("failureCategory")), j.Field("topFixHints", fixes.top("targetId")), j.Field("topJobs", jobs.top("jobId")), j.Field("topSkillCandidates", j.Arr(skills...)), j.Field("topInsightSignals", signals.top("signalId")))
+	return p.Obj(
+		p.Field("total", p.Num(float64(len(records)))),
+		p.Field("dispatchBlocked", p.Num(float64(blocked))),
+		p.Field("hindsightUnstable", p.Num(float64(unstable))),
+		p.Field("topFailures", failures.top("failureClass")),
+		p.Field("topQualityFailures", qualityFailures.top("failureCategory")),
+		p.Field("topFixHints", fixes.top("targetId")),
+		p.Field("topJobs", jobs.top("jobId")),
+		p.Field("topSkillCandidates", p.Arr(skills...)),
+		p.Field("topInsightSignals", signals.top("signalId")),
+	)
 }

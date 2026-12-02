@@ -15,7 +15,7 @@ import (
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type statusRegistry struct {
@@ -115,23 +115,23 @@ func TestSDKStatusStreamActualCanonicalWatchMatchesOriginalFramesAndJoins(t *tes
 		CacheNow: func() time.Time { return at },
 	}
 
-	options, err := j.Parse([]byte(`{"sessionId":"` + sessionID + `","provider":"codex","preset":"minimal","watch":true,"intervalMs":"auto"}`))
+	options, err := p.Parse([]byte(`{"sessionId":"` + sessionID + `","provider":"codex","preset":"minimal","watch":true,"intervalMs":"auto"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLoopOptions, err := j.Parse([]byte(`{"intervalMs":250,"adaptiveInterval":{"minIntervalMs":250,"maxIntervalMs":2000,"backoffMultiplier":2}}`))
+	wantLoopOptions, err := p.Parse([]byte(`{"intervalMs":250,"adaptiveInterval":{"minIntervalMs":250,"maxIntervalMs":2000,"backoffMultiplier":2}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantFrames := j.Arr(
-		j.Str("session="+sessionID+" | provider=codex | agent=codex-cli | status=running | updatedAt=2026-04-01T10:00:00.000Z\n"+
+	wantFrames := p.Arr(
+		p.Str("session="+sessionID+" | provider=codex | agent=codex-cli | status=running | updatedAt=2026-04-01T10:00:00.000Z\n"+
 			"dispatch=blocked(1) jobs=1/2 blk=1 tool=codex-cli:1/2\n"+
 			"watch: render=auto(250-2000ms) data-refresh=auto(250-2000ms) fast=off data-age=0ms\n"),
-		j.Str("session="+sessionID+" | provider=codex | agent=codex-cli | status=running | updatedAt=2026-04-01T10:00:00.000Z\n"+
+		p.Str("session="+sessionID+" | provider=codex | agent=codex-cli | status=running | updatedAt=2026-04-01T10:00:00.000Z\n"+
 			"dispatch=blocked(1) jobs=1/2 blk=1 tool=codex-cli:1/2\n"+
 			"watch: render=auto(250-2000ms) data-refresh=auto(250-2000ms) fast=off data-age=0ms stalled=on(1500ms>=1000ms tools=codex-cli:1/2(r=0 b=1 q=0))\n"),
 	)
-	wantResult := j.Obj(j.Field("exitCode", j.Num(0)))
+	wantResult := p.Obj(p.Field("exitCode", p.Num(0)))
 
 	input, inputWriter := io.Pipe()
 	outputReader, output := io.Pipe()
@@ -155,7 +155,7 @@ func TestSDKStatusStreamActualCanonicalWatchMatchesOriginalFramesAndJoins(t *tes
 	if err = encoder.Encode(map[string]any{"schemaVersion": 1, "op": "team-status", "inputs": options, "callbacks": []string{"status"}}); err != nil {
 		t.Fatal(err)
 	}
-	frames := j.Arr()
+	frames := p.Arr()
 	closed, opened := 0, 0
 	finished := false
 	for {
@@ -177,16 +177,16 @@ func TestSDKStatusStreamActualCanonicalWatchMatchesOriginalFramesAndJoins(t *tes
 			if message.Kind != "status" {
 				t.Fatal("unexpected callback", message.Kind)
 			}
-			call, err := j.Parse(message.Inputs)
+			call, err := p.Parse(message.Inputs)
 			if err != nil {
 				t.Fatal(err)
 			}
-			reply := j.Value{Kind: j.Null}
+			reply := p.Null()
 			switch call.Get("method").Text {
 			case "open":
 				opened++
-				got, _ := j.Stringify(call.Get("input"), 0)
-				want, _ := j.Stringify(wantLoopOptions, 0)
+				got, _ := p.Stringify(call.Get("input"), 0)
+				want, _ := p.Stringify(wantLoopOptions, 0)
 				if !bytes.Equal(got, want) {
 					t.Fatalf("watch metadata native=%s source=%s", got, want)
 				}
@@ -197,7 +197,7 @@ func TestSDKStatusStreamActualCanonicalWatchMatchesOriginalFramesAndJoins(t *tes
 				if more {
 					at = times[next]
 				}
-				reply = j.Obj(j.Field("continue", j.Bool(more)))
+				reply = p.Obj(p.Field("continue", p.Bool(more)))
 			case "close":
 				closed++
 			default:
@@ -218,17 +218,17 @@ func TestSDKStatusStreamActualCanonicalWatchMatchesOriginalFramesAndJoins(t *tes
 			if !finished || message.Error != "" {
 				t.Fatal("result before owner barrier or operation failure", finished, message.Error)
 			}
-			actual, err := j.Parse(message.Result)
+			actual, err := p.Parse(message.Result)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := j.Stringify(actual, 0)
-			want, _ := j.Stringify(wantResult, 0)
+			got, _ := p.Stringify(actual, 0)
+			want, _ := p.Stringify(wantResult, 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("original status return native=%s source=%s", got, want)
 			}
-			got, _ = j.Stringify(frames, 0)
-			want, _ = j.Stringify(wantFrames, 0)
+			got, _ = p.Stringify(frames, 0)
+			want, _ = p.Stringify(wantFrames, 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("actual stream lost original watch frames\nnative=%s\nsource=%s", got, want)
 			}

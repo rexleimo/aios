@@ -8,14 +8,14 @@ import (
 	"strconv"
 	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 // Source text generation is inside the post-artifact try block. Its shape
 // errors must remain late failures, preserving the initial artifact on disk.
-func validateHeadline(run j.Value) error {
+func validateHeadline(run p.Value) error {
 	jobs := run.Get("jobRuns")
-	if jobs.Kind != j.Array {
+	if jobs.Kind != p.ArrayKind {
 		return errors.New("dispatchRun.jobRuns.filter is not a function")
 	}
 	for _, job := range jobs.Items {
@@ -28,26 +28,17 @@ func validateHeadline(run j.Value) error {
 		return errors.New("Cannot read properties of undefined or null (reading 'length')")
 	}
 	length := registry.Get("length")
-	if length.Kind == j.Number && length.Num > 0 && registry.Kind != j.Array {
+	if length.Kind == p.NumberKind && length.Num > 0 && registry.Kind != p.ArrayKind {
 		return errors.New("dispatchRun.executorRegistry.join is not a function")
-	}
-	if registry.Kind == j.Array {
-		for _, item := range registry.Items {
-			if !item.Nullish() {
-				if err := item.CheckCoercion(); err != nil {
-					return err
-				}
-			}
-		}
 	}
 	return nil
 }
 
-func Cost(raw j.Value) map[string]any {
+func Cost(raw p.Value) map[string]any {
 	result := map[string]any{}
 	for _, name := range []string{"inputTokens", "outputTokens", "totalTokens", "usd"} {
 		value := float64(0)
-		if n := raw.Get(name); n.Kind == j.Number && !math.IsNaN(n.Num) && !math.IsInf(n.Num, 0) {
+		if n := raw.Get(name); n.Kind == p.NumberKind && !math.IsNaN(n.Num) && !math.IsInf(n.Num, 0) {
 			value = math.Max(0, n.Num)
 		}
 		if name == "usd" {
@@ -85,23 +76,23 @@ func fixed4(value float64) float64 {
 	result, _ := strconv.ParseFloat(decimal, 64)
 	return result
 }
-func blockedCount(run j.Value) int {
+func blockedCount(run p.Value) int {
 	count := 0
 	for _, job := range array(run.Get("jobRuns")) {
-		if job.Get("status").Kind == j.String && job.Get("status").Text == "blocked" {
+		if job.Get("status").Kind == p.StringKind && job.Get("status").Text == "blocked" {
 			count++
 		}
 	}
 	return count
 }
-func Headline(report j.Value) string {
+func Headline(report p.Value) string {
 	run := report.Get("dispatchRun")
 	registry := []string{}
 	for _, item := range array(run.Get("executorRegistry")) {
 		if item.Nullish() {
 			registry = append(registry, "")
 		} else {
-			registry = append(registry, item.JSString())
+			registry = append(registry, item.String())
 		}
 	}
 	executors := "none"
@@ -109,37 +100,37 @@ func Headline(report j.Value) string {
 		executors = strings.Join(registry, ",")
 	}
 	prefix := fmt.Sprintf("orchestrate %s", Mode(run))
-	suffix := fmt.Sprintf("blueprint=%s jobs=%d", report.Get("blueprint").JSString(), len(array(run.Get("jobRuns"))))
+	suffix := fmt.Sprintf("blueprint=%s jobs=%d", report.Get("blueprint").String(), len(array(run.Get("jobRuns"))))
 	if run.Get("ok").Truthy() {
 		return prefix + " ready: " + suffix + " executors=" + executors
 	}
 	return fmt.Sprintf("%s blocked: %s blocked=%d executors=%s", prefix, suffix, blockedCount(run), executors)
 }
-func EventText(report j.Value, artifact string) string {
+func EventText(report p.Value, artifact string) string {
 	run := report.Get("dispatchRun")
-	text := fmt.Sprintf("%s | task=%s | artifact=%s | finalOutputs=%d", Headline(report), report.Get("taskTitle").JSString(), artifact, len(array(run.Get("finalOutputs"))))
+	text := fmt.Sprintf("%s | task=%s | artifact=%s | finalOutputs=%d", Headline(report), report.Get("taskTitle").String(), artifact, len(array(run.Get("finalOutputs"))))
 	cost := Cost(run.Get("cost"))
 	parts := []string{}
 	if n := cost["totalTokens"].(float64); n > 0 {
-		parts = append(parts, "tokens="+j.NumberString(n))
+		parts = append(parts, "tokens="+p.FormatNumber(n))
 	}
 	if n := cost["usd"].(float64); n > 0 {
-		parts = append(parts, "usd="+j.NumberString(n))
+		parts = append(parts, "usd="+p.FormatNumber(n))
 	}
 	if cost["inputTokens"].(float64) > 0 || cost["outputTokens"].(float64) > 0 || len(parts) > 0 {
 		text += " | cost=" + strings.Join(parts, " ")
 	}
 	return text
 }
-func CheckpointSummary(report j.Value) string {
+func CheckpointSummary(report p.Value) string {
 	run := report.Get("dispatchRun")
 	label := "blocked"
 	if run.Get("ok").Truthy() {
 		label = "ready"
 	}
-	return fmt.Sprintf("Recorded orchestrate %s %s for %s; jobs=%d; blocked=%d.", Mode(run), label, report.Get("taskTitle").JSString(), len(array(run.Get("jobRuns"))), blockedCount(run))
+	return fmt.Sprintf("Recorded orchestrate %s %s for %s; jobs=%d; blocked=%d.", Mode(run), label, report.Get("taskTitle").String(), len(array(run.Get("jobRuns"))), blockedCount(run))
 }
-func NextActions(report j.Value, artifact string) []string {
+func NextActions(report p.Value, artifact string) []string {
 	run := report.Get("dispatchRun")
 	if !run.Get("ok").Truthy() {
 		return []string{"Inspect blocked handoffs in " + artifact, "Resolve merge-gate conflicts before rerunning orchestration"}

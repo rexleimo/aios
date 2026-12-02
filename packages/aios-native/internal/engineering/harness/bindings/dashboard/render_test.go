@@ -5,19 +5,19 @@ import (
 	"testing"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/bindings/dashboard"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func parseFixture(t *testing.T, raw string) j.Value {
+func parseFixture(t *testing.T, raw string) p.Value {
 	t.Helper()
-	value, err := j.Parse([]byte(raw))
+	value, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatalf("parse dashboard fixture: %v", err)
 	}
 	return value
 }
 
-func TestDashboardRenderEscapingUTF16AndEmptyFallbacks(t *testing.T) {
+func TestDashboardRenderEscapingRunesAndEmptyFallbacks(t *testing.T) {
 	data := parseFixture(t, `{
 		"generatedAt": "2026-12-01T00:00:00Z <script>",
 		"sessions": [
@@ -74,7 +74,7 @@ func TestDashboardRenderEscapingUTF16AndEmptyFallbacks(t *testing.T) {
 		"<h2>Turn Settlements (rex, tail 1)</h2>",
 		"<td>act-&lt;1&gt;</td>",
 		"<td>advance (tests &amp; lint &quot;green&quot;)</td>",
-		"<code>012345678901234567😀…</code>",
+		"<code>012345678901234567😀9…</code>",
 		"rex work items: 2 · dream proposals: 4 (pending&lt;1&gt;: 3, approved: 1)",
 		"<td>v2.0 &lt;ready&gt;</td>",
 	} {

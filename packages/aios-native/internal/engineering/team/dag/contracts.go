@@ -4,8 +4,7 @@ package dag
 import (
 	"context"
 	"encoding/json"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Phase struct {
@@ -153,17 +152,17 @@ type SnapshotPort interface {
 
 func (l Launch) MarshalJSON() ([]byte, error) {
 	type plain Launch
-	raw, err := text16.Marshal(plain(l))
+	raw, err := p.MarshalJSONValue(plain(l))
 	if err != nil {
 		return nil, err
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		return nil, err
 	}
 	if l.OutputType == "merged-handoff" {
-		value.Set("canEditFiles", j.Value{})
-		value.Set("ownedPathPrefixes", j.Value{})
+		value.Set("canEditFiles", p.Value{})
+		value.Set("ownedPathPrefixes", p.Value{})
 	}
-	return j.Stringify(value, 0)
+	return p.Stringify(value, 0)
 }

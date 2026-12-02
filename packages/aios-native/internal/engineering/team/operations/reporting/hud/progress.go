@@ -3,18 +3,19 @@ package hud
 import (
 	"math"
 	"sort"
+	"strings"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
 
-func counts() j.Value {
-	return j.Obj(j.Field("total", j.Num(0)), j.Field("queued", j.Num(0)), j.Field("running", j.Num(0)), j.Field("blocked", j.Num(0)), j.Field("done", j.Num(0)))
+func counts() p.Value {
+	return p.Obj(p.Field("total", p.Num(0)), p.Field("queued", p.Num(0)), p.Field("running", p.Num(0)), p.Field("blocked", p.Num(0)), p.Field("done", p.Num(0)))
 }
-func progressStatus(raw j.Value) string {
-	switch text16.RootLower(text(raw)) {
+
+func progressStatus(raw p.Value) string {
+	switch strings.ToLower(text(raw)) {
 	case "blocked", "needs-input":
 		return "blocked"
 	case "running":
@@ -24,22 +25,24 @@ func progressStatus(raw j.Value) string {
 	}
 	return "queued"
 }
-func increment(out *j.Value, key string) {
-	out.Set("total", j.Num(out.Get("total").Num+1))
-	out.Set(key, j.Num(out.Get(key).Num+1))
+
+func increment(out *p.Value, key string) {
+	out.Set("total", p.Num(out.Get("total").Num+1))
+	out.Set(key, p.Num(out.Get(key).Num+1))
 }
-func ratio(out *j.Value) {
+
+func ratio(out *p.Value) {
 	value := 0.0
 	if total := out.Get("total").Num; total > 0 {
 		value = math.Floor(out.Get("done").Num/total*1000+0.5) / 1000
 	}
-	out.Set("completionRatio", j.Num(value))
+	out.Set("completionRatio", p.Num(value))
 }
 
-func Progress(run, plan j.Value) j.Value {
+func Progress(run, plan p.Value) p.Value {
 	jobs, turns := items(run.Get("jobRuns")), items(plan.Get("jobs"))
 	if len(jobs) == 0 && len(turns) == 0 {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	planTypes := map[string]string{}
 	for _, turn := range turns {
@@ -48,7 +51,7 @@ func Progress(run, plan j.Value) j.Value {
 		}
 	}
 	totals := counts()
-	tools := map[string]j.Value{}
+	tools := map[string]p.Value{}
 	order := []string{}
 	add := func(kind, status string) {
 		increment(&totals, status)
@@ -102,9 +105,9 @@ func Progress(run, plan j.Value) j.Value {
 		}
 		return comparator.CompareString(order[a], order[b]) < 0
 	})
-	rows := []j.Value{}
+	rows := []p.Value{}
 	for _, kind := range order {
-		row := j.Obj(j.Field("tool", j.Str(kind)))
+		row := p.Obj(p.Field("tool", p.Str(kind)))
 		value := tools[kind]
 		for _, key := range value.Keys() {
 			row.Set(key, value.Get(key))
@@ -112,5 +115,5 @@ func Progress(run, plan j.Value) j.Value {
 		ratio(&row)
 		rows = append(rows, row)
 	}
-	return j.Obj(j.Field("jobs", totals), j.Field("tools", j.Arr(rows...)))
+	return p.Obj(p.Field("jobs", totals), p.Field("tools", p.Arr(rows...)))
 }

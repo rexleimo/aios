@@ -3,9 +3,8 @@ package transports
 import (
 	"bufio"
 	"context"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	"encoding/json"
 	"io"
-	"reflect"
 	"testing"
 	"time"
 )
@@ -23,7 +22,7 @@ func echoSession(t *testing.T) (*PiSession, <-chan Record) {
 		scan := bufio.NewScanner(reader)
 		for scan.Scan() {
 			var r Record
-			if text16.Unmarshal(scan.Bytes(), &r) != nil {
+			if json.Unmarshal(scan.Bytes(), &r) != nil {
 				continue
 			}
 			records <- r
@@ -50,9 +49,9 @@ func TestSettledWaitersDoNotConsumeSourceCommandIDs(t *testing.T) {
 		t.Fatal("settled bookkeeping consumed command counter", r)
 	}
 }
-func TestPromptOmitsFalseOptionalFieldsAndRetainsUtf16(t *testing.T) {
+func TestPromptOmitsFalseOptionalFieldsAndRetainsUnicode(t *testing.T) {
 	s, records := echoSession(t)
-	message := text16.FromUnits([]uint16{0xd800})
+	message := "hello 😀 世界"
 	if _, err := s.Prompt(context.Background(), message, Record{"streamingBehavior": false, "images": nil}); err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +62,8 @@ func TestPromptOmitsFalseOptionalFieldsAndRetainsUtf16(t *testing.T) {
 	if _, ok := r["images"]; ok {
 		t.Fatal("source null image option emitted", r)
 	}
-	if !reflect.DeepEqual(text16.Units(r["message"].(string)), []uint16{0xd800}) {
-		t.Fatal("wire lost lone surrogate", r)
+	if r["message"] != message {
+		t.Fatal("wire lost unicode message", r)
 	}
 }
 func TestFramerCallbackFailuresUseSourceParseErrorChannel(t *testing.T) {

@@ -6,13 +6,11 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-// Patterns have ASCII-only case folding, matching the source's non-Unicode /i.
-// These source patterns use no lookaround; JS whitespace and dot are explicit.
 var errorPattern = regexp.MustCompile(`\b(error|failed|failure|exception|traceback|panic|fatal)\b`)
 var keyPattern = regexp.MustCompile(`[a-z]:\\|\.m?[jt]s:\d+|\.tsx?:\d+|\.py:\d+|\.rs:\d+|\.go:\d+|exit code|status`)
 var pathPattern = regexp.MustCompile(`[a-z]:\\[^ "'\n]+|[^ "'\n]+\.[cm]?[jt]sx?:\d+|[^ "'\n]+\.py:\d+|[^ "'\n]+\.rs:\d+|[^ "'\n]+\.go:\d+`)
@@ -36,35 +34,35 @@ func lowerASCII(s string) string {
 	}
 	return string(b)
 }
-func unitLen(s string) int { return len(text16.Units(s)) }
+func runeLen(s string) int { return utf8.RuneCountInString(s) }
 func clip(s string, n int) string {
-	u := text16.Units(s)
-	if len(u) > n {
-		u = u[:n]
+	r := []rune(s)
+	if len(r) > n {
+		r = r[:n]
 	}
-	return text16.FromUnits(u)
+	return string(r)
 }
-func lowSignal(s string) bool { return unitLen(s) >= 160 && !lowPattern.MatchString(lowerASCII(s)) }
+func lowSignal(s string) bool { return runeLen(s) >= 160 && !lowPattern.MatchString(lowerASCII(s)) }
 func trimLine(line string) string {
-	s := j.Trim(line)
+	s := strings.TrimSpace(line)
 	if strings.Contains(s, "cliCommand=") {
-		if unitLen(s) <= 240 {
+		if runeLen(s) <= 240 {
 			return s
 		}
 		if m := codexPattern.FindStringSubmatch(s); m != nil {
 			return m[1]
 		}
-		for _, p := range promptPatterns {
-			s = p.ReplaceAllString(s, "${1}[prompt omitted]")
+		for _, pat := range promptPatterns {
+			s = pat.ReplaceAllString(s, "${1}[prompt omitted]")
 		}
 		return clip(s, 240)
 	}
-	if unitLen(s) <= 240 {
+	if runeLen(s) <= 240 {
 		return s
 	}
 	signals := []string{}
 	folded := lowerASCII(s)
-	if m := pathPattern.FindStringIndex(folded); m != nil && unitLen(s[m[0]:m[1]]) <= 160 {
+	if m := pathPattern.FindStringIndex(folded); m != nil && runeLen(s[m[0]:m[1]]) <= 160 {
 		signals = append(signals, "path="+s[m[0]:m[1]])
 	}
 	if m := errorPattern.FindString(folded); m != "" {
@@ -74,10 +72,10 @@ func trimLine(line string) string {
 	if len(signals) > 0 {
 		ending = "; " + strings.Join(signals, "; ")
 	}
-	return "[long line omitted: " + strconv.Itoa(unitLen(s)) + " chars" + ending + "]"
+	return "[long line omitted: " + strconv.Itoa(runeLen(s)) + " chars" + ending + "]"
 }
-func sliceEnd(n int, v j.Value) int {
-	x := v.JSNumber()
+func sliceEnd(n int, v p.Value) int {
+	x := v.Number()
 	if math.IsNaN(x) || x == 0 {
 		return 0
 	}
@@ -94,32 +92,25 @@ func sliceEnd(n int, v j.Value) int {
 	return i
 }
 
-// Shrink mirrors the public shrinkToolOutput export, including coercion of
-// limits and fallback sampling's source-defined continue-before-limit behavior.
-func Shrink(raw, exit, limits j.Value) (j.Value, error) {
-	if err := raw.CheckCoercion(); err != nil {
-		return j.Value{}, err
-	}
-	text := j.Coalesce(raw, j.Str("")).JSString()
+// Shrink compacts raw tool output into bounded summary, keyLines, and errors.
+func Shrink(raw, exit, limits p.Value) (p.Value, error) {
+	text := p.Coalesce(raw, p.Str("")).String()
 	errors, keys := []string{}, []string{}
 	if text == "" {
 		return shrinkResult("", keys, errors, "", "empty"), nil
 	}
-	if limits.Kind == j.Null {
-		return j.Value{}, fmt.Errorf("Cannot read properties of null (reading 'maxErrorLines')")
+	if limits.Kind == p.NullKind {
+		return p.Value{}, fmt.Errorf("limits must not be null")
 	}
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines)-1; i++ {
 		lines[i] = strings.TrimSuffix(lines[i], "\r")
 	}
-	errorLimit := j.Coalesce(limits.Get("maxErrorLines"), j.Num(8))
+	errorLimit := p.Coalesce(limits.Get("maxErrorLines"), p.Num(8))
 	for _, line := range lines {
 		if errorPattern.MatchString(lowerASCII(line)) {
 			errors = append(errors, trimLine(line))
-			if err := errorLimit.CheckCoercion(); err != nil {
-				return j.Value{}, err
-			}
-			if float64(len(errors)) >= errorLimit.JSNumber() {
+			if float64(len(errors)) >= errorLimit.Number() {
 				break
 			}
 		}
@@ -128,7 +119,7 @@ func Shrink(raw, exit, limits j.Value) (j.Value, error) {
 	for _, s := range errors {
 		seen[s] = true
 	}
-	keyLimit := j.Coalesce(limits.Get("maxKeyLines"), j.Num(12))
+	keyLimit := p.Coalesce(limits.Get("maxKeyLines"), p.Num(12))
 	for _, line := range lines {
 		s := trimLine(line)
 		if s == "" || seen[s] {
@@ -138,10 +129,7 @@ func Shrink(raw, exit, limits j.Value) (j.Value, error) {
 		if controlPattern.MatchString(folded) || keyPattern.MatchString(folded) {
 			keys = append(keys, s)
 			seen[s] = true
-			if err := keyLimit.CheckCoercion(); err != nil {
-				return j.Value{}, err
-			}
-			if float64(len(keys)) >= keyLimit.JSNumber() {
+			if float64(len(keys)) >= keyLimit.Number() {
 				break
 			}
 		}
@@ -162,15 +150,12 @@ func Shrink(raw, exit, limits j.Value) (j.Value, error) {
 				continue
 			}
 			if lowSignal(s) {
-				keys = append(keys, "[long low-signal line omitted: "+strconv.Itoa(unitLen(s))+" chars]")
+				keys = append(keys, "[long low-signal line omitted: "+strconv.Itoa(runeLen(s))+" chars]")
 				continue
 			}
 			keys = append(keys, s)
 			seen[s] = true
-			if err := keyLimit.CheckCoercion(); err != nil {
-				return j.Value{}, err
-			}
-			if float64(len(keys)) >= keyLimit.JSNumber() {
+			if float64(len(keys)) >= keyLimit.Number() {
 				break
 			}
 		}
@@ -186,24 +171,18 @@ func Shrink(raw, exit, limits j.Value) (j.Value, error) {
 				continue
 			}
 			if lowSignal(s) {
-				s = "[long low-signal line omitted: " + strconv.Itoa(unitLen(s)) + " chars]"
+				s = "[long low-signal line omitted: " + strconv.Itoa(runeLen(s)) + " chars]"
 			}
 			parts = append(parts, s)
 		}
-		summaryLimit := j.Coalesce(limits.Get("maxSummaryLines"), j.Num(8))
-		if err := summaryLimit.CheckCoercion(); err != nil {
-			return j.Value{}, err
-		}
+		summaryLimit := p.Coalesce(limits.Get("maxSummaryLines"), p.Num(8))
 		end := sliceEnd(len(parts), summaryLimit)
 		summary = strings.Join(parts[:end], " | ")
 		if summary == "" {
-			if exit.Kind == j.Number && exit.Num == 0 {
+			if exit.Kind == p.NumberKind && exit.Num == 0 {
 				summary = "command completed with no output"
 			} else {
-				if err := exit.CheckCoercion(); err != nil {
-					return j.Value{}, err
-				}
-				summary = "command exited with code " + exit.JSString()
+				summary = "command exited with code " + exit.String()
 			}
 		}
 	}
@@ -219,6 +198,6 @@ func Shrink(raw, exit, limits j.Value) (j.Value, error) {
 	}
 	return shrinkResult(summary, keys, errors, strings.Join(compact, "\n"), strategy), nil
 }
-func shrinkResult(summary string, keys, errors []string, compact, strategy string) j.Value {
-	return j.Obj(j.Field("summary", j.Str(summary)), j.Field("keyLines", stringsValue(keys)), j.Field("errors", stringsValue(errors)), j.Field("compactText", j.Str(compact)), j.Field("strategy", j.Str(strategy)))
+func shrinkResult(summary string, keys, errors []string, compact, strategy string) p.Value {
+	return p.Obj(p.Field("summary", p.Str(summary)), p.Field("keyLines", stringsValue(keys)), p.Field("errors", stringsValue(errors)), p.Field("compactText", p.Str(compact)), p.Field("strategy", p.Str(strategy)))
 }

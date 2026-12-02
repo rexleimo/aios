@@ -3,10 +3,10 @@ package journal
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/scheduling"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -47,7 +47,7 @@ func (s Store) fault(op string) error {
 	return nil
 }
 func (s Store) Write(name string, value any) error {
-	raw, err := text16.MarshalIndent(value, "", "  ")
+	raw, err := p.MarshalIndentJSONValue(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func (s Store) Read(name string) (map[string]any, error) {
 		return nil, err
 	}
 	var result map[string]any
-	if text16.Unmarshal(raw, &result) != nil {
+	if json.Unmarshal(raw, &result) != nil {
 		return nil, nil
 	}
 	return result, nil
@@ -99,8 +99,8 @@ func (s Store) Append(i scheduling.Iteration, entries []any) error {
 	if err != nil {
 		return err
 	}
-	record.Set("sessionId", j.Str(s.Session))
-	record.Set("iteration", j.Num(float64(i.Iteration)))
+	record.Set("sessionId", p.Str(s.Session))
+	record.Set("iteration", p.Num(float64(i.Iteration)))
 	_, err = s.AppendSource(record, entries)
 	return err
 }
@@ -124,7 +124,7 @@ func (s Store) appendRecord(filename string, record any, entries []any) error {
 	}
 	defer f.Close()
 	for _, entry := range entries {
-		raw, err := text16.Marshal(entry)
+		raw, err := p.MarshalJSONValue(entry)
 		if err != nil {
 			return err
 		}
@@ -171,7 +171,7 @@ func (s Store) Latest() (*Latest, error) {
 	}
 	r := &Latest{Iteration: latest, Failure: "none"}
 	raw, err := os.ReadFile(filepath.Join(s.Dir(), file))
-	obj, parseErr := j.Parse(raw)
+	obj, parseErr := p.Parse(raw)
 	if err != nil || parseErr != nil {
 		r.Unreadable = true
 		return r, nil
@@ -193,7 +193,7 @@ func (s Store) Event(event map[string]any) error {
 		return err
 	}
 	defer f.Close()
-	raw, err := text16.Marshal(event)
+	raw, err := p.MarshalJSONValue(event)
 	if err != nil {
 		return err
 	}

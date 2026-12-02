@@ -11,8 +11,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	jv "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type ContextRequest struct {
@@ -43,13 +42,15 @@ type contextPreparation struct {
 	request     ContextRequest
 	observation ContextObservation
 	mutation    json.RawMessage
-	planTasks   []j.Value
+	planTasks   []jv.Value
 	report      map[string]any
 	observed    bool
 }
 
-func taskStatus(task j.Value) string { return j.First(task.Get("status"), j.Str("pending")).JSString() }
-func topologicalTasks(tasks []j.Value) []j.Value {
+func taskStatus(task jv.Value) string {
+	return jv.First(task.Get("status"), jv.Str("pending")).String()
+}
+func topologicalTasks(tasks []jv.Value) []jv.Value {
 	indices := map[string]int{}
 	degree := make([]int, len(tasks))
 	dependents := make([][]int, len(tasks))
@@ -80,7 +81,7 @@ func topologicalTasks(tasks []j.Value) []j.Value {
 			ready = append(ready, n)
 		}
 	}
-	ordered := []j.Value{}
+	ordered := []jv.Value{}
 	seen := map[int]bool{}
 	for len(ready) > 0 {
 		n := ready[0]
@@ -105,8 +106,8 @@ func topologicalTasks(tasks []j.Value) []j.Value {
 	}
 	return ordered
 }
-func selectTask(tasks []j.Value, requested string) (j.Value, string) {
-	eligible := []j.Value{}
+func selectTask(tasks []jv.Value, requested string) (jv.Value, string) {
+	eligible := []jv.Value{}
 	for _, task := range tasks {
 		if state := taskStatus(task); state != "done" && state != "skipped" {
 			eligible = append(eligible, task)
@@ -114,20 +115,20 @@ func selectTask(tasks []j.Value, requested string) (j.Value, string) {
 	}
 	if requested != "" {
 		for _, task := range eligible {
-			if j.First(task.Get("id"), j.Str("")).JSString() == requested {
+			if jv.First(task.Get("id"), jv.Str("")).String() == requested {
 				return task, ""
 			}
 		}
-		return j.Value{}, "context_task_not_found"
+		return jv.Value{}, "context_task_not_found"
 	}
-	pending := []j.Value{}
+	pending := []jv.Value{}
 	for _, task := range topologicalTasks(tasks) {
 		if taskStatus(task) == "pending" {
 			pending = append(pending, task)
 		}
 	}
 	for _, task := range pending {
-		if task.Get("contextRequirements").Kind == j.Array && len(task.Get("contextRequirements").Items) > 0 {
+		if task.Get("contextRequirements").Kind == jv.ArrayKind && len(task.Get("contextRequirements").Items) > 0 {
 			return task, ""
 		}
 	}
@@ -138,9 +139,9 @@ func selectTask(tasks []j.Value, requested string) (j.Value, string) {
 		return eligible[0], ""
 	}
 	if len(eligible) == 0 {
-		return j.Value{}, "no_eligible_context_task"
+		return jv.Value{}, "no_eligible_context_task"
 	}
-	return j.Value{}, "ambiguous_context_task"
+	return jv.Value{}, "ambiguous_context_task"
 }
 
 func (h *Host) prepareContext(ctx context.Context, o application.Options, inspection workflow.PlanInspection) (contextPreparation, error) {
@@ -148,25 +149,25 @@ func (h *Host) prepareContext(ctx context.Context, o application.Options, inspec
 	if !inspection.LegacyView.Present || inspection.LegacyView.Null || len(inspection.LegacyView.Value) == 0 {
 		return p, nil
 	}
-	plan, err := j.Parse(inspection.LegacyView.Value)
+	plan, err := jv.Parse(inspection.LegacyView.Value)
 	if err != nil || plan.Nullish() {
 		return p, nil
 	}
 	tasks := plan.Get("tasks").Items
 	selected, reason := selectTask(tasks, o.ContextTask)
-	active := map[string]any{"relativePath": j.First(plan.Get("relativePath"), j.Str("")).JSString(), "sessionId": j.First(plan.Get("sessionId"), j.Str("")).JSString()}
+	active := map[string]any{"relativePath": jv.First(plan.Get("relativePath"), jv.Str("")).String(), "sessionId": jv.First(plan.Get("sessionId"), jv.Str("")).String()}
 	if selected.Nullish() {
 		ids := []string{}
 		for _, task := range tasks {
 			if state := taskStatus(task); state != "done" && state != "skipped" {
-				ids = append(ids, j.First(task.Get("id"), j.Str("")).JSString())
+				ids = append(ids, jv.First(task.Get("id"), jv.Str("")).String())
 			}
 		}
 		p.planTasks = tasks
 		p.report = map[string]any{"status": "not_applicable", "reason": reason, "activePlan": active, "eligibleTaskIds": ids}
 		return p, nil
 	}
-	p.request = ContextRequest{Root: h.config.Context.Workspace, Plan: inspection.LegacyView.Value, TaskID: selected.Get("id").JSString(), Budget: o.ContextBudget, Mode: "observe", Persist: true}
+	p.request = ContextRequest{Root: h.config.Context.Workspace, Plan: inspection.LegacyView.Value, TaskID: selected.Get("id").String(), Budget: o.ContextBudget, Mode: "observe", Persist: true}
 	if h.config.ContextDelivery == nil {
 		err = errors.New("canonical execution-context delivery adapter unavailable")
 	} else {
@@ -176,21 +177,21 @@ func (h *Host) prepareContext(ctx context.Context, o application.Options, inspec
 		p.report = map[string]any{"status": "observation_error", "reason": "context_assembly_failed", "error": err.Error()}
 		return p, nil
 	}
-	assembly := j.Obj()
+	assembly := jv.Obj()
 	if len(p.observation.Assembly) > 0 {
-		assembly, err = j.Parse(p.observation.Assembly)
+		assembly, err = jv.Parse(p.observation.Assembly)
 		if err != nil {
 			return p, err
 		}
 	}
-	public := j.Obj()
+	public := jv.Obj()
 	for _, key := range []string{"evidenceSource", "evidenceTrust", "budget", "projectionDecisionDigest", "deliveryUnits", "deliveryDigest", "sources"} {
 		public.Set(key, assembly.Get(key))
 	}
-	public.Set("brokerVerified", j.Bool(false))
+	public.Set("brokerVerified", jv.Bool(false))
 	var preflight any
 	if len(p.observation.Preflight) > 0 {
-		value, err := j.Parse(p.observation.Preflight)
+		value, err := jv.Parse(p.observation.Preflight)
 		if err != nil {
 			return p, err
 		}
@@ -210,7 +211,7 @@ func (h *Host) finalizeContext(ctx context.Context, o application.Options, p con
 	if o.Session != "" {
 		request.Session = o.Session
 	} else if len(p.observation.Packet) > 0 {
-		if packet, err := j.Parse(p.observation.Packet); err == nil {
+		if packet, err := jv.Parse(p.observation.Packet); err == nil {
 			request.Session = text(packet.Get("plan").Get("sessionId"))
 		}
 	}
@@ -222,7 +223,7 @@ func (h *Host) finalizeContext(ctx context.Context, o application.Options, p con
 		p.report["reconciliation"] = map[string]any{"status": "observation_error", "reason": "context_reconciliation_failed", "error": err.Error()}
 		return p.report
 	}
-	value, err := j.Parse(raw)
+	value, err := jv.Parse(raw)
 	if err != nil {
 		p.report["reconciliation"] = map[string]any{"status": "observation_error", "reason": "context_reconciliation_failed", "error": err.Error()}
 	} else {
@@ -232,14 +233,14 @@ func (h *Host) finalizeContext(ctx context.Context, o application.Options, p con
 }
 
 func contextBytes(p contextPreparation) (json.RawMessage, error) {
-	if text16.TrimSpace(p.observation.Text) == "" {
+	if strings.TrimSpace(p.observation.Text) == "" {
 		return nil, nil
 	}
-	return text16.Marshal(map[string]any{"text": p.observation.Text, "redactionTexts": p.observation.Redactions, "packetRef": p.observation.PacketRef, "receiptRef": p.observation.ReceiptRef, "taskId": p.request.TaskID})
+	return jv.MarshalJSONValue(map[string]any{"text": p.observation.Text, "redactionTexts": p.observation.Redactions, "packetRef": p.observation.PacketRef, "receiptRef": p.observation.ReceiptRef, "taskId": p.request.TaskID})
 }
 
-func planTaskItems(tasks []j.Value) []dag.WorkItem {
-	normal := func(v j.Value) string { return text16.TrimSpace(j.Coalesce(v, j.Str("")).JSString()) }
+func planTaskItems(tasks []jv.Value) []dag.WorkItem {
+	normal := func(v jv.Value) string { return strings.TrimSpace(jv.Coalesce(v, jv.Str("")).String()) }
 	items := []dag.WorkItem{}
 	for _, task := range tasks {
 		if !task.Truthy() || taskStatus(task) == "done" || taskStatus(task) == "skipped" {
@@ -251,10 +252,10 @@ func planTaskItems(tasks []j.Value) []dag.WorkItem {
 			title = id
 		}
 		if title == "" {
-			title = "Work item " + j.Num(float64(n)).JSString()
+			title = "Work item " + jv.Num(float64(n)).String()
 		}
 		if id == "" {
-			id = "wi." + j.Num(float64(n)).JSString()
+			id = "wi." + jv.Num(float64(n)).String()
 		}
 		kind := normal(task.Get("type"))
 		if kind == "" {
@@ -267,7 +268,7 @@ func planTaskItems(tasks []j.Value) []dag.WorkItem {
 			}
 		}
 		hints := []string{}
-		for _, raw := range append(append([]j.Value{}, task.Get("targets").Items...), task.Get("allowedWrites").Items...) {
+		for _, raw := range append(append([]jv.Value{}, task.Get("targets").Items...), task.Get("allowedWrites").Items...) {
 			candidate := strings.TrimRight(strings.TrimLeft(normal(raw), "`\"'([{<"), "`\"')]}>.,;:!?")
 			if candidate == "" || regexp.MustCompile(`(?i)^[a-z]+://`).MatchString(candidate) {
 				continue

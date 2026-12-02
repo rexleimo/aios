@@ -5,8 +5,7 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Options struct {
@@ -16,11 +15,12 @@ type Options struct {
 	Prefixes                                                           []string
 }
 
-func strictTrue(v j.Value) bool { return v.Kind == j.Boolean && v.Bool }
-func Normalize(raw j.Value) Options {
+func strictTrue(v p.Value) bool { return v.Kind == p.BoolKind && v.Bool }
+
+func Normalize(raw p.Value) Options {
 	limit := raw.Get("limit")
 	n := 0.0
-	if limit.Kind == j.Number && !math.IsNaN(limit.Num) && !math.IsInf(limit.Num, 0) {
+	if limit.Kind == p.NumberKind && !math.IsNaN(limit.Num) && !math.IsInf(limit.Num, 0) {
 		n = math.Max(1, math.Floor(limit.Num))
 	} else {
 		n = operations.DecimalPrefix(text(limit))
@@ -28,22 +28,33 @@ func Normalize(raw j.Value) Options {
 	if math.IsNaN(n) || math.IsInf(n, 0) || n <= 0 {
 		n = 10
 	}
-	out := Options{Limit: n, Fast: strictTrue(raw.Get("fast")), JSON: strictTrue(raw.Get("json")), QualityFailedOnly: strictTrue(raw.Get("qualityFailedOnly")), Category: text(raw.Get("qualityCategory")), Prefix: text(raw.Get("qualityCategoryPrefix")), Draft: text(raw.Get("draftId")), Since: text(raw.Get("since")), Status: text(raw.Get("status")), PrefixMode: "any"}
-	out.CategoryFilter = text16.RootLower(out.Category)
-	if text16.RootLower(text(raw.Get("qualityCategoryPrefixMode"))) == "all" {
+	out := Options{
+		Limit:             n,
+		Fast:              strictTrue(raw.Get("fast")),
+		JSON:              strictTrue(raw.Get("json")),
+		QualityFailedOnly: strictTrue(raw.Get("qualityFailedOnly")),
+		Category:          text(raw.Get("qualityCategory")),
+		Prefix:            text(raw.Get("qualityCategoryPrefix")),
+		Draft:             text(raw.Get("draftId")),
+		Since:             text(raw.Get("since")),
+		Status:            text(raw.Get("status")),
+		PrefixMode:        "any",
+	}
+	out.CategoryFilter = strings.ToLower(out.Category)
+	if strings.ToLower(text(raw.Get("qualityCategoryPrefixMode"))) == "all" {
 		out.PrefixMode = "all"
 	}
 	values := raw.Get("qualityCategoryPrefixes")
-	if values.Kind != j.Array {
+	if values.Kind != p.ArrayKind {
 		parts := strings.Split(out.Prefix, ",")
-		values = j.Arr()
+		values = p.Arr()
 		for _, part := range parts {
-			values.Items = append(values.Items, j.Str(part))
+			values.Items = append(values.Items, p.Str(part))
 		}
 	}
 	seen := map[string]bool{}
 	for _, value := range values.Items {
-		prefix := text16.RootLower(text(value))
+		prefix := strings.ToLower(text(value))
 		if prefix != "" && !seen[prefix] {
 			out.Prefixes = append(out.Prefixes, prefix)
 			seen[prefix] = true
@@ -51,10 +62,12 @@ func Normalize(raw j.Value) Options {
 	}
 	return out
 }
+
 func (o Options) QualityFilter() bool {
 	return o.QualityFailedOnly || o.CategoryFilter != "" || len(o.Prefixes) > 0
 }
-func (o Options) Matches(record j.Value) bool {
+
+func (o Options) Matches(record p.Value) bool {
 	failed := quality(record.Get("qualityGate").Get("outcome")) == "failed"
 	if o.QualityFilter() && !failed {
 		return false
@@ -63,7 +76,7 @@ func (o Options) Matches(record j.Value) bool {
 	if category == "" {
 		category = text(record.Get("qualityGate").Get("categoryRef"))
 	}
-	category = text16.RootLower(category)
+	category = strings.ToLower(category)
 	if o.CategoryFilter != "" && category != o.CategoryFilter {
 		return false
 	}

@@ -11,24 +11,23 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func cloneObject(value j.Value) j.Value {
-	out := j.Obj()
+func cloneObject(value p.Value) p.Value {
+	out := p.Obj()
 	for _, key := range value.Keys() {
 		out.Set(key, value.Get(key))
 	}
 	return out
 }
-func strictTrue(value j.Value) bool { return value.Kind == j.Boolean && value.Bool }
-func suggested(session, provider string, dispatch, candidate, hindsight j.Value, team bool) j.Value {
-	out := j.Arr()
+func strictTrue(value p.Value) bool { return value.Kind == p.BoolKind && value.Bool }
+func suggested(session, provider string, dispatch, candidate, hindsight p.Value, team bool) p.Value {
+	out := p.Arr()
 	if session == "" {
 		return out
 	}
-	add := func(value string) { out.Items = append(out.Items, j.Str(value)) }
+	add := func(value string) { out.Items = append(out.Items, p.Str(value)) }
 	add("aios orchestrate --session " + session + " --dispatch local --execute dry-run")
 	add("aios learn-eval --session " + session)
 	if number(hindsight.Get("regressions")) > 0 || number(hindsight.Get("repeatedBlockedTurns")) > 0 {
@@ -42,19 +41,19 @@ func suggested(session, provider string, dispatch, candidate, hindsight j.Value,
 	}
 	return out
 }
-func (o *Operations) HUD(ctx context.Context, raw j.Value) (j.Value, error) {
+func (o *Operations) HUD(ctx context.Context, raw p.Value) (p.Value, error) {
 	if err := ctx.Err(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	if o.Registry == nil {
-		return j.Value{}, errors.New("canonical Team operations provider registry binding unavailable")
+		return p.Value{}, errors.New("canonical Team operations provider registry binding unavailable")
 	}
 	provider := strings.ToLower(text(raw.Get("provider")))
 	agent := ""
 	if provider != "" {
 		info, err := o.Registry.Provider(ctx, provider)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		if info.Agent == "" {
 			provider = ""
@@ -63,37 +62,37 @@ func (o *Operations) HUD(ctx context.Context, raw j.Value) (j.Value, error) {
 		}
 	}
 	if o.Context == nil {
-		return j.Value{}, errors.New("canonical ContextDB operations path owner unavailable")
+		return p.Value{}, errors.New("canonical ContextDB operations path owner unavailable")
 	}
 	if err := o.Context.Open(); err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	data := o.Context.Data
 	selection, err := o.selectSession(ctx, data, text(raw.Get("sessionId")), provider, agent)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
-	selected := j.Obj(j.Field("sessionId", j.Str(selection.Session)), j.Field("provider", j.Str(selection.Provider)), j.Field("agent", j.Str(selection.Agent)), j.Field("source", j.Str(selection.Source)))
-	out := j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("generatedAt", j.Str(o.clock().UTC().Format("2006-01-02T15:04:05.000Z"))), j.Field("selection", selected))
+	selected := p.Obj(p.Field("sessionId", p.Str(selection.Session)), p.Field("provider", p.Str(selection.Provider)), p.Field("agent", p.Str(selection.Agent)), p.Field("source", p.Str(selection.Source)))
+	out := p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("generatedAt", p.Str(o.clock().UTC().Format("2006-01-02T15:04:05.000Z"))), p.Field("selection", selected))
 	if selection.Session == "" {
 		for _, key := range []string{"session", "sessionState", "latestCheckpoint", "latestDispatch", "latestHarnessRun", "harnessControl"} {
-			out.Set(key, j.Value{Kind: j.Null})
+			out.Set(key, p.Null())
 		}
-		out.Set("harnessSuggestedCommands", j.Arr())
-		out.Set("latestSkillCandidate", j.Value{Kind: j.Null})
-		out.Set("recentSkillCandidates", j.Arr())
-		out.Set("latestQualityGate", j.Value{Kind: j.Null})
-		out.Set("suggestedCommands", j.Arr())
-		out.Set("warnings", j.Arr(j.Str("No ContextDB sessions found in this repo.")))
+		out.Set("harnessSuggestedCommands", p.Arr())
+		out.Set("latestSkillCandidate", p.Null())
+		out.Set("recentSkillCandidates", p.Arr())
+		out.Set("latestQualityGate", p.Null())
+		out.Set("suggestedCommands", p.Arr())
+		out.Set("warnings", p.Arr(p.Str("No ContextDB sessions found in this repo.")))
 		if strictTrue(raw.Get("watchdog")) {
-			out.Set("watchdog", j.Value{Kind: j.Null})
+			out.Set("watchdog", p.Null())
 		}
 		return out, nil
 	}
 	paths := data.SessionPaths(selection.Session)
 	meta := o.files.JSON(paths.Meta)
 	fast := strictTrue(raw.Get("fast"))
-	state, checkpoint := j.Value{Kind: j.Null}, j.Value{Kind: j.Null}
+	state, checkpoint := p.Null(), p.Null()
 	if !fast {
 		state = o.files.JSON(paths.State)
 		checkpoint = o.files.Tail(paths.Checkpoints, 1000000, false)
@@ -106,24 +105,24 @@ func (o *Operations) HUD(ctx context.Context, raw j.Value) (j.Value, error) {
 	if effective == "" {
 		effective, _, err = o.Registry.FromRuntime(ctx, actualAgent)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	}
-	selected.Set("agent", j.Str(actualAgent))
-	selected.Set("provider", j.Str(effective))
+	selected.Set("agent", p.Str(actualAgent))
+	selected.Set("provider", p.Str(effective))
 	out.Set("selection", selected)
 	summary, err := o.dispatchSummary(ctx, data, selection.Session, effective, meta, !fast)
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	dispatch := summary.Get("latestDispatch")
 	if dispatch.Truthy() {
 		dispatch = cloneObject(dispatch)
-		dispatch.Set("provider", j.Str(effective))
+		dispatch.Set("provider", p.Str(effective))
 	}
 	candidate, recent, err := o.candidateArtifacts(ctx, data, selection.Session, int(number(raw.Get("skillCandidateLimit"))))
 	if err != nil {
-		return j.Value{}, err
+		return p.Value{}, err
 	}
 	ledger := journal.Store{SessionDir: paths.Dir, Session: selection.Session, WorkspaceRoot: data.WorkspaceRoot, Now: o.Now}
 	journalPaths := ledger.Paths()
@@ -131,59 +130,59 @@ func (o *Operations) HUD(ctx context.Context, raw j.Value) (j.Value, error) {
 	if harness.Truthy() {
 		harness, err = journal.SourceSummary(harness, o.clock())
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 	} else {
-		harness = j.Value{Kind: j.Null}
+		harness = p.Null()
 	}
-	control := journal.SourceControl(j.Str(selection.Session), journal.ReadJSON(journalPaths["controlPath"]), o.clock())
-	harnessCommands := j.Arr()
+	control := journal.SourceControl(p.Str(selection.Session), journal.ReadJSON(journalPaths["controlPath"]), o.clock())
+	harnessCommands := p.Arr()
 	if object(harness) {
-		harnessCommands.Items = append(harnessCommands.Items, j.Str("aios harness status --session "+selection.Session+" --json"))
+		harnessCommands.Items = append(harnessCommands.Items, p.Str("aios harness status --session "+selection.Session+" --json"))
 		if text(harness.Get("status")) != "done" {
-			harnessCommands.Items = append(harnessCommands.Items, j.Str("aios harness resume --session "+selection.Session), j.Str("aios harness stop --session "+selection.Session))
+			harnessCommands.Items = append(harnessCommands.Items, p.Str("aios harness resume --session "+selection.Session), p.Str("aios harness stop --session "+selection.Session))
 		}
 	}
-	warnings := j.Arr()
+	warnings := p.Arr()
 	if !meta.Truthy() {
-		warnings.Items = append(warnings.Items, j.Str("Session meta.json missing or unreadable."))
+		warnings.Items = append(warnings.Items, p.Str("Session meta.json missing or unreadable."))
 	}
 	if !fast && !checkpoint.Truthy() {
-		warnings.Items = append(warnings.Items, j.Str("No checkpoints found for this session yet."))
+		warnings.Items = append(warnings.Items, p.Str("No checkpoints found for this session yet."))
 	}
 	if !dispatch.Truthy() && !harness.Truthy() {
-		warnings.Items = append(warnings.Items, j.Str("No dispatch artifact found for this session yet."))
+		warnings.Items = append(warnings.Items, p.Str("No dispatch artifact found for this session yet."))
 	}
 	hindsight, fix := summary.Get("dispatchHindsight"), summary.Get("dispatchFixHint")
-	commands := j.Arr()
+	commands := p.Arr()
 	if !fast {
 		info, err := o.Registry.Provider(ctx, effective)
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		commands = suggested(selection.Session, effective, dispatch, candidate, hindsight, info.TeamSupported)
 	}
-	for _, entry := range []j.Member{j.Field("session", meta), j.Field("sessionState", state), j.Field("latestCheckpoint", checkpoint), j.Field("latestDispatch", dispatch), j.Field("latestHarnessRun", harness), j.Field("harnessControl", control), j.Field("harnessSuggestedCommands", harnessCommands), j.Field("latestSkillCandidate", candidate), j.Field("recentSkillCandidates", j.Arr(recent...)), j.Field("latestQualityGate", summary.Get("latestQualityGate")), j.Field("dispatchHindsight", hindsight), j.Field("dispatchFixHint", fix), j.Field("suggestedCommands", commands), j.Field("warnings", warnings)} {
+	for _, entry := range []p.Member{p.Field("session", meta), p.Field("sessionState", state), p.Field("latestCheckpoint", checkpoint), p.Field("latestDispatch", dispatch), p.Field("latestHarnessRun", harness), p.Field("harnessControl", control), p.Field("harnessSuggestedCommands", harnessCommands), p.Field("latestSkillCandidate", candidate), p.Field("recentSkillCandidates", p.Arr(recent...)), p.Field("latestQualityGate", summary.Get("latestQualityGate")), p.Field("dispatchHindsight", hindsight), p.Field("dispatchFixHint", fix), p.Field("suggestedCommands", commands), p.Field("warnings", warnings)} {
 		out.Set(entry.Key, entry.Value)
 	}
 	if strictTrue(raw.Get("watchdog")) {
 		if o.Watchdog == nil {
-			return j.Value{}, errors.New("canonical Team watchdog observations binding unavailable")
+			return p.Value{}, errors.New("canonical Team watchdog observations binding unavailable")
 		}
-		watchdog, err := o.Watchdog(ctx, j.Obj(j.Field("sessionId", j.Str(selection.Session)), j.Field("provider", j.Str(effective)), j.Field("nowMs", j.Coalesce(raw.Get("nowMs"), j.Value{Kind: j.Null}))))
+		watchdog, err := o.Watchdog(ctx, p.Obj(p.Field("sessionId", p.Str(selection.Session)), p.Field("provider", p.Str(effective)), p.Field("nowMs", p.Coalesce(raw.Get("nowMs"), p.Null()))))
 		if err != nil {
-			return j.Value{}, err
+			return p.Value{}, err
 		}
 		out.Set("watchdog", watchdog)
 	}
 	return out, nil
 }
 
-func (o *Operations) Status(ctx context.Context, raw j.Value) (application.OperationResult, error) {
+func (o *Operations) Status(ctx context.Context, raw p.Value) (application.OperationResult, error) {
 	return o.StatusWithLoop(ctx, raw, o.WatchLoop)
 }
 
-func (o *Operations) StatusWithLoop(ctx context.Context, raw j.Value, loop status.Loop) (application.OperationResult, error) {
+func (o *Operations) StatusWithLoop(ctx context.Context, raw p.Value, loop status.Loop) (application.OperationResult, error) {
 	if err := ctx.Err(); err != nil {
 		return application.OperationResult{}, err
 	}
@@ -195,8 +194,8 @@ func (o *Operations) StatusWithLoop(ctx context.Context, raw j.Value, loop statu
 		return application.OperationResult{}, errors.New("canonical ContextDB operations path owner unavailable")
 	}
 	raw = cloneObject(raw)
-	raw.Set("provider", j.Str(provider))
-	result, err := status.Run(ctx, raw, status.Config{Read: o.HUD, Loop: loop, Watchdog: o.Watchdog, Now: o.Now, Env: o.Context.Env, Export: func(ctx context.Context, state, options j.Value) (j.Value, error) {
+	raw.Set("provider", p.Str(provider))
+	result, err := status.Run(ctx, raw, status.Config{Read: o.HUD, Loop: loop, Watchdog: o.Watchdog, Now: o.Now, Env: o.Context.Env, Export: func(ctx context.Context, state, options p.Value) (p.Value, error) {
 		options = cloneObject(options)
 		options.Set("limit", options.Get("skillCandidateLimit"))
 		return (reporting.CandidateExporter{Root: o.Context.Data.WorkspaceRoot, Now: o.Now}).Export(ctx, state, options)
@@ -211,9 +210,9 @@ func (o *Operations) StatusWithLoop(ctx context.Context, raw j.Value, loop statu
 		if err != nil {
 			return "", nil
 		}
-		notices := []j.Value{}
-		for _, line := range strings.Split(text16.DecodeUTF8(raw), "\n") {
-			value, err := j.Parse([]byte(line))
+		notices := []p.Value{}
+		for _, line := range strings.Split(string(raw), "\n") {
+			value, err := p.Parse([]byte(line))
 			if err == nil && value.Get("type").Text == "worker_died" {
 				notices = append(notices, value)
 			}
@@ -222,7 +221,7 @@ func (o *Operations) StatusWithLoop(ctx context.Context, raw j.Value, loop statu
 			return "", nil
 		}
 		latest := notices[len(notices)-1]
-		return "Death notices: count=" + j.Num(float64(len(notices))).JSString() + " latest=" + j.First(latest.Get("agent_id"), j.Str("?")).JSString() + " reason=" + j.First(latest.Get("reason"), j.Str("?")).JSString() + " at=" + j.First(latest.Get("timestamp"), j.Str("?")).JSString(), nil
+		return "Death notices: count=" + p.Num(float64(len(notices))).String() + " latest=" + p.First(latest.Get("agent_id"), p.Str("?")).String() + " reason=" + p.First(latest.Get("reason"), p.Str("?")).String() + " at=" + p.First(latest.Get("timestamp"), p.Str("?")).String(), nil
 	}})
 	return application.OperationResult{ExitCode: result.ExitCode, Result: result.Result, Output: result.Output}, err
 }

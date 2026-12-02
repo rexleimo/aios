@@ -3,18 +3,17 @@ package application
 import (
 	"encoding/json"
 	"errors"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"math"
 	"strconv"
 	"strings"
 )
 
-func workInteger(value j.Value, fallback float64) float64 {
+func workInteger(value p.Value, fallback float64) float64 {
 	if value.Nullish() {
 		return fallback
 	}
-	text := text16.TrimSpace(value.JSString())
+	text := strings.TrimSpace(value.String())
 	end := 0
 	if len(text) > 0 && (text[0] == '+' || text[0] == '-') {
 		end++
@@ -35,26 +34,26 @@ func workInteger(value j.Value, fallback float64) float64 {
 
 // 中文注释：保留 JS 导出的原始值转换、严格 true 和字段闭集。parseInt
 // 读取十进制前缀，不能用 Go 的整串 Atoi 或把大数提前缩成机器 int。
-func NormalizeWorkValue(raw, env j.Value) (j.Value, error) {
-	text := func(key string) string { return text16.TrimSpace(j.First(raw.Get(key), j.Str("")).JSString()) }
-	flag := func(key string) bool { v := raw.Get(key); return v.Kind == j.Boolean && v.Bool }
+func NormalizeWorkValue(raw, env p.Value) (p.Value, error) {
+	text := func(key string) string { return strings.TrimSpace(p.First(raw.Get(key), p.Str("")).String()) }
+	flag := func(key string) bool { v := raw.Get(key); return v.Kind == p.BoolKind && v.Bool }
 	task, resume, session := text("taskTitle"), text("resumeSessionId"), text("sessionId")
 	if task == "" && resume == "" {
-		return j.Value{}, errors.New("work requires --task <title> (or --resume <session-id>)")
+		return p.Value{}, errors.New("work requires --task <title> (or --resume <session-id>)")
 	}
-	blueprint := strings.ToLower(text16.TrimSpace(j.First(raw.Get("blueprint"), j.Str("feature")).JSString()))
+	blueprint := strings.ToLower(strings.TrimSpace(p.First(raw.Get("blueprint"), p.Str("feature")).String()))
 	switch blueprint {
 	case "feature", "bugfix", "refactor", "security":
 	default:
-		return j.Value{}, errors.New("orchestrate blueprint must be one of: feature, bugfix, refactor, security")
+		return p.Value{}, errors.New("orchestrate blueprint must be one of: feature, bugfix, refactor, security")
 	}
 	fallback := "text"
 	if flag("json") {
 		fallback = "json"
 	}
-	format := strings.ToLower(text16.TrimSpace(j.First(raw.Get("format"), j.Str(fallback)).JSString()))
+	format := strings.ToLower(strings.TrimSpace(p.First(raw.Get("format"), p.Str(fallback)).String()))
 	if format != "text" && format != "json" {
-		return j.Value{}, errors.New("--format must be one of: text, json")
+		return p.Value{}, errors.New("--format must be one of: text, json")
 	}
 	concurrency := workInteger(raw.Get("concurrency"), 3)
 	if flag("serial") {
@@ -68,19 +67,19 @@ func NormalizeWorkValue(raw, env j.Value) (j.Value, error) {
 	if session != "" {
 		preflight = "auto"
 	}
-	client := text16.TrimSpace(j.First(raw.Get("clientId"), env.Get("AIOS_SUBAGENT_CLIENT"), j.Str("codex-cli")).JSString())
-	return j.Obj(j.Field("taskTitle", j.Str(task)), j.Field("contextSummary", j.Str(text("contextSummary"))), j.Field("clientId", j.Str(client)), j.Field("concurrency", j.Num(concurrency)), j.Field("serial", j.Bool(flag("serial"))), j.Field("dryRun", j.Bool(flag("dryRun"))), j.Field("executionMode", j.Str(mode)), j.Field("dispatchMode", j.Str("local")), j.Field("blueprint", j.Str(blueprint)), j.Field("planPath", j.Str(text("planPath"))), j.Field("sessionId", j.Str(session)), j.Field("resumeSessionId", j.Str(resume)), j.Field("retryBlocked", j.Bool(flag("retryBlocked"))), j.Field("force", j.Bool(flag("force"))), j.Field("preflightMode", j.Str(preflight)), j.Field("format", j.Str(format)), j.Field("limit", j.Num(workInteger(raw.Get("limit"), 10)))), nil
+	client := strings.TrimSpace(p.First(raw.Get("clientId"), env.Get("AIOS_SUBAGENT_CLIENT"), p.Str("codex-cli")).String())
+	return p.Obj(p.Field("taskTitle", p.Str(task)), p.Field("contextSummary", p.Str(text("contextSummary"))), p.Field("clientId", p.Str(client)), p.Field("concurrency", p.Num(concurrency)), p.Field("serial", p.Bool(flag("serial"))), p.Field("dryRun", p.Bool(flag("dryRun"))), p.Field("executionMode", p.Str(mode)), p.Field("dispatchMode", p.Str("local")), p.Field("blueprint", p.Str(blueprint)), p.Field("planPath", p.Str(text("planPath"))), p.Field("sessionId", p.Str(session)), p.Field("resumeSessionId", p.Str(resume)), p.Field("retryBlocked", p.Bool(flag("retryBlocked"))), p.Field("force", p.Bool(flag("force"))), p.Field("preflightMode", p.Str(preflight)), p.Field("format", p.Str(format)), p.Field("limit", p.Num(workInteger(raw.Get("limit"), 10)))), nil
 }
 func NormalizeWork(o Options, env map[string]string) (Options, error) {
 	encoded, err := json.Marshal(o)
 	if err != nil {
 		return o, err
 	}
-	raw, err := j.Parse(encoded)
+	raw, err := p.Parse(encoded)
 	if err != nil {
 		return o, err
 	}
-	environment := j.Obj(j.Field("AIOS_SUBAGENT_CLIENT", j.Str(env["AIOS_SUBAGENT_CLIENT"])))
+	environment := p.Obj(p.Field("AIOS_SUBAGENT_CLIENT", p.Str(env["AIOS_SUBAGENT_CLIENT"])))
 	v, err := NormalizeWorkValue(raw, environment)
 	if err != nil {
 		return o, err
@@ -111,7 +110,7 @@ func NormalizeWork(o Options, env map[string]string) (Options, error) {
 // normalize retains orchestrate defaults and cross-option errors. Work has its
 // own public normalization contract above, then supplies explicit mode/settings.
 func normalize(o Options) (Options, error) {
-	o.Blueprint = text16.TrimSpace(o.Blueprint)
+	o.Blueprint = strings.TrimSpace(o.Blueprint)
 	o.BlueprintExplicit = o.Blueprint != ""
 	if o.Blueprint == "" {
 		o.Blueprint = "feature"
@@ -122,22 +121,22 @@ func normalize(o Options) (Options, error) {
 	default:
 		return o, errors.New("orchestrate blueprint must be one of: feature, bugfix, refactor, security")
 	}
-	o.Task = text16.TrimSpace(o.Task)
+	o.Task = strings.TrimSpace(o.Task)
 	o.TaskExplicit = o.Task != ""
 	if o.Task == "" {
 		o.Task = "Untitled task"
 	}
-	o.Context, o.PlanPath, o.ContextTask = text16.TrimSpace(o.Context), text16.TrimSpace(o.PlanPath), text16.TrimSpace(o.ContextTask)
-	o.Session, o.Resume = text16.TrimSpace(o.Session), text16.TrimSpace(o.Resume)
+	o.Context, o.PlanPath, o.ContextTask = strings.TrimSpace(o.Context), strings.TrimSpace(o.PlanPath), strings.TrimSpace(o.ContextTask)
+	o.Session, o.Resume = strings.TrimSpace(o.Session), strings.TrimSpace(o.Resume)
 	if o.Session == "" {
 		o.Session = o.Resume
 	}
 	if o.Resume == "" {
 		o.Resume = o.Session
 	}
-	o.Recommendation = text16.TrimSpace(o.Recommendation)
-	dispatchProvided, modeProvided := text16.TrimSpace(o.Dispatch) != "", text16.TrimSpace(o.Mode) != ""
-	o.Dispatch, o.Mode, o.Preflight = strings.ToLower(text16.TrimSpace(o.Dispatch)), strings.ToLower(text16.TrimSpace(o.Mode)), strings.ToLower(text16.TrimSpace(o.Preflight))
+	o.Recommendation = strings.TrimSpace(o.Recommendation)
+	dispatchProvided, modeProvided := strings.TrimSpace(o.Dispatch) != "", strings.TrimSpace(o.Mode) != ""
+	o.Dispatch, o.Mode, o.Preflight = strings.ToLower(strings.TrimSpace(o.Dispatch)), strings.ToLower(strings.TrimSpace(o.Mode)), strings.ToLower(strings.TrimSpace(o.Preflight))
 	if o.Dispatch == "" {
 		o.Dispatch = "none"
 	}
@@ -183,7 +182,7 @@ func normalize(o Options) (Options, error) {
 			o.Format = "json"
 		}
 	}
-	o.Format = strings.ToLower(text16.TrimSpace(o.Format))
+	o.Format = strings.ToLower(strings.TrimSpace(o.Format))
 	if o.Format != "json" && o.Format != "text" {
 		return o, errors.New("--format must be one of: text, json")
 	}

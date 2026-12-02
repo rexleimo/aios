@@ -3,9 +3,9 @@
 package registry
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
 	"strings"
+
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Protocol string
@@ -26,18 +26,15 @@ func (e *Error) Error() string { return e.Message }
 func Fail(message, code string, status int) {
 	panic(&Error{Message: message, Code: code, Status: status})
 }
-func Normalize(value j.Value) string { return text16.RootLower(text16.TrimSpace(StringOr(value, ""))) }
-func StringOr(value j.Value, fallback string) string {
+func Normalize(value p.Value) string { return strings.ToLower(strings.TrimSpace(StringOr(value, ""))) }
+func StringOr(value p.Value, fallback string) string {
 	if !value.Truthy() {
 		return fallback
 	}
-	if err := value.CheckCoercion(); err != nil {
-		panic(err)
-	}
-	return value.JSString()
+	return value.String()
 }
-func Trim(value j.Value) string { return text16.TrimSpace(StringOr(value, "")) }
-func NormalizeProtocol(value j.Value) Protocol {
+func Trim(value p.Value) string { return strings.TrimSpace(StringOr(value, "")) }
+func NormalizeProtocol(value p.Value) Protocol {
 	token := strings.NewReplacer(".", "-", "_", "-").Replace(Normalize(value))
 	switch {
 	case strings.Contains(token, "anthropic") || token == "claude" || token == "messages":
@@ -51,10 +48,10 @@ func NormalizeProtocol(value j.Value) Protocol {
 	}
 	return ""
 }
-func Protocols(model j.Value) []Protocol {
+func Protocols(model p.Value) []Protocol {
 	raw := model.Get("protocols")
-	if raw.Kind != j.Array {
-		raw = j.Arr()
+	if raw.Kind != p.ArrayKind {
+		raw = p.Arr()
 		if value := model.Get("protocol"); value.Truthy() {
 			raw.Items = append(raw.Items, value)
 		}
@@ -77,22 +74,6 @@ func HasProtocol(values []Protocol, value Protocol) bool {
 	return false
 }
 func EnvKey(value string) string {
-	return strings.ReplaceAll(text16.RootUpper(text16.TrimSpace(value)), "-", "_")
+	return strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(value)), "-", "_")
 }
-func Clone(value j.Value) j.Value {
-	if value.Kind == j.Array {
-		out := j.Arr()
-		for _, child := range value.Items {
-			out.Items = append(out.Items, Clone(child))
-		}
-		return out
-	}
-	if value.Kind == j.Object {
-		out := j.Obj()
-		for _, key := range value.Keys() {
-			out.Set(key, Clone(value.Get(key)))
-		}
-		return out
-	}
-	return value
-}
+func Clone(value p.Value) p.Value { return p.Clone(value) }

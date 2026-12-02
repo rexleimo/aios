@@ -11,8 +11,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection"
 	pg "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/projection/planning"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	jv "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Action = pg.Action
@@ -27,9 +26,9 @@ func sourceAction(kind, command, source string) Action {
 	}
 	return Action{Type: kind, Command: command, SourceID: id}
 }
-func text(v j.Value) string { return text16.TrimSpace(j.First(v, j.Str("")).JSString()) }
-func numeric(v j.Value) float64 {
-	if v.Kind != j.Number {
+func text(v jv.Value) string { return strings.TrimSpace(jv.First(v, jv.Str("")).String()) }
+func numeric(v jv.Value) float64 {
+	if v.Kind != jv.NumberKind {
 		return 0
 	}
 	return v.Num
@@ -107,17 +106,17 @@ func (h *Host) preflight(ctx context.Context, o application.Options, policy *Pol
 			if err != nil {
 				return nil, err
 			}
-			raw, err := text16.Marshal(actual.Report["dispatchRun"])
+			raw, err := jv.MarshalJSONValue(actual.Report["dispatchRun"])
 			if err != nil {
 				return nil, err
 			}
-			run, err := j.Parse(raw)
+			run, err := jv.Parse(raw)
 			if err != nil {
 				return nil, err
 			}
 			code := actual.ExitCode
 			result.Status, result.Summary = "failed", "orchestrate dry-run blocked jobs="+strconv.Itoa(len(run.Get("jobRuns").Items))
-			if run.Get("ok").Kind == j.Boolean && run.Get("ok").Bool {
+			if run.Get("ok").Kind == jv.BoolKind && run.Get("ok").Bool {
 				code = 0
 				result.Status, result.Summary = "passed", "orchestrate dry-run ready jobs="+strconv.Itoa(len(run.Get("jobRuns").Items))
 			}

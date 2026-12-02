@@ -5,7 +5,7 @@ import (
 	"math"
 
 	c "github.com/rexleimo/aios/packages/aios-native/internal/engineering/learning/compatibility"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func ResolveFloors(act, confirm Value, risk string) (Value, error) {
@@ -19,14 +19,12 @@ func ResolveFloors(act, confirm Value, risk string) (Value, error) {
 	default:
 		return Value{}, c.Fail("unknown-risk-class", fmt.Sprintf("unknown risk class %q (expected one of read-only, guarded, destructive)", risk))
 	}
-	// Addition must round to binary64 before clamping, just like the source.
-	effective := c.Add(act, c.V(lift)).JSNumber()
-	effective = c.Clamp(effective, 0, 1)
-	confirmFloor := math.Min(confirm.JSNumber(), effective)
+	effective := c.Clamp(act.Number()+lift, 0, 1)
+	confirmFloor := math.Min(confirm.Number(), effective)
 	return c.O("effectiveActFloor", effective, "effectiveConfirmFloor", confirmFloor, "riskClass", risk, "lift", lift), nil
 }
 func Verdict(answer, act, confirm Value, risk string) (Value, error) {
-	if !answer.Truthy() || (answer.Kind != j.Object && answer.Kind != j.Array) {
+	if !answer.Truthy() || (answer.Kind != p.ObjectKind && answer.Kind != p.ArrayKind) {
 		return Value{}, c.Fail("invalid-answer", "judgeVerdict requires an answer object")
 	}
 	floors, e := ResolveFloors(act, confirm, risk)
@@ -39,7 +37,7 @@ func Verdict(answer, act, confirm Value, risk string) (Value, error) {
 	}
 	signal := answer.Get(kind)
 	if !c.Finite(signal) {
-		return Value{}, c.Fail("invalid-answer", fmt.Sprintf("answer of type \"%s\" has no usable %s", answer.Get("type").JSString(), kind))
+		return Value{}, c.Fail("invalid-answer", fmt.Sprintf("answer of type \"%s\" has no usable %s", answer.Get("type").String(), kind))
 	}
 	decision := "confirm"
 	reason := fmt.Sprintf("%s %s is between confirmFloor %s and actFloor %s; ask a human", kind, c.Fixed(signal.Num, 3), c.Fixed(floors.Get("effectiveConfirmFloor").Num, 3), c.Fixed(floors.Get("effectiveActFloor").Num, 3))
@@ -55,10 +53,10 @@ func Verdict(answer, act, confirm Value, risk string) (Value, error) {
 func RenderVerdictLine(id string, v Value, model, requestID Value) string {
 	result := "  " + id + ": " + upper(v.Get("verdict").Text) + " (" + v.Get("reason").Text + ")"
 	if model.Truthy() {
-		result += " model=" + model.JSString()
+		result += " model=" + model.String()
 	}
 	if requestID.Truthy() {
-		result += " request=" + requestID.JSString()
+		result += " request=" + requestID.String()
 	}
 	return result + "\n"
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/application/collaboration"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestCandidateCLIOriginalDefaultsNumericPrefixesAndProviderErrors(t *testing.T) {
@@ -112,12 +112,12 @@ func TestCandidateCLIOriginalDefaultsNumericPrefixesAndProviderErrors(t *testing
 			if err != nil || help != row.help {
 				t.Fatalf("ParseCandidates(%v) = (%v, %v, %v), want help=%v err=nil", row.args, value, help, err, row.help)
 			}
-			selected := j.Obj()
+			selected := p.Obj()
 			for _, field := range fields {
 				selected.Set(field, value.Get(field))
 			}
-			actual, _ := j.Stringify(selected, 0)
-			expected, _ := j.Stringify(parseJSON(t, row.expected), 0)
+			actual, _ := p.Stringify(selected, 0)
+			expected, _ := p.Stringify(parseJSON(t, row.expected), 0)
 			if !bytes.Equal(actual, expected) {
 				t.Fatalf("source declared CLI options\nnative=%s\nsource=%s", actual, expected)
 			}
@@ -144,7 +144,7 @@ func TestDefaultCandidateOperationsRefuseMissingRegistryBeforeStateEffects(t *te
 	if app.Team.Operations == nil {
 		t.Fatal("default canonical operations assembly absent")
 	}
-	_, err = app.Team.Operations.Candidates(context.Background(), "list", j.Obj())
+	_, err = app.Team.Operations.Candidates(context.Background(), "list", p.Obj())
 	if err == nil || err.Error() != "canonical Team operations provider registry binding unavailable" {
 		t.Fatal("missing owner became a synthesized default registry", err)
 	}
@@ -168,13 +168,13 @@ func (f failingRegistry) FromRuntime(context.Context, string) (string, bool, err
 func TestCandidateRegistryAndCancellationKeepOriginalErrors(t *testing.T) {
 	failure := errors.New("original registry owner failure")
 	owner := &views.Operations{Registry: failingRegistry{failure}}
-	_, err := owner.Candidates(context.Background(), "list", j.Obj())
+	_, err := owner.Candidates(context.Background(), "list", p.Obj())
 	if err != failure {
 		t.Fatal("registry owner error identity lost", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = owner.Candidates(ctx, "list", j.Obj())
+	_, err = owner.Candidates(ctx, "list", p.Obj())
 	if err != context.Canceled {
 		t.Fatal("original cancellation lost behind registry error", err)
 	}

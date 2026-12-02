@@ -13,8 +13,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state/dispatch"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type evidenceOrder struct {
@@ -65,11 +64,11 @@ func TestDispatchEvidenceDryRunContractAndWriteOrder(t *testing.T) {
 	}
 	report := evidenceReport()
 	report["dispatchRun"].(map[string]any)["mode"] = "dry-run"
-	raw, err := text16.Marshal(report)
+	raw, err := p.MarshalJSONValue(report)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := j.Parse(raw)
+	value, err := p.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

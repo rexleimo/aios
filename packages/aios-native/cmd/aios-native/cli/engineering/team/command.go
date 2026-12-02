@@ -11,8 +11,7 @@ import (
 	domain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/reporting"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"io"
 	"os"
 	"strings"
@@ -32,10 +31,10 @@ type Config struct {
 func Parse(command string, args []string) (domain.Options, bool, error) {
 	return clioptions.Parse(command, args)
 }
-func ParseCandidates(args []string) (j.Value, bool, error) { return clioptions.ParseCandidates(args) }
-func ParseHistory(args []string) (j.Value, bool, error)    { return clioptions.ParseHistory(args) }
-func ParseStatus(args []string) (j.Value, bool, error)     { return clioptions.ParseStatus(args) }
-func ParseWatchdog(args []string) (j.Value, bool, error)   { return clioptions.ParseWatchdog(args) }
+func ParseCandidates(args []string) (p.Value, bool, error) { return clioptions.ParseCandidates(args) }
+func ParseHistory(args []string) (p.Value, bool, error)    { return clioptions.ParseHistory(args) }
+func ParseStatus(args []string) (p.Value, bool, error)     { return clioptions.ParseStatus(args) }
+func ParseWatchdog(args []string) (p.Value, bool, error)   { return clioptions.ParseWatchdog(args) }
 
 func Run(ctx context.Context, command string, args []string, input io.Reader, c Config) (runErr error) {
 	if c.Output == nil {
@@ -45,7 +44,7 @@ func Run(ctx context.Context, command string, args []string, input io.Reader, c 
 	history := command == "team" && len(args) > 0 && args[0] == "history"
 	status := command == "team" && len(args) > 0 && args[0] == "status"
 	watchdog := command == "team" && len(args) > 0 && args[0] == "watchdog"
-	var candidateOptions j.Value
+	var candidateOptions p.Value
 	var o domain.Options
 	var help bool
 	var err error
@@ -146,7 +145,7 @@ func Run(ctx context.Context, command string, args []string, input io.Reader, c 
 		if err != nil {
 			return err
 		}
-		if _, err = fmt.Fprint(c.Output, text16.UTF8(result.Output)); err != nil {
+		if _, err = fmt.Fprint(c.Output, result.Output); err != nil {
 			return err
 		}
 		if result.ExitCode != 0 {
@@ -177,11 +176,11 @@ func Run(ctx context.Context, command string, args []string, input io.Reader, c 
 		_, err = fmt.Fprintln(c.Output, string(raw))
 	} else {
 		if result.ExitCode == 0 {
-			raw, encodeErr := text16.Marshal(result.Report)
+			raw, encodeErr := p.MarshalJSONValue(result.Report)
 			if encodeErr != nil {
 				return encodeErr
 			}
-			value, parseErr := j.Parse(raw)
+			value, parseErr := p.Parse(raw)
 			if parseErr != nil {
 				return parseErr
 			}
@@ -189,7 +188,7 @@ func Run(ctx context.Context, command string, args []string, input io.Reader, c 
 			if renderErr != nil {
 				return renderErr
 			}
-			_, err = fmt.Fprintln(c.Output, text16.UTF8(text))
+			_, err = fmt.Fprintln(c.Output, text)
 		}
 	}
 	if err != nil {

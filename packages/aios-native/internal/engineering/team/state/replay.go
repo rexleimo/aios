@@ -3,11 +3,11 @@ package state
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/harness/journal"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/dag"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type Replay struct {
@@ -29,12 +29,12 @@ func LoadReplay(artifactDir, relativeDir string) (*Replay, error) {
 	if err != nil || document.Nullish() {
 		return nil, err
 	}
-	raw, err := j.Stringify(document, 0)
+	raw, err := p.Stringify(document, 0)
 	if err != nil {
 		return nil, err
 	}
 	var replay Replay
-	if err := text16.Unmarshal(raw, &replay); err != nil {
+	if err := json.Unmarshal(raw, &replay); err != nil {
 		return nil, err
 	}
 	return &replay, nil
@@ -42,19 +42,19 @@ func LoadReplay(artifactDir, relativeDir string) (*Replay, error) {
 func ApplyReplay(d dag.Dispatch, r Replay) (dag.Dispatch, ReplayView) {
 	// The typed adapter delegates all selection/projection policy to the public
 	// document operation. Invalid typed JSON fails closed without enabling replay.
-	rawPlan, err := text16.Marshal(d)
+	rawPlan, err := p.MarshalJSONValue(d)
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
-	plan, err := j.Parse(rawPlan)
+	plan, err := p.Parse(rawPlan)
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
-	rawReplay, err := text16.Marshal(r)
+	rawReplay, err := p.MarshalJSONValue(r)
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
-	replay, err := j.Parse(rawReplay)
+	replay, err := p.Parse(rawReplay)
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
@@ -62,7 +62,7 @@ func ApplyReplay(d dag.Dispatch, r Replay) (dag.Dispatch, ReplayView) {
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
-	encoded, err := j.Stringify(out, 0)
+	encoded, err := p.Stringify(out, 0)
 	if err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
@@ -70,7 +70,7 @@ func ApplyReplay(d dag.Dispatch, r Replay) (dag.Dispatch, ReplayView) {
 		Dispatch dag.Dispatch `json:"dispatchPlan"`
 		Replay   ReplayView   `json:"replay"`
 	}
-	if err := text16.Unmarshal(encoded, &result); err != nil {
+	if err := json.Unmarshal(encoded, &result); err != nil {
 		return d, ReplayView{Reason: "invalid-replay-projection: " + err.Error()}
 	}
 	return result.Dispatch, result.Replay

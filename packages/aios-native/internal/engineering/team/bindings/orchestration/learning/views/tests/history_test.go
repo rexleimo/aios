@@ -10,7 +10,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 func TestActualHistoryCanonicalSessionsAndSourceFilteringThroughPublicSDK(t *testing.T) {
@@ -89,22 +89,22 @@ func TestActualHistoryCanonicalSessionsAndSourceFilteringThroughPublicSDK(t *tes
 
 			owner := &views.Operations{Context: data, Registry: registry, Now: func() time.Time { return at }}
 			options := parseJSON(t, row.options)
-			request, _ := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("team-history")), j.Field("inputs", options)), 0)
+			request, _ := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("team-history")), p.Field("inputs", options)), 0)
 			var output bytes.Buffer
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
-			value, err := j.Parse(output.Bytes())
+			value, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			actualSDK, _ := j.Stringify(value, 0)
-			expectedSDK, _ := j.Stringify(parseJSON(t, row.expectedSDK), 0)
+			actualSDK, _ := p.Stringify(value, 0)
+			expectedSDK, _ := p.Stringify(parseJSON(t, row.expectedSDK), 0)
 			if !bytes.Equal(actualSDK, expectedSDK) {
 				t.Fatalf("original public SDK return\nnative=%s\nsource=%s", actualSDK, expectedSDK)
 			}
 			historyOwner, ok := any(owner).(interface {
-				History(context.Context, j.Value) (application.OperationResult, error)
+				History(context.Context, p.Value) (application.OperationResult, error)
 			})
 			if !ok {
 				t.Fatal("canonical public history operation absent")
@@ -114,14 +114,14 @@ func TestActualHistoryCanonicalSessionsAndSourceFilteringThroughPublicSDK(t *tes
 				t.Fatal(err)
 			}
 			expectedResVal := parseJSON(t, row.expectedResult)
-			actualRes, _ := j.Stringify(result.Result, 0)
-			expectedRes, _ := j.Stringify(expectedResVal, 0)
+			actualRes, _ := p.Stringify(result.Result, 0)
+			expectedRes, _ := p.Stringify(expectedResVal, 0)
 			if !bytes.Equal(actualRes, expectedRes) {
 				t.Fatalf("original history result changed\nnative=%s\nsource=%s", actualRes, expectedRes)
 			}
 			wantStdout := row.stdout
 			if wantStdout == "" && options.Get("json").Bool {
-				encoded, _ := j.Stringify(expectedResVal, 2)
+				encoded, _ := p.Stringify(expectedResVal, 2)
 				wantStdout = string(encoded) + "\n"
 			}
 			if result.Output != wantStdout {

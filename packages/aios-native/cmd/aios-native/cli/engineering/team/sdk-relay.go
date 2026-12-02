@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	teamdomain "github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"sync"
 )
 
@@ -36,7 +36,7 @@ type callbackRelay struct {
 func (r *callbackRelay) write(value any) error {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
-	raw, err := text16.Marshal(value)
+	raw, err := p.MarshalJSONValue(value)
 	if err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (r *callbackRelay) call(ctx context.Context, kind string, input any, out an
 		if out == nil {
 			return nil
 		}
-		return text16.Unmarshal(result.Result, out)
+		return json.Unmarshal(result.Result, out)
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-r.ctx.Done():

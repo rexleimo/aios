@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	i "github.com/rexleimo/aios/packages/aios-native/internal/interception"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
 )
 
 func fixedNow() time.Time {
@@ -22,7 +22,7 @@ func TestEngineInterceptWritesPacketRefsAndMetrics(t *testing.T) {
 	root := t.TempDir()
 	e := i.New(i.Config{
 		WorkspaceRoot: root,
-		Thresholds:    j.Obj(j.Field("minRawBytes", j.Num(0))),
+		Thresholds:    p.Obj(p.Field("minRawBytes", p.Num(0))),
 		Now:           fixedNow,
 		Metrics:       true,
 	})
@@ -58,7 +58,7 @@ func TestWriteFailuresAndCancellation(t *testing.T) {
 	t.Setenv("AIOS_PROJECT_STATE_DIR", state)
 	e := i.New(i.Config{
 		WorkspaceRoot: root,
-		Thresholds:    j.Obj(j.Field("minRawBytes", j.Num(0))),
+		Thresholds:    p.Obj(p.Field("minRawBytes", p.Num(0))),
 		Now:           fixedNow,
 		Metrics:       true,
 	})
@@ -80,7 +80,7 @@ func TestMetadataFailureLeavesRawAndDoesNotWriteMetrics(t *testing.T) {
 	root := t.TempDir()
 	e := i.New(i.Config{
 		WorkspaceRoot: root,
-		Thresholds:    j.Obj(j.Field("minRawBytes", j.Num(0))),
+		Thresholds:    p.Obj(p.Field("minRawBytes", p.Num(0))),
 		Now:           fixedNow,
 		Metrics:       true,
 	})

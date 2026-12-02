@@ -1,19 +1,19 @@
 package projection
 
 import (
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"strings"
 	"time"
 )
 
-func CapabilityGuard(manifest, options j.Value, env map[string]string, now time.Time) j.Value {
+func CapabilityGuard(manifest, options p.Value, env map[string]string, now time.Time) p.Value {
 	if text(options.Get("executionMode")) != "live" || options.Get("force").Truthy() {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
 	for _, key := range []string{"AIOS_ALLOW_UNKNOWN_CAPABILITIES", "AIOS_ALLOW_UNKNOWN_LIVE_CAPABILITIES"} {
 		switch strings.ToLower(strings.TrimSpace(env[key])) {
 		case "1", "true", "yes", "on":
-			return j.Value{Kind: j.Null}
+			return p.Null()
 		}
 	}
 	keys := []string{}
@@ -23,9 +23,9 @@ func CapabilityGuard(manifest, options j.Value, env map[string]string, now time.
 		}
 	}
 	if len(keys) == 0 {
-		return j.Value{Kind: j.Null}
+		return p.Null()
 	}
-	executors := j.Arr()
+	executors := p.Arr()
 	for _, entry := range manifest.Get("executors").Items {
 		unknown := []string{}
 		for _, key := range []string{"network", "browser", "sideEffect"} {
@@ -37,17 +37,17 @@ func CapabilityGuard(manifest, options j.Value, env map[string]string, now time.
 			executors.Items = append(executors.Items, object("id", id, "jobCount", count(entry.Get("jobCount")), "unknown", unknown))
 		}
 	}
-	quote := func(value j.Value) string { raw, _ := j.Stringify(value, 0); return string(raw) }
+	quote := func(value p.Value) string { raw, _ := p.Stringify(value, 0); return string(raw) }
 	preview := func(mode string, force bool) string {
 		args := []string{"aios orchestrate", text(options.Get("blueprint")), "--task", quote(options.Get("taskTitle"))}
 		if value := text(options.Get("contextSummary")); value != "" {
-			args = append(args, "--context", quote(j.Str(value)))
+			args = append(args, "--context", quote(p.Str(value)))
 		}
 		session, resume := text(options.Get("sessionId")), text(options.Get("resumeSessionId"))
 		if session != "" {
 			args = append(args, "--session", session)
 			if n := numeric(options.Get("limit")); n != 10 {
-				args = append(args, "--limit", j.Num(n).JSString())
+				args = append(args, "--limit", p.Num(n).String())
 			}
 		}
 		if resume != "" && resume != session {
@@ -73,23 +73,23 @@ func CapabilityGuard(manifest, options j.Value, env map[string]string, now time.
 	}
 	session := options.Get("sessionId")
 	if !session.Truthy() {
-		session = j.Value{Kind: j.Null}
+		session = p.Null()
 	}
 	return object("schemaVersion", 1, "generatedAt", stamp(now), "kind", "guardrail.capability-unknown", "sessionId", session, "executionMode", "live", "runtimeId", "subagent-runtime", "summary", manifest.Get("summary"), "unknownCapabilities", keys, "unknownExecutors", executors, "message", "[guard] refusing live execution: capability manifest has unknown surfaces ("+strings.Join(keys, ", ")+"). Run dry-run first, then override with --force (or AIOS_ALLOW_UNKNOWN_CAPABILITIES=1) when you accept the risk.", "suggestedCommands", []string{preview("dry-run", false), preview("live", true)})
 }
 
-func CapabilityWarning(guard j.Value) string {
+func CapabilityWarning(guard p.Value) string {
 	keys := []string{}
 	for _, key := range guard.Get("unknownCapabilities").Items {
-		keys = append(keys, key.JSString())
+		keys = append(keys, key.String())
 	}
 	executors := []string{}
 	for _, entry := range guard.Get("unknownExecutors").Items {
 		unknown := []string{}
 		for _, key := range entry.Get("unknown").Items {
-			unknown = append(unknown, key.JSString())
+			unknown = append(unknown, key.String())
 		}
-		executors = append(executors, text(entry.Get("id"))+"(jobs="+entry.Get("jobCount").JSString()+" unknown="+strings.Join(unknown, "/")+")")
+		executors = append(executors, text(entry.Get("id"))+"(jobs="+entry.Get("jobCount").String()+" unknown="+strings.Join(unknown, "/")+")")
 	}
 	label := strings.Join(executors, "; ")
 	if label == "" {
@@ -97,7 +97,7 @@ func CapabilityWarning(guard j.Value) string {
 	}
 	commands := []string{}
 	for _, command := range guard.Get("suggestedCommands").Items {
-		commands = append(commands, command.JSString())
+		commands = append(commands, command.String())
 	}
 	return "[guard] refusing live execution: capability manifest has unknown surfaces (" + strings.Join(keys, ", ") + ").\nExecutors: " + label + "\nRun dry-run first, then override with --force (or AIOS_ALLOW_UNKNOWN_CAPABILITIES=1) when you accept the risk.\nSuggested:\n- " + strings.Join(commands, "\n- ")
 }

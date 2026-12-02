@@ -13,8 +13,7 @@ import (
 	executioncontext "github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution/lifecycle"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/bindings/orchestration/learning/views"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
 type providerFixture struct {
@@ -77,9 +76,9 @@ func testContext(root string, extraEnv ...string) *executioncontext.Context {
 	return &executioncontext.Context{Workspace: root, Env: env}
 }
 
-func parseJSON(t *testing.T, raw string) j.Value {
+func parseJSON(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, err := j.Parse([]byte(raw))
+	v, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatalf("parseJSON(%s): %v", raw, err)
 	}
@@ -262,15 +261,15 @@ func TestActualCandidateListAndExportAgainstOriginalPublicOperations(t *testing.
 			}
 			options := parseJSON(t, row.options)
 			wantVal := parseJSON(t, row.expected)
-			want, _ := j.Stringify(wantVal, 0)
+			want, _ := p.Stringify(wantVal, 0)
 
 			owner := &views.Operations{Context: data, Registry: registry, Now: clock}
 			result, err := owner.Candidates(context.Background(), row.action, options)
 			if err != nil {
 				t.Fatal(err)
 			}
-			actual := j.Obj(j.Field("exitCode", j.Num(float64(result.ExitCode))), j.Field("result", result.Result))
-			got, _ := j.Stringify(actual, 0)
+			actual := p.Obj(p.Field("exitCode", p.Num(float64(result.ExitCode))), p.Field("result", result.Result))
+			got, _ := p.Stringify(actual, 0)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("original complete operation result\nnative=%s\nsource=%s", got, want)
 			}
@@ -296,7 +295,7 @@ func TestActualCandidateListAndExportAgainstOriginalPublicOperations(t *testing.
 
 			// Public closed SDK uses the same actual application port.
 			clockCalls = 0
-			request, err := j.Stringify(j.Obj(j.Field("schemaVersion", j.Num(1)), j.Field("op", j.Str("skill-candidates-"+row.action)), j.Field("inputs", options)), 0)
+			request, err := p.Stringify(p.Obj(p.Field("schemaVersion", p.Num(1)), p.Field("op", p.Str("skill-candidates-"+row.action)), p.Field("inputs", options)), 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -304,11 +303,11 @@ func TestActualCandidateListAndExportAgainstOriginalPublicOperations(t *testing.
 			if err = cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{Operations: owner}); err != nil {
 				t.Fatal(err)
 			}
-			value, err := j.Parse(output.Bytes())
+			value, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			wire, _ := j.Stringify(value, 0)
+			wire, _ := p.Stringify(value, 0)
 			if !bytes.Equal(wire, want) {
 				t.Fatalf("public SDK changed original operation return\nnative=%s\nsource=%s", wire, want)
 			}
@@ -325,7 +324,7 @@ func TestActualCandidateListAndExportAgainstOriginalPublicOperations(t *testing.
 				{"skillCandidateLimit", "--skill-candidate-limit"},
 			} {
 				if v := options.Get(field.key); v.Truthy() {
-					args = append(args, field.flag, v.JSString())
+					args = append(args, field.flag, v.String())
 				}
 			}
 			if options.Get("json").Bool {
@@ -354,8 +353,8 @@ func TestActualCandidateListAndExportAgainstOriginalPublicOperations(t *testing.
 					t.Fatal("public CLI business exit changed", err)
 				}
 			}
-			if output.String() != text16.UTF8(row.stdout) || stderr.Len() != 0 {
-				t.Fatalf("actual CLI stdout/stderr bytes differ\nstdout=%q\nsource=%q\nstderr=%q", output.String(), text16.UTF8(row.stdout), stderr.String())
+			if output.String() != row.stdout || stderr.Len() != 0 {
+				t.Fatalf("actual CLI stdout/stderr bytes differ\nstdout=%q\nsource=%q\nstderr=%q", output.String(), row.stdout, stderr.String())
 			}
 		})
 	}

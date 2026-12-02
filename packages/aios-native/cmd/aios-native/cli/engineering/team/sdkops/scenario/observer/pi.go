@@ -3,9 +3,10 @@ package observer
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team/sdkops/scenario"
-	"github.com/rexleimo/aios/packages/aios-native/internal/text16"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"os"
 	"path/filepath"
 	"time"
@@ -22,7 +23,7 @@ func clientEvents(file string) ([]map[string]any, error) {
 			continue
 		}
 		var row map[string]any
-		if err = text16.Unmarshal(line, &row); err != nil {
+		if err = json.Unmarshal(line, &row); err != nil {
 			return nil, err
 		}
 		rows = append(rows, row)
@@ -75,7 +76,7 @@ func (h *Host) piFacts(request observation, fixture scenario.PreparedCase, raw [
 		Replies      []map[string]any `json:"replies"`
 		PendingError string           `json:"pendingError"`
 	}
-	if err := text16.Unmarshal(raw, &value); err != nil {
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
 	rows, err := clientEvents(fixture.ClientEvents)
@@ -98,7 +99,7 @@ func (h *Host) piFacts(request observation, fixture scenario.PreparedCase, raw [
 			continue
 		}
 		var record map[string]any
-		if err = text16.Unmarshal(line, &record); err != nil {
+		if err = json.Unmarshal(line, &record); err != nil {
 			return nil, err
 		}
 		if record["type"] == "response" {
@@ -119,8 +120,8 @@ func (h *Host) piFacts(request observation, fixture scenario.PreparedCase, raw [
 	for _, reply := range value.Replies {
 		response, ok := responses[reply["id"]]
 		command := commands[reply["id"]]
-		a, _ := text16.Marshal(response)
-		b, _ := text16.Marshal(reply)
+		a, _ := p.MarshalJSONValue(response)
+		b, _ := p.MarshalJSONValue(reply)
 		correlated = correlated && ok && command != nil && bytes.Equal(a, b)
 	}
 	proof := captures[0]["termination"].(map[string]any)

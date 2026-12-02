@@ -10,12 +10,12 @@ import (
 	cli "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/operations/status"
-	j "github.com/rexleimo/aios/packages/aios-native/internal/interception/jsonvalue"
+	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-func mustJSON(t *testing.T, raw string) j.Value {
+func mustJSON(t *testing.T, raw string) p.Value {
 	t.Helper()
-	v, err := j.Parse([]byte(raw))
+	v, err := p.Parse([]byte(raw))
 	if err != nil {
 		t.Fatalf("parse fixture json: %v", err)
 	}
@@ -163,10 +163,10 @@ func TestWatchSourceCadenceMetadataAndStallThroughPublicSDK(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			request, err := j.Stringify(j.Obj(
-				j.Field("schemaVersion", j.Num(1)),
-				j.Field("op", j.Str(tc.op)),
-				j.Field("inputs", mustJSON(t, tc.inputs)),
+			request, err := p.Stringify(p.Obj(
+				p.Field("schemaVersion", p.Num(1)),
+				p.Field("op", p.Str(tc.op)),
+				p.Field("inputs", mustJSON(t, tc.inputs)),
 			), 0)
 			if err != nil {
 				t.Fatal(err)
@@ -175,12 +175,12 @@ func TestWatchSourceCadenceMetadataAndStallThroughPublicSDK(t *testing.T) {
 			if err := cli.SDK(context.Background(), bytes.NewReader(request), &output, team.Application{}); err != nil {
 				t.Fatal(err)
 			}
-			actual, err := j.Parse(output.Bytes())
+			actual, err := p.Parse(output.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
-			native, _ := j.Stringify(actual, 0)
-			source, _ := j.Stringify(mustJSON(t, tc.expected), 0)
+			native, _ := p.Stringify(actual, 0)
+			source, _ := p.Stringify(mustJSON(t, tc.expected), 0)
 			if !bytes.Equal(native, source) {
 				t.Fatalf("original watch projection changed\nnative=%s\nsource=%s", native, source)
 			}
@@ -252,14 +252,14 @@ func TestNativeWatchLoopOriginalANSIErrorAndAdaptiveTiming(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var output, stderr bytes.Buffer
 			calls := 0
-			delays := j.Arr()
+			delays := p.Arr()
 			loop := status.NativeLoop{
 				Output: &output,
 				Error:  &stderr,
 				TTY:    func() bool { return tc.tty },
 				Env:    map[string]string{"CI": tc.ci},
 				Wait: func(_ context.Context, delay time.Duration) error {
-					delays.Items = append(delays.Items, j.Num(float64(delay/time.Millisecond)))
+					delays.Items = append(delays.Items, p.Num(float64(delay/time.Millisecond)))
 					if calls >= len(tc.values) {
 						return status.ErrStopped
 					}
@@ -274,20 +274,20 @@ func TestNativeWatchLoopOriginalANSIErrorAndAdaptiveTiming(t *testing.T) {
 				}
 				return tc.values[min(index, len(tc.values)-1)], nil
 			}
-			adaptive := j.Value{Kind: j.Null}
+			adaptive := p.Null()
 			if tc.adaptiveInterval != "" {
 				adaptive = mustJSON(t, tc.adaptiveInterval)
 			}
-			code, err := loop.Watch(context.Background(), render, j.Obj(
-				j.Field("intervalMs", j.Num(tc.intervalMs)),
-				j.Field("adaptiveInterval", adaptive),
+			code, err := loop.Watch(context.Background(), render, p.Obj(
+				p.Field("intervalMs", p.Num(tc.intervalMs)),
+				p.Field("adaptiveInterval", adaptive),
 			))
 			if err != nil || code != tc.exitCode || output.String() != tc.stdout || stderr.String() != tc.stderr {
 				t.Fatalf("native loop source exit/ANSI/error mismatch code=%d err=%v\nnative=%q stderr=%q\nsource=%q stderr=%q", code, err, output.String(), stderr.String(), tc.stdout, tc.stderr)
 			}
 			if !adaptive.Nullish() {
-				got, _ := j.Stringify(delays, 0)
-				want, _ := j.Stringify(mustJSON(t, tc.delays), 0)
+				got, _ := p.Stringify(delays, 0)
+				want, _ := p.Stringify(mustJSON(t, tc.delays), 0)
 				if !bytes.Equal(got, want) {
 					t.Fatalf("source adaptive wake timing native=%s source=%s", got, want)
 				}
@@ -306,7 +306,7 @@ func TestNativeWatchTimerCancellationRestoresCursorAndPreservesContextError(t *t
 	var output, stderr bytes.Buffer
 	ctx, cancel := context.WithCancel(context.Background())
 	loop := status.NativeLoop{Output: &output, Error: &stderr, TTY: func() bool { return true }}
-	code, err := loop.Watch(ctx, func(context.Context) (string, error) { cancel(); return "last frame\n", nil }, j.Obj(j.Field("intervalMs", j.Num(250))))
+	code, err := loop.Watch(ctx, func(context.Context) (string, error) { cancel(); return "last frame\n", nil }, p.Obj(p.Field("intervalMs", p.Num(250))))
 	if err != context.Canceled || code != 0 || stderr.Len() != 0 || !bytes.HasSuffix(output.Bytes(), []byte("\x1b[?25h\x1b[2J\x1b[H")) {
 		t.Fatal("cancelled native timer leaked cursor/error contract", code, err, output.String(), stderr.String())
 	}
