@@ -13,7 +13,11 @@ func Strip(text string) string {
 	})
 }
 
-// CLIText retains the old Node helper's additional stdout.trim on get only.
+// CLIText trims surrounding whitespace and UTF-8 BOM from CLI get output.
 func CLIText(text string) string {
-	return strings.TrimSpace(text)
+	return strings.TrimFunc(text, func(r rune) bool {
+		return r == '\ufeff' || r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\v' || r == '\f' ||
+			r == 0xa0 || r == 0x1680 || (r >= 0x2000 && r <= 0x200a) ||
+			r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000
+	})
 }

@@ -45,7 +45,11 @@ func compact(text string) []uint16 {
 	if len(units) <= 280 {
 		return units
 	}
-	return append(trimUnits(units[:279:279], false), '.', '.', '.')
+	cut := 279
+	if cut > 0 && units[cut-1] >= 0xD800 && units[cut-1] <= 0xDBFF {
+		cut--
+	}
+	return append(trimUnits(units[:cut:cut], false), '.', '.', '.')
 }
 
 func (x *searcher) excerpt(text, query string) []uint16 {
@@ -74,6 +78,12 @@ func (x *searcher) excerpt(text, query string) []uint16 {
 	}
 	if start > len(units) {
 		start = len(units)
+	}
+	if start < end && units[start] >= 0xDC00 && units[start] <= 0xDFFF {
+		start++
+	}
+	if end > start && units[end-1] >= 0xD800 && units[end-1] <= 0xDBFF {
+		end--
 	}
 	snippet = append(snippet, trimUnits(units[start:end], true)...)
 	if end < len(units) {

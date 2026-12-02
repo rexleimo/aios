@@ -31,7 +31,11 @@ func clippedUnits(value []uint16, limit int) wireText {
 	if len(units) <= limit {
 		return units
 	}
-	return append(units[:limit-1:limit-1], uint16('…'))
+	cut := limit - 1
+	if cut > 0 && units[cut-1] >= 0xD800 && units[cut-1] <= 0xDBFF {
+		cut--
+	}
+	return append(units[:cut:cut], uint16('…'))
 }
 
 func messageWithClip(prefix, value string, limit int, suffix string) wireText {

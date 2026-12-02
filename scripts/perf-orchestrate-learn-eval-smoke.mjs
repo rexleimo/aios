@@ -88,17 +88,15 @@ function main() {
   };
 
   const repoRoot = process.cwd();
-  const mcpDir = path.join(repoRoot, 'mcp-server');
   const sessionId = createSessionId();
   const failures = [];
 
-  const initRun = runCommand('npm', ['run', 'contextdb', '--', 'init', '--workspace', repoRoot], { cwd: mcpDir });
+  const initRun = runCommand(process.execPath, ['scripts/aios.mjs', 'contextdb', 'init', '--workspace', repoRoot], { cwd: repoRoot });
   requireOk('contextdb init', initRun);
 
-  const sessionRun = runCommand('npm', [
-    'run',
+  const sessionRun = runCommand(process.execPath, [
+    'scripts/aios.mjs',
     'contextdb',
-    '--',
     'session:new',
     '--workspace',
     repoRoot,
@@ -110,14 +108,13 @@ function main() {
     'perf-smoke',
     '--goal',
     'orchestrate-learn-eval-smoke',
-  ], { cwd: mcpDir });
+  ], { cwd: repoRoot });
   requireOk('contextdb session:new', sessionRun);
 
   for (let i = 1; i <= 5; i += 1) {
-    const checkpointRun = runCommand('npm', [
-      'run',
+    const checkpointRun = runCommand(process.execPath, [
+      'scripts/aios.mjs',
       'contextdb',
-      '--',
       'checkpoint',
       '--workspace',
       repoRoot,
@@ -131,10 +128,11 @@ function main() {
       'passed',
       '--elapsed-ms',
       String(900 + i * 20),
-    ], { cwd: mcpDir });
+    ], { cwd: repoRoot });
     requireOk(`contextdb checkpoint #${i}`, checkpointRun);
   }
 
+  const smokeEnv = { ...process.env, AIOS_ROOT_DIR: repoRoot };
   const orchestrateRun = runCommand('node', [
     'scripts/aios.mjs',
     'orchestrate',
@@ -147,7 +145,7 @@ function main() {
     'dry-run',
     '--format',
     'json',
-  ], { cwd: repoRoot });
+  ], { cwd: repoRoot, env: smokeEnv });
   requireOk('aios orchestrate dry-run', orchestrateRun);
   const orchestratePayload = parseJsonOutput('aios orchestrate dry-run', orchestrateRun.stdout);
 
@@ -160,7 +158,7 @@ function main() {
     '5',
     '--format',
     'json',
-  ], { cwd: repoRoot });
+  ], { cwd: repoRoot, env: smokeEnv });
   requireOk('aios learn-eval', learnEvalRun);
   const learnEvalPayload = parseJsonOutput('aios learn-eval', learnEvalRun.stdout);
 

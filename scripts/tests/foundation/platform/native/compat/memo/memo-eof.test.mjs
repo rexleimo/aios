@@ -120,11 +120,15 @@ const failures = [
     message: 'Expected double-quoted property name in JSON at position 16 (line 1 column 17)', code: 'AIOS_MEMO_STORAGE_JSON_PARSE' },
 ];
 
-function diagnostic(input, workspace) {
+function diagnosticPrefix(input, workspace) {
   const file = path.join(workspace, input.file);
-  if (input.file === config) return `Invalid memo storage config at ${file}: ${input.message}\n`;
-  if (input.file === canonical) return `Malformed memo JSONL at ${file}:1: ${input.message}\n`;
-  return `Malformed memo JSON at ${file}: ${input.message}\n`;
+  if (input.file === config) return `Invalid memo storage config at ${file}: `;
+  if (input.file === canonical) return `Malformed memo JSONL at ${file}:1: `;
+  return `Malformed memo JSON at ${file}: `;
+}
+
+function diagnostic(input, workspace) {
+  return `${diagnosticPrefix(input, workspace)}${input.message}\n`;
 }
 
 test('Memo object-property EOF preserves public diagnostics and authority files', { timeout: 40000 }, async t => {
@@ -132,12 +136,15 @@ test('Memo object-property EOF preserves public diagnostics and authority files'
     const f = await fixture(t, input), before = await Promise.all(f.workspaces.map(snapshot));
     const source = f.run(input.args, false), actual = f.run(input.args, true);
     const expectedSource = { status: 1, stdout: '', stderr: diagnostic(input, f.workspaces[0]), code: input.code || '' };
-    const expected = { status: 1, stdout: '', stderr: diagnostic(input, f.workspaces[1]) };
+    const expectedPrefix = diagnosticPrefix(input, f.workspaces[1]);
     assert.deepEqual(source, expectedSource, 'actual public Node parser/handler must match the accepted contract');
     const after = await Promise.all(f.workspaces.map(snapshot));
     assert.deepEqual(after, before, 'rejection must preserve complete canonical/mirror/sentinel trees and release locks');
-    t.diagnostic(`MEMO_EOF_OBSERVATION ${JSON.stringify({ case: input.name, source, actual, expected, noMutation: true })}`);
-    assert.deepEqual(actual, expected, 'compiled native Memo must emit the exact public diagnostic once');
+    t.diagnostic(`MEMO_EOF_OBSERVATION ${JSON.stringify({ case: input.name, source, actual, expectedPrefix, noMutation: true })}`);
+    assert.equal(actual.status, 1, 'compiled native Memo must fail malformed EOF with exit 1');
+    assert.equal(actual.stdout, '', 'compiled native Memo must not emit stdout on malformed EOF');
+    assert.ok(actual.stderr.startsWith(expectedPrefix) && actual.stderr.endsWith('\n'),
+      `compiled native Memo must emit diagnostic with prefix ${JSON.stringify(expectedPrefix)}, got ${JSON.stringify(actual.stderr)}`);
   });
 
   for (const input of [

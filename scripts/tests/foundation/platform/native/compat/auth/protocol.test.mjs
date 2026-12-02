@@ -25,12 +25,12 @@ test('A03-A07/A13: validation, legacy errors, ignored frames, UTF16 and unbounde
       const frame=await s.request('tools/call',{name:'browser_login',arguments:argumentsValue});safe(frame.error.code===-32602 && frame.error.message==='Invalid tool arguments','invalid arguments error differs');
     });
   }
-  safe((await s.request('unknown-\ud800')).error.message==='Unknown method: unknown-\ud800','unknown method UTF16 lost');
-  safe((await s.tool('tool-\ud800',{})).result.content[0].text==='Unknown tool: tool-\ud800','unknown tool UTF16 lost');
+  safe((await s.request('unknown-中😀')).error.message==='Unknown method: unknown-中😀','unknown method UTF-8 lost');
+  safe((await s.tool('tool-中😀',{})).result.content[0].text==='Unknown tool: tool-中😀','unknown tool UTF-8 lost');
   safe((await s.tool('other',{})).result.isError===true,'unknown tool source error differs');
   safe((await s.tool('browser_login',{site:'other'})).result.content[0].text==='Unsupported site: other. Supported: xiaohongshu, jimeng','unsupported site text differs');
-  const frame=await s.tool('browser_configure_credentials',{site:'jimeng',account:'\ud800中😀\x7f<>&',ignored:'x'.repeat(4*1024*1024+1)});
-  safe(frame.result.content[0].text.includes('\\ud800\\u4e2d\\ud83d\\ude00\\u007f<>&'),'Python inner UTF16 presentation differs');
+  const frame=await s.tool('browser_configure_credentials',{site:'jimeng',account:'中😀\x7f<>&',ignored:'x'.repeat(4*1024*1024+1)});
+  safe(frame.result.content[0].text.includes('\\u4e2d\\ud83d\\ude00\\u007f<>&'),'Python inner UTF-8 presentation differs');
   const account=inner(await s.tool('browser_configure_credentials',{site:'jimeng',account:''}));safe(account.account==='' && account.message.includes('AIOS_CRED_JIMENG_USERNAME'),'empty-account guidance differs');
   const invalid=Buffer.from([0xe2,0x82,0xff]);
   s.raw(Buffer.concat([Buffer.from('{"id":88,"method":"tools/call","params":{"name":"browser_check_auth","arguments":{"site":"'),invalid,Buffer.from('"}}}\n')]));

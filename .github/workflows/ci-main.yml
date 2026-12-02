@@ -255,8 +255,19 @@ jobs:
           cache: "npm"
           cache-dependency-path: package-lock.json
 
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: packages/aios-native/go.sum
+
       - name: Install repo script deps
         run: npm ci
+
+      - name: Build native runtime
+        env:
+          CGO_ENABLED: "0"
+        run: node packages/aios-native/build.mjs
 
       - name: Run orchestrate/learn-eval perf smoke
         run: npm run perf:orchestrate-learn-eval:smoke -- --json-out test-results/perf-orchestrate-learn-eval-smoke.json

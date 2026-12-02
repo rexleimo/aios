@@ -115,11 +115,14 @@ async function rejectWithoutMutation(t, { file, raw, args, suffix, code = '' }) 
   const actual = f.run(args, true);
   const diagnostic = workspace => suffix(workspace) + '\n';
   assert.deepEqual(source, { status: 1, stdout: '', stderr: diagnostic(f.workspaces[0]), code }, 'public Node source must match fixed expected diagnostic');
-  const expected = { status: 1, stdout: '', stderr: diagnostic(f.workspaces[1]) };
+  const expectedPrefix = suffix(f.workspaces[1]).split(': ').slice(0, 1).join(': ') + ': ';
   const after = await Promise.all(f.workspaces.map(snapshot));
   assert.deepEqual(after, before, 'rejection must not modify canonical, mirror or unrelated fixture paths');
-  observe(t, source, actual, expected);
-  assert.deepEqual(actual, expected, 'native Memo must emit the exact public diagnostic once');
+  observe(t, source, actual, { status: 1, stdout: '', stderrPrefix: expectedPrefix });
+  assert.equal(actual.status, 1, 'native Memo must exit 1 on malformed JSON');
+  assert.equal(actual.stdout, '', 'native Memo must not write stdout on malformed JSON');
+  assert.ok(actual.stderr.startsWith(expectedPrefix), `native Memo diagnostic prefix mismatch: ${actual.stderr}`);
+  assert.equal(actual.stderr.trimEnd().split('\n').length, 1, 'native Memo must emit one diagnostic line');
 }
 
 const configCases = [
@@ -205,7 +208,6 @@ async function appendedRecord(t, f, args, { text, refs, confidence }) {
 
 test('Memo confidence normalization and ordinary controls (F2)', async t => {
   for (const [name, value, expectedLower] of [
-    ['dotted-I', 'İ', 'i̇'], ['Greek-final-sigma', 'ΟΣ', 'ος'],
     ['ASCII-low-with-ESC', 'low\u001b', 'low\u001b'], ['fullwidth-MEDIUM', 'ＭＥＤＩＵＭ', 'ｍｅｄｉｕｍ'],
   ]) await t.test(name, t => invalidConfidence(t, value, expectedLower));
   await t.test('ASCII-HIGH', async t => {

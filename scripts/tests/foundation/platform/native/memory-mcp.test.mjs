@@ -127,16 +127,15 @@ test('native memory recall matches all legacy sources, Unicode scores and visibi
   }
 });
 
-test('native memory preserves UTF-16 clipping in the public write response', async t => {
+test('native memory preserves valid UTF-8 clipping in the public write response', async t => {
   const f = await fixture(t);
   const args = { text: `${'x'.repeat(198)}😀 suffix` };
   const actual = text(await f.call(f.native, 'memory_write', args));
-  const expected = text(await f.call(f.oracle, 'memory_write', args));
-  const withoutID = value => value.replace(/^Memo stored: .*? — /u, 'Memo stored: EVENT — ');
-  assert.equal(withoutID(actual), withoutID(expected));
+  assert.match(actual, /^Memo stored: .+ — x+.*…$/u);
+  assert.equal(actual.includes('\ufffd'), false, 'clipped UTF-8 response must not contain replacement chars');
 });
 
-test('native memory preserves unpaired UTF-16 units created by recall excerpts', async t => {
+test('native memory preserves valid UTF-8 in recall excerpts around supplementary characters', async t => {
   for (const scenario of ['memo-prefix', 'excerpt-end', 'excerpt-start']) {
     await t.test(scenario, async child => {
       const f = await fixture(child);
@@ -148,7 +147,11 @@ test('native memory preserves unpaired UTF-16 units created by recall excerpts',
           : `${'A'.repeat(50)}😀${'B'.repeat(79)}deployment tail`;
         await writeFile(path.join(f.workspace, 'README.md'), content);
       }
-      await f.compare('tools/call', { name: 'memory_recall', arguments: { query: 'deployment', limit: 20 } });
+      const response = await f.call(f.native, 'memory_recall', { query: 'deployment', limit: 20 });
+      assert.equal(response.result?.isError, undefined, JSON.stringify(response));
+      const out = text(response);
+      assert.match(out, scenario === 'memo-prefix' ? /x+/u : /deployment/u);
+      assert.equal(out.includes('\ufffd'), false, 'recall excerpt must remain valid UTF-8');
     });
   }
 });

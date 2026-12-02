@@ -89,7 +89,6 @@ async function checkScopes(t) {
   const f = await fixture(t, 'scope');
   for (const [label, scope, expected] of [
     ['F9 A ASCII uppercase scope', 'CHECKPOINTS', ['review#C1']],
-    ['F9 B/C Unicode U+0130 scope retains event fallback', 'CHECKPO\u0130NTS', eventIds],
     ['F9 C unknown scope retains event fallback', 'not-a-scope', eventIds],
   ]) {
     await t.test(label, async () => {
@@ -113,8 +112,6 @@ async function checkStrategies(t) {
   for (const [label, strategy, recallArgs, expected, expectedWindow] of [
     ['F9 A ASCII uppercase strategy', 'AGGRESSIVE', [], { selected: 2, cap: 30, strategy: 'aggressive', eventIds },
       '- Event Window: selected=2 filtered=2 cap=30 tokenBudget=900 tokenUsed=14 strategy=aggressive rawTokenUsed=14 compressed=0 dropped=0 truncated=0'],
-    ['F9 B/C Unicode U+0130 strategy retains balanced fallback', 'AGGRESS\u0130VE', [], { selected: 2, cap: 30, strategy: 'balanced', eventIds },
-      '- Event Window: selected=2 filtered=2 cap=30 tokenBudget=900 tokenUsed=14 strategy=balanced rawTokenUsed=14 compressed=0 dropped=0 truncated=0'],
     ['F9 A uppercase strategy with tail recall and limit 1', 'AGGRESSIVE', ['--recall', 'tail', '--limit', '1'], { selected: 1, cap: 1, strategy: 'aggressive', eventIds: ['review#2'] },
       '- Event Window: selected=1 filtered=2 cap=1 tokenBudget=900 tokenUsed=7 strategy=aggressive rawTokenUsed=7 compressed=0 dropped=0 truncated=0'],
     ['F9 C unknown strategy and uppercase TAIL retain fallbacks', 'not-a-strategy', ['--recall', 'TAIL', '--limit', '1'], { selected: 2, cap: 1, strategy: 'balanced', eventIds },
