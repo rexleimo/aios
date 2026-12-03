@@ -35,6 +35,13 @@ export function createTempSandbox({
   // 子测试若继承该变量，会把 native 二进制与规划工具路由到旧版本安装目录而非当前仓库。
   const baseEnv = { ...env };
   delete baseEnv.AIOS_ROOT_DIR;
+  // Tests start both PowerShell editions. Let each select its own built-in
+  // modules when the runner was launched from a different edition.
+  if (process.platform === 'win32') {
+    for (const key of Object.keys(baseEnv)) {
+      if (key.toLowerCase() === 'psmodulepath') delete baseEnv[key];
+    }
+  }
   if (tempSandboxDisabled(env)) {
     return { dir: '', disabled: true, env: baseEnv };
   }
