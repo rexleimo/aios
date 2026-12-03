@@ -150,7 +150,10 @@ func fixture(t *testing.T) (r.Service, map[string]string) {
 	t.Setenv("NODE_OPTIONS", "")
 	t.Setenv("NODE_PATH", "")
 	sourcePkg, nodeExe := resolveRexPackage(t)
-	base := t.TempDir()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	install := filepath.Join(base, "runtime")
 	rt := stageAuthenticatedRuntime(t, base, sourcePkg, nodeExe)
 	roots := map[string]string{"codex": ".codex/skills", "claude": ".claude/skills", "gemini": ".gemini/skills", "opencode": ".opencode/skills", "hermes": ".hermes/skills", "grok": ".grok/skills", "workbuddy": ".workbuddy/skills", "pi": ".agents/skills", "zcode": ".agents/skills", "qoder": ".qoder/skills"}
