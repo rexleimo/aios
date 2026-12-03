@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -10,6 +10,12 @@ import { planReleaseStatus } from '../../../lib/execution/lifecycle/release/rele
 import { planSetup, runSetup } from '../../../lib/execution/lifecycle/setup/setup.mjs';
 import { planUninstall } from '../../../lib/execution/lifecycle/setup/uninstall.mjs';
 import { planUpdate, runUpdate } from '../../../lib/execution/lifecycle/setup/update.mjs';
+
+async function setupRoot(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'aios-lifecycle-setup-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  return root;
+}
 
 test('planSetup defaults to Rex-only workflow components', () => {
   const plan = planSetup();
@@ -127,7 +133,8 @@ test('planReleaseStatus preserves strict health-gate options', () => {
   assert.match(plan.preview, /--history-days 21/);
 });
 
-test('runSetup browser flow enables doctor auto-heal by default', async () => {
+test('runSetup browser flow enables doctor auto-heal by default', async (t) => {
+  const rootDir = await setupRoot(t);
   const calls = [];
   const io = { log: () => {} };
   await runSetup({
@@ -136,8 +143,8 @@ test('runSetup browser flow enables doctor auto-heal by default', async () => {
     skipDoctor: false,
     force: true,
   }, {
-    rootDir: '/tmp/aios-test',
-    projectRoot: '/tmp/aios-test',
+    rootDir,
+    projectRoot: rootDir,
     io,
     deps: {
       installBrowserMcp: async (options) => { calls.push({ kind: 'install', options }); },
@@ -151,7 +158,8 @@ test('runSetup browser flow enables doctor auto-heal by default', async () => {
   assert.equal(calls[1].options.fix, true);
 });
 
-test('runSetup browser flow does not block lifecycle when browser-use runtime is missing', async () => {
+test('runSetup browser flow does not block lifecycle when browser-use runtime is missing', async (t) => {
+  const rootDir = await setupRoot(t);
   const calls = [];
   const logs = [];
   await runSetup({
@@ -160,8 +168,8 @@ test('runSetup browser flow does not block lifecycle when browser-use runtime is
     skipDoctor: false,
     force: true,
   }, {
-    rootDir: '/tmp/aios-test',
-    projectRoot: '/tmp/aios-test',
+    rootDir,
+    projectRoot: rootDir,
     io: { log: (line) => logs.push(String(line)) },
     deps: {
       installBrowserMcp: async () => {
@@ -260,7 +268,9 @@ test('runUpdate re-execs component update after a successful runtime replace', a
   assert.equal(calls[1].options.rootDir, '/tmp/aios-test');
 });
 
-test('runSetup projects Rex workflow skills for Grok after AIOS skills install', async () => {
+test('runSetup projects Rex workflow skills for Grok after AIOS skills install', async (t) => {
+  const rootDir = await setupRoot(t);
+  const projectRoot = path.join(rootDir, 'project');
   const calls = [];
   await runSetup({
     components: ['skills'],
@@ -268,8 +278,8 @@ test('runSetup projects Rex workflow skills for Grok after AIOS skills install',
     skipDoctor: true,
     force: true,
   }, {
-    rootDir: '/tmp/aios-install',
-    projectRoot: '/tmp/grok-project',
+    rootDir,
+    projectRoot,
     io: { log: () => {} },
     deps: {
       installContextDbSkills: async (options) => { calls.push({ kind: 'aios-skills', options }); },
@@ -278,8 +288,8 @@ test('runSetup projects Rex workflow skills for Grok after AIOS skills install',
   });
 
   assert.deepEqual(calls.map((entry) => entry.kind), ['aios-skills', 'rex-skills']);
-  assert.equal(calls[1].options.rootDir, '/tmp/aios-install');
-  assert.equal(calls[1].options.projectRoot, '/tmp/grok-project');
+  assert.equal(calls[1].options.rootDir, rootDir);
+  assert.equal(calls[1].options.projectRoot, projectRoot);
   assert.equal(calls[1].options.client, 'grok');
   assert.equal(calls[1].options.scope, 'global');
 });
@@ -397,7 +407,9 @@ test('runUpdate blocks component work when the required rex-harness kernel canno
   assert.equal(calls[0].options.fix, true);
 });
 
-test('runSetup scopes native and agent project writes to projectRoot and client', async () => {
+test('runSetup scopes native and agent project writes to projectRoot and client', async (t) => {
+  const rootDir = await setupRoot(t);
+  const projectRoot = path.join(rootDir, 'project');
   const calls = [];
   await runSetup({
     components: ['native', 'agents'],
@@ -405,8 +417,8 @@ test('runSetup scopes native and agent project writes to projectRoot and client'
     skipDoctor: true,
     force: true,
   }, {
-    rootDir: '/tmp/aios-install',
-    projectRoot: '/tmp/user-project',
+    rootDir,
+    projectRoot,
     io: { log: () => {} },
     deps: {
       installNativeEnhancements: async (options) => { calls.push({ kind: 'native', options }); },
@@ -415,12 +427,12 @@ test('runSetup scopes native and agent project writes to projectRoot and client'
   });
 
   assert.equal(calls[0].kind, 'native');
-  assert.equal(calls[0].options.rootDir, '/tmp/aios-install');
-  assert.equal(calls[0].options.projectRoot, '/tmp/user-project');
+  assert.equal(calls[0].options.rootDir, rootDir);
+  assert.equal(calls[0].options.projectRoot, projectRoot);
   assert.equal(calls[0].options.client, 'opencode');
   assert.equal(calls[1].kind, 'agents');
-  assert.equal(calls[1].options.rootDir, '/tmp/aios-install');
-  assert.equal(calls[1].options.projectRoot, '/tmp/user-project');
+  assert.equal(calls[1].options.rootDir, rootDir);
+  assert.equal(calls[1].options.projectRoot, projectRoot);
   assert.equal(calls[1].options.client, 'opencode');
   assert.equal(calls.length, 2);
 });

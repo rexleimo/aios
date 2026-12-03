@@ -69,13 +69,19 @@ function seedArchiveSmoke(t) {
   }
   for (const name of ['aios-install.sh', 'aios-install.ps1']) writeFile(root, 'dist/release/' + name, 'installer fixture');
   const runtime = path.join(root, 'runner-temp'); fs.mkdirSync(runtime);
-  return { root, tree, target, env: { RUNNER_TEMP: runtime, WINDOWS_VERSION: '1.2.3', GITHUB_REF_NAME: 'windows-v1.2.3', GITHUB_REPOSITORY: 'fixture/public', GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1' } };
+  const env = { RUNNER_TEMP: runtime, WINDOWS_VERSION: '1.2.3', GITHUB_REF_NAME: 'windows-v1.2.3', GITHUB_REPOSITORY: 'fixture/public', GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1' };
+  if (process.platform !== 'win32') {
+    env.SystemRoot = path.join(root, 'system');
+    const tool = writeFile(env.SystemRoot, 'System32/tar.exe', '#!/bin/sh\ncase "$2" in\n  *.zip) exec unzip -q "$2" -d "$4" ;;\n  *) exec tar "$@" ;;\nesac\n');
+    fs.chmodSync(tool, 0o755);
+  }
+  return { root, tree, target, env };
 }
 
 function smoke(fixture) {
   const step = workflow.jobs['windows-publication'].steps.find(step => step.name === 'Smoke archives and record provenance');
   const encoded = Buffer.from(step.run, 'utf16le').toString('base64');
-  return run(process.platform === 'win32' ? 'powershell.exe' : 'pwsh', ['-NoProfile', '-EncodedCommand', encoded], fixture.root, fixture.env, 60000);
+  return run('pwsh', ['-NoProfile', '-EncodedCommand', encoded], fixture.root, fixture.env, 60000);
 }
 
 test('actual archive smoke executes both extracted binaries and hashes every publication asset', t => {

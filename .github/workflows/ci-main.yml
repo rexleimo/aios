@@ -28,6 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           submodules: recursive
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -47,6 +48,10 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: node packages/aios-native/build.mjs
+      - name: Prepare Linux disk-full fixture
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/native-configuration-fixture
+
       - name: Verify native runtime and MCP integration
         run: npm run test:native
 
@@ -78,6 +83,12 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: packages/aios-native/go.sum
+
       - name: Install repo script test system deps
         run: |
           sudo apt-get update
@@ -106,6 +117,11 @@ jobs:
             chmod +x ".ci-bin/$name"
           done
           echo "$PWD/.ci-bin" >> "$GITHUB_PATH"
+
+      - name: Build host native runtime for script tests
+        env:
+          CGO_ENABLED: "0"
+        run: node packages/aios-native/build.mjs
 
       - name: Run repo scripts tests
         run: |

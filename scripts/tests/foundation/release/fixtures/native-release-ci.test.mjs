@@ -87,8 +87,9 @@ test('release workflow explicitly declares every native target before universal 
 test('release assembler rejects nested descendant escapes', t => {
   const root = fixture(t);
   for (const key of releaseTargets) seedArtifact(t, root, key);
-  const outside = writeFile(root, 'outside-sentinel', 'escape');
-  fs.symlinkSync(outside, path.join(root, 'artifacts/native-linux-x64/linux-x64/escape.txt'), 'file');
+  const outside = path.dirname(writeFile(root, 'outside/sentinel.txt', 'escape'));
+  fs.symlinkSync(outside, path.join(root, 'artifacts/native-linux-x64/linux-x64/escape'),
+    process.platform === 'win32' ? 'junction' : 'dir');
   const result = assemble(root, releaseTargets);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /escape|Unsupported/iu);
@@ -109,3 +110,13 @@ test('release workflow preserves modes and independently checks both compiled ta
   assert.ok(buildSteps.some(step => step.includes('native-artifacts-extracted')));
 });
 
+
+test('CI script tests build the host Go runtime before invoking native-backed suites', () => {
+  const workflow = parseYaml(fs.readFileSync(path.resolve('.github/workflows/ci-main.yml'), 'utf8'));
+  const steps = workflow.jobs['scripts-tests'].steps;
+  const setupGo = steps.findIndex(step => String(step.uses || '').startsWith('actions/setup-go@'));
+  const buildHost = steps.findIndex(step => step.run === 'node packages/aios-native/build.mjs');
+  const scriptsTests = steps.findIndex(step => String(step.run || '').includes('npm run test:scripts'));
+  assert.ok(setupGo >= 0 && buildHost > setupGo && scriptsTests > buildHost,
+    'Go setup and host build must precede the native-backed scripts tests');
+});

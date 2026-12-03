@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { evaluateSoftwareRequest } from '../../../../rex-harness/src/index.mjs';
+import { resolveNativeRuntime } from '../../../lib/foundation/platform/native-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const native = path.join(root, 'dist/native', process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+const native = resolveNativeRuntime(root, { service: 'shell', command: 'rex-api' });
 
 function invoke(t, operation, input) {
-  assert.ok(fs.existsSync(native), 'build the native runtime before its integration tests');
+  assert.ok(native, 'build the native runtime before its integration tests');
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-native-rex-'));
   t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const child = spawnSync(native, [

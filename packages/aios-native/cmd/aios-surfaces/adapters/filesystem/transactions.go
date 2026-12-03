@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/google/uuid"
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 )
 
@@ -97,14 +96,11 @@ func (store TransactionStore) replace(ctx context.Context, expected, next c.Snap
 	if err := os.MkdirAll(filepath.Dir(expected.Path), 0755); err != nil {
 		return false, err
 	}
-	temporary := filepath.Join(filepath.Dir(expected.Path), "."+filepath.Base(expected.Path)+"."+uuid.NewString()+".tmp")
-	created, err := writeExclusive(temporary, next.Raw)
-	if created {
-		defer os.Remove(temporary)
-	}
+	temporary, cleanup, err := stageConfiguration(filepath.Dir(expected.Path), next.Raw)
 	if err != nil {
 		return false, err
 	}
+	defer cleanup()
 	current, err = store.Snapshot(ctx, expected.Path)
 	if err != nil {
 		return false, err

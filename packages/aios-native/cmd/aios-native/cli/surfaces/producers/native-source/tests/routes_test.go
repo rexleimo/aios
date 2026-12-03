@@ -93,14 +93,18 @@ func TestCanonicalRoutesMatchOriginalNode(t *testing.T) {
 					definition = item
 				}
 			}
-			args := append([]string{filepath.Join(oracle.Root, "scripts", "ctx-agent.mjs")}, routes.Arguments(client, layout, definition.Route)...)
+			entry := filepath.Join(oracle.Root, "scripts", "ctx-agent.mjs")
+			args := append([]string{entry}, routes.Arguments(client, layout, definition.Route)...)
 			quoted := []string{}
 			for _, arg := range args {
 				quoted = append(quoted, oracleShellArg(arg))
 			}
 			body := routes.Render(client.ID, layout, definition, "node "+strings.Join(quoted, " "))
-			if body != expected.Content {
-				t.Fatalf("route producer bytes differ\ngot:%s\nwant:%s", body, expected.Content)
+			// Captured command bodies use the original Windows launcher path.
+			capturedEntry := oracle.Root + "\\scripts\\ctx-agent.mjs"
+			want := strings.ReplaceAll(expected.Content, oracleShellArg(capturedEntry), oracleShellArg(entry))
+			if body != want {
+				t.Fatalf("route producer bytes differ\ngot:%s\nwant:%s", body, want)
 			}
 		})
 	}

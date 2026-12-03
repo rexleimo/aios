@@ -1,11 +1,14 @@
-//go:build !windows && !linux
+//go:build !windows && !linux && !darwin
 
 package lease
 
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 )
+
+func canonicalGuardParent(path string) (string, error) { return filepath.EvalSymlinks(path) }
 
 func openGuard(path string) (*os.File, error) {
 	return nil, fmt.Errorf("workflow guard unavailable on this platform")

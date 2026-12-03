@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/jsonrpc"
 )
@@ -287,6 +290,13 @@ func ServeService(parent context.Context, input io.ReadCloser, output io.Writer,
 	if err := validateService(service); err != nil {
 		return err
 	}
+	if output == os.Stdout {
+		// Let Encode return EPIPE so the server can cancel work and join its
+		// handlers before the stdio process exits.
+		brokenPipe := make(chan os.Signal, 1)
+		signal.Notify(brokenPipe, syscall.SIGPIPE)
+		defer signal.Stop(brokenPipe)
+	}
 	if service.Tools == nil {
 		service.Tools = []any{}
 	}
@@ -307,7 +317,7 @@ func ServeService(parent context.Context, input io.ReadCloser, output io.Writer,
 			return s.receiveMemory(line)
 		}
 		s.receive(line)
-		return nil
+		return ctx.Err()
 	})
 	s.mu.Lock()
 	if service.Profile == AuthProfile {

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unsafe"
 
+	directorylink "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/directory-link"
 	adapter "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem"
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	private "github.com/rexleimo/aios/packages/aios-native/internal/transport/filesystem"
@@ -182,7 +183,7 @@ func TestCanonicalWriterRejectsWindowsNamespaceBeforeInput(t *testing.T) {
 	if err := os.Mkdir(actual, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(actual, link); err != nil {
+	if err := directorylink.Create(actual, link); err != nil {
 		t.Fatalf("actual reparse fixture unavailable: %v", err)
 	}
 	input := &rejectedInput{}

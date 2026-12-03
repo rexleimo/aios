@@ -91,6 +91,7 @@
       "scripts/tests/clients/projection-delivery/projection-regen-ownership.test.mjs",
       "scripts/tests/execution/aios-cli/aios-bare-interactive-help.test.mjs",
       "scripts/tests/execution/aios-cli/cli-usage-error-exit.test.mjs",
+      "scripts/tests/execution/aios-cli/native-passthrough.test.mjs",
       "scripts/tests/execution/aios-runtime/aios-harness.test.mjs",
       "scripts/tests/execution/aios-runtime/aios-learn-eval.test.mjs",
       "scripts/tests/execution/aios-runtime/aios-lifecycle-plan.test.mjs",

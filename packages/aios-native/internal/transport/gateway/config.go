@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/intent"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
 )
 
@@ -30,6 +31,7 @@ type RouteRequest struct {
 	ClientProtocol                           registry.Protocol
 	RequestedModel, HeaderTarget, HeaderProv string
 	Stream                                   bool
+	intent                                   *intent.Result
 }
 
 // RouteCandidate is one concrete upstream target ready for execution.
@@ -41,6 +43,7 @@ type RouteCandidate struct {
 	ClientProtocol, TargetProtocol     registry.Protocol
 	NeedsTranslation                   bool
 	Reason                             string
+	intent                             *intent.Result
 }
 
 // ModelEntry represents an item returned by GET /v1/models.
@@ -91,6 +94,7 @@ type Config struct {
 	RoleDefaults     map[string]RoleDefault    `json:"roleDefaults,omitempty"`
 	RoutingRules     []RoutingRule             `json:"routingRules,omitempty"`
 	ClientRoleMatrix *ClientRoleMatrix         `json:"clientRoleMatrix,omitempty"`
+	IntentRouting    *intent.Config            `json:"intentRouting,omitempty"`
 
 	// Runtime-only dependencies (not serialized).
 	Env        map[string]string `json:"-"`
@@ -193,6 +197,9 @@ type Decision struct {
 	Status           int               `json:"status"`
 	Error            string            `json:"error,omitempty"`
 	Reason           string            `json:"reason,omitempty"`
+	Intent           string            `json:"intent,omitempty"`
+	ClassifierModel  string            `json:"classifierModel,omitempty"`
+	Confidence       *float64          `json:"confidence,omitempty"`
 	FailoverCount    int               `json:"failoverCount"`
 	LatencyMs        int64             `json:"latencyMs"`
 	Attempts         []Attempt         `json:"attempts,omitempty"`

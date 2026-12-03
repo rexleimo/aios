@@ -19,7 +19,7 @@ function isUsageError(message) {
 async function main(argv = process.argv) {
   // Native-Go-first fast passthrough: avoid loading Commander or Node dispatch
   // modules when a verified `aios-native` binary owns the invoked command.
-  const passthrough = tryNativeCliPassthrough({
+  const passthrough = await tryNativeCliPassthrough({
     argv: argv.slice(2),
     rootDir,
     projectRoot,

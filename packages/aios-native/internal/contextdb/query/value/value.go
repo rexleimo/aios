@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 )
@@ -19,7 +20,8 @@ func JSONError(_ []byte, err error) string {
 }
 
 func parseNumber(s string) float64 {
-	s = strings.TrimSpace(s)
+	// Legacy JSON records can carry a BOM inside a quoted numeric field.
+	s = strings.TrimFunc(s, func(r rune) bool { return r == '\ufeff' || unicode.IsSpace(r) })
 	if s == "" {
 		return 0
 	}

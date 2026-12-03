@@ -5,10 +5,11 @@
 import { compareSemver, parseSemver } from '../setup/update-notice.mjs';
 
 const DEFAULT_REPO = 'rexleimo/aios';
+const CLI_RELEASE_ASSETS = ['aios.zip', 'aios.tar.gz', 'aios-install.ps1', 'aios-install.sh'];
 
 // 中文注释：这个模块有两个事实源，不是"一个源加一个猜测"：
 // 1) API 列表——能区分 draft / prerelease / security advisory；带 token 时配额 5000/h。
-// 2) releases.atom 公告页——不吃 API 配额，但不区分 draft 与 prerelease，只能按 tag 形状近似。
+// 2) releases.atom 公告页——不吃 API 配额，可包含未发布的 tag，候选版本需要核验安装资产。
 // 配额是按出口 IP 计的：本机与别人共用出口时，60/h 的匿名配额会被别人烧光，我这里就表现为
 // HTTP 403 'API rate limit exceeded'。所以顺序是：带 token 的 API → 匿名 API → feed；
 // 任何一层都只按 semver 取最大值，绝不退回 GitHub 按创建时间排的 latest 指针——那个指针正是
@@ -163,6 +164,33 @@ export async function fetchReleasesFromFeed({
   return parseReleasesFeed(await response.text()).filter((release) => !release.prerelease);
 }
 
+async function pickInstallableFeedRelease(releases, {
+  repo = DEFAULT_REPO,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 8000,
+} = {}) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const remaining = [...releases];
+  while (remaining.length > 0) {
+    const newest = pickNewestStableRelease(remaining);
+    const base = `https://github.com/${repo}/releases/download/${encodeURIComponent(newest.tag)}`;
+    const assets = await Promise.all(CLI_RELEASE_ASSETS.map(async (name) => {
+      const response = await fetchImpl(`${base}/${name}`, { method: 'HEAD', signal });
+      return { name, response };
+    }));
+    if (assets.every(({ response }) => response.ok)) return newest;
+    // A missing asset proves this candidate is incomplete. Other HTTP
+    // failures leave its availability unknown and must not select an older one.
+    if (!assets.some(({ response }) => response.status === 404 || response.status === 410)) {
+      const { name, response } = assets.find(({ response }) => !response.ok);
+      throw Object.assign(new Error(`${newest.tag}/${name} returned HTTP ${response.status}`),
+        { code: 'release-feed-asset-http', status: response.status });
+    }
+    remaining.splice(remaining.indexOf(newest), 1);
+  }
+  return null;
+}
+
 /**
  * 分层解析最新发布版：API（有 token 先带 token）→ API（匿名）→ feed。
  * 三层都失败才抛结构化错误，且**永不返回猜测**：调用方拿不到 newest 时必须停下来，
@@ -187,12 +215,13 @@ export async function resolveNewestStableRelease(options = {}) {
     }
   }
   try {
-    const releases = await fetchReleasesFromFeed({ ...apiOptions, fetchImpl: feedImpl ?? apiOptions.fetchImpl });
-    const newest = pickNewestStableRelease(releases);
+    const feedOptions = { ...apiOptions, fetchImpl: feedImpl ?? apiOptions.fetchImpl };
+    const releases = await fetchReleasesFromFeed(feedOptions);
+    const newest = await pickInstallableFeedRelease(releases, feedOptions);
     if (newest) {
       return { ...newest, source: 'feed', exact: false };
     }
-    attempts.push('feed: no semver tags parsed');
+    attempts.push('feed: no stable tags with all CLI assets');
   } catch (error) {
     attempts.push(`${error.code ?? 'feed'}: ${error.message}`);
   }

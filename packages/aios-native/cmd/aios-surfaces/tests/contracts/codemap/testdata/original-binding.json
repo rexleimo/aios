@@ -1,28 +1,25 @@
 {
   "sourceCohort": "af466cbb-4059-473a-84ae-19e1fb8f6d5c",
-  "originalRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation",
-  "node": "D:\\Program Files\\nodejs\\node.exe",
   "sources": [
     {
-      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\codemap\\ensure.mjs",
+      "path": "scripts/lib/tooling/components/codemap/ensure.mjs",
       "sha256": "6ea0e8b900f8019aafa89db0d30b7ea1a492272bf493f61469c34e16bbd7d49c"
     },
     {
-      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\codemap\\lifecycle\\install.mjs",
+      "path": "scripts/lib/tooling/components/codemap/lifecycle/install.mjs",
       "sha256": "fd44235dcfa37c50619772abf57bb7c3ffbc5a790d09bbf5ad76f3b97a4558d0"
     },
     {
-      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\codemap\\state-store.mjs",
+      "path": "scripts/lib/tooling/components/codemap/state-store.mjs",
       "sha256": "06c3c27a2112bfb5eecb0c58ce9583323e863e1a32f522f2d52fac4e39aaf30a"
     },
     {
-      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\codemap\\targets\\mcp-targets\\targets.mjs",
+      "path": "scripts/lib/tooling/components/codemap/targets/mcp-targets/targets.mjs",
       "sha256": "d58ec1150ca70ed3fa1624fa8b6220f031553895b13057cec3bb76c59dbc7121"
     },
     {
-      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\surfaces-recovery-ZLLnhp\\original-oracles-investigation\\scripts\\lib\\tooling\\components\\codemap\\targets\\instructions.mjs",
+      "path": "scripts/lib/tooling/components/codemap/targets/instructions.mjs",
       "sha256": "49e2e24d0a7ac9f9974061333f8e345bc45cc80802651f4c21ad8c274e0c4c75"
     }
-  ],
-  "evidenceDir": "C:/Users/Administrator/AppData/Local/Temp/opencode/surfaces-completion-v2-N4r8/evidence"
+  ]
 }

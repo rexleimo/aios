@@ -340,5 +340,5 @@ func (s *PiSession) close() error {
 	// Legacy Pi close is disposal, not a successful provider turn. Preserve the
 	// original work error through Wait/TransportStatus/TransportCloseError while
 	// retaining a nil disposal projection for an expected process exit only.
-	return piDisposalError(s.transportCloseErr)
+	return piDisposalError(s.transportCloseErr, false)
 }

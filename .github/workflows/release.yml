@@ -49,6 +49,10 @@ jobs:
           cache: npm
       - name: Install root dependencies
         run: npm ci
+      - name: Prepare Linux disk-full fixture
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/native-configuration-fixture
+
       - name: Validate and build native target
         env:
           EXPECTED_GOOS: ${{ matrix.goos }}

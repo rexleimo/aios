@@ -93,7 +93,7 @@ func start(ctx context.Context, spec Spec, frame []byte, stdout, stderr io.Write
 		if _, owner.inputCopyErr = gate.Write(frame); owner.inputCopyErr == nil {
 			if spec.streaming {
 				_, owner.inputCopyErr = io.Copy(gate, spec.stream)
-			} else {
+			} else if len(spec.Input) > 0 {
 				_, owner.inputCopyErr = gate.Write(spec.Input)
 			}
 		}
@@ -103,6 +103,9 @@ func start(ctx context.Context, spec Spec, frame []byte, stdout, stderr io.Write
 	if err != nil || status != "ok\n" {
 		cancel()
 		gateErr := gate.Close()
+		if errors.Is(gateErr, os.ErrClosed) {
+			gateErr = nil // The input copier can own the first close.
+		}
 		inputErr := joinInput(spec, owner.inputDone)
 		waitErr := cmd.Wait()
 		closeErr := errors.Join(observation.Close(), statusRead.Close(), cancelErr, gateErr)
@@ -119,7 +122,16 @@ func start(ctx context.Context, spec Spec, frame []byte, stdout, stderr io.Write
 		if ctx.Err() != nil {
 			return nil, nil, errors.Join(ctx.Err(), inputErr, waitErr, closeErr, copyErr)
 		}
-		if strings.HasPrefix(status, "error: ") && len(status) <= 4096 {
+		if strings.HasPrefix(status, "error: ") && strings.HasSuffix(status, "\n") && len(status) <= 4096 {
+			// Only the worker owns this pipe and it reports "error" only
+			// before starting a target. An unexplained EOF remains unprovable.
+			if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 1 {
+				proof := vacantStartup()
+				proof.InputJoined = owner.startup.InputJoined
+				proof.ReadersJoined = owner.startup.ReadersJoined
+				proof.CleanupError = errors.Join(inputErr, closeErr)
+				owner.startup = proof
+			}
 			return nil, nil, errors.Join(errors.New(strings.TrimSpace(status[7:])), inputErr, waitErr, closeErr, copyErr)
 		}
 		return nil, nil, errors.Join(errors.New("process worker failed before startup"), err, inputErr, waitErr, closeErr, copyErr)
@@ -238,6 +250,10 @@ func Worker() bool {
 		fmt.Fprintln(os.Stderr, "invalid process supervisor startup")
 		os.Exit(1)
 	}
+	// The startup and control descriptors belong to the supervisor, never
+	// to the target process whose lifetime the supervisor must prove.
+	syscall.CloseOnExec(3)
+	syscall.CloseOnExec(4)
 	status := os.NewFile(3, "process-startup")
 	control, err := supervisor.Pipe(4)
 	if err != nil {
@@ -259,6 +275,18 @@ func Worker() bool {
 	return true
 }
 
+type supervisorInput struct{ io.Reader }
+
+func (r supervisorInput) Read(buf []byte) (int, error) {
+	n, err := r.Reader.Read(buf)
+	// Join closes the private input after the target exits to release the
+	// copier. This is an ordinary end of input even if the copier was reading.
+	if errors.Is(err, os.ErrClosed) {
+		err = io.EOF
+	}
+	return n, err
+}
+
 func runSupervisor(input io.ReadCloser, status io.WriteCloser, control io.ReadCloser) int {
 	defer status.Close()
 	defer control.Close()
@@ -275,7 +303,7 @@ func runSupervisor(input io.ReadCloser, status io.WriteCloser, control io.ReadCl
 	cmd.Dir, cmd.Env = spec.Cwd, spec.Env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 2 * time.Second
-	cmd.Stdin = &boundedInput{reader: reader, remaining: inputLimit}
+	cmd.Stdin = &boundedInput{reader: supervisorInput{reader}, remaining: inputLimit}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	var stream io.WriteCloser
 	var inputDone, outputDone chan struct{}

@@ -1,0 +1,11 @@
+name: Prepare native configuration fixture
+description: Mount an isolated bounded tmpfs for the Linux partial-write test.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        root="$(mktemp -d "$RUNNER_TEMP/aios-config-partial-XXXXXX")"
+        sudo mount -t tmpfs -o "size=128k,mode=0700,uid=$(id -u),gid=$(id -g),nosuid,nodev,noexec" tmpfs "$root"
+        printf 'AIOS_CONFIG_PARTIAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"

@@ -1,6 +1,7 @@
 package transports
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 
@@ -10,8 +11,8 @@ import (
 
 // Only legacy disposal projects process-exit errors away. Work errors remain on
 // the actual transport and Wait; filesystem, IO and ownership failures propagate.
-func piDisposalError(err error) error {
-	if err == nil {
+func piDisposalError(err error, cancelledCleanly bool) error {
+	if err == nil || cancelledCleanly && err == context.Canceled {
 		return nil
 	}
 	if _, ok := err.(*exec.ExitError); ok {
@@ -20,7 +21,7 @@ func piDisposalError(err error) error {
 	if children, ok := err.(interface{ Unwrap() []error }); ok {
 		var failures []error
 		for _, child := range children.Unwrap() {
-			failures = append(failures, piDisposalError(child))
+			failures = append(failures, piDisposalError(child, cancelledCleanly))
 		}
 		return errors.Join(failures...)
 	}
@@ -83,7 +84,12 @@ func (s *PiSession) Cleanup() error {
 // owned capture files. Raw work failures remain available through Wait and
 // TransportCloseError; ownership, IO and filesystem failures still propagate.
 func (s *PiSession) Dispose() error {
-	return piDisposalError(s.Cleanup())
+	err := s.Cleanup()
+	status := s.TransportStatus()
+	proof := status.Process
+	cancelledCleanly := status.Closed && status.LocalIOJoined && proof.State == "cancelled-clean" &&
+		proof.OwnedTreeGone && proof.InputJoined && proof.ReadersJoined && proof.CleanupError == nil
+	return piDisposalError(err, cancelledCleanly)
 }
 func (s *PiSession) Termination() process.Termination {
 	s.mu.Lock()

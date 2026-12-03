@@ -5,9 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
+	directorylink "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/directory-link"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
 )
@@ -71,11 +73,20 @@ func TestLegacyInvalidDirectoryAndLinkRemainIntact(t *testing.T) {
 				}
 			} else {
 				other := filepath.Join(root, "other")
-				if err := os.WriteFile(other, []byte("original"), 0600); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink(other, target); err != nil {
-					t.Fatalf("symlink prerequisite unavailable: %v", err)
+				if runtime.GOOS == "windows" {
+					if err := os.Mkdir(other, 0700); err != nil {
+						t.Fatal(err)
+					}
+					if err := directorylink.Create(other, target); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					if err := os.WriteFile(other, []byte("original"), 0600); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(other, target); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			if _, err := lease.LegacyRex(context.Background(), root); err == nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -32,20 +33,44 @@ func clean(t *testing.T, p process.Termination) {
 		t.Fatalf("unproved cleanup %+v", p)
 	}
 }
+
+type observedOutput struct {
+	buffer bytes.Buffer
+	first  chan struct{}
+	once   sync.Once
+}
+
+func (out *observedOutput) Write(data []byte) (int, error) {
+	n, err := out.buffer.Write(data)
+	if n > 0 {
+		out.once.Do(func() { close(out.first) })
+	}
+	return n, err
+}
+
 func TestOwnedLifetime(t *testing.T) {
 	for _, mode := range []string{"grandchild", "timeout-json", "output"} {
 		t.Run(mode, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 75*time.Millisecond)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			var stdout, stderr bytes.Buffer
+			stdout := observedOutput{first: make(chan struct{})}
+			var stderr bytes.Buffer
 			run, err := process.StartOwned(ctx, fixtureSpec(t, mode), nil, &stdout, &stderr)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer run.Close()
+			if mode != "grandchild" {
+				select {
+				case <-stdout.first:
+					cancel()
+				case <-ctx.Done():
+					t.Fatal("fixture produced no raw output before cancellation deadline")
+				}
+			}
 			proof, _ := run.Wait()
 			clean(t, proof)
-			if stdout.Len() == 0 {
+			if stdout.buffer.Len() == 0 {
 				t.Fatal("fixture produced no raw output")
 			}
 			if mode == "grandchild" && proof.ChildExit != 0 {

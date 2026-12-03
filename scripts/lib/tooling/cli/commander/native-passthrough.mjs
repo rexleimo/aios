@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 import { resolveCliRuntime, resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
 
@@ -108,12 +108,12 @@ export function resolveNativeCliInvocation({
  * Returns `{ handled: false }` when Node Commander should handle the command,
  * or `{ handled: true, exitCode, binary, args, mode, command }` when executed.
  */
-export function tryNativeCliPassthrough({
+export async function tryNativeCliPassthrough({
   argv = [],
   rootDir,
   projectRoot,
   env = process.env,
-  spawnSyncImpl = spawnSync,
+  spawnImpl = spawn,
   resolveCliRuntimeImpl = resolveCliRuntime,
   resolveNativeRuntimeImpl = resolveNativeRuntime,
 } = {}) {
@@ -132,10 +132,25 @@ export function tryNativeCliPassthrough({
     AIOS_PROJECT_ROOT: projectRoot,
   };
 
-  const result = spawnSyncImpl(invocation.binary, invocation.args, {
-    stdio: 'inherit',
-    env: childEnv,
-    windowsHide: true,
+  const result = await new Promise((resolve) => {
+    const child = spawnImpl(invocation.binary, invocation.args, {
+      stdio: 'inherit',
+      env: childEnv,
+      windowsHide: true,
+    });
+    // The Node entry point can receive a signal on its own, for example when
+    // an editor closes a memo GUI it started. Forward it before exiting.
+    const interrupt = () => child.kill('SIGINT');
+    const terminate = () => child.kill('SIGTERM');
+    process.on('SIGINT', interrupt);
+    process.on('SIGTERM', terminate);
+    const finish = (outcome) => {
+      process.off('SIGINT', interrupt);
+      process.off('SIGTERM', terminate);
+      resolve(outcome);
+    };
+    child.once('error', (error) => finish({ error }));
+    child.once('close', (status, signal) => finish({ status, signal }));
   });
 
   if (result?.error) return { handled: false, error: result.error };

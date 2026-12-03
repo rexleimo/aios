@@ -149,6 +149,7 @@ test('when the API is rate limited, resolution still picks semver max from the f
   const fetchImpl = fakeResponses({
     'api.github.com': { ok: false, status: 403 },
     'releases.atom': { text: ATOM_SAMPLE },
+    '/download/v6.10.0/': {},
   }, { headersFor: (name) => (name === 'x-ratelimit-remaining' ? '0' : null) });
   const newest = await resolveNewestStableRelease({ fetchImpl, env: {} });
   assert.equal(newest.source, 'feed');
@@ -163,9 +164,59 @@ test('a back-dated older release cannot win on the feed path either', async () =
   const fetchImpl = fakeResponses({
     'api.github.com': { ok: false, status: 403 },
     'releases.atom': { text: '<link href="https://x/releases/tag/v6.9.0"/><link href="https://x/releases/tag/v6.10.0"/>' },
+    '/download/v6.10.0/': {},
   }, { headersFor: (name) => (name === 'x-ratelimit-remaining' ? '0' : null) });
   const newest = await resolveNewestStableRelease({ fetchImpl, env: {} });
   assert.equal(newest.tag, 'v6.10.0');
+});
+
+test('Atom fallback skips source-only tags and releases missing a platform archive', async () => {
+  const fetchImpl = fakeResponses({
+    'api.github.com': { ok: false, status: 403 },
+    'releases.atom': {
+      text: [
+        '<link href="https://x/releases/tag/v8.1.1"/>',
+        '<link href="https://x/releases/tag/v9.0.0"/>',
+        '<link href="https://x/releases/tag/v8.2.0"/>',
+        '<link href="https://x/releases/tag/v8.3.0"/>',
+      ].join(''),
+    },
+    '/download/v9.0.0/': { ok: false, status: 404 },
+    '/download/v8.2.0/aios.zip': { ok: false, status: 404 },
+    '/download/v8.2.0/': {},
+    '/download/v8.3.0/aios-install.sh': { ok: false, status: 404 },
+    '/download/v8.3.0/': {},
+    '/download/v8.1.1/': {},
+  });
+
+  const newest = await resolveNewestStableRelease({ fetchImpl, env: {} });
+  assert.equal(newest.tag, 'v8.1.1');
+});
+
+test('Atom fallback fails when no candidate has downloadable archives', async () => {
+  const fetchImpl = fakeResponses({
+    'api.github.com': { ok: false, status: 403 },
+    'releases.atom': { text: '<link href="https://x/releases/tag/v9.0.0"/>' },
+    '/download/v9.0.0/': { ok: false, status: 404 },
+  });
+
+  await assert.rejects(resolveNewestStableRelease({ fetchImpl, env: {} }), (error) =>
+    error.code === 'release-source-unreachable'
+    && error.attempts.includes('feed: no stable tags with all CLI assets'));
+});
+
+test('Atom fallback reports an inconclusive archive probe instead of choosing an older release', async () => {
+  const fetchImpl = fakeResponses({
+    'api.github.com': { ok: false, status: 403 },
+    'releases.atom': { text: '<link href="https://x/releases/tag/v9.0.0"/><link href="https://x/releases/tag/v8.1.1"/>' },
+    '/download/v9.0.0/aios.zip': { ok: false, status: 503 },
+    '/download/v9.0.0/': {},
+    '/download/v8.1.1/': {},
+  });
+
+  await assert.rejects(resolveNewestStableRelease({ fetchImpl, env: {} }), (error) =>
+    error.code === 'release-source-unreachable'
+    && error.attempts.some((attempt) => attempt.includes('v9.0.0/aios.zip returned HTTP 503')));
 });
 
 test('when both sources fail, resolution refuses instead of handing back a guess', async () => {

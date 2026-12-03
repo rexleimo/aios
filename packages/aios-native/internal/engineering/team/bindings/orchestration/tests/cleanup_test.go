@@ -14,9 +14,13 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/execution"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/application"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/team/state"
+	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
 func TestMain(m *testing.M) {
+	if process.Worker() {
+		return
+	}
 	if os.Getenv("ORCHESTRATION_OWNED_FIXTURE") == "1" {
 		file, err := os.OpenFile(os.Getenv("ORCHESTRATION_OWNED_OBSERVATION"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 		if err != nil {

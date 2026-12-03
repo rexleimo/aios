@@ -104,13 +104,17 @@ func TestPrivateRefusalsAndInputFailure(t *testing.T) {
 	}
 }
 
-func TestSymlinkCollisionDoesNotTouchTarget(t *testing.T) {
+func TestLinkCollisionDoesNotTouchTarget(t *testing.T) {
 	dir := t.TempDir()
 	target, link := filepath.Join(dir, "original"), filepath.Join(dir, "link")
 	if err := os.WriteFile(target, []byte("external"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
+	makeLink := os.Symlink
+	if runtime.GOOS == "windows" {
+		makeLink = os.Link
+	}
+	if err := makeLink(target, link); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.Stat(target)
@@ -118,12 +122,12 @@ func TestSymlinkCollisionDoesNotTouchTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := WriteExclusive(link, bytes.NewReader([]byte("must not write"))); err == nil {
-		t.Fatal("symlink collision accepted")
+		t.Fatal("link collision accepted")
 	}
 	got, err := os.ReadFile(target)
 	after, statErr := os.Stat(target)
 	if err != nil || statErr != nil || string(got) != "external" || !os.SameFile(before, after) || before.Mode() != after.Mode() {
-		t.Fatal("symlink target changed")
+		t.Fatal("link target changed")
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	c "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/entry"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/oracle"
 )
 
 func jsonRequest(t *testing.T, value any) []byte {
@@ -220,16 +221,14 @@ func TestBrowserRegistryAndDeletion(t *testing.T) {
 	}
 	t.Run("original-Node-lock-blocks-Go", func(t *testing.T) {
 		port, _, file, request := registryFixture(t)
-		var corpus struct {
-			OriginalRoot string
-			Node         struct{ Path string }
-		}
-		if err := json.Unmarshal(mustRead(t, "testdata/browser/original-browser-facts-r2.json"), &corpus); err != nil {
+		originalRoot := oracle.Materialize(t)
+		node, err := exec.LookPath("node")
+		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, corpus.Node.Path, "testdata/browser/original-registry-holder.mjs", corpus.OriginalRoot, file)
+		cmd := exec.CommandContext(ctx, node, "testdata/browser/original-registry-holder.mjs", originalRoot, file)
 		input, err := cmd.StdinPipe()
 		if err != nil {
 			t.Fatal(err)
@@ -272,6 +271,17 @@ func TestBrowserRegistryAndDeletion(t *testing.T) {
 }
 
 func TestOriginalBrowserFacts50(t *testing.T) {
+	box := t.TempDir()
+	fixture := response(t, mustRead(t, "testdata/browser/original-browser-facts-r3.json"))
+	capturedBox := fixture.Get("box").Text
+	if capturedBox == "" {
+		t.Fatal("Original browser fixture has no captured root")
+	}
+	relocateBrowserFacts(fixture, capturedBox, box)
+	replay, err := fixture.Encode("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var corpus struct {
 		Selections []struct {
 			ID               string
@@ -289,8 +299,17 @@ func TestOriginalBrowserFacts50(t *testing.T) {
 			Entry json.RawMessage
 		}
 	}
-	if err := json.Unmarshal(mustRead(t, "testdata/browser/original-browser-facts-r3.json"), &corpus); err != nil {
+	if err := json.Unmarshal(replay, &corpus); err != nil {
 		t.Fatal(err)
+	}
+	for _, home := range []string{"qoder-cn", "qoder-cn-invalid-env"} {
+		dir := filepath.Join(box, "homes", home, ".qoder-cn")
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".qoder-app-status.json"), []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	port, err := entry.NewConfigurationPort()
 	if err != nil {
@@ -316,6 +335,15 @@ func TestOriginalBrowserFacts50(t *testing.T) {
 	}
 	for _, row := range corpus.Volatile {
 		t.Run("volatility/"+row.ID, func(t *testing.T) {
+			if row.ID == "default-env" {
+				request := response(t, row.Input)
+				request.Set("tmpDir", v.NewString(os.TempDir()))
+				var err error
+				row.Input, err = request.Encode("", false)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			raw, err := port.IsVolatileRoot(context.Background(), row.Input)
 			if err != nil {
 				t.Fatal(err)
@@ -347,5 +375,24 @@ func TestOriginalBrowserFacts50(t *testing.T) {
 				t.Fatalf("Original expected %s; got %s", row.Entry, raw)
 			}
 		})
+	}
+}
+
+func relocateBrowserFacts(value *v.Value, capturedRoot, root string) {
+	switch value.Kind {
+	case v.String:
+		if value.Text == capturedRoot {
+			value.Text = root
+		} else if relative, ok := strings.CutPrefix(value.Text, capturedRoot+"\\"); ok {
+			value.Text = filepath.Join(root, filepath.FromSlash(strings.ReplaceAll(relative, "\\", "/")))
+		}
+	case v.Array:
+		for _, child := range value.Items {
+			relocateBrowserFacts(child, capturedRoot, root)
+		}
+	case v.Object:
+		for _, field := range value.Members {
+			relocateBrowserFacts(field.Value, capturedRoot, root)
+		}
 	}
 }

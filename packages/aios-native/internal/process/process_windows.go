@@ -27,6 +27,10 @@ func newProcessJob(spec Spec) (*supervisor.Job, error) {
 }
 
 func start(ctx context.Context, spec Spec, _ []byte, stdout, stderr io.Writer, owner *ownerBarrier) (*exec.Cmd, func(), error) {
+	return startWindows(ctx, spec, stdout, stderr, owner, (*supervisor.Job).ResumeTarget)
+}
+
+func startWindows(ctx context.Context, spec Spec, stdout, stderr io.Writer, owner *ownerBarrier, resume func(*supervisor.Job, int) error) (*exec.Cmd, func(), error) {
 	job, err := newProcessJob(spec)
 	if err != nil {
 		return nil, nil, err
@@ -156,7 +160,7 @@ func start(ctx context.Context, spec Spec, _ []byte, stdout, stderr io.Writer, o
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
-	if err := job.ResumeTarget(cmd.Process.Pid); err != nil {
+	if err := resume(job, cmd.Process.Pid); err != nil {
 		return fail(err)
 	}
 	assigned = true

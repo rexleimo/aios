@@ -235,7 +235,9 @@ test('修复器: dry-run 只报告，不改文件；只把 AIOS 托管条目重�
   }
   assert.equal(after.mcp['user-owned'].args[0], '/Users/someone/tools/server.js', '用户自有条目必须原样');
   assert.deepEqual(after.plugin, ['./plugins/aios-memory.ts', '@warp-dot-dev/opencode-warp'], '修复不动 plugin 数组');
-  assert.equal(findVolatileAiosPaths(fs.readFileSync(configPath, 'utf8'), { env: fx.env, tmpdir: fx.tmpdir, trustedRoots: [fx.stableRoot] }).length, 0, '修复后不得残留易失路径');
+  const repairedConfig = fs.readFileSync(configPath, 'utf8');
+  const remaining = findVolatileAiosPaths(repairedConfig, { env: fx.env, tmpdir: fx.tmpdir, trustedRoots: [fx.stableRoot] }).filter(isAiosManagedPath);
+  assert.deepEqual(remaining, [], 'repair should leave no volatile AIOS paths');
 
   // A12：修复前必须留可回滚备份，且二次运行幂等（已无 stale）。
   const backups = fs.readdirSync(fx.clientHomes.opencode).filter((name) => name.includes('opencode.json.bak-'));

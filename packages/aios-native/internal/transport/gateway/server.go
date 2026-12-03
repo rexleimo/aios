@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/intent"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
 )
 
@@ -31,6 +32,7 @@ type Server struct {
 	router     *Router
 	httpClient *http.Client
 	health     *healthTracker
+	intents    *intent.Engine
 	logger     *slog.Logger
 	mu         sync.RWMutex
 	decisions  []Decision
@@ -51,7 +53,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if logger == nil {
 		logger = slog.New(slog.NewJSONHandler(io.Discard, nil))
 	}
-	return &Server{cfg: cfg, router: router, httpClient: client, health: newHealthTracker(cfg.Cooldown), logger: logger}, nil
+	return &Server{cfg: cfg, router: router, httpClient: client, health: newHealthTracker(cfg.Cooldown), intents: intent.New(cfg.IntentRouting), logger: logger}, nil
 }
 
 // Decisions returns a copy of recorded routing decisions (never includes secrets).
@@ -201,18 +203,26 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request, proto r
 		return
 	}
 	stream := asBool(parsed["stream"])
-	candidates, err := s.router.Resolve(reqCtx, RouteRequest{
-		ClientID: clientID, Role: role, TaskType: taskType, ClientProtocol: proto, RequestedModel: asString(parsed["model"]),
-		HeaderTarget: firstNonEmpty(r.Header.Get("X-Gateway-Target"), r.Header.Get("X-AIOS-Target"), r.Header.Get("X-Gateway-Model")),
-		HeaderProv:   r.Header.Get("X-Gateway-Provider"), Stream: stream,
-	})
-	if err != nil {
-		s.failInference(w, proto, started, clientID, role, nil, toRouteError(err))
-		return
-	}
 	var maskStore *MaskStore
 	if s.cfg.Masking {
 		maskStore = NewMaskStore()
+	}
+	route := RouteRequest{
+		ClientID: clientID, Role: role, TaskType: taskType, ClientProtocol: proto, RequestedModel: asString(parsed["model"]),
+		HeaderTarget: firstNonEmpty(r.Header.Get("X-Gateway-Target"), r.Header.Get("X-AIOS-Target"), r.Header.Get("X-Gateway-Model")),
+		HeaderProv:   r.Header.Get("X-Gateway-Provider"), Stream: stream,
+	}
+	if route.allowsIntent() {
+		session := firstNonEmpty(r.Header.Get("X-Gateway-Session"), r.Header.Get("X-AIOS-Session"))
+		route.intent = s.intents.Select(reqCtx, intent.Request{Protocol: proto, Client: clientID, Session: session, Body: parsed},
+			func(ctx context.Context, model, prompt string) (string, error) {
+				return s.classifyIntent(ctx, model, prompt, maskStore)
+			})
+	}
+	candidates, err := s.router.Resolve(reqCtx, route)
+	if err != nil {
+		s.failInference(w, proto, started, clientID, role, nil, toRouteError(err))
+		return
 	}
 	s.logger.Debug("gateway forwarding request", "path", r.URL.Path, "protocol", proto, "candidates", len(candidates), "headers", RedactHeaders(r.Header))
 	result, err := executeWithFailover(reqCtx, s.httpClient, s.health, candidates, parsed, r.Header, stream, s.cfg.Masking, maskStore)
@@ -230,6 +240,13 @@ func (s *Server) writeUpstreamResult(ctx context.Context, w http.ResponseWriter,
 		ProviderID: cand.ProviderID, AccountID: cand.Account.ID, ClientProtocol: cand.ClientProtocol,
 		TargetProtocol: cand.TargetProtocol, NeedsTranslation: cand.NeedsTranslation, Status: result.Status,
 		Reason: cand.Reason, FailoverCount: max(0, len(result.Attempts)-1), Attempts: result.Attempts,
+	}
+	if selected := cand.intent; selected != nil {
+		base.Intent, base.ClassifierModel = selected.ID, selected.ClassifierModel
+		if selected.Confidence != nil {
+			confidence := *selected.Confidence
+			base.Confidence = &confidence
+		}
 	}
 	record := func(status int, errCode string) {
 		base.Status, base.Error, base.LatencyMs = status, errCode, time.Since(started).Milliseconds()

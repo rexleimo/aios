@@ -36,12 +36,36 @@ func tryLock(file *os.File) (bool, error) {
 func unlock(file *os.File) error {
 	return windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, &windows.Overlapped{})
 }
-func ParentIdentity(path string) (string, error) {
+func openGuardParent(path string) (windows.Handle, error) {
 	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return windows.InvalidHandle, err
+	}
+	return windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+}
+
+func canonicalGuardParent(path string) (string, error) {
+	handle, err := openGuardParent(path)
 	if err != nil {
 		return "", err
 	}
-	handle, err := windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	defer windows.CloseHandle(handle)
+	buffer := make([]uint16, windows.MAX_PATH)
+	for {
+		// Let Windows resolve the directory through all intermediate junctions.
+		n, err := windows.GetFinalPathNameByHandle(handle, &buffer[0], uint32(len(buffer)), 0)
+		if err != nil {
+			return "", err
+		}
+		if n < uint32(len(buffer)) {
+			return windows.UTF16ToString(buffer[:n]), nil
+		}
+		buffer = make([]uint16, n+1)
+	}
+}
+
+func ParentIdentity(path string) (string, error) {
+	handle, err := openGuardParent(path)
 	if err != nil {
 		return "", err
 	}

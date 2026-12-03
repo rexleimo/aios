@@ -7,7 +7,16 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
+
+func TestMain(m *testing.M) {
+	if native.Worker() {
+		return
+	}
+	os.Exit(m.Run())
+}
 
 func touchFile(t *testing.T, path, content string) {
 	t.Helper()

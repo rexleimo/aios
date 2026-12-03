@@ -171,7 +171,7 @@
       ]
     },
     "profile": "yaml.lock.2.9.0",
-    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: Expected property name or '}' in JSON at position 1 (line 1 column 2)\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: invalid character 'b' looking for beginning of object key string\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
   },
   {
     "id": "unknown-fields",
@@ -928,7 +928,7 @@
       ]
     },
     "profile": "yaml.local.2.9.1",
-    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: Expected property name or '}' in JSON at position 1 (line 1 column 2)\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
+    "expectedJSON": "{\"ok\":true,\"value\":{\"status\":\"rejected\",\"reason\":\"landing-unparsable: invalid character 'b' looking for beginning of object key string\",\"outcomes\":[{\"action\":\"upsert\",\"serverName\":\"owned\",\"status\":\"rejected\"}]}}"
   },
   {
     "id": "unknown-fields",

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unsafe"
 
+	directorylink "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/directory-link"
 	"golang.org/x/sys/windows"
 )
 
@@ -98,13 +99,20 @@ func (r *observingInput) Read(p []byte) (int, error) {
 	return r.body.Read(p)
 }
 
-func requireRestrictedDenial(t *testing.T, token windows.Token, user *windows.SID, file string, access uint32) {
+func requireRestrictedDenial(t *testing.T, token windows.Token, file string, access uint32) {
 	t.Helper()
-	disabled := windows.SIDAndAttributes{Sid: user}
-	var restricted windows.Token
-	result, _, err := windows.NewLazySystemDLL("advapi32.dll").NewProc("CreateRestrictedToken").Call(uintptr(token), 1, 1, uintptr(unsafe.Pointer(&disabled)), 0, 0, 0, 0, uintptr(unsafe.Pointer(&restricted)))
-	if result == 0 {
+	world, err := windows.CreateWellKnownSid(windows.WinWorldSid)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// The private ACL only grants the current user. A second access check
+	// against the restricting SID must deny access even for this same user.
+	restriction := windows.SIDAndAttributes{Sid: world}
+	const disableMaxPrivilege = 1
+	var restricted windows.Token
+	result, _, err := windows.NewLazySystemDLL("advapi32.dll").NewProc("CreateRestrictedToken").Call(uintptr(token), disableMaxPrivilege, 0, 0, 0, 0, 1, uintptr(unsafe.Pointer(&restriction)), uintptr(unsafe.Pointer(&restricted)))
+	if result == 0 {
+		t.Fatalf("CreateRestrictedToken: %v", err)
 	}
 	defer func() {
 		if err := restricted.Close(); err != nil {
@@ -119,7 +127,7 @@ func requireRestrictedDenial(t *testing.T, token windows.Token, user *windows.SI
 	defer runtime.UnlockOSThread()
 	result, _, err = windows.NewLazySystemDLL("advapi32.dll").NewProc("ImpersonateLoggedOnUser").Call(uintptr(restricted))
 	if result == 0 {
-		t.Fatal(err)
+		t.Fatalf("ImpersonateLoggedOnUser: %v", err)
 	}
 	handle, openErr := windows.CreateFile(ptr, access, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
 	if err := windows.RevertToSelf(); err != nil {
@@ -146,8 +154,8 @@ func TestProtectionBeforeBytesAndActualRestrictedDenial(t *testing.T) {
 	}
 	independentDescriptor(t, file, user, false)
 	// 所有产品句柄已经关闭，拒绝不能由共享模式冲突冒充 ACL 拒绝。
-	requireRestrictedDenial(t, token, user, file, windows.GENERIC_READ)
-	requireRestrictedDenial(t, token, user, file, windows.GENERIC_WRITE)
+	requireRestrictedDenial(t, token, file, windows.GENERIC_READ)
+	requireRestrictedDenial(t, token, file, windows.GENERIC_WRITE)
 	f, err := os.OpenFile(file, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal("current user cannot open private file read/write")
@@ -170,10 +178,10 @@ func TestReparseParentAndWindowsAliasesRefused(t *testing.T) {
 	if err := os.Mkdir(real, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(real, link); err != nil {
+	if err := directorylink.Create(real, link); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{filepath.Join(link, "backup"), filepath.Join(dir, "CON"), filepath.Join(dir, "backup:stream"), filepath.Join(dir, "trailing.")} {
+	for _, file := range []string{link, filepath.Join(link, "backup"), filepath.Join(dir, "CON"), filepath.Join(dir, "backup:stream"), filepath.Join(dir, "trailing.")} {
 		if _, err := WriteExclusive(file, bytes.NewReader([]byte("never"))); err == nil {
 			t.Fatal("unsafe Windows target accepted")
 		}
@@ -207,7 +215,7 @@ func TestCollisionPreservesExternalDescriptor(t *testing.T) {
 	if err := os.WriteFile(target, []byte("external bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
+	if err := os.Link(target, link); err != nil {
 		t.Fatal(err)
 	}
 	descriptor := func() string {
@@ -249,8 +257,8 @@ func TestZeroSuffixedDeviceParentsSecurity(t *testing.T) {
 				t.Fatal("pre-input descriptor observation missing")
 			}
 			independentDescriptor(t, file, user, false)
-			requireRestrictedDenial(t, token, user, file, windows.GENERIC_READ)
-			requireRestrictedDenial(t, token, user, file, windows.GENERIC_WRITE)
+			requireRestrictedDenial(t, token, file, windows.GENERIC_READ)
+			requireRestrictedDenial(t, token, file, windows.GENERIC_WRITE)
 		})
 	}
 }

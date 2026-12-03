@@ -1,8 +1,10 @@
 package update_test
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -24,9 +27,12 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if native.Worker() {
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--lifecycle-cwd-child" {
 		root := os.Getenv("CWD_FIXTURE_ROOT")
-		source := u.GitHub{APIBase: os.Getenv("CWD_FIXTURE_API"), Repo: "fixture/repo", Platform: "win32"}
+		source := u.GitHub{APIBase: os.Getenv("CWD_FIXTURE_API"), Repo: "fixture/repo"}
 		service := u.New(u.Config{Releases: source, Transport: source, Repo: "fixture/repo", TempRoot: filepath.Join(root, "staging"), ProjectRoot: root, Environment: os.Environ(), RelocateCWD: true})
 		if err := service.Apply(context.Background(), filepath.Join(root, "install space"), l.Options{}); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -68,7 +74,11 @@ func write(t *testing.T, name string, raw []byte) {
 	if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(name, raw, 0600); err != nil {
+	mode := os.FileMode(0600)
+	if filepath.Base(name) == "aios-native" {
+		mode = 0700
+	}
+	if err := os.WriteFile(name, raw, mode); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -82,12 +92,43 @@ func artifact(t *testing.T, version string) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest, _ := json.Marshal(map[string]any{"schemaVersion": 1, "runtime": "aios-native", "platform": "win32", "arch": "x64", "binarySha256": hash(binary), "commands": []string{"cli"}, "services": []string{"shell"}})
-	return map[string][]byte{"VERSION": []byte(version + "\n"), "dist/native/win32-x64/aios-native.exe": binary, "dist/native/win32-x64/capabilities.json": manifest}
+	platform, arch, binaryName := runtime.GOOS, runtime.GOARCH, "aios-native"
+	if platform == "windows" {
+		platform, binaryName = "win32", "aios-native.exe"
+	}
+	if arch == "amd64" {
+		arch = "x64"
+	}
+	manifest, _ := json.Marshal(map[string]any{"schemaVersion": 1, "runtime": "aios-native", "platform": platform, "arch": arch, "binarySha256": hash(binary), "commands": []string{"cli"}, "services": []string{"shell"}})
+	target := "dist/native/" + platform + "-" + arch + "/"
+	return map[string][]byte{"VERSION": []byte(version + "\n"), target + binaryName: binary, target + "capabilities.json": manifest}
 }
-func archive(t *testing.T, files map[string][]byte) []byte {
+func archive(t *testing.T, files map[string][]byte) (string, []byte) {
 	t.Helper()
 	var out bytes.Buffer
+	if runtime.GOOS != "windows" {
+		compressed := gzip.NewWriter(&out)
+		w := tar.NewWriter(compressed)
+		for name, raw := range files {
+			mode := int64(0600)
+			if filepath.Base(name) == "aios-native" {
+				mode = 0700
+			}
+			if err := w.WriteHeader(&tar.Header{Name: "aios/" + name, Mode: mode, Size: int64(len(raw))}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := compressed.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return "aios.tar.gz", out.Bytes()
+	}
 	w := zip.NewWriter(&out)
 	for name, raw := range files {
 		f, err := w.Create("aios/" + name)
@@ -101,7 +142,7 @@ func archive(t *testing.T, files map[string][]byte) []byte {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return out.Bytes()
+	return "aios.zip", out.Bytes()
 }
 
 type fixture struct {
@@ -124,7 +165,7 @@ func setup(t *testing.T, version string, files map[string][]byte, badDigest bool
 	}
 	write(t, filepath.Join(install, ".aios/memo/file/events.jsonl"), []byte("user-owned memo\n"))
 	write(t, filepath.Join(install, "config/browser-profiles.json"), []byte("{\"profile\":\"retained\"}\n"))
-	asset := archive(t, files)
+	assetName, asset := archive(t, files)
 	digest := hash(asset)
 	if badDigest {
 		digest = strings.Repeat("0", 64)
@@ -133,7 +174,7 @@ func setup(t *testing.T, version string, files map[string][]byte, badDigest bool
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.Contains(r.URL.Path, "/tags/"):
-			json.NewEncoder(w).Encode(map[string]any{"tag_name": "v" + version, "assets": []any{map[string]any{"name": "aios.zip", "browser_download_url": server.URL + "/asset", "digest": "sha256:" + digest, "size": len(asset)}}})
+			json.NewEncoder(w).Encode(map[string]any{"tag_name": "v" + version, "assets": []any{map[string]any{"name": assetName, "browser_download_url": server.URL + "/asset", "digest": "sha256:" + digest, "size": len(asset)}}})
 		case r.URL.Path == "/asset":
 			w.Write(asset)
 		default:
@@ -141,13 +182,13 @@ func setup(t *testing.T, version string, files map[string][]byte, badDigest bool
 		}
 	}))
 	t.Cleanup(server.Close)
-	auth := a.NativeRuntime{Platform: "win32", Arch: "x64"}
-	return fixture{root: root, install: install, temp: temp, source: u.GitHub{APIBase: server.URL, Client: server.Client(), Repo: "fixture/repo", Platform: "win32"}, runner: &p.Reexec{Artifacts: auth}, server: server}
+	auth := a.NativeRuntime{}
+	return fixture{root: root, install: install, temp: temp, source: u.GitHub{APIBase: server.URL, Client: server.Client(), Repo: "fixture/repo"}, runner: &p.Reexec{Artifacts: auth}, server: server}
 }
 func (f fixture) service(extra []string, files d.Files) *u.Service {
 	env := append(os.Environ(), "AIOS_ROOT=stale", "AIOS_ROOT_DIR=stale", "AIOS_INSTALL_DIR=stale")
 	env = append(env, extra...)
-	return u.New(u.Config{Releases: f.source, Transport: f.source, Artifacts: a.NativeRuntime{Platform: "win32", Arch: "x64"}, Files: files, Runner: f.runner, Repo: "fixture/repo", TempRoot: f.temp, ProjectRoot: f.root, Environment: env})
+	return u.New(u.Config{Releases: f.source, Transport: f.source, Artifacts: a.NativeRuntime{}, Files: files, Runner: f.runner, Repo: "fixture/repo", TempRoot: f.temp, ProjectRoot: f.root, Environment: env})
 }
 func assertPreserved(t *testing.T, install string) {
 	t.Helper()
@@ -182,7 +223,10 @@ func TestAuthenticatedUpgradeActuallyReexecutesAndPreservesState(t *testing.T) {
 		t.Fatalf("fresh component update absent: %q %v", raw, err)
 	}
 	r := f.runner.Settlement
-	if !r.ReadersJoined || !r.InputJoined || !r.OwnedTreeGone || r.ChildExit != 0 || r.JobProof == nil || !r.JobProof.ResourceClean || !r.JobProof.JobClosed {
+	if !r.ReadersJoined || !r.InputJoined || !r.OwnedTreeGone || r.ChildExit != 0 {
+		t.Fatalf("settlement unproven: %+v", r)
+	}
+	if runtime.GOOS == "windows" && (r.JobProof == nil || !r.JobProof.ResourceClean || !r.JobProof.JobClosed) {
 		t.Fatalf("settlement unproven: %+v", r)
 	}
 	t.Logf("actual fresh runtime settlement: %+v job=%+v", r, r.JobProof)
