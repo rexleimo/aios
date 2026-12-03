@@ -26,7 +26,7 @@ export function tempSandboxDisabled(env = process.env) {
  */
 export function createTempSandbox({
   env = process.env,
-  base = os.tmpdir(),
+  base = process.platform === 'darwin' ? fs.realpathSync(os.tmpdir()) : os.tmpdir(),
   now = Date.now(),
   mkdtemp = (p) => fs.mkdtempSync(p),
   prune = pruneStaleRunDirs,

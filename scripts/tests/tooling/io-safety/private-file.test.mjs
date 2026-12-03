@@ -20,17 +20,29 @@ function temporary(t) {
 
 test('valid Unicode, spaces, apostrophes and shell metacharacters retain exact filenames', async t => {
   const dir = temporary(t), names = ["é 空間 ' & ; (backup) 🔒", "e\u0301 空間 ' & ; (backup) 🔒"];
+  const referenceDir = temporary(t);
   for (const name of names) {
     const file = path.join(dir, name);
+    try {
+      fs.writeFileSync(path.join(referenceDir, name), name, { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      await assert.rejects(privateFiles.writeExclusive(file, name, options), { code: 'EEXIST' });
+      continue;
+    }
     await privateFiles.writeExclusive(file, name, options);
-    assert.equal(fs.readFileSync(file, 'utf8'), name);
+  }
+  const expectedNames = fs.readdirSync(referenceDir).sort();
+  assert.deepEqual(fs.readdirSync(dir).sort(), expectedNames);
+  for (const name of expectedNames) {
+    const file = path.join(dir, name);
+    assert.deepEqual(fs.readFileSync(file), fs.readFileSync(path.join(referenceDir, name)));
     assertPrivateBackup(file);
   }
-  assert.deepEqual(fs.readdirSync(dir).sort(), names.sort());
   if (process.platform === 'win32') {
     await assert.rejects(privateFiles.writeExclusive(path.join(dir, 'invalid"quote'), 'SECRET_invalid_path', options));
     await assert.rejects(privateFiles.writeExclusive(path.join(dir, 'invalid\ud800'), 'SECRET_invalid_path', options), { code: 'EINVAL' });
-    assert.deepEqual(fs.readdirSync(dir).sort(), names.sort());
+    assert.deepEqual(fs.readdirSync(dir).sort(), expectedNames);
   }
 });
 
