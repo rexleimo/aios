@@ -135,28 +135,45 @@ var _ io.Reader = failingInput{}
 
 func TestExactUnicodeAndHostileNames(t *testing.T) {
 	dir := t.TempDir()
+	referenceDir := t.TempDir()
 	names := []string{"é space ' & ; (backup) 🔒", "e\u0301 space ' & ; (backup) 🔒"}
+	created := map[string]string{}
 	for _, name := range names {
 		file := filepath.Join(dir, name)
-		if _, err := WriteExclusive(file, bytes.NewReader([]byte(name))); err != nil {
+		reference, refErr := os.OpenFile(filepath.Join(referenceDir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		_, writeErr := WriteExclusive(file, bytes.NewReader([]byte(name)))
+		if errors.Is(refErr, os.ErrExist) {
+			// Some filesystems treat canonically equivalent names as the same entry.
+			if !errors.Is(writeErr, os.ErrExist) {
+				t.Fatalf("expected exclusive collision for %q, got %v", name, writeErr)
+			}
+			continue
+		}
+		if refErr != nil {
+			t.Fatal(refErr)
+		}
+		if err := errors.Join(reference.Close(), writeErr); err != nil {
 			t.Fatal(err)
 		}
+		created[file] = name
+	}
+	for file, name := range created {
 		got, err := os.ReadFile(file)
 		if err != nil || string(got) != name {
 			t.Fatal("Unicode filename or exact bytes changed")
 		}
 	}
+	want, err := os.ReadDir(referenceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != len(names) {
-		t.Fatal("distinct Unicode names normalized or lost")
+	if err != nil || len(entries) != len(want) {
+		t.Fatal("Unicode filenames differ from native exclusive creation")
 	}
-	seen := map[string]bool{}
-	for _, e := range entries {
-		seen[e.Name()] = true
-	}
-	for _, name := range names {
-		if !seen[name] {
-			t.Fatal("path silently changed")
+	for i, entry := range entries {
+		if entry.Name() != want[i].Name() {
+			t.Fatalf("path silently changed from %q to %q", want[i].Name(), entry.Name())
 		}
 	}
 }
