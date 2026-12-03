@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -168,9 +169,14 @@ if (check && isHostTarget) {
   // Windows caps the verbatim command line at 32 KiB; run bounded batches so a
   // growing package list cannot fail the gate for an argument-length reason.
   const packages = selection ? selection.executed : ['./...'];
+  // Darwin runners expose /var as an alias. Fixtures and child processes
+  // both need the physical path reported by getcwd and runtime authentication.
+  const testEnv = process.platform === 'darwin'
+    ? { ...process.env, TMPDIR: realpathSync(tmpdir()) }
+    : process.env;
   const batch = 64;
   for (let index = 0; index < packages.length; index += batch) {
-    run(['test', '-count=1', ...packages.slice(index, index + batch)]);
+    run(['test', '-count=1', ...packages.slice(index, index + batch)], 'go', { env: testEnv });
   }
 }
 
