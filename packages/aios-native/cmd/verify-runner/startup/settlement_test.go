@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
@@ -23,10 +22,6 @@ type startupProof interface {
 
 func init() {
 	process.Worker()
-	if len(os.Args) == 2 && os.Args[1] == "--startup-settlement-sleeper" {
-		time.Sleep(30 * time.Second)
-		os.Exit(0)
-	}
 }
 
 type ownedInput struct {
@@ -132,11 +127,9 @@ func TestStartupOSRefusalSettlement(t *testing.T) {
 				if !errors.As(err, &native) || native == 0 {
 					t.Fatal("native startup error identity lost through wrapper", err)
 				}
-				if !noLaunch || term.State != "never-started" || !term.OwnedTreeGone || !term.InputJoined || !term.ReadersJoined || term.CleanupError != nil {
-					t.Fatalf("atomic native refusal lacks closed/vacant settlement: %+v", term)
-				}
-			} else if noLaunch || term.State != "unprovable" || term.OwnedTreeGone {
-				t.Fatalf("launched POSIX worker without joined report was misrepresented: %+v noLaunch=%t", term, noLaunch)
+			}
+			if !noLaunch || term.State != "never-started" || !term.OwnedTreeGone || !term.InputJoined || !term.ReadersJoined || term.CleanupError != nil {
+				t.Fatalf("target startup refusal lacks closed/vacant settlement: %+v", term)
 			}
 			t.Logf("real OS refusal %s attempted=%t noLaunch=%t state=%s", tc.name, attempted, noLaunch, term.State)
 		})

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -65,19 +66,18 @@ test('native-first routing invokes direct top-level commands without cli prefix'
   );
 });
 
-test('AIOS_CLI_FORCE_NODE=1 bypasses native passthrough cleanly', () => {
+test('AIOS_CLI_FORCE_NODE=1 bypasses native passthrough cleanly', async () => {
   const fakeBinary = '/opt/aios/dist/native/aios-native';
   let spawnCalled = false;
-  const result = tryNativeCliPassthrough({
+  const result = await tryNativeCliPassthrough({
     argv: ['memo', 'list'],
     rootDir: '/opt/aios',
     projectRoot: '/work/proj',
     env: { AIOS_CLI_FORCE_NODE: '1' },
     resolveCliRuntimeImpl: () => ({ binary: fakeBinary, argsPrefix: ['cli'], target: 'linux-x64' }),
     resolveNativeRuntimeImpl: () => fakeBinary,
-    spawnSyncImpl: () => {
+    spawnImpl: () => {
       spawnCalled = true;
-      return { status: 0 };
     },
   });
   assert.deepEqual(result, { handled: false });
@@ -113,8 +113,8 @@ test('Node-only commands and root help fall through cleanly to Node Commander', 
   );
 });
 
-test('missing native binary falls back cleanly to Node Commander', () => {
-  const result = tryNativeCliPassthrough({
+test('missing native binary falls back cleanly to Node Commander', async () => {
+  const result = await tryNativeCliPassthrough({
     argv: ['version'],
     rootDir: '/opt/missing',
     projectRoot: '/work/proj',
@@ -125,18 +125,20 @@ test('missing native binary falls back cleanly to Node Commander', () => {
   assert.deepEqual(result, { handled: false });
 });
 
-test('tryNativeCliPassthrough passes windowsHide, AIOS_ROOT_DIR, AIOS_PROJECT_ROOT, and preserves exit code', () => {
+test('tryNativeCliPassthrough passes windowsHide, AIOS_ROOT_DIR, AIOS_PROJECT_ROOT, and preserves exit code', async () => {
   const fakeBinary = '/opt/aios/dist/native/aios-native';
   let captured = null;
-  const result = tryNativeCliPassthrough({
+  const result = await tryNativeCliPassthrough({
     argv: ['standards', 'check', '--json'],
     rootDir: '/opt/aios',
     projectRoot: '/work/proj',
     env: { CUSTOM_VAR: 'ok' },
     resolveCliRuntimeImpl: () => ({ binary: fakeBinary, argsPrefix: ['cli'], target: 'linux-x64' }),
-    spawnSyncImpl: (binary, args, options) => {
+    spawnImpl: (binary, args, options) => {
       captured = { binary, args, options };
-      return { status: 2 };
+      const child = new EventEmitter();
+      queueMicrotask(() => child.emit('close', 2, null));
+      return child;
     },
   });
   assert.equal(result.handled, true);

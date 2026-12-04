@@ -19,6 +19,7 @@ import (
 
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/entry"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/tests/oracle"
 	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
 
@@ -55,8 +56,7 @@ func TestMain(m *testing.M) {
 }
 
 type binding struct {
-	OriginalRoot, Node, EvidenceDir, SourceCohort string
-	Sources                                       []struct{ Path, SHA256 string }
+	Sources []struct{ Path, SHA256 string }
 }
 
 func read(t *testing.T, file string) []byte {
@@ -145,8 +145,13 @@ func TestActualOriginalCodemapStartup(t *testing.T) {
 	if err := json.Unmarshal(read(t, "testdata/original-binding.json"), &original); err != nil {
 		t.Fatal(err)
 	}
+	originalRoot := oracle.Materialize(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, source := range original.Sources {
-		sum := sha256.Sum256(read(t, source.Path))
+		sum := sha256.Sum256(read(t, filepath.Join(originalRoot, filepath.FromSlash(source.Path))))
 		if hex.EncodeToString(sum[:]) != source.SHA256 {
 			t.Fatal("Original source drift: " + source.Path)
 		}
@@ -193,6 +198,9 @@ func TestActualOriginalCodemapStartup(t *testing.T) {
 			}
 			makeEnv := func(root string) map[string]string {
 				env := map[string]string{"HOME": filepath.Join(root, "home"), "USERPROFILE": filepath.Join(root, "home"), "AIOS_HOME": filepath.Join(root, "state"), "AIOS_CODEMAP_FIXTURE_TOOL": "1", "AIOS_CODEMAP_FIXTURE_MODE": mode}
+				for _, key := range []string{"TEMP", "TMP", "TMPDIR"} {
+					env[key] = box
+				}
 				for _, key := range []string{"SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"} {
 					if value := os.Getenv(key); value != "" {
 						env[key] = value
@@ -225,7 +233,7 @@ func TestActualOriginalCodemapStartup(t *testing.T) {
 			prepareSkills(t, goRoot, mode)
 			nodeEnv, goEnv := makeEnv(nodeRoot), makeEnv(goRoot)
 			inputFile, outputFile := filepath.Join(box, "node-input.json"), filepath.Join(box, "node-output.json")
-			request := map[string]string{"originalRoot": original.OriginalRoot, "workspace": filepath.Join(nodeRoot, "workspace"), "rootDir": filepath.Join(nodeRoot, "install"), "output": outputFile}
+			request := map[string]string{"originalRoot": originalRoot, "workspace": filepath.Join(nodeRoot, "workspace"), "rootDir": filepath.Join(nodeRoot, "install"), "output": outputFile}
 			input, err := json.Marshal(request)
 			if err != nil {
 				t.Fatal(err)
@@ -233,7 +241,7 @@ func TestActualOriginalCodemapStartup(t *testing.T) {
 			put(t, inputFile, input)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			command := exec.CommandContext(ctx, original.Node, "testdata/original-startup.mjs", inputFile)
+			command := exec.CommandContext(ctx, node, "testdata/original-startup.mjs", inputFile)
 			command.Env = envList(nodeEnv)
 			command.Dir, err = os.Getwd()
 			if err != nil {
@@ -282,17 +290,6 @@ func TestActualOriginalCodemapStartup(t *testing.T) {
 				owner.IO = nil
 				if err := owner.EnsureCodemap(ctx, filepath.Join(goRoot, "workspace")); err != nil {
 					t.Fatal("Startup wrapper blocked execution", err)
-				}
-			}
-			record := map[string]any{"mode": mode, "sourceCohort": original.SourceCohort, "original": json.RawMessage(read(t, outputFile)), "go": actual, "goLogs": logs.String(), "nodePID": command.Process.Pid, "nodeExit": command.ProcessState.ExitCode(), "nodeReadersJoined": true, "nodeStdout": nodeOut.String(), "nodeStderr": nodeErr.String(), "poststateExact": true, "rootWrites": false}
-			raw, err := json.MarshalIndent(record, "", "  ")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if original.EvidenceDir != "" {
-				file := filepath.Join(original.EvidenceDir, fmt.Sprintf("codemap-startup-%s-%d.json", mode, time.Now().UnixNano()))
-				if err = os.WriteFile(file, append(raw, '\n'), 0600); err != nil {
-					t.Fatal(err)
 				}
 			}
 			t.Logf("ORIGINAL pid=%d exit=%d readers joined; Go %s actual owned processes=%d; exact poststate", command.Process.Pid, command.ProcessState.ExitCode(), actual.Status, len(actual.Processes))

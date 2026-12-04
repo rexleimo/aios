@@ -310,9 +310,10 @@ func (s *PiSession) close() error {
 	default:
 		close(s.closing)
 	}
-	cancel, writer, run, done, startErr := s.cancel, s.writer, s.run, s.done, s.startErr
+	ctx, cancel, writer, run, done, startErr := s.ctx, s.cancel, s.writer, s.run, s.done, s.startErr
 	s.mu.Unlock()
 	s.fail(errors.New("pi RPC session closed by client"))
+	cancelledByClose := cancel != nil && ctx.Err() == nil
 	if cancel != nil {
 		cancel()
 	}
@@ -337,8 +338,7 @@ func (s *PiSession) close() error {
 	if !cleanState || proof.CleanupError != nil || !proof.OwnedTreeGone || !proof.ReadersJoined || !proof.InputJoined {
 		return fmt.Errorf("pi RPC owned cleanup unproven: %s", proof.State)
 	}
-	// Legacy Pi close is disposal, not a successful provider turn. Preserve the
-	// original work error through Wait/TransportStatus/TransportCloseError while
-	// retaining a nil disposal projection for an expected process exit only.
-	return piDisposalError(s.transportCloseErr)
+	// Wait and TransportCloseError retain the original work error. Close can
+	// ignore its own cancellation once all owned resources are joined.
+	return piDisposalError(s.transportCloseErr, cancelledByClose && proof.State == "cancelled-clean")
 }

@@ -207,15 +207,12 @@ test('B6 证据栅栏只有一个写入口：host 不得绕过 validateCommandEv
     }
   }
   assert.deepEqual(bypass, [], `evidence must enter through a validating writer: ${bypass.join('; ')}`);
-  // 中文注释：空扫描不算证据——必须有真文件在这条合规路径上，否则这条守卫是空转。
-  assert.ok(submitters.length > 0, 'no host writer found for advanceAiosSoftwareWorkflow: the scan root moved and B6 is now vacuous');
-  assert.ok(submitters.some((file) => file.includes('rex-activation-store')),
-    'the validated submit path is expected to remain the one host writer');
-  // 中文注释：正向例子必须真存在——落盘那个文件确实同文件调用了验证器，否则上面的规则
-  // 只是“没抓到东西”而不是“拦住了什么”。
-  const storeSource = readFromDisk('scripts/lib/execution/workflows/adapters/rex-activation-store.mjs');
-  assert.match(storeSource, /advanceAiosSoftwareWorkflow\s*\(/, 'the expected submit path must still be the writer');
-  assert.match(storeSource, /validateCommandEvidence\s*\(/, 'and it must still validate before persisting');
-  assert.ok(!bypass.some((entry) => entry.includes('rex-harness-adapter')),
-    'the adapter tombstone must not become a live bypass again');
+  assert.deepEqual(submitters, ['scripts/lib/execution/workflows/adapters/rex-harness-adapter.mjs'],
+    'only the public Rex adapter may expose a pure legacy advance call');
+  const nativeWriter = readFromDisk('packages/aios-native/internal/engineering/workflow/projection/accept.go');
+  const validates = nativeWriter.indexOf('e.Call(ctx, "evidence.validate"');
+  const advances = nativeWriter.indexOf('e.Call(ctx, "workflow.advance"');
+  const persists = nativeWriter.indexOf('e.persist(ctx, "hosted-evidence"');
+  assert.ok(validates >= 0 && advances > validates && persists > advances,
+    'the native publication owner must validate evidence before advancing and persisting');
 });

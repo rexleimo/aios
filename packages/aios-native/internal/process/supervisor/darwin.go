@@ -191,14 +191,29 @@ func Join(cmd *exec.Cmd, stop <-chan struct{}, beforeWait func()) (error, error)
 		beforeWait()
 	}
 	waitErr := cmd.Wait()
+	var orphanKillErr error
 	if groupAlive(pgid) {
 		waitGroupExit(pgid, darwinOrphanGrace)
 		if groupAlive(pgid) {
-			killErr = errors.Join(killErr, signalProcessGroup(pgid, syscall.SIGKILL))
+			orphanKillErr = signalProcessGroup(pgid, syscall.SIGKILL)
 		}
 	}
 	reapErr := reapProcessGroup(pgid, time.Now().Add(darwinJoinDeadline))
-	return waitErr, errors.Join(termErr, killErr, observed, closeErr, reapErr)
+	return waitErr, errors.Join(
+		signalErrorAfterReap(termErr, reapErr),
+		signalErrorAfterReap(killErr, reapErr),
+		signalErrorAfterReap(orphanKillErr, reapErr),
+		observed, closeErr, reapErr,
+	)
+}
+
+func signalErrorAfterReap(signalErr, reapErr error) error {
+	// Darwin can return EPERM for a group containing only zombies.
+	// Discard it only after reaping proves that the group is gone.
+	if reapErr == nil && errors.Is(signalErr, unix.EPERM) {
+		return nil
+	}
+	return signalErr
 }
 
 func signalProcessGroup(pgid int, sig syscall.Signal) error {
@@ -269,7 +284,7 @@ func reapProcessGroup(pgid int, until time.Time) error {
 			return errors.New("owned descendants remain unreaped at deadline")
 		}
 		if alive {
-			if err := signalProcessGroup(pgid, syscall.SIGKILL); err != nil {
+			if err := signalProcessGroup(pgid, syscall.SIGKILL); err != nil && !errors.Is(err, unix.EPERM) {
 				return err
 			}
 		}

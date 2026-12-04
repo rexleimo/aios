@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	directorylink "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/skills/directory-link"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/storage/lease"
 	fixture "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/tests/hostfixture"
 )
@@ -48,7 +49,7 @@ func TestStableGuardSurvivesRelease(t *testing.T) {
 func TestCanonicalWorkspaceAliasSerializes(t *testing.T) {
 	root := t.TempDir()
 	alias := filepath.Join(t.TempDir(), "alias")
-	if err := os.Symlink(root, alias); err != nil {
+	if err := directorylink.Create(root, alias); err != nil {
 		t.Fatalf("actual alias prerequisite unavailable: %v", err)
 	}
 	release, err := lease.Acquire(context.Background(), root)
@@ -68,7 +69,7 @@ func TestCanonicalWorkspaceAliasSerializes(t *testing.T) {
 func TestSharedRexParentSerializesDistinctWorkspaces(t *testing.T) {
 	root1, root2, shared := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, root := range []string{root1, root2} {
-		if err := os.Symlink(shared, filepath.Join(root, ".rex-harness")); err != nil {
+		if err := directorylink.Create(shared, filepath.Join(root, ".rex-harness")); err != nil {
 			t.Fatalf("actual shared-parent prerequisite unavailable: %v", err)
 		}
 	}

@@ -104,13 +104,17 @@ func TestPrivateRefusalsAndInputFailure(t *testing.T) {
 	}
 }
 
-func TestSymlinkCollisionDoesNotTouchTarget(t *testing.T) {
+func TestLinkCollisionDoesNotTouchTarget(t *testing.T) {
 	dir := t.TempDir()
 	target, link := filepath.Join(dir, "original"), filepath.Join(dir, "link")
 	if err := os.WriteFile(target, []byte("external"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
+	makeLink := os.Symlink
+	if runtime.GOOS == "windows" {
+		makeLink = os.Link
+	}
+	if err := makeLink(target, link); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.Stat(target)
@@ -118,12 +122,12 @@ func TestSymlinkCollisionDoesNotTouchTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := WriteExclusive(link, bytes.NewReader([]byte("must not write"))); err == nil {
-		t.Fatal("symlink collision accepted")
+		t.Fatal("link collision accepted")
 	}
 	got, err := os.ReadFile(target)
 	after, statErr := os.Stat(target)
 	if err != nil || statErr != nil || string(got) != "external" || !os.SameFile(before, after) || before.Mode() != after.Mode() {
-		t.Fatal("symlink target changed")
+		t.Fatal("link target changed")
 	}
 }
 
@@ -131,28 +135,45 @@ var _ io.Reader = failingInput{}
 
 func TestExactUnicodeAndHostileNames(t *testing.T) {
 	dir := t.TempDir()
+	referenceDir := t.TempDir()
 	names := []string{"é space ' & ; (backup) 🔒", "e\u0301 space ' & ; (backup) 🔒"}
+	created := map[string]string{}
 	for _, name := range names {
 		file := filepath.Join(dir, name)
-		if _, err := WriteExclusive(file, bytes.NewReader([]byte(name))); err != nil {
+		reference, refErr := os.OpenFile(filepath.Join(referenceDir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		_, writeErr := WriteExclusive(file, bytes.NewReader([]byte(name)))
+		if errors.Is(refErr, os.ErrExist) {
+			// Some filesystems treat canonically equivalent names as the same entry.
+			if !errors.Is(writeErr, os.ErrExist) {
+				t.Fatalf("expected exclusive collision for %q, got %v", name, writeErr)
+			}
+			continue
+		}
+		if refErr != nil {
+			t.Fatal(refErr)
+		}
+		if err := errors.Join(reference.Close(), writeErr); err != nil {
 			t.Fatal(err)
 		}
+		created[file] = name
+	}
+	for file, name := range created {
 		got, err := os.ReadFile(file)
 		if err != nil || string(got) != name {
 			t.Fatal("Unicode filename or exact bytes changed")
 		}
 	}
+	want, err := os.ReadDir(referenceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != len(names) {
-		t.Fatal("distinct Unicode names normalized or lost")
+	if err != nil || len(entries) != len(want) {
+		t.Fatal("Unicode filenames differ from native exclusive creation")
 	}
-	seen := map[string]bool{}
-	for _, e := range entries {
-		seen[e.Name()] = true
-	}
-	for _, name := range names {
-		if !seen[name] {
-			t.Fatal("path silently changed")
+	for i, entry := range entries {
+		if entry.Name() != want[i].Name() {
+			t.Fatalf("path silently changed from %q to %q", want[i].Name(), entry.Name())
 		}
 	}
 }

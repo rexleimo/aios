@@ -109,11 +109,63 @@ func newDefaultHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 0 // controlled by per-request context
 	return &http.Client{
-		Transport: transport,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return errUpstreamRedirect
-		},
+		Transport:     transport,
+		CheckRedirect: rejectUpstreamRedirect,
 	}
+}
+
+func rejectUpstreamRedirect(*http.Request, []*http.Request) error { return errUpstreamRedirect }
+
+func (s *Server) classifyIntent(ctx context.Context, model, prompt string, mask *MaskStore) (string, error) {
+	if _, ok := s.cfg.Models[model]; !ok {
+		model = strings.ToLower(model)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	candidates, err := s.router.Resolve(ctx, RouteRequest{ClientProtocol: registry.Chat, RequestedModel: registry.Reference("model", model).Wire()})
+	if err != nil || len(candidates) == 0 || candidates[0].ModelID != model {
+		return "", errors.New("configured classifier has no usable route")
+	}
+	classifier := candidates[0]
+	if classifier.TargetProtocol != registry.Chat && classifier.TargetProtocol != registry.Claude {
+		return "", errors.New("configured classifier protocol is unsupported")
+	}
+	input := M{"max_tokens": 64, "messages": A{M{"role": "user", "content": prompt}}}
+	payload, err := buildOutgoingPayload(input, classifier, false, mask != nil, mask)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, classifier.Endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return "", err
+	}
+	applyUpstreamHeaders(req, classifier, nil, false)
+	client := *s.httpClient
+	client.CheckRedirect = rejectUpstreamRedirect
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", errors.New("classifier rejected the request")
+	}
+	const maxClassifierResponse = 64 << 10
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxClassifierResponse+1))
+	if err != nil || len(raw) > maxClassifierResponse {
+		return "", errors.New("cannot read bounded classifier response")
+	}
+	var decoded M
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return "", err
+	}
+	if classifier.TargetProtocol == registry.Claude {
+		return extractText(decoded["content"]), nil
+	}
+	if choices := asSlice(decoded["choices"]); len(choices) > 0 {
+		return extractText(asMap(asMap(choices[0])["message"])["content"]), nil
+	}
+	return "", errors.New("classifier response contains no message")
 }
 
 func executeWithFailover(

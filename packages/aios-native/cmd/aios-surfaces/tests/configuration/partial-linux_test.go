@@ -16,10 +16,19 @@ import (
 )
 
 func TestRealPartialWriteRetainsRecovery(t *testing.T) {
-	root := os.Getenv("AIOS_CONFIG_PARTIAL_ROOT")
-	if root == "" {
+	mount := os.Getenv("AIOS_CONFIG_PARTIAL_ROOT")
+	if mount == "" {
 		t.Fatal("fixture requires separately bounded 128 KiB tmpfs")
 	}
+	root, err := os.MkdirTemp(mount, "configuration-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(root); err != nil {
+			t.Error(err)
+		}
+	})
 	file := filepath.Join(root, "config")
 	original := []byte("original configuration\n")
 	putBytes(t, file, original)

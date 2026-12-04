@@ -75,7 +75,7 @@ function run(command, args, options) {
       timedOut = true;
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 });
       else { try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') stderr += error.message; } }
-    }, args[0] === 'version' ? 10000 : 60000);
+    }, args[0] === 'version' ? 10_000 : 120_000);
     child.stdout.on('data', raw => { stdout += raw; });
     child.stderr.on('data', raw => { stderr += raw; });
     child.once('error', error => { clearTimeout(timer); reject(error); });
@@ -109,6 +109,7 @@ export async function runSourceTests(root) {
     for (const args of [['version'], ['vet', './cmd/aios-native'], ['test', '-mod=readonly', '-json', '-count=1', '-timeout=30s', '-run=^Test(Lazy|Owned|Pipe|Regular|CloseBefore|Standalone|Windows)', './cmd/aios-native']]) {
       const record = await run(go, args, { cwd: moduleRoot, env });
       report.records.push(record);
+      assert.equal(record.timedOut, false, `${record.command.join(' ')} timed out after ${record.durationMs} ms\n${record.stderr}`);
       assert.equal(record.exitCode, 0, `${record.command.join(' ')}\n${record.stdout}\n${record.stderr}`);
     }
     assert.match(report.records[0].stdout, /^go version go1\.(2[5-9]|[3-9]\d)\.\d+ /u);

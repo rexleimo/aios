@@ -56,13 +56,13 @@ func acquire(ctx context.Context, root string, authority bool) (release func() e
 		if err = os.MkdirAll(parent, 0700); err != nil {
 			return nil, err
 		}
-		canonical, e := filepath.EvalSymlinks(parent)
+		canonical, e := canonicalGuardParent(parent)
 		if e != nil {
-			return nil, e
+			return nil, fmt.Errorf("resolve workflow guard parent %s: %w", parent, e)
 		}
 		identity, e := ParentIdentity(canonical)
 		if e != nil {
-			return nil, e
+			return nil, fmt.Errorf("identify workflow guard parent %s: %w", canonical, e)
 		}
 		name := ".host.guard"
 		if filepath.Base(parent) == ".rex-harness" {
@@ -108,14 +108,14 @@ func acquire(ctx context.Context, root string, authority bool) (release func() e
 	for _, g := range guards {
 		g.file, err = openGuard(g.path)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("open workflow guard %s: %w", g.path, err)
 		}
 		deadline := time.Now().Add(5 * time.Second)
 		for {
 			locked, e := tryLock(g.file)
 			if e != nil {
 				g.file.Close()
-				return nil, e
+				return nil, fmt.Errorf("lock workflow guard %s: %w", g.path, e)
 			}
 			if locked {
 				break

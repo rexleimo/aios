@@ -53,6 +53,40 @@ func writeExclusive(file string, raw []byte) (bool, error) {
 	}
 	return true, nil
 }
+
+// stageConfiguration keeps the canonical writer's failure behavior for backups.
+// A disposable payload lives in its own directory, whose handle scopes cleanup
+// to that directory even if its pathname is moved during the write.
+func stageConfiguration(parent string, raw []byte) (string, func(), error) {
+	directory, err := os.MkdirTemp(parent, ".aios-config-stage-")
+	if err != nil {
+		return "", nil, err
+	}
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return "", nil, err
+	}
+	info, err := root.Stat(".")
+	if err != nil {
+		_ = root.Close()
+		return "", nil, err
+	}
+	const payload = "configuration.tmp"
+	cleanup := func() {
+		_ = root.Remove(payload)
+		_ = root.Close()
+		if current, err := os.Lstat(directory); err == nil && os.SameFile(info, current) {
+			_ = os.Remove(directory)
+		}
+	}
+	filename := filepath.Join(directory, payload)
+	if _, err := writeExclusive(filename, raw); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return filename, cleanup, nil
+}
+
 func (store ConfigurationStore) Commit(ctx context.Context, request configuration.CommitRequest) (configuration.CommitResult, error) {
 	result := configuration.CommitResult{}
 	original := request.Original
@@ -79,18 +113,11 @@ func (store ConfigurationStore) Commit(ctx context.Context, request configuratio
 	} else if err := os.MkdirAll(filepath.Dir(original.Path), 0755); err != nil {
 		return result, err
 	}
-	temporary := filepath.Join(filepath.Dir(original.Path), fmt.Sprintf(".%s.%d.%s.tmp", safeSegment(filepath.Base(original.Path)), os.Getpid(), uuid.NewString()))
-	created, renamed := false, false
-	defer func() {
-		if created && !renamed {
-			_ = os.Remove(temporary)
-		}
-	}()
-	var err error
-	created, err = writeExclusive(temporary, request.Text)
+	temporary, cleanup, err := stageConfiguration(filepath.Dir(original.Path), request.Text)
 	if err != nil {
 		return result, err
 	}
+	defer cleanup()
 	current, err := store.Snapshot(ctx, original.Path)
 	if err != nil {
 		return result, err
@@ -114,7 +141,6 @@ func (store ConfigurationStore) Commit(ctx context.Context, request configuratio
 	if err := os.Rename(temporary, original.Path); err != nil {
 		return result, err
 	}
-	renamed = true
 	digest := sha256.Sum256(request.Text)
 	result.Written = true
 	result.CommittedFingerprint = hex.EncodeToString(digest[:])

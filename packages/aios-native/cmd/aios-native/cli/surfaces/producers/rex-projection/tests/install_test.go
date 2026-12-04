@@ -10,7 +10,15 @@ import (
 
 	r "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/rex-projection"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
+	native "github.com/rexleimo/aios/packages/aios-native/internal/process"
 )
+
+func TestMain(m *testing.M) {
+	if native.Worker() {
+		return
+	}
+	os.Exit(m.Run())
+}
 
 func TestActualPublicRexTenClientsAgainstOriginalLifecycle(t *testing.T) {
 	for _, id := range []string{"codex", "claude", "gemini", "opencode", "hermes", "grok", "workbuddy", "pi", "zcode", "qoder"} {

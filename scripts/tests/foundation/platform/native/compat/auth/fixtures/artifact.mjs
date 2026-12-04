@@ -8,7 +8,7 @@ import path from 'node:path';
 export const unavailable='Native Auth runtime unavailable; build or update the native runtime.';
 export const sha256=value=>createHash('sha256').update(value).digest('hex');
 export const nativeName=process.platform==='win32'?'aios-native.exe':'aios-native';
-export const temporaryRoot=()=>process.platform==='win32'?'C:/Users/Administrator/AppData/Local/Temp/opencode':os.tmpdir();
+export const temporaryRoot=os.tmpdir;
 
 export function ownedRoot(t,prefix='aios-auth-install-'){
   const root=mkdtempSync(path.join(temporaryRoot(),prefix));

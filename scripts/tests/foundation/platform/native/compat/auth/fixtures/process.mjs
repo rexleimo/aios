@@ -35,7 +35,7 @@ async function command(executable,args,options={}) {
 }
 
 export async function fixture(t) {
-  const temp=await fs.mkdtemp(path.join(process.platform==='win32'?'C:/Users/Administrator/AppData/Local/Temp/opencode':os.tmpdir(),'aios-auth-process-'));
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'aios-auth-process-'));
   const cwd=path.join(root,'packages/aios-native'),mod=path.join(temp,'fixture.mod');
   const executable=path.join(temp,process.platform==='win32'?'auth-fixture.exe':'auth-fixture');
   t.after(async()=>{

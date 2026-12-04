@@ -36,7 +36,14 @@ func Run(ctx context.Context, args []string, config Config) error {
 		return fail(config.Error, err)
 	}
 	if help {
-		_, err = fmt.Fprintln(config.Output, "Usage: aios plan [start|status|show|review|set-status|task|add-evidence|capability-evidence|gate|check-done|inject|auto-gate|always-on|hook-user-prompt|statusline] [options]")
+		_, err = fmt.Fprint(config.Output, `Usage: aios plan [start|status|show|review|set-status|task|add-evidence|capability-evidence|gate|check-done|inject|auto-gate|always-on|hook-user-prompt|statusline] [options]
+
+  --workspace <path>  Select the workspace
+  --json              Print JSON output
+
+Examples:
+  aios plan show --html
+`)
 		return err
 	}
 	return runParsed(ctx, sub, options, config)

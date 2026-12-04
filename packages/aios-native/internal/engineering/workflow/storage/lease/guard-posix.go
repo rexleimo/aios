@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package lease
 
@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"golang.org/x/sys/unix"
 	"os"
+	"path/filepath"
 )
+
+func canonicalGuardParent(path string) (string, error) { return filepath.EvalSymlinks(path) }
 
 func openGuard(path string) (*os.File, error) {
 	fd, err := unix.Open(path, unix.O_RDWR|unix.O_CREAT|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)

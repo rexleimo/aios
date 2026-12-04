@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -81,7 +82,12 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 	taskType := strings.ToLower(strings.TrimSpace(req.TaskType))
 
 	modelIDs, reason, err := r.resolveModelChain(ctx, clientID, role, taskType, req.RequestedModel, req.HeaderTarget)
-	if err != nil {
+	var intentModels []string
+	if req.intent != nil {
+		intentModels = r.expandRef(req.intent.ModelID)
+		modelIDs = appendUnique(slices.Clone(intentModels), modelIDs...)
+	}
+	if err != nil && len(intentModels) == 0 {
 		return nil, err
 	}
 	candidates, seen := make([]RouteCandidate, 0, len(modelIDs)), map[string]bool{}
@@ -110,11 +116,15 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 			}
 			if dedup := modelID + "|" + providerID + "|" + acc.ID; !seen[dedup] {
 				seen[dedup] = true
-				candidates = append(candidates, RouteCandidate{
+				candidate := RouteCandidate{
 					ModelID: modelID, UpstreamModel: upstreamModel, ProviderID: providerID, Provider: provider,
 					Account: acc, Endpoint: endpoint, ClientProtocol: from, TargetProtocol: targetProto,
 					NeedsTranslation: from != targetProto, Reason: reason,
-				})
+				}
+				if slices.Contains(intentModels, modelID) {
+					candidate.Reason, candidate.intent = "automatic intent route", req.intent
+				}
+				candidates = append(candidates, candidate)
 			}
 		}
 	}
@@ -125,6 +135,18 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 		return nil, &RouteError{Code: "NO_ROUTE_CONFIGURED", Message: "no eligible model is selected by the configured route", Status: http.StatusServiceUnavailable}
 	}
 	return candidates, nil
+}
+
+func (req RouteRequest) allowsIntent() bool {
+	if req.Role != "" || req.TaskType != "" {
+		return false
+	}
+	selected := strings.TrimSpace(firstNonEmpty(req.HeaderTarget, req.RequestedModel))
+	if selected == "" {
+		return true
+	}
+	target, err := parseSelector(selected)
+	return err == nil && target != nil && target.Kind == "auto"
 }
 
 func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType, requestedModel, headerTarget string) ([]string, string, error) {

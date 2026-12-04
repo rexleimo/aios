@@ -61,7 +61,7 @@ func TestMemoryProfileMatchesActualOriginalServer(t *testing.T) {
 	}
 }
 
-func TestMemoryProfileOriginalWireAndEOFDrain(t *testing.T) {
+func TestMemoryProfileWireAndEOFDrain(t *testing.T) {
 	service := mcp.Service{Name: "aios-memory", Version: "1.0.0", Profile: mcp.MemoryProfile,
 		Tools: []any{json.RawMessage(`{"name":"echo"}`)},
 		Call: func(ctx context.Context, name string, args json.RawMessage) (any, *mcp.RPCError) {
@@ -99,7 +99,8 @@ func TestMemoryProfileOriginalWireAndEOFDrain(t *testing.T) {
 		`{"jsonrpc":"2.0","result":{"tools":[{"name":"echo"}]}}`,
 		`{"jsonrpc":"2.0","id":null,"result":{}}`,
 		`{"jsonrpc":"2.0","id":9,"error":{"code":-32601,"message":"Unknown method: notifications/cancelled"}}`,
-		`{"jsonrpc":"2.0","id":2,"result":{"snow":"\ud800","html":"<&>"}}`,
+		// encoding/json replaces unpaired UTF-16 surrogates in v9.
+		`{"jsonrpc":"2.0","id":2,"result":{"html":"<&>","snow":"�"}}`,
 		`{"jsonrpc":"2.0","id":2,"result":{}}`,
 		`{"jsonrpc":"2.0","result":["x"]}`,
 		`{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"Unknown tool: 7"}}`,
