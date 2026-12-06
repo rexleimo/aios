@@ -64,7 +64,10 @@ jobs:
           actual="$(go env GOOS GOARCH | tr '\n' ' ')"
           test "$actual" = "$EXPECTED_GOOS $EXPECTED_GOARCH "
           node packages/aios-native/build.mjs --check
-          binary="dist/native/$TARGET/$(case "$EXPECTED_GOOS" in windows) echo aios-native.exe ;; *) echo aios-native ;; esac)"
+          binary="dist/native/$TARGET/aios-native"
+          if [[ "$EXPECTED_GOOS" == "windows" ]]; then
+            binary="$binary.exe"
+          fi
           info="$(go version -m "$binary")"
           echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOOS=$EXPECTED_GOOS\$"
           echo "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=$EXPECTED_GOARCH\$"

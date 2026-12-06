@@ -7,6 +7,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+## [9.0.5] - 2026-12-06
+
+- fix(release): derive the native binary name with a plain `if` instead of a nested `case` inside command substitution, so `darwin-arm64` packaging no longer fails on shell syntax.
+- Verified: release workflow shell parses on POSIX bash for non-Windows targets; the binary-name check still appends `.exe` for Windows.
+
 ## [9.0.4] - 2026-12-06
 
 - fix(release): extract legacy oracle fixtures with Go `archive/tar` instead of the platform tar executable, removing the Windows path ambiguity that treated `C:\...` as a remote host.
