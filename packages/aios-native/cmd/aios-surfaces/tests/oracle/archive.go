@@ -2,6 +2,9 @@
 package oracle
 
 import (
+	"archive/tar"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,7 +50,56 @@ func archive(t *testing.T, repository, commit, destination string, paths ...stri
 	if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 		t.Fatalf("Archive legacy oracle %s: %v\n%s", commit, err, output)
 	}
-	if output, err := exec.Command("tar", "-xf", tarball, "-C", destination).CombinedOutput(); err != nil {
-		t.Fatalf("Extract legacy oracle: %v\n%s", err, output)
+	if err := extract(tarball, destination); err != nil {
+		t.Fatalf("Extract legacy oracle: %v", err)
+	}
+}
+
+func extract(tarball, destination string) error {
+	file, err := os.Open(tarball)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	reader := tar.NewReader(file)
+	for {
+		header, err := reader.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(destination, filepath.FromSlash(header.Name))
+		relative, err := filepath.Rel(destination, target)
+		if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("archive entry escapes destination: %s", header.Name)
+		}
+		switch header.Typeflag {
+		case tar.TypeXHeader, tar.TypeXGlobalHeader:
+			continue
+		case tar.TypeDir:
+			if err := os.MkdirAll(target, header.FileInfo().Mode().Perm()); err != nil {
+				return err
+			}
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+				return err
+			}
+			output, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, header.FileInfo().Mode().Perm())
+			if err != nil {
+				return err
+			}
+			_, copyErr := io.Copy(output, reader)
+			closeErr := output.Close()
+			if copyErr != nil {
+				return copyErr
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+		default:
+			return fmt.Errorf("unsupported archive entry %s (type %d)", header.Name, header.Typeflag)
+		}
 	}
 }
