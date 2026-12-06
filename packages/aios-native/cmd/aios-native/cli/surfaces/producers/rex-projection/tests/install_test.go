@@ -17,6 +17,10 @@ func TestMain(m *testing.M) {
 	if native.Worker() {
 		return
 	}
+	if os.Getenv("AIOS_REX_PROJECTION_TEST_FIXTURE") == "1" {
+		runRexProjectionFixture()
+		return
+	}
 	os.Exit(m.Run())
 }
 

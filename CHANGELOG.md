@@ -7,6 +7,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+## [9.0.3] - 2026-12-06
+
+- fix(release): make the rex-projection canonical-error regression deterministic across Windows runners by replacing the DACL-dependent failure probe with a fake public Rex process. Transport success with non-empty canonical errors must still return `Incomplete`.
+- Verified: focused canonical-error test passes; the test package cross-compiles for `windows/amd64`.
+
 ## [9.0.2] - 2026-12-06
 
 - fix(codemap): add the short `aios codemap` entry (defaults to `ensure`) while keeping `aios internal codemap <action>` compatible.

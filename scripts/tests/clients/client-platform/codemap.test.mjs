@@ -508,7 +508,7 @@ test('codemap graph freshness detects a graph that fell behind HEAD', async () =
 });
 
 test('codemap startup gate detects readiness without side effects', async () => {
-  const { isCodemapReady, isCodemapAutoInstallEnabled } = await import('../../../lib/tooling/components/codemap/ensure.mjs'
+  const { isCodemapReady, isCodemapAutoInstallEnabled } = await import('../../../lib/tooling/components/codemap/lifecycle/ensure.mjs'
   );
   const empty = await makeTemp('aios-codemap-ensure-empty-');
   assert.equal(isCodemapReady(empty), false, '无 state 无图 → 未就绪');
@@ -528,7 +528,7 @@ test('codemap startup gate detects readiness without side effects', async () => 
 });
 
 test('codemap startup gate installs when missing, never throws', async () => {
-  const { ensureCodemapInstalled } = await import('../../../lib/tooling/components/codemap/ensure.mjs');
+  const { ensureCodemapInstalled } = await import('../../../lib/tooling/components/codemap/lifecycle/ensure.mjs');
   const logs = [];
   const io = { log: (line) => logs.push(String(line)), warn: (line) => logs.push(String(line)) };
 
@@ -618,7 +618,7 @@ test('codemap status --json stays machine-readable when CRG stats are unavailabl
 });
 
 test('codemap user-prompt gate is scoped to hooks and dedupes background installs', async () => {
-  const { runCodemapHookGate } = await import('../../../lib/tooling/components/codemap/hook-gate.mjs');
+  const { runCodemapHookGate } = await import('../../../lib/tooling/components/codemap/lifecycle/hook-gate.mjs');
   const missingRoot = await makeTemp('aios-codemap-hook-gate-');
   const readyRoot = await makeTemp('aios-codemap-hook-gate-ready-');
   await writeJson(path.join(readyRoot, '.aios', 'codemap.json'), { version: 1 });

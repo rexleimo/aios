@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
 import { tryNativeCliPassthrough } from './lib/tooling/cli/commander/native-passthrough.mjs';
-import { isCodemapHookCommand, runCodemapHookGate } from './lib/tooling/components/codemap/hook-gate.mjs';
+import { isCodemapHookCommand, runCodemapHookGate } from './lib/tooling/components/codemap/lifecycle/hook-gate.mjs';
 import { resolveProjectRoot } from './lib/tooling/cli/project-root.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

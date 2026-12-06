@@ -1,4 +1,4 @@
-// scripts/lib/tooling/components/codemap/ensure.mjs — 启动时 CRG 就绪门禁
+// scripts/lib/tooling/components/codemap/lifecycle/ensure.mjs — 启动时 CRG 就绪门禁
 // 项目运行入口（ctx-agent run）在启动摘要前调 ensureCodemapInstalled()：
 // CRG 没装（无 state 或图目录缺失）就地补装，装不上只告警、永不阻塞启动。
 import { spawn } from 'node:child_process';
@@ -13,9 +13,9 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { CRG_DATA_DIR } from './constants.mjs';
-import { installCodemap } from './lifecycle/install.mjs';
-import { readState } from './state-store.mjs';
+import { CRG_DATA_DIR } from '../constants.mjs';
+import { readState } from '../state-store.mjs';
+import { installCodemap } from './install.mjs';
 
 export const CODEMAP_AUTO_INSTALL_ENV = 'AIOS_CODEMAP_AUTO_INSTALL';
 export const CODEMAP_INSTALL_LOCK_MAX_AGE_MS = 30 * 60 * 1000;

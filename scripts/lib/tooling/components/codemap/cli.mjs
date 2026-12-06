@@ -1,12 +1,12 @@
 import path from 'node:path';
 
+import { buildCodemap, statusCodemap, updateCodemap } from './graph/commands.mjs';
+import { doctorCodemap } from './lifecycle/doctor.mjs';
 import {
   ensureCodemapInstalled,
   ensureCodemapInstalledInBackground,
   isCodemapReady,
-} from './ensure.mjs';
-import { buildCodemap, statusCodemap, updateCodemap } from './graph/commands.mjs';
-import { doctorCodemap } from './lifecycle/doctor.mjs';
+} from './lifecycle/ensure.mjs';
 import { installCodemap } from './lifecycle/install.mjs';
 import { uninstallCodemap } from './lifecycle/uninstall.mjs';
 

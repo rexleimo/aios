@@ -11,5 +11,5 @@ export {
   ensureCodemapInstalled,
   isCodemapAutoInstallEnabled,
   isCodemapReady,
-} from './ensure.mjs';
+} from './lifecycle/ensure.mjs';
 export { uninstallCodemap } from './lifecycle/uninstall.mjs';
