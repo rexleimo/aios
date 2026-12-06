@@ -197,5 +197,5 @@ test('B4 codemap doctor 对 AIOS 自有旧插件给出可自愈修法', async ()
     graphFreshness: { exists: false, stale: false, nodes: 0 },
     io,
   });
-  assert.match(io.lines.join('\n'), /rerun "aios internal codemap install" to heal/u);
+  assert.match(io.lines.join('\n'), /rerun "aios codemap install" to heal/u);
 });

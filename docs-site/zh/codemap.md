@@ -34,7 +34,7 @@ Agent 查图谱 → 知道调用者/依赖/测试 → 计算影响半径 → 有
 ## 一行命令安装
 
 ```bash
-aios internal codemap install
+aios codemap install
 ```
 
 就这一条命令，会：
@@ -124,7 +124,7 @@ Codemap 不是独立工具——它已融入 AIOS 工作流：
 ## 架构
 
 ```
-aios internal codemap install
+aios codemap install
   ├─ 检查 uv/uvx 可用性
   ├─ 运行 uvx code-review-graph build       → .code-review-graph/ (SQLite)
   ├─ 注入 MCP 配置到所有客户端               → .mcp.json / ~/.claude.json / 等

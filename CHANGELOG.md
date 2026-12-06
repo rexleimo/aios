@@ -7,6 +7,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+## [9.0.7] - 2026-12-06
+
+- fix(codemap): pass `windowsHide: true` to the detached background auto-install process so Windows hosts never flash a console window.
+- docs(codemap): recommend the short `aios codemap install` entry everywhere, matching the doctor hint and the v9.0.2 short command.
+- Verified: spawn-window hygiene and opencode plugin contract tests pass (`20/20`).
+
 ## [9.0.6] - 2026-12-06
 
 - fix(release): give the batched native `go test` gate its own longer timeout; 64-package batches legitimately exceed the generic 120s command bound on slower Intel macOS runners.

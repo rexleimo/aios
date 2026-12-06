@@ -34,7 +34,7 @@ Agent queries graph → knows callers/dependents/tests → calculates blast radi
 ## 단 한 줄로 설정
 
 ```bash
-aios internal codemap install
+aios codemap install
 ```
 
 끝입니다. 이 단일 명령어가 하는 일:
@@ -124,7 +124,7 @@ Codemap은 독립형 도구가 아닙니다 — AIOS 워크플로우에 긴밀�
 ## 아키텍처
 
 ```
-aios internal codemap install
+aios codemap install
   ├─ uv/uvx 사용 가능 여부 확인
   ├─ uvx code-review-graph build 실행        → .code-review-graph/ (SQLite)
   ├─ 모든 클라이언트에 MCP 설정 주입        → .mcp.json / ~/.claude.json / 등

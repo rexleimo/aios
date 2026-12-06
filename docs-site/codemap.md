@@ -36,7 +36,7 @@ Agent queries graph → knows callers/dependents/tests → calculates blast radi
 ## One-Command Setup
 
 ```bash
-aios internal codemap install
+aios codemap install
 ```
 
 That's it. This single command:
@@ -126,7 +126,7 @@ Codemap is not a standalone tool — it's woven into AIOS workflows:
 ## Architecture
 
 ```
-aios internal codemap install
+aios codemap install
   ├─ Checks uv/uvx availability
   ├─ Runs uvx code-review-graph build      → .code-review-graph/ (SQLite)
   ├─ Injects MCP config into all clients    → .mcp.json / ~/.claude.json / etc.

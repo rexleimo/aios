@@ -119,6 +119,7 @@ export function ensureCodemapInstalledInBackground({
       {
         cwd: root,
         detached: true,
+        windowsHide: true,
         stdio: ['ignore', logFd, logFd],
         env: { ...env, AIOS_ROOT_DIR: rootDir, AIOS_ROOT: rootDir, ROOTPATH: rootDir },
       },
