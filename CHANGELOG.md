@@ -7,6 +7,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+## [9.0.8] - 2026-12-06
+
+- fix(release): clear the host-only `dist/native` runtime built for tests before aggregating the four qualified target artifacts; the assembler intentionally refuses to overwrite an existing release directory.
+- Verified: root release tests, RL experiment suites, unit suite, and browser/debug-hub checks all pass before this step.
+
 ## [9.0.7] - 2026-12-06
 
 - fix(codemap): pass `windowsHide: true` to the detached background auto-install process so Windows hosts never flash a console window.

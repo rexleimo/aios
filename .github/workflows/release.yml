@@ -243,6 +243,7 @@ jobs:
           test "$(find native-artifacts-extracted -mindepth 2 -maxdepth 2 -type d | wc -l)" -eq 4
       - name: Assemble native release targets
         run: |
+          rm -rf dist/native
           node scripts/assemble-native-release.mjs \
             --artifacts native-artifacts-extracted \
             --output dist/native \
