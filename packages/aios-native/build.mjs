@@ -61,13 +61,13 @@ function parseArgs(argv) {
   };
 }
 
-function run(args, command = 'go', { quiet = false, env } = {}) {
+function run(args, command = 'go', { quiet = false, env, timeout = 120_000 } = {}) {
   const result = spawnSync(command, args, {
     cwd: moduleRoot,
     env: env ?? process.env,
     encoding: 'utf8',
     windowsHide: true,
-    timeout: 120_000,
+    timeout,
   });
   if (result.error) throw result.error;
   if (!quiet && result.stdout) process.stdout.write(result.stdout);
@@ -176,7 +176,7 @@ if (check && isHostTarget) {
     : process.env;
   const batch = 64;
   for (let index = 0; index < packages.length; index += batch) {
-    run(['test', '-count=1', ...packages.slice(index, index + batch)], 'go', { env: testEnv });
+    run(['test', '-count=1', ...packages.slice(index, index + batch)], 'go', { env: testEnv, timeout: 900_000 });
   }
 }
 

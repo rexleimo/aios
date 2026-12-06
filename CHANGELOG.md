@@ -7,6 +7,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+## [9.0.6] - 2026-12-06
+
+- fix(release): give the batched native `go test` gate its own longer timeout; 64-package batches legitimately exceed the generic 120s command bound on slower Intel macOS runners.
+- Verified: `darwin-arm64`, `linux-x64`, and the native build steps pass the same hermetic selection; only the Intel runner was cut off by the shared timeout.
+
 ## [9.0.5] - 2026-12-06
 
 - fix(release): derive the native binary name with a plain `if` instead of a nested `case` inside command substitution, so `darwin-arm64` packaging no longer fails on shell syntax.
