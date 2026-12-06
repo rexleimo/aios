@@ -24,6 +24,7 @@ Commands:
   dream         Consolidate durable memo knowledge and export to plan/pins
   memo          Workspace memo + pinned memory helpers
   contextdb     Run native ContextDB CLI (init, session:new, event:add, search, hygiene:status, ...)
+  codemap       Ensure the code-review-graph map + MCP is ready (default: install if missing)
   workspaces    List this machine's AIOS workspaces (registry ∪ memo-store evidence), resolve a key
   memory        Memory-plane observability ('memory report [--json]')
   import        Import external memory files (MEMORY.md/.roomodes/...) as memo candidates
@@ -64,6 +65,9 @@ Examples:
   aios plan show --html
   aios dream --preview --to pin --json
   aios tokens report --json
+  aios codemap
+  aios codemap status
+  aios codemap doctor --fix
   aios internal native repair list --limit 20
   aios internal native repair show --repair-id latest
   aios internal native rollback --repair-id latest
@@ -115,7 +119,5 @@ Examples:
   aios internal browser mcp-migrate
   aios internal browser cdp-start
   aios internal browser cdp-status
-  aios internal codemap install
-  aios internal codemap doctor --fix
 `;
 }

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
-import { getCommandHelpText, getInternalHelpText, getMemoHelpText, getRootHelpText } from '../help/help.mjs';
+import { getCodemapHelpText, getCommandHelpText, getInternalHelpText, getMemoHelpText, getRootHelpText } from '../help/help.mjs';
 import { runNativeMemoHelp } from './memory.mjs';
 
 /** 帮助输出也走统一分发器，保证新增 interception 子命令后 CLI 和文档入口一致 */
@@ -17,6 +17,11 @@ async function printHelp(parsed, { rootDir, stdout = process.stdout, stderr = pr
 
   if (parsed.command === 'internal') {
     stdout.write(getInternalHelpText(parsed.options.target, parsed.options.action));
+    return;
+  }
+
+  if (parsed.command === 'codemap') {
+    stdout.write(getCodemapHelpText());
     return;
   }
 

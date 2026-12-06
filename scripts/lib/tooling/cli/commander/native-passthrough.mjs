@@ -113,6 +113,7 @@ export async function tryNativeCliPassthrough({
   rootDir,
   projectRoot,
   env = process.env,
+  stdinText,
   spawnImpl = spawn,
   resolveCliRuntimeImpl = resolveCliRuntime,
   resolveNativeRuntimeImpl = resolveNativeRuntime,
@@ -134,10 +135,14 @@ export async function tryNativeCliPassthrough({
 
   const result = await new Promise((resolve) => {
     const child = spawnImpl(invocation.binary, invocation.args, {
-      stdio: 'inherit',
+      stdio: stdinText === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'],
       env: childEnv,
       windowsHide: true,
     });
+    if (stdinText !== undefined) {
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(stdinText);
+    }
     // The Node entry point can receive a signal on its own, for example when
     // an editor closes a memo GUI it started. Forward it before exiting.
     const interrupt = () => child.kill('SIGINT');

@@ -22,13 +22,14 @@ export { applyResultExitCode } from './helpers.mjs';
 const FEATURE_CLI_ROUTES = Object.freeze({
   integration: { load: () => import('../../../clients/integrations/cli.mjs'), exportName: 'runIntegrationCommand', withProjectRoot: true },
   mcp: { load: () => import('../../../clients/mcp/cli.mjs'), exportName: 'runMcpCommand', withProjectRoot: true },
+  codemap: { load: () => import('../../../tooling/components/codemap/cli.mjs'), exportName: 'runCodemapCommand', withProjectRoot: true },
   plugin: { load: () => import('../../../clients/plugins/cli.mjs'), exportName: 'runPluginCommand', withProjectRoot: true },
   judgment: { load: () => import('../../../learning/judgment/cli.mjs'), exportName: 'runJudgmentCommand', withProjectRoot: false },
   search: { load: () => import('../../../memory/search/cli.mjs'), exportName: 'runSearchCommand', withProjectRoot: false },
 });
 
 /** 所有 CLI 命令的路由表；新增能力必须在这里接入才能被真实调用 */
-export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdout, stderr = process.stderr, runAiosInit = null } = {}) {
+export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdout, stderr = process.stderr, runAiosInit = null, stdinText } = {}) {
   const context = { rootDir, projectRoot };
   /** workspace 参数优先；没传时用当前 projectRoot，确保 proof/refs 写到用户正在操作的工作区 */
   const workspaceFor = (parsed) => resolveRuntimeWorkspace(parsed.command, parsed.options, context);
@@ -388,6 +389,7 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
         rootDir: workspaceFor(parsed) || rootDir,
         stdout,
         stderr,
+        stdinText,
       });
       applyResultExitCode(result);
       return;

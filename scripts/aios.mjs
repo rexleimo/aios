@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 import { tryNativeCliPassthrough } from './lib/tooling/cli/commander/native-passthrough.mjs';
+import { isCodemapHookCommand, runCodemapHookGate } from './lib/tooling/components/codemap/hook-gate.mjs';
 import { resolveProjectRoot } from './lib/tooling/cli/project-root.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,6 +19,23 @@ function isUsageError(message) {
 }
 
 async function main(argv = process.argv) {
+  const args = argv.slice(2);
+  let stdinText;
+  // UserPromptSubmit 的共同入口：零命令补装 codemap。hook payload 的 cwd 才是
+  // 权威工作区；先缓冲 stdin 再原样转给 Go，避免 process.cwd() 不等于工作区时装错项目。
+  if (isCodemapHookCommand(args)) {
+    stdinText = readFileSync(0, 'utf8');
+    let hookProjectRoot = projectRoot;
+    try {
+      const payload = JSON.parse(stdinText || '{}');
+      const candidate = payload.cwd || payload.workspaceRoot;
+      if (typeof candidate === 'string' && path.isAbsolute(candidate)) hookProjectRoot = candidate;
+    } catch {
+      // 非法 payload 由下游 hook 自己按 fail-open 处理。
+    }
+    runCodemapHookGate({ argv: args, rootDir, projectRoot: hookProjectRoot });
+  }
+
   // Native-Go-first fast passthrough: avoid loading Commander or Node dispatch
   // modules when a verified `aios-native` binary owns the invoked command.
   const passthrough = await tryNativeCliPassthrough({
@@ -24,6 +43,7 @@ async function main(argv = process.argv) {
     rootDir,
     projectRoot,
     env: process.env,
+    stdinText,
   });
   if (passthrough.handled) {
     process.exitCode = passthrough.exitCode;
@@ -42,7 +62,7 @@ async function main(argv = process.argv) {
 
   const program = createAiosProgram({
     version: await getRuntimeVersion(rootDir),
-    dispatch: createAiosDispatch({ rootDir, projectRoot }),
+    dispatch: createAiosDispatch({ rootDir, projectRoot, stdinText }),
   });
   await program.parseAsync(argv);
 }

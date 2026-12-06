@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 
 
+
+## [9.0.2] - 2026-12-06
+
+- fix(codemap): add the short `aios codemap` entry (defaults to `ensure`) while keeping `aios internal codemap <action>` compatible.
+- fix(codemap): auto-install from the `UserPromptSubmit` hook using the payload workspace, with a lock/log and no reinstall when the graph is already ready.
+- Verified: Codex can call `code-review-graph` (`4863` files, `35021` nodes, `302322` edges, `head_matches_build=true`); codemap tests `19/19` and native-passthrough tests `9/9`.
+
 ## [9.0.1] - 2026-12-03
 
 - fix(gateway): restore configured intent routing and model selection on tool continuations

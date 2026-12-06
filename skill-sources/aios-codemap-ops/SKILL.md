@@ -3,7 +3,7 @@ name: aios-codemap-ops
 description: >
   Quick reference for code-review-graph (CRG) MCP tools. Use when you need
   to look up a CRG tool name, parameter, or pattern. For workflow guidance,
-  see AGENTS.md decision checkpoints. Requires `aios internal codemap install`.
+  see AGENTS.md decision checkpoints. Requires `aios codemap`.
 
 installCatalogName: aios-codemap-ops
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
@@ -19,7 +19,7 @@ repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qod
 
 ## Install/Doctor Targets
 
-`aios internal codemap install --client all` should make CRG available to the AIOS-supported clients:
+`aios codemap` (alias for ensure) should make CRG available to the AIOS-supported clients:
 
 | Client | Config written |
 |--------|----------------|
@@ -28,7 +28,7 @@ repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qod
 | Gemini CLI | `<project>/.gemini/settings.json` |
 | OpenCode | `~/.config/opencode/opencode.json` plus `plugins/crg-plugin.ts` |
 
-If a client cannot see CRG tools, run `aios internal codemap doctor --fix --client <client>` from the target project, then restart that client.
+If a client cannot see CRG tools, run `aios codemap doctor --fix --client <client>` from the target project, then restart that client.
 
 ## Structured-plan context candidates
 

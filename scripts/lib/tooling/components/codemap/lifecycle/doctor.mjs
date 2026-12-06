@@ -112,7 +112,7 @@ function checkDoctorOpencodePlugin({ homes, client, counters }) {
     else {
       counters.warn(
         `opencode plugin not loadable by 2.x (${item.verdict}): ${item.file}`
-        + (item.owned ? ' - rerun "aios internal codemap install" to heal' : ' - third-party, AIOS will not rewrite it'),
+        + (item.owned ? ' - rerun "aios codemap install" to heal' : ' - third-party, AIOS will not rewrite it'),
       );
     }
   }

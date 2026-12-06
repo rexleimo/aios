@@ -42,13 +42,15 @@ export function callNativePlanningTool(name, args) {
   return JSON.parse(child.stdout);
 }
 
-export function runNativePlanCommand(options, { rootDir, stdout, stderr }) {
+export function runNativePlanCommand(options, { rootDir, stdout, stderr, stdinText }) {
   const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
   const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
-  const stdinText = options.subcommand === 'hook-user-prompt' ? readFileSync(0, 'utf8') : '';
+  const hookStdin = options.subcommand === 'hook-user-prompt'
+    ? (stdinText ?? readFileSync(0, 'utf8'))
+    : '';
   const child = spawnSync(binary, ['cli', 'workflow-plan'], {
-    cwd: rootDir, input: JSON.stringify({ options, stdinText }), encoding: 'utf8', windowsHide: true,
+    cwd: rootDir, input: JSON.stringify({ options, stdinText: hookStdin }), encoding: 'utf8', windowsHide: true,
     maxBuffer: 16 * 1024 * 1024, env: { ...process.env, AIOS_PROJECT_ROOT: rootDir, AIOS_ROOT_DIR: installation },
   });
   if (child.error) throw child.error;

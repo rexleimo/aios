@@ -1,7 +1,16 @@
 // scripts/lib/tooling/components/codemap/ensure.mjs — 启动时 CRG 就绪门禁
 // 项目运行入口（ctx-agent run）在启动摘要前调 ensureCodemapInstalled()：
 // CRG 没装（无 state 或图目录缺失）就地补装，装不上只告警、永不阻塞启动。
-import { existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { CRG_DATA_DIR } from './constants.mjs';
@@ -9,6 +18,10 @@ import { installCodemap } from './lifecycle/install.mjs';
 import { readState } from './state-store.mjs';
 
 export const CODEMAP_AUTO_INSTALL_ENV = 'AIOS_CODEMAP_AUTO_INSTALL';
+export const CODEMAP_INSTALL_LOCK_MAX_AGE_MS = 30 * 60 * 1000;
+
+const CODEMAP_INSTALL_LOCK_REL_PATH = path.join('.aios', 'codemap-install.lock');
+const CODEMAP_INSTALL_LOG_REL_PATH = path.join('.aios', 'logs', 'codemap-install.log');
 
 const DISABLED_VALUES = new Set(['0', 'false', 'no', 'off', 'disabled']);
 
@@ -30,6 +43,100 @@ export function isCodemapReady(projectRoot) {
   const root = path.resolve(projectRoot || process.cwd());
   if (!readState(root)) return false;
   return existsSync(path.join(root, CRG_DATA_DIR));
+}
+
+export function codemapInstallLockPath(projectRoot) {
+  return path.join(path.resolve(projectRoot || process.cwd()), CODEMAP_INSTALL_LOCK_REL_PATH);
+}
+
+function readCodemapInstallLock(projectRoot) {
+  try {
+    const lockPath = codemapInstallLockPath(projectRoot);
+    return { lockPath, payload: JSON.parse(readFileSync(lockPath, 'utf8')) };
+  } catch {
+    return null;
+  }
+}
+
+export function isCodemapInstallActive(
+  projectRoot,
+  { now = Date.now(), maxAgeMs = CODEMAP_INSTALL_LOCK_MAX_AGE_MS } = {},
+) {
+  const lock = readCodemapInstallLock(projectRoot);
+  if (!lock) return false;
+  const startedAt = Number(lock.payload?.startedAt || 0);
+  return Number.isFinite(startedAt) && startedAt > 0 && now - startedAt < maxAgeMs;
+}
+
+export function ensureCodemapInstalledInBackground({
+  projectRoot,
+  rootDir,
+  io = console,
+  env = process.env,
+  client = 'all',
+  spawnImpl = spawn,
+  now = Date.now(),
+} = {}) {
+  const root = path.resolve(projectRoot || process.cwd());
+  if (!isCodemapAutoInstallEnabled(env)) {
+    return { status: 'disabled', projectRoot: root };
+  }
+  if (isCodemapReady(root)) {
+    return { status: 'ready', projectRoot: root };
+  }
+
+  const lockPath = codemapInstallLockPath(root);
+  if (isCodemapInstallActive(root, { now })) {
+    return { status: 'installing', projectRoot: root, lockPath };
+  }
+
+  try {
+    rmSync(lockPath, { force: true });
+    mkdirSync(path.dirname(lockPath), { recursive: true });
+    const lockFd = openSync(lockPath, 'wx');
+    writeSync(lockFd, `${JSON.stringify({ pid: process.pid, startedAt: now })}\n`);
+    closeSync(lockFd);
+  } catch (error) {
+    if (error?.code === 'EEXIST') {
+      return { status: 'installing', projectRoot: root, lockPath };
+    }
+    return {
+      status: 'failed',
+      projectRoot: root,
+      lockPath,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  const logPath = path.join(root, CODEMAP_INSTALL_LOG_REL_PATH);
+  let logFd;
+  try {
+    mkdirSync(path.dirname(logPath), { recursive: true });
+    logFd = openSync(logPath, 'a');
+    const child = spawnImpl(
+      process.execPath,
+      [path.join(rootDir, 'scripts', 'codemap-install-background.mjs'), root, client],
+      {
+        cwd: root,
+        detached: true,
+        stdio: ['ignore', logFd, logFd],
+        env: { ...env, AIOS_ROOT_DIR: rootDir, AIOS_ROOT: rootDir, ROOTPATH: rootDir },
+      },
+    );
+    child.unref();
+    return { status: 'installing', projectRoot: root, lockPath, logPath, pid: child.pid };
+  } catch (error) {
+    rmSync(lockPath, { force: true });
+    return {
+      status: 'failed',
+      projectRoot: root,
+      lockPath,
+      logPath,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    if (logFd !== undefined) closeSync(logFd);
+  }
 }
 
 /**

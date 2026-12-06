@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,6 +119,7 @@ test('codemap MCP targets agree with the client registry (single source of truth
 test('codemap help names code-review-graph and every supported client', () => {
   const help = getCodemapHelpText();
   assert.match(help, /code-review-graph/u);
+  assert.match(help, /aios codemap \[action\]/u);
   for (const client of ALL_CLIENTS) {
     assert.match(help, new RegExp(`\\b${client}\\b`, 'u'));
   }
@@ -579,4 +581,95 @@ test('codemap startup gate installs when missing, never throws', async () => {
   });
   assert.equal(failed.status, 'failed');
   assert.match(failed.reason, /uv/, '失败原因要保留，便于定位');
+});
+
+test('codemap short entry defaults to ensure and rejects unknown flags', async () => {
+  const { parseCodemapArgs } = await import('../../../lib/tooling/cli/parse-args/platform/codemap.mjs');
+  const parsed = parseCodemapArgs(['codemap']);
+  assert.equal(parsed.command, 'codemap');
+  assert.equal(parsed.options.subcommand, 'ensure');
+  assert.equal(parsed.options.client, 'all');
+
+  const explicit = parseCodemapArgs(['codemap', 'status', '--json', '--project-root', '/tmp/demo']);
+  assert.equal(explicit.options.subcommand, 'status');
+  assert.equal(explicit.options.json, true);
+  assert.equal(explicit.options.projectRoot, '/tmp/demo');
+
+  const help = parseCodemapArgs(['codemap', '--help']);
+  assert.equal(help.mode, 'help');
+  assert.throws(() => parseCodemapArgs(['codemap', '--definitely-not-a-real-flag']), /unknown option/u);
+});
+
+test('codemap status --json stays machine-readable when CRG stats are unavailable', async () => {
+  const { runCodemapCommand } = await import('../../../lib/tooling/components/codemap/cli.mjs');
+  const projectRoot = await makeTemp('aios-codemap-status-json-');
+  await writeJson(path.join(projectRoot, '.aios', 'codemap.json'), { version: 1 });
+  await mkdir(path.join(projectRoot, '.code-review-graph'), { recursive: true });
+
+  const chunks = [];
+  const result = await runCodemapCommand(
+    { subcommand: 'status', json: true },
+    { rootDir: path.resolve('.'), projectRoot, stdout: { write: (chunk) => chunks.push(String(chunk)) } },
+  );
+  assert.equal(result.status, 'ready');
+  const payload = JSON.parse(chunks.join(''));
+  assert.equal(payload.status, 'ready');
+  assert.equal(payload.projectRoot, projectRoot);
+});
+
+test('codemap user-prompt gate is scoped to hooks and dedupes background installs', async () => {
+  const { runCodemapHookGate } = await import('../../../lib/tooling/components/codemap/hook-gate.mjs');
+  const missingRoot = await makeTemp('aios-codemap-hook-gate-');
+  const readyRoot = await makeTemp('aios-codemap-hook-gate-ready-');
+  await writeJson(path.join(readyRoot, '.aios', 'codemap.json'), { version: 1 });
+  await mkdir(path.join(readyRoot, '.code-review-graph'), { recursive: true });
+
+  const spawns = [];
+  const spawnImpl = (command, args, options) => {
+    spawns.push({ command, args, options });
+    return { pid: 4321, unref() {} };
+  };
+  const now = Date.now();
+
+  assert.deepEqual(
+    runCodemapHookGate({ argv: ['codemap'], rootDir: path.resolve('.'), projectRoot: missingRoot, env: {}, spawnImpl, now }),
+    { status: 'skipped' },
+  );
+  assert.equal(spawns.length, 0, '非 UserPromptSubmit 命令不得触发补装');
+
+  const first = runCodemapHookGate({
+    argv: ['plan', 'hook-user-prompt'],
+    rootDir: path.resolve('.'),
+    projectRoot: missingRoot,
+    env: {},
+    spawnImpl,
+    now,
+  });
+  assert.equal(first.status, 'installing');
+  assert.equal(spawns.length, 1);
+  assert.match(spawns[0].args[0], /codemap-install-background\.mjs$/u);
+  assert.equal(spawns[0].args[1], missingRoot);
+  assert.equal(existsSync(path.join(missingRoot, '.aios', 'codemap-install.lock')), true);
+
+  const second = runCodemapHookGate({
+    argv: ['plan', 'hook-user-prompt'],
+    rootDir: path.resolve('.'),
+    projectRoot: missingRoot,
+    env: {},
+    spawnImpl,
+    now: now + 1000,
+  });
+  assert.equal(second.status, 'installing');
+  assert.equal(spawns.length, 1, '有效锁存在时不得重复 spawn');
+
+  const ready = runCodemapHookGate({
+    argv: ['plan', 'hook-user-prompt'],
+    rootDir: path.resolve('.'),
+    projectRoot: readyRoot,
+    env: {},
+    spawnImpl,
+    now,
+  });
+  assert.equal(ready.status, 'ready');
+  assert.equal(spawns.length, 1, '已就绪时不得有副作用');
 });

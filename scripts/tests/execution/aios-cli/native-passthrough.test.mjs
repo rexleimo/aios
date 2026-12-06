@@ -152,6 +152,36 @@ test('tryNativeCliPassthrough passes windowsHide, AIOS_ROOT_DIR, AIOS_PROJECT_RO
   assert.equal(captured.options.env.CUSTOM_VAR, 'ok');
 });
 
+test('tryNativeCliPassthrough forwards buffered hook stdin to the native child', async () => {
+  const fakeBinary = '/opt/aios/dist/native/aios-native';
+  let captured = null;
+  let written = '';
+  const result = await tryNativeCliPassthrough({
+    argv: ['plan', 'hook-user-prompt'],
+    rootDir: '/opt/aios',
+    projectRoot: '/work/proj',
+    env: {},
+    stdinText: '{"cwd":"/work/proj"}',
+    resolveCliRuntimeImpl: () => ({ binary: fakeBinary, argsPrefix: ['cli'], target: 'linux-x64' }),
+    spawnImpl: (binary, args, options) => {
+      captured = { binary, args, options };
+      const child = new EventEmitter();
+      child.stdin = {
+        on() {},
+        end(value) {
+          written = value;
+          queueMicrotask(() => child.emit('close', 0, null));
+        },
+      };
+      return child;
+    },
+  });
+  assert.equal(result.handled, true);
+  assert.equal(result.exitCode, 0);
+  assert.deepEqual(captured.options.stdio, ['pipe', 'inherit', 'inherit']);
+  assert.equal(written, '{"cwd":"/work/proj"}');
+});
+
 test('end-to-end scripts/aios.mjs handles version with AIOS_CLI_FORCE_NODE=1 and without built native binary', () => {
   const sandbox = mkdtempSync(path.join(os.tmpdir(), 'aios-cli-passthrough-e2e-'));
   try {

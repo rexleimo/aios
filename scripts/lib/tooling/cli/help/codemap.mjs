@@ -9,9 +9,10 @@ export function getCodemapHelpText() {
   return `AIOS Codemap - code-review-graph integration
 
 Usage:
-  aios internal codemap <action> [options]
+  aios codemap [action] [options]
 
 Actions:
+  ensure     Ensure CRG is installed (default; no-op when already ready)
   install    Install code-review-graph: uvx check, graph build, MCP inject, client docs update
   uninstall  Remove CRG configs, plugin, state (preserves .code-review-graph/)
   doctor     Health check for codemap installation
@@ -46,10 +47,14 @@ Notes:
 Restart the selected client after install/doctor --fix so it reloads MCP config.
 
 Examples:
-  aios internal codemap install
-  aios internal codemap install --client codex
-  aios internal codemap doctor --fix
-  aios internal codemap build
-  aios internal codemap update
+  aios codemap
+  aios codemap status
+  aios codemap doctor --fix
+  aios codemap install --client codex
+  aios codemap build
+  aios codemap update
+
+Compatibility:
+  aios internal codemap <action> remains supported.
 `;
 }
