@@ -18,7 +18,7 @@ export function PluginPanelView({ item, active }: { item: PluginPanelItem; activ
   return (
     <div hidden={!active}>
       <Heading
-        eyebrow="PLUGIN PANEL"
+        eyebrow={t('console.eyebrow.plugin')}
         title={item.title}
         description={`${item.source}: ${t('shell.pluginPanel')}`}
       />

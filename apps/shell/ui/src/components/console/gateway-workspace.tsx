@@ -2,7 +2,6 @@
 
 import { t } from '../../i18n/t.mjs';
 import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   Check,
@@ -24,11 +23,12 @@ import { RoutingConfigPanel } from './model-routing/routing-config';
 import { RequestHistory } from './gateway/request-history';
 import { RoutingGraph } from './model-routing/routing-graph';
 import { useRoutingConfig } from './model-routing/use-routing-config';
+import { SectionDetails, SubNav } from '../ui/section-shell';
 
 const SECTIONS = [
   { id: 'overview', label: t("运行总览"), description: t("启停与客户端接入"), icon: LayoutDashboard },
   { id: 'providers', label: t("供应商与模型"), description: t("管理请求的上游"), icon: Plug },
-  { id: 'policy', label: t("模型分配"), description: t("决定请求交给谁"), icon: Settings2 },
+  { id: 'config', label: t("模型分配"), description: t("决定请求交给谁"), icon: Settings2 },
   { id: 'requests', label: t("请求记录"), description: t("查看实际路由结果"), icon: FileClock },
 ] as const;
 type Section = (typeof SECTIONS)[number]['id'];
@@ -38,20 +38,21 @@ export function GatewayWorkspace({
   active,
   navigate,
   view = 'routing',
+  sub,
 }: {
   facts: ConsoleFacts;
   active: boolean;
-  navigate: (view: NavId, section?: string) => void;
+  navigate: (view: NavId, sub?: string) => void;
   view?: NavId;
+  sub?: string;
 }) {
-  const params = useSearchParams();
-  const requested = params.get('section');
   const section: Section =
+    sub === 'providers' || sub === 'requests' || sub === 'config'
+      ? sub
+      :
     view === 'routingConfig'
-      ? 'policy'
-      : requested === 'providers' || requested === 'requests' || requested === 'policy'
-        ? requested
-        : 'overview';
+      ? 'config'
+      : 'overview';
   const routing = useRoutingConfig();
   const [confirm, setConfirm] = useState<'discard' | 'reload' | null>(null);
   const saving = routing.status === 'saving';
@@ -63,7 +64,7 @@ export function GatewayWorkspace({
   return (
     <div className="space-y-6">
       <Heading
-        eyebrow="GATEWAY / CONTROL PLANE"
+        eyebrow={t('console.eyebrow.gateway')}
         title={t("模型网关")}
         description={t("接入客户端，配置模型来源，让每一次请求都有清晰的去向。")}
         actions={
@@ -75,40 +76,12 @@ export function GatewayWorkspace({
         }
       />
 
-      <nav
-        aria-label={t("网关工作区")}
-        className="grid grid-cols-2 gap-2 rounded-rex-lg border border-rex-border bg-rex-panel/60 p-2 xl:grid-cols-4"
-      >
-        {SECTIONS.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={section === item.id ? 'page' : undefined}
-            onClick={() => selectSection(item.id)}
-            className={`flex min-w-0 items-start gap-3 rounded-rex-md px-3 py-3 text-left transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-rex-cyan ${section === item.id ? 'bg-rex-bg shadow-sm ring-1 ring-rex-border' : 'hover:bg-rex-bg/70'}`}
-          >
-            <item.icon
-              size={17}
-              className={`mt-0.5 shrink-0 ${section === item.id ? 'text-rex-cyan' : 'text-rex-text-muted'}`}
-            />
-            <span className="min-w-0">
-              <span
-                className={`block text-xs font-semibold sm:text-sm ${section === item.id ? 'text-rex-text' : 'text-rex-text-muted'}`}
-              >
-                {item.label}
-              </span>
-              <span className="mt-1 hidden text-[11px] text-rex-text-muted sm:block">{item.description}</span>
-            </span>
-            <span className="ml-auto hidden font-rex-mono text-[10px] text-rex-text-muted 2xl:block">
-              0{index + 1}
-            </span>
-          </button>
-        ))}
-      </nav>
-      <p className="text-[11px] leading-5 text-rex-text-muted">
-        
-        {t("此处管理本机网关，注册表属于 Console 服务启动根。切换工作区只改变客户端事实的采集范围，不会切换为另一套网关。")}
-      </p>
+      <SubNav
+        ariaLabel={t("网关工作区")}
+        current={section}
+        onNavigate={(next) => selectSection(next as Section)}
+        items={SECTIONS.map((item) => ({ id: item.id, label: item.label, href: item.id === 'overview' ? '/routing' : item.id === 'config' ? '/routing/config' : `/routing/${item.id}` }))}
+      />
 
       <div hidden={section !== 'overview'} className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -125,9 +98,6 @@ export function GatewayWorkspace({
             <ArrowRight size={14} />
           </Button>
         </div>
-        <div className="min-h-[480px]">
-          <RoutingGraph models={routing.models} />
-        </div>
         <GatewayControl active={active && section === 'overview'} navigate={navigate} />
         <AgentOverview
           clients={facts.clients}
@@ -138,7 +108,7 @@ export function GatewayWorkspace({
         />
       </div>
 
-      {(section === 'providers' || section === 'policy') &&
+      {(section === 'providers' || section === 'config') &&
         !routing.editable &&
         (routing.status === 'error' ? (
           <ErrorState message={t("配置读取失败：{value0}", { value0: routing.error })} onRetry={() => void routing.reload()} />
@@ -149,7 +119,7 @@ export function GatewayWorkspace({
         <fieldset
           disabled={saving || routing.status === 'loading'}
           className="min-w-0 space-y-6 disabled:opacity-70"
-          hidden={section !== 'providers' && section !== 'policy'}
+           hidden={section !== 'providers' && section !== 'config'}
         >
           <div hidden={section !== 'providers'}>
             <ModelSourceSection
@@ -167,12 +137,14 @@ export function GatewayWorkspace({
               dirty={routing.dirty}
             />
           </div>
-          <div hidden={section !== 'policy'}>
+          <div hidden={section !== 'config'}>
             <RoutingConfigPanel routing={routing} />
           </div>
         </fieldset>
       )}
       {section === 'requests' && <RequestHistory active={active} models={routing.models} />}
+
+      {section === 'config' && <div className="min-h-[480px]"><RoutingGraph models={routing.models} /></div>}
 
       {routing.error && routing.editable && (
         <ErrorState
@@ -182,7 +154,7 @@ export function GatewayWorkspace({
       )}
 
       {routing.editable &&
-        (routing.dirty || section === 'providers' || section === 'policy' || routing.feedback) && (
+        (routing.dirty || section === 'providers' || section === 'config' || routing.feedback) && (
           <Panel className={`${routing.dirty ? 'sticky bottom-4 z-10' : ''} grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-rex-cyan/25 bg-rex-bg/95 p-4 shadow-lg backdrop-blur-sm sm:flex sm:flex-wrap sm:items-center`}>
             <span
               className={`grid size-8 shrink-0 place-items-center rounded-rex-sm ${routing.dirty ? 'bg-rex-cyan/10 text-rex-cyan' : 'bg-rex-panel text-rex-text-muted'}`}
@@ -225,6 +197,9 @@ export function GatewayWorkspace({
             </div>
           </Panel>
         )}
+      <SectionDetails>
+        <p>{t("此处管理本机网关，注册表属于 Console 服务启动根。切换工作区只改变客户端事实的采集范围，不会切换为另一套网关。")}</p>
+      </SectionDetails>
       <Modal
         open={confirm !== null}
         onOpenChange={(open) => {

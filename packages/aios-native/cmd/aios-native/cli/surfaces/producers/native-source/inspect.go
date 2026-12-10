@@ -3,12 +3,13 @@ package nativesource
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	catalog "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/catalog"
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/routes"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
@@ -16,16 +17,38 @@ import (
 
 func (s *Source) Inspect(ctx context.Context, o l.Options) error { return s.inspect(ctx, o) }
 
+type DriftError struct{ paths []string }
+
+func (e *DriftError) Error() string { return "native projection drift: " + strings.Join(e.paths, ", ") }
+
 func (s *Source) inspect(ctx context.Context, o l.Options) error {
-	plans, err := s.Plan(ctx, o, "install")
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	issues := []string{}
 	manifest, err := catalog.Load(s.config.SourceRoot)
 	if err != nil {
 		return err
 	}
+	plans, err := s.plan(ctx, manifest, o, "install", false)
+	if err != nil {
+		return err
+	}
+	// Installations in the field may still use the release installer's launchers.
+	// Verify both canonical forms so a recognized compatibility launcher is not drift.
+	legacy, err := s.plan(ctx, manifest, o, "install", true)
+	if err != nil {
+		return err
+	}
+	type operationKey struct{ client, kind, path string }
+	legacyOperations := make(map[operationKey]p.Operation)
+	for _, plan := range legacy {
+		for _, op := range plan.Request.Operations {
+			if strings.HasPrefix(op.Kind, "json-") || op.Kind == routes.FileKind {
+				legacyOperations[operationKey{plan.Client, op.Kind, op.TargetPath}] = op
+			}
+		}
+	}
+	issues := []string{}
 	for _, plan := range p.PlanClientProjections(plans) {
 		metadata, metadataErr := catalog.JSON(plan.Request.MetadataPath)
 		if metadataErr != nil && !errors.Is(metadataErr, os.ErrNotExist) {
@@ -37,13 +60,16 @@ func (s *Source) inspect(ctx context.Context, o l.Options) error {
 		}
 		cleanUninstalled := errors.Is(metadataErr, os.ErrNotExist) && !footprint
 		if metadataErr != nil && !cleanUninstalled {
-			return metadataErr
+			issues = append(issues, plan.Request.MetadataPath)
 		}
 		for _, operation := range plan.Request.Operations {
 			if cleanUninstalled && !strings.HasPrefix(operation.Kind, "canonical-") {
 				continue
 			}
-			file := filepath.Join(plan.Request.RootDir, operation.TargetPath)
+			file := operation.TargetPath
+			if !filepath.IsAbs(file) {
+				file = filepath.Join(plan.Request.RootDir, file)
+			}
 			raw, err := os.ReadFile(file)
 			exists := err == nil
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -54,10 +80,19 @@ func (s *Source) inspect(ctx context.Context, o l.Options) error {
 				return err
 			}
 			if rendered.Status != "reused" {
+				if alternate, ok := legacyOperations[operationKey{plan.Client, operation.Kind, operation.TargetPath}]; ok {
+					previous, err := p.Render(string(raw), exists, alternate, false, plan.Request.Repair)
+					if err != nil {
+						return err
+					}
+					if previous.Status == "reused" {
+						continue
+					}
+				}
 				issues = append(issues, file)
 			}
 		}
-		if cleanUninstalled {
+		if metadataErr != nil {
 			continue
 		}
 		if !catalog.VersionOne(metadata) || catalog.String(metadata, "managedBy") != "aios" || catalog.String(metadata, "kind") != "native-sync" || catalog.String(metadata, "client") != plan.Client || catalog.String(metadata, "tier") != plan.Request.Tier {
@@ -69,7 +104,8 @@ func (s *Source) inspect(ctx context.Context, o l.Options) error {
 		}
 	}
 	if len(issues) > 0 {
-		return fmt.Errorf("native projection drift: %s", strings.Join(issues, ", "))
+		slices.Sort(issues)
+		return &DriftError{paths: slices.Compact(issues)}
 	}
 	return nil
 }

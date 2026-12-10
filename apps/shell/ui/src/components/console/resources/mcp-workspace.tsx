@@ -2,11 +2,12 @@
 
 import { t } from '../../../i18n/t.mjs';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Plug, Plus, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Copy, Plug, Plus, ShieldCheck } from 'lucide-react';
 
 import { clientLabel, landingTokenLabel, LANDING_TOKEN_EXPLANATION, type ConsoleFacts, type FactServiceRow } from '../../../lib/console-facts';
 import { Badge, Button, Empty, Heading, Panel, SmallTitle } from '../console-ui';
 import { McpWizard, type McpPreset } from '../flows/mcp-wizard';
+import { SectionDetails } from '../../ui/section-shell';
 
 const OWNERSHIP_LABELS: Record<string, string> = {
   owned: t("AIOS 登记并持有"),
@@ -15,6 +16,15 @@ const OWNERSHIP_LABELS: Record<string, string> = {
   'kept-differs': t("登记后被人工改过"),
   unknown: t("归属未记录"),
 };
+
+const CODE_MAP_NAME = 'code-review-graph';
+const CODE_MAP_ENTRY = { command: 'uvx', args: [CODE_MAP_NAME, 'serve'] };
+const CODE_MAP_CLIENTS = [
+  { id: 'codex', label: t("Codex 桌面版"), file: '~/.codex/config.toml',
+    snippet: `[mcp_servers.${CODE_MAP_NAME}]\ncommand = ${JSON.stringify(CODE_MAP_ENTRY.command)}\nargs = ${JSON.stringify(CODE_MAP_ENTRY.args)}`, },
+  { id: 'antigravity', label: t("Antigravity（反重力）桌面版"), file: '~/.gemini/config/mcp_config.json',
+    snippet: JSON.stringify({ mcpServers: { [CODE_MAP_NAME]: CODE_MAP_ENTRY } }, null, 2), },
+] as const;
 
 export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
   const [open, setOpen] = useState(false);
@@ -55,9 +65,9 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
   return (
     <>
       <Heading
-        eyebrow="MCP SERVICES"
-        title={t("服务装在哪里、谁的、读没读到。")}
-        description={t("本机 {value0} 个服务配置实例、{value1} 个落点，全部来自 {value2} 的一次读取。", { value0: rows.length, value1: String(summary?.landings ?? 0), value2: '`aios mcp list --json`' })}
+        eyebrow={t('console.eyebrow.mcp')}
+        title={t('resources.mcp.heading')}
+        description={t('resources.mcp.lead', { count: rows.length })}
         actions={
           <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void addSearch()} disabled={presetBusy || !facts.services.loaded || installed.length === 0}>
             {presetBusy ? t("读取搜索预设…") : t("添加 DeepSeek 搜索")}
@@ -77,42 +87,12 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
           </p>
         </Panel>
       ) : (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label={t("服务配置实例")} value={String(rows.length)} note={t("按 (客户端, 范围, 名字) 计数")} />
-          <StatCard label={t("落点")} value={String(summary?.landings ?? 0)} note={t("可写 {value0}", { value0: String(summary?.writableLandings ?? 0) })} />
-          <StatCard
-            label={t("归属：AIOS 持有 / 外部")}
-            value={`${String(summary?.owned ?? 0)} / ${String(summary?.external ?? 0)}`}
-            note={t("外部条目不会被覆盖，adopt 才接管")}
-          />
-          <StatCard
-            label={t("落点已验证")}
-            value={`${String(summary?.landingVerified ?? 0)} / ${String(summary?.landings ?? 0)}`}
-            note={Number(summary?.landingUnverified ?? 0) > 0 ? t("{value0} 个未验证", { value0: String(summary?.landingUnverified) }) : t("全部有证据卡")}
-            warn={Number(summary?.landingError ?? 0) > 0}
-          />
+        <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-rex-border py-3 text-xs">
+          <SummaryItem label={t("服务配置实例")} value={String(rows.length)} />
+          <SummaryItem label={t("落点")} value={String(summary?.landings ?? 0)} />
+          <SummaryItem label={t("归属：AIOS 持有 / 外部")} value={`${String(summary?.owned ?? 0)} / ${String(summary?.external ?? 0)}`} />
+          <SummaryItem label={t("落点已验证")} value={`${String(summary?.landingVerified ?? 0)} / ${String(summary?.landings ?? 0)}`} warn={Number(summary?.landingError ?? 0) > 0} />
         </div>
-      )}
-      {landingTally.length > 0 && (
-        <Panel className="mb-6 p-5">
-          <SmallTitle>{t("落点状态分别是什么意思")}</SmallTitle>
-          <ul className="grid gap-2 text-xs leading-5 text-rex-text-muted sm:grid-cols-2">
-            {landingTally.map(([token, count]) => (
-              <li key={token} className="flex items-start gap-2">
-                <Badge tone={landingTokenLabel(token).tone}>
-                  {landingTokenLabel(token).label} × {count}
-                </Badge>
-                <span>{LANDING_TOKEN_EXPLANATION[token] ?? t("这个状态的含义尚未登记，不编造解释。")}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 flex items-start gap-2 border-t border-rex-border pt-3 text-[11px] leading-5 text-rex-text-muted">
-            <ShieldCheck size={14} className="mt-0.5 shrink-0" />
-            
-            {t("配置写入、落点验证与连接测试是三条不同的事实。当前界面只读配置并做 dry-run 预览，")}
-            <strong className="font-medium text-rex-text-body">{t("不启动真实服务进程")}</strong>{t("，所以这里不会声称任何服务「能连上」。")}
-          </p>
-        </Panel>
       )}
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-rex-border px-5 py-3">
@@ -152,6 +132,36 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
           </div>
         )}
       </Panel>
+      <SectionDetails>
+        <CodeMapGuide facts={facts} onInstall={(clientId) => {
+          setPresetError('');
+          setPreset({
+            name: CODE_MAP_NAME,
+            entry: CODE_MAP_ENTRY,
+            requiredEnv: [],
+            description: t("Code Map 通过本机 uvx 启动。确认写入后，在桌面客户端重新加载 MCP 配置。"),
+            landing: { clientId, scope: 'home' },
+          });
+          setOpen(true);
+        }} />
+        {landingTally.length > 0 && (
+          <div className="mt-5 border-t border-rex-border pt-4">
+            <SmallTitle>{t("落点状态分别是什么意思")}</SmallTitle>
+            <ul className="grid gap-2 text-xs leading-5 text-rex-text-muted sm:grid-cols-2">
+              {landingTally.map(([token, count]) => (
+                <li key={token} className="flex items-start gap-2">
+                  <Badge tone={landingTokenLabel(token).tone}>{landingTokenLabel(token).label} × {count}</Badge>
+                  <span>{LANDING_TOKEN_EXPLANATION[token] ?? t("这个状态的含义尚未登记，不编造解释。")}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-rex-text-muted">
+              <ShieldCheck size={14} className="mt-0.5 shrink-0" />
+              {t("这里显示配置文件的读取结果。确认后才会写入配置，服务能否连通可在客户端重新加载后查看。")}
+            </p>
+          </div>
+        )}
+      </SectionDetails>
       {facts.degraded.length > 0 && (
         <p className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-rex-danger">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -162,6 +172,67 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
       )}
       {open && <McpWizard facts={facts} preset={preset} onClose={() => setOpen(false)} onDone={() => setOpen(false)} />}
     </>
+  );
+}
+
+function CodeMapGuide({ facts, onInstall }: { facts: ConsoleFacts; onInstall: (clientId: string) => void }) {
+  const [copyFeedback, setCopyFeedback] = useState('');
+
+  async function copy(snippet: string) {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopyFeedback(t("配置已复制"));
+    } catch {
+      setCopyFeedback(t("剪贴板不可用，请选中下方配置并复制。"));
+    }
+  }
+
+  return (
+    <Panel className="mb-6 p-5">
+      <h2 className="text-sm font-semibold">{t("Code Map 快速上手")}</h2>
+      <p className="mt-2 text-xs leading-6 text-rex-text-muted">
+        {t("Code Map 是本机的代码图 MCP。排查调用者、找相关测试或评估多文件改动时，可以请客户端先查代码图。")}{' '}
+        {t("在运行看板和客户端的同一台电脑安装 uv（含 uvx），然后选择桌面客户端，预览并确认写入。")}{' '}
+        <a className="underline underline-offset-2" href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noreferrer">
+          {t("uv 安装指南")}
+        </a>
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {CODE_MAP_CLIENTS.map((client) => {
+          const landing = facts.clients.find((item) => item.clientId === client.id)?.scopes.find((scope) => scope.scope === 'home');
+          const configured = facts.services.rows.some((row) => row.clientId === client.id && row.scope === 'home' && row.name === CODE_MAP_NAME);
+          return (
+            <Button key={client.id} variant="outline" disabled={configured || !facts.services.loaded || !landing?.writable || landing.status === 'error'} onClick={() => onInstall(client.id)}>
+              {configured ? t("{client} 已有配置", { client: client.label }) : t("配置 {client}", { client: client.label })}
+            </Button>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-rex-text-muted">
+        {t("写入后重新加载客户端的 MCP 配置或重启客户端。打开目标仓库，可以试问「用 Code Map 查这个函数的调用者和相关测试」。若项目还没有索引，在项目终端运行")} <code>uvx code-review-graph build</code>。
+      </p>
+      <details className="mt-4 border-t border-rex-border pt-3">
+        <summary className="cursor-pointer text-xs font-medium">{t("手动配置")}</summary>
+        <p className="mt-3 text-xs leading-5 text-rex-text-muted">
+          {t("看板无法写入时，在客户端电脑上复制对应配置。Codex 将 TOML 段追加到配置文件。Antigravity 在 Plugins → Installed → MCP Servers 中可复制配置文件路径，把下方条目合并到现有 mcpServers 对象。配置里已有同名服务时，先核对现有条目。")}
+        </p>
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+          {CODE_MAP_CLIENTS.map((client) => (
+            <section key={client.id} className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-medium">{client.label}</h3>
+                <Button variant="outline" aria-label={t("复制 {client} 配置", { client: client.label })} onClick={() => void copy(client.snippet)}>
+                  <Copy size={14} aria-hidden="true" />{t("复制配置")}
+                </Button>
+              </div>
+              <code className="mt-2 block break-all text-[11px] text-rex-text-muted">{client.file}</code>
+              <pre className="mt-2 overflow-x-auto rounded-rex-md border border-rex-border p-3 text-xs"><code>{client.snippet}</code></pre>
+            </section>
+          ))}
+        </div>
+        <p role="status" className="mt-2 text-xs text-rex-text-muted">{copyFeedback}</p>
+      </details>
+    </Panel>
   );
 }
 
@@ -187,13 +258,9 @@ function ServiceRow({ row }: { row: FactServiceRow }) {
   );
 }
 
-function StatCard({ label, value, note, warn = false }: { label: string; value: string; note: string; warn?: boolean }) {
+function SummaryItem({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
   return (
-    <Panel className="p-4">
-      <p className="text-[11px] text-rex-text-muted">{label}</p>
-      <p className={`mt-1 font-rex-display text-2xl font-semibold ${warn ? 'text-rex-orange' : 'text-rex-text'}`}>{value}</p>
-      <p className="mt-1 text-[10px] leading-4 text-rex-text-muted">{note}</p>
-    </Panel>
+    <span className="inline-flex items-center gap-1.5"><span className="text-rex-text-muted">{label}</span><strong className={warn ? 'text-rex-orange' : 'text-rex-text'}>{value}</strong></span>
   );
 }
 

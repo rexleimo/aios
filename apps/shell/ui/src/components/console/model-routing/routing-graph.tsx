@@ -182,7 +182,7 @@ export function RoutingGraph({ models }: { models: ModelOption[] }) {
     <Panel className="p-6">
       <SmallTitle
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button variant="outline" size="sm" onClick={() => {
               if (data.recent.length) setReplay({ entries: data.recent.slice(0, 6), idx: 0 });
             }} disabled={!data.recent.length || Boolean(replay)}>
@@ -190,7 +190,7 @@ export function RoutingGraph({ models }: { models: ModelOption[] }) {
             </Button>
             {pollError
               ? <Badge tone="warn">{t("刷新失败")}</Badge>
-              : <Badge tone="ok"><span className="size-1.5 rounded-full bg-rex-green motion-safe:animate-pulse" />{t("实时 · 网关正在做的决策")}</Badge>}
+              : <Badge tone="ok"><span className={`size-1.5 rounded-full bg-rex-green ${reducedMotion ? '' : 'animate-pulse'}`} />{t("实时 · 网关正在做的决策")}</Badge>}
           </div>
         }
       >

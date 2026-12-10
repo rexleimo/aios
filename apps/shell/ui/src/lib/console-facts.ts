@@ -189,6 +189,7 @@ export interface ConsoleFacts {
 
 /** clientId → 界面读法。新增客户端不需要改这里也能显示（回退成 clientId 本身）。 */
 const CLIENT_LABELS: Record<string, { name: string; monogram: string }> = {
+  antigravity: { name: 'Antigravity', monogram: 'AG' },
   claude: { name: 'Claude Code', monogram: 'C' },
   codex: { name: 'Codex', monogram: '›_' },
   gemini: { name: 'Gemini CLI', monogram: '✦' },
@@ -212,7 +213,8 @@ export function clientLabel(clientId: string): { name: string; monogram: string 
  * 但没有配置落点、没有模型可选，不能接入网关——不应出现在 Agent 客户端列表里。
  * Cursor 是真编辑器客户端，不在此列（它有自己的 logo，可接入）。
  */
-export const NON_CLIENT_HOSTS: ReadonlySet<string> = new Set(['aios-harness', 'generic-mcp']);
+// Antigravity is supported here as an MCP destination, with no gateway adapter.
+export const NON_CLIENT_HOSTS: ReadonlySet<string> = new Set(['aios-harness', 'generic-mcp', 'antigravity']);
 
 /** 落点 token → 一句话解释。查不到原因时明说「尚未查明」，不编（路线图 P1-1）。 */
 export function landingTokenLabel(token: string): { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' } {

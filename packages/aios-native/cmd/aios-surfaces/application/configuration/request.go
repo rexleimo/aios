@@ -200,7 +200,7 @@ func (s *Service) LandingDrift() *values.Value {
 
 func (s *Service) Landings(targets *values.Value) []Landing {
 	result := []Landing{}
-	for _, client := range []string{"codex", "claude", "gemini", "opencode", "hermes", "grok", "workbuddy", "pi", "zcode", "qoder"} {
+	for _, client := range []string{"codex", "claude", "gemini", "opencode", "hermes", "grok", "workbuddy", "pi", "zcode", "qoder", "antigravity"} {
 		for _, scope := range []string{"home", "project"} {
 			if landing, err := s.Catalog.Resolve(client, scope, targets); err == nil {
 				result = append(result, landing)

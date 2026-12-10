@@ -14,5 +14,5 @@ export const dynamic = 'force-dynamic';
 export default async function ConsoleHomePage({ searchParams }: { searchParams: Promise<{ ws?: string }> }) {
   const { ws } = await searchParams;
   const { facts, selection } = await collectForRequest({ ws });
-  return <ConsoleWorkspace initialView="home" facts={facts} selection={selection} />;
+  return <ConsoleWorkspace initialView="home" initialSub="overview" facts={facts} selection={selection} />;
 }

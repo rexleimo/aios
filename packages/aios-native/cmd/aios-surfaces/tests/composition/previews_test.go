@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,6 +66,60 @@ func previewRequest(t *testing.T, owner *httpmcp.Handler, method string, body ma
 }
 func previewBody() map[string]any {
 	return map[string]any{"action": "add", "client": "claude", "scope": "home", "name": "owned", "entry": map[string]any{"command": "inert", "args": []string{"private-fixture"}}}
+}
+
+func TestAntigravityCodeMapPreviewAndInstall(t *testing.T) {
+	owner, _, claude := previewOwner(t)
+	home := filepath.Dir(claude)
+	config := filepath.Join(home, ".gemini", "config", "mcp_config.json")
+	legacy := filepath.Join(home, ".gemini", "antigravity", "mcp_config.json")
+	const original = `{"mcpServers":{"pencil":{"command":"pencil"}},"other":{"keep":true}}`
+	for _, file := range []string{config, legacy} {
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(original), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(file string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	body := map[string]any{"action": "add", "client": "antigravity", "scope": "home", "name": "code-review-graph", "entry": map[string]any{"command": "uvx", "args": []string{"code-review-graph", "serve"}}}
+	status, result := previewRequest(t, owner, "POST", body)
+	if status != 409 || result["error"] != "confirmation-required" {
+		t.Fatalf("install without approval was not refused: %d %v", status, result)
+	}
+	body["dryRun"] = true
+	status, result = previewRequest(t, owner, "POST", body)
+	preview, ok := result["preview"].(map[string]any)
+	if status != 200 || result["ok"] != true || !ok || string(read(config)) != original {
+		t.Fatalf("expected a read-only preview for Antigravity: %d %v", status, result)
+	}
+	body["dryRun"], body["confirm"], body["previewId"] = false, true, preview["id"]
+	status, result = previewRequest(t, owner, "POST", body)
+	if status != 200 || result["ok"] != true || string(read(legacy)) != original {
+		t.Fatalf("expected installation only in the desktop config: %d %v", status, result)
+	}
+	var decoded struct {
+		MCPServers map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+		Other map[string]bool `json:"other"`
+	}
+	if err := json.Unmarshal(read(config), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	graph := decoded.MCPServers["code-review-graph"]
+	if graph.Command != "uvx" || strings.Join(graph.Args, " ") != "code-review-graph serve" || decoded.MCPServers["pencil"].Command != "pencil" || !decoded.Other["keep"] {
+		t.Fatalf("desktop configuration did not preserve and merge entries: %+v", decoded)
+	}
 }
 func issuePreview(t *testing.T, owner *httpmcp.Handler) string {
 	t.Helper()

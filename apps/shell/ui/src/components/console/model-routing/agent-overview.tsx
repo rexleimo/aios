@@ -140,9 +140,9 @@ export function AgentOverview({
       <Panel className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <Badge tone="neutral">{t("决策日志")}</Badge>
-          <Counter label={t("日志内请求")} value={decisions?.counters.requests} />
-          <Counter label={t("含意图记录")} value={decisions?.counters.autoRouted} />
-          <Counter label={t("错误记录")} value={decisions?.counters.errors} tone={decisions && decisions.counters.errors > 0 ? 'text-rex-danger' : undefined} />
+          <Counter label={t("日志内请求")} value={decisions?.counters.requests} state={t('home.state.observed')} />
+          <Counter label={t("含意图记录")} value={decisions?.counters.autoRouted} state={t('home.state.observed')} />
+          <Counter label={t("错误记录")} value={decisions?.counters.errors} state={t('home.state.observed')} tone={decisions && decisions.counters.errors > 0 ? 'text-rex-danger' : undefined} />
         </div>
         <p className="mt-3 text-xs leading-5 text-rex-text-muted">
           
@@ -153,7 +153,7 @@ export function AgentOverview({
 
       {compact ? (
         <div className="flex min-h-24 flex-wrap items-center justify-between gap-2 rounded-rex-md border border-rex-border bg-rex-panel/40 px-4 py-3 text-xs">
-          <span className="text-rex-text-muted">
+            <span className="text-rex-text-muted">
             
             {t("最近请求涉及")} <span className="font-semibold text-rex-text">{visibleClients.length}</span>  {t("个客户端")}
             {decisions ? t(" · 日志内 {value0} 条请求", { value0: decisions.counters.requests }) : t(" · 日志读取中")}
@@ -201,7 +201,7 @@ export function AgentOverview({
                 </div>
                 <dl className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <div className="min-w-0">
-                    <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("最近请求")}</dt>
+                     <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("最近请求")} · {t('home.state.observed')}</dt>
                     <dd className="min-h-24 space-y-1">
                       {latest ? (
                         <>
@@ -237,7 +237,7 @@ export function AgentOverview({
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("配置默认 · 实现角色")}</dt>
+                     <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("配置默认 · 实现角色")} · {t('home.state.configured')}</dt>
                     <dd className="min-h-12 space-y-1">
                       {configured ? (
                         <>
@@ -250,7 +250,7 @@ export function AgentOverview({
                     </dd>
                   </div>
                   <div className="min-w-0 sm:col-span-2 xl:col-span-1">
-                    <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("日志内请求")}</dt>
+                     <dt className="mb-1.5 text-[11px] text-rex-text-muted">{t("日志内请求")} · {t('home.state.observed')}</dt>
                     <dd className="text-sm font-medium tabular-nums">
                       {decisions ? decisions.byClient[client.clientId] ?? 0 : '—'}
                     </dd>
@@ -292,11 +292,11 @@ function RequestTime({ at }: { at: string }) {
   return <time dateTime={at} title={at}>{date.toLocaleString('zh-CN', { hour12: false })}</time>;
 }
 
-function Counter({ label, value, tone }: { label: string; value?: number; tone?: string }) {
+function Counter({ label, value, state, tone }: { label: string; value?: number; state: string; tone?: string }) {
   return (
     <span className="flex items-baseline gap-1.5">
       <span className={`inline-block min-w-[4ch] text-right font-rex-display text-xl font-semibold tabular-nums ${tone || 'text-rex-text'}`}>{value ?? '—'}</span>
-      <span className="text-[11px] text-rex-text-muted">{label}</span>
+      <span className="text-[11px] text-rex-text-muted">{label} · {state}</span>
     </span>
   );
 }

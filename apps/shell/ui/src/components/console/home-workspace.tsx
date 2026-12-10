@@ -3,9 +3,11 @@
 import { useT } from '../../i18n/provider';
 import { clientLabel, landingTokenLabel, LANDING_TOKEN_EXPLANATION, type ConsoleFacts } from '../../lib/console-facts';
 import type { NavId } from '../../lib/console-navigation';
-import { Badge, Button, Heading, Modal, Panel, SmallTitle } from './console-ui';
-import { AgentOverview } from './model-routing/agent-overview';
+import { Badge, Button, Heading, Panel, SmallTitle } from './console-ui';
 import { ClientManagement } from './clients/client-management';
+import { TaskWorkbench } from './flows/home/task-workbench';
+import { SectionHeader } from '../ui/section-shell';
+import { useClientManagement } from './clients/use-client-management';
 
 export function HomeWorkspace({
   facts,
@@ -13,98 +15,62 @@ export function HomeWorkspace({
   active,
 }: {
   facts: ConsoleFacts;
-  navigate: (view: NavId) => void;
+  navigate: (view: NavId, sub?: string) => void;
   active: boolean;
 }) {
   const t = useT();
   return (
-    <>
-      <Heading
+    <div className="space-y-6">
+      <SectionHeader
         eyebrow={t('home.eyebrow')}
-        title={t('home.title')}
-        description={t('home.description')}
+        title={t('home.workspaceTitle')}
+        description={t('home.workspaceDescription')}
       />
-      {facts.degraded.length > 0 && (
-        <Panel className="mb-7 border-rex-danger/40 p-5">
-          <SmallTitle action={<Badge tone="danger">{t('home.degradedCount', { count: facts.degraded.length })}</Badge>}>{t('home.degradedTitle')}</SmallTitle>
-          <ul className="space-y-2 text-xs leading-5 text-rex-text-muted">
-            {facts.degraded.map((entry) => (
-              <li key={entry.item}>
-                <span className="font-medium text-rex-text">{entry.item}</span>：{entry.error}
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
-      <AgentOverview clients={facts.clients} issues={facts.issues} active={active} navigate={navigate} />
-    </>
+      {facts.degraded.length > 0 && <p role="alert" className="mb-5 text-xs leading-5 text-rex-danger">{t('home.degradedCount', { count: facts.degraded.length })} · {t('home.degradedTitle')}</p>}
+      <TaskWorkbench facts={facts} navigate={navigate} active={active} />
+    </div>
   );
 }
 
 export function ToolsWorkspace({
   facts,
   onMcp,
-  selectedId,
-  onSelect,
+  navigate,
+  sub = 'list',
 }: {
   facts: ConsoleFacts;
   onMcp: () => void;
-  selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  navigate: (view: NavId, sub?: string) => void;
+  sub?: string;
 }) {
   const t = useT();
-  const selected = facts.clients.find((client) => client.clientId === selectedId);
   return (
     <>
-      <ClientManagement facts={facts} onDetails={onSelect} />
-      <Modal
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) onSelect(null);
-        }}
-        title={`${selected ? clientLabel(selected.clientId).name : t('nav.tools')} · ${t('home.detailsTitle')}`}
-        description={t('home.detailsDesc')}
-      >
-        {selected && (
-          <div className="space-y-5">
-            <dl className="grid grid-cols-[90px_1fr] gap-3 text-sm">
-              <dt className="text-rex-text-muted">{t('home.configLanding')}</dt>
-              <dd>{selected.installed ? `${selected.scopes.length} (${selected.scopes.map((s) => s.scope).join('、')})` : t('home.noneHere')}</dd>
-              <dt className="text-rex-text-muted">{t('home.configFile')}</dt>
-              <dd className="break-all">{selected.configFiles.join('\n') || t('home.none')}</dd>
-              <dt className="text-rex-text-muted">{t('home.serviceCount')}</dt>
-              <dd>{selected.services} {t('shell.serviceInstances')}</dd>
-              <dt className="text-rex-text-muted">{t('home.landingCheck')}</dt>
-              <dd>
-                <ul className="space-y-1">
-                  {selected.landingTokens.map((entry) => (
-                    <li key={entry.scope}>
-                      {entry.scope}：{landingTokenLabel(entry.token).label}
-                      <span className="block text-[11px] text-rex-text-muted">
-                        {entry.reason || LANDING_TOKEN_EXPLANATION[entry.token] || ''}
-                      </span>
-                    </li>
-                  ))}
-                  {selected.landingTokens.length === 0 && <li>{t('home.noLanding')}</li>}
-                </ul>
-              </dd>
-              <dt className="text-rex-text-muted">{t('home.connectionTest')}</dt>
-              <dd>{t('home.connectionTestDesc')}</dd>
-            </dl>
-            <div className="rounded-xl bg-rex-panel p-4 text-xs leading-6 text-rex-text-muted">
-              {t('home.readSuccessNote')}
-            </div>
-            <Button
-              onClick={() => {
-                onSelect(null);
-                onMcp();
-              }}
-            >
-              {t('home.openMcp')}
-            </Button>
-          </div>
-        )}
-      </Modal>
+      {sub === 'list' ? <ClientManagement facts={facts} onDetails={(id) => navigate('tools', id)} /> : <><SectionHeader eyebrow={t('console.eyebrow.clients')} title={clientLabel(sub).name} description={t('home.detailsDesc')} /><ClientDetail facts={facts} clientId={sub} onMcp={onMcp} /></>}
     </>
+  );
+}
+
+function ClientDetail({ facts, clientId, onMcp }: { facts: ConsoleFacts; clientId: string; onMcp: () => void }) {
+  const t = useT();
+  const state = useClientManagement();
+  const client = facts.clients.find((entry) => entry.clientId === clientId);
+  const installation = state.installations.find((entry) => entry.id === clientId);
+  if (!client) return null;
+  return (
+    <Panel className="max-w-3xl p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="text-lg font-semibold">{clientLabel(clientId).name}</h2><p className="mt-1 text-xs text-rex-text-muted">{t('home.detailsDesc')}</p></div>
+        <Button variant="outline" onClick={onMcp}>{t('home.openMcp')}</Button>
+      </div>
+      <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-[150px_minmax(0,1fr)]">
+        <dt className="text-rex-text-muted">{t('home.configLanding')}</dt><dd>{client.scopes.length} · {client.scopes.map((entry) => entry.scope).join(', ') || t('home.noneHere')}</dd>
+        <dt className="text-rex-text-muted">{t('home.configFile')}</dt><dd className="break-all">{client.configFiles.join('\n') || t('home.none')}</dd>
+        <dt className="text-rex-text-muted">{t('home.serviceCount')}</dt><dd>{client.services} {t('shell.serviceInstances')}</dd>
+        <dt className="text-rex-text-muted">{t('home.versionDetails')}</dt><dd>{installation?.version || t('home.versionNotRead')}</dd>
+        <dt className="text-rex-text-muted">{t('home.landingCheck')}</dt>
+        <dd><ul className="space-y-1">{client.landingTokens.map((entry) => <li key={entry.scope}>{entry.scope} · {landingTokenLabel(entry.token).label}<span className="block text-xs text-rex-text-muted">{entry.reason || LANDING_TOKEN_EXPLANATION[entry.token] || ''}</span></li>)}{client.landingTokens.length === 0 && <li>{t('home.noLanding')}</li>}</ul></dd>
+      </dl>
+    </Panel>
   );
 }

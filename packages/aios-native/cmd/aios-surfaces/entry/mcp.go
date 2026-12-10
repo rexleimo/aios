@@ -82,6 +82,12 @@ func ClientHomes(inv Invocation) map[string]string {
 	return result
 }
 
+func mcpHomes(inv Invocation) map[string]string {
+	homes := ClientHomes(inv)
+	homes["antigravity"] = inv.HomeDir
+	return homes
+}
+
 type statusError struct{ code int }
 
 func (e statusError) Error() string { return "" }
@@ -128,7 +134,7 @@ func RunMCP(ctx context.Context, args []string, inv Invocation, out io.Writer) e
 		}
 		file := options.File
 		if file == "" {
-			home := ClientHomes(inv)[options.Client]
+			home := mcpHomes(inv)[options.Client]
 			if options.Scope == "project" {
 				home = inv.ProjectRoot
 			}
@@ -195,7 +201,7 @@ func RunMCP(ctx context.Context, args []string, inv Invocation, out io.Writer) e
 	return nil
 }
 func listMCP(ctx context.Context, owner *c.Service, files filesystem.TransactionStore, options cli.MCPOptions, inv Invocation) (*v.Value, error) {
-	homes := ClientHomes(inv)
+	homes := mcpHomes(inv)
 	landings := v.NewArray()
 	counts := v.NewObject()
 	for _, key := range []string{"landings", "errors", "owned", "external", "keptDiffers", "adopted", "conflict", "servers"} {

@@ -34,6 +34,10 @@ function landingScopes(clientId) {
   return Object.keys(MCP_LANDING_OVERRIDES[clientId] || {});
 }
 
+function mcpHomes(env, homeDir) {
+  return { ...getClientHomes(env, homeDir), antigravity: homeDir };
+}
+
 function selectedClients(client) {
   const all = listLandingClients();
   if (!client || client === 'all') return all;
@@ -110,7 +114,7 @@ async function projectLanding({ clientId, scope, homes, projectRoot, ledgerDir, 
 /** 列出每个落点的真实状态。控制台的统一对象表（w6）读的就是这个结构。 */
 export async function listMcpState({ client = 'all', scope = 'all', homeDir = os.homedir(), env = process.env, projectRoot = process.cwd(), ledgerDir = '', file = '', targets } = {}) {
   ledgerDir = resolveMcpLedgerDir({ env, homeDir, ledgerDir });
-  const homes = getClientHomes(env, homeDir);
+  const homes = mcpHomes(env, homeDir);
   // `--file` 只在「选中了一个落点」时才成立：铺满全表时一个文件路径对 18 个落点没有意义，
   // 静默忽略会让人以为读的是那个文件。
   const single = Boolean(file) && client !== 'all' && scope !== 'all';
@@ -136,7 +140,7 @@ function configPathFor(options, { homeDir, env, projectRoot }) {
   const resolved = resolveOrError(options.client, options.scope, options.targets);
   if (resolved.error) throw new Error(resolved.error);
   if (options.file) return { landing: resolved.landing, filePath: options.file };
-  const homes = getClientHomes(env, homeDir);
+  const homes = mcpHomes(env, homeDir);
   return { landing: resolved.landing, filePath: landingFile(resolved.landing, { clientHome: homes[options.client] || '', projectRoot }) };
 }
 

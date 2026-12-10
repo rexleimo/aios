@@ -7,26 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/routes"
 	v "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/configuration/values"
 )
 
 const PlanCommand CommandID = "plan"
 const ContextAgentCommand CommandID = "ctx-agent"
 
-func shellArg(value string) string {
-	if value == "$PWD" {
-		return `"$PWD"`
-	}
-	if value == "${PWD##*/}" {
-		return `"${PWD##*/}"`
-	}
-	if value != "" && strings.IndexFunc(value, func(r rune) bool {
-		return !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./:@=-", r)
-	}) < 0 {
-		return value
-	}
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
-}
 func (s *Source) command(ctx context.Context, id CommandID, args []string) (string, error) {
 	if s.config.Runtime == nil {
 		return "", fmt.Errorf("native command capability unavailable: %s", id)
@@ -49,9 +36,9 @@ func (s *Source) command(ctx context.Context, id CommandID, args []string) (stri
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("native command executable is not a regular file")
 	}
-	parts := []string{shellArg(command.Executable)}
+	parts := []string{routes.ShellArg(command.Executable)}
 	for _, arg := range command.Args {
-		parts = append(parts, shellArg(arg))
+		parts = append(parts, routes.ShellArg(arg))
 	}
 	return strings.Join(parts, " "), nil
 }

@@ -19,7 +19,7 @@ import {
   Sun,
   Terminal,
 } from 'lucide-react';
-import { CONSOLE_VIEWS, PRIMARY_VIEWS, viewForPath } from '../../lib/console-navigation';
+import { CONSOLE_VIEWS, CONSOLE_SUBVIEWS, PRIMARY_VIEWS, consoleSubHref, resolveConsoleRoute, viewForPath } from '../../lib/console-navigation';
 import { useT } from '../../i18n/provider';
 import { LocaleSwitcher } from '../../i18n/switcher';
 import type { ConsoleFacts } from '../../lib/console-facts';
@@ -29,6 +29,8 @@ import { ResourcesWorkspace } from './resources-workspace';
 import { Button, Heading, Panel, Select } from './console-ui';
 import { GatewayWorkspace } from './gateway-workspace';
 import { PluginPanelView, type PluginPanelItem } from './plugin-panel-view';
+import { CommandPalette } from './flows/home/command-palette';
+import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
 
 const ICONS: Record<string, typeof Home> = { home: Home, tools: Terminal, routing: Route, routingConfig: Route, mcp: Plug, memory: BookOpen, activity: Activity, settings: Settings2 };
 const BASE_NAV = PRIMARY_VIEWS.map(item => ({ ...item, icon: ICONS[item.id] as typeof Home }));
@@ -66,6 +68,11 @@ function CollectionAge({ generatedAt }: { generatedAt: string }) {
   return <>{now === null ? generatedAt : ageLabel(generatedAt, now, t)}</>;
 }
 
+function withWorkspace(pathname: string, fallbackWs = ''): string {
+  const ws = typeof window === 'undefined' ? fallbackWs : new URLSearchParams(window.location.search).get('ws') || fallbackWs;
+  return ws ? `${pathname}?ws=${encodeURIComponent(ws)}` : pathname;
+}
+
 /** 服务端解析「选了哪个工作区」的结果，递下来给界面说实情（界面自己不算路径）。 */
 export interface WorkspaceSelection {
   requested: string;
@@ -76,44 +83,70 @@ export interface WorkspaceSelection {
 
 export function ConsoleWorkspace({
   initialView,
+  initialSub,
   facts,
   selection = { requested: '', ok: true },
 }: {
   initialView: string;
+  initialSub?: string;
   facts: ConsoleFacts;
   selection?: WorkspaceSelection;
 }) {
   const t = useT();
   const [view, setView] = useState<string>(initialView);
+  const [sub, setSub] = useState<string>(initialSub ?? 'overview');
   const pluginViews = facts.pluginViews ?? [];
   const nav = buildNav(pluginViews);
-  const labelOf = (item: { id: string; label: string; title: string; labelKey?: string; titleKey?: string }) => ({
+  const labelOf = (item: { id?: string; label: string; title: string; labelKey?: string; titleKey?: string }) => ({
     label: item.labelKey ? t(item.labelKey) : item.label,
     title: item.titleKey ? t(item.titleKey) : item.title,
   });
-  const findView = (id: string) => nav.find((item) => item.id === id) ?? nav[0];
-  function navigate(next: string, section?: string) {
+  const findView = (id: string) => nav.find((item) => item.id === id) ?? CONSOLE_VIEWS[id as keyof typeof CONSOLE_VIEWS] ?? nav[0];
+  const findPaletteParent = (id: string) => nav.find((item) => item.id === id) ?? CONSOLE_VIEWS[id as keyof typeof CONSOLE_VIEWS] ?? nav[0];
+  const paletteItems = [
+    ...nav.map((item) => ({ ...item, ...labelOf(item) })),
+    ...Object.entries(CONSOLE_SUBVIEWS).flatMap(([viewId, routes]) => routes
+      .filter((route) => route.href !== nav.find((item) => item.id === viewId)?.href)
+      .map((route) => ({
+        id: `${viewId}:${route.sub}`,
+        view: viewId,
+        sub: route.sub,
+        icon: ICONS[viewId] ?? Route,
+        label: `${labelOf(findPaletteParent(viewId)).label} · ${route.label}`,
+        title: route.title,
+      }))),
+  ];
+  function navigate(next: string, nextSub?: string) {
     const params = new URLSearchParams();
     const ws = new URLSearchParams(window.location.search).get('ws');
     if (ws) params.set('ws', ws);
-    if (section) params.set('section', section);
-    const href = `${findView(next).href}${params.size ? `?${params}` : ''}`;
+    const path = next === 'tools' && nextSub && nextSub !== 'list' ? `/tools/${encodeURIComponent(nextSub)}` : consoleSubHref(next, nextSub);
+    const href = `${path}${params.size ? `?${params}` : ''}`;
     if (`${window.location.pathname}${window.location.search}` !== href) {
       window.history.pushState(null, '', href);
     }
     setView(next);
+    const route = resolveConsoleRoute(path, params);
+    setSub(nextSub ?? (route && !('redirect' in route) ? route.sub : 'overview'));
   }
+
 
   useEffect(() => {
     const onBackForward = () => {
+      const route = resolveConsoleRoute(window.location.pathname, window.location.search);
+      if (route && !('redirect' in route)) {
+        setView(route.view);
+        setSub(route.sub);
+        return;
+      }
       const found = buildNav(facts.pluginViews ?? []).find((item) => item.href === window.location.pathname);
       setView(found?.id ?? viewForPath(window.location.pathname) ?? 'home');
+      setSub('overview');
     };
     window.addEventListener('popstate', onBackForward);
     return () => window.removeEventListener('popstate', onBackForward);
   }, []);
   const [theme, setTheme] = useState('light');
-  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
   // 首页改为路由总览后不再有「首页→某条记忆」的深链；target 保持稳定的空初值，
   // 记忆页用自己的内部选择。保留 useState 是为了引用稳定（避免每次渲染新对象触发其 effect）。
   const [memoryTarget] = useState({ id: '', nonce: 0 });
@@ -123,7 +156,9 @@ export function ConsoleWorkspace({
   function selectWorkspace(key: string) {
     if (!key || key === selectedWorkspaceKey) return;
     // 真实换 URL 并让服务端重采集——这是「选择能改数据」与「选择只是饰品」的分界。
-    window.location.href = `${findView(view).href}?ws=${encodeURIComponent(key)}`;
+    const url = new URL(window.location.href);
+    url.searchParams.set('ws', key);
+    window.location.href = url.toString();
   }
   // 面板懒挂载：没打开过的面板不进首屏 HTML，省掉一次采集与一串 DOM。
   const [mounted, setMounted] = useState(() => new Set<string>([initialView]));
@@ -132,13 +167,15 @@ export function ConsoleWorkspace({
   }, [view]);
   const project = facts.projects.find((item) => item.key === selectedWorkspaceKey) ?? facts.projects[0];
   useEffect(() => {
-    const previous = document.documentElement.dataset.rexTheme;
-    return () => {
-      document.documentElement.dataset.rexTheme = previous ?? 'light';
-    };
+    const stored = window.localStorage.getItem('rex-theme');
+    if (stored === 'light' || stored === 'dark') {
+      setTheme(stored);
+      document.documentElement.dataset.rexTheme = stored;
+    }
   }, []);
   function changeTheme(value: string) {
     setTheme(value);
+    window.localStorage.setItem('rex-theme', value);
     document.documentElement.dataset.rexTheme = value;
   }
   // 还没接线的视图：如实标注，不靠全局横幅把所有面板一起说成假的——首屏已经是真实数据。
@@ -166,7 +203,6 @@ export function ConsoleWorkspace({
             <Box size={14} className="text-rex-text-muted" />
             {project?.name ?? t('shell.localWorkspace')}
           </div>
-          <p className="mt-1 pl-[22px] text-[10px] break-all text-rex-text-muted">{facts.rootDir}</p>
         </div>
         <nav aria-label={t('shell.navAria')} className="mt-7 space-y-1 px-3">
           {nav.map((item) => (
@@ -253,21 +289,7 @@ export function ConsoleWorkspace({
             </span>
             <span>
               {t('shell.workspace')} <strong className="font-medium text-rex-text-body">{project?.name ?? facts.rootDir}</strong>
-              {' · '}
-              <span className="break-all">{facts.rootDir}</span>
-              {' · '}{t('shell.oneCollection')}
-              {facts.totalMs}ms · {facts.services.rows.length} {t('shell.serviceInstances')} ·{' '}
-              {facts.memories.length < (project?.memos ?? 0) ? (
-                <>{t('shell.readBack', { read: facts.memories.length, total: project?.memos })}</>
-              ) : (
-                <>{t('common.memoryCount', { count: project?.memos ?? facts.memories.length })}</>
-              )}
             </span>
-            {facts.sessionsAudit?.ok === true && facts.sessionsAudit.withoutMeta.length > 0 && (
-              <span title={facts.sessionsAudit.withoutMeta.join(', ')}>
-                {t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}
-              </span>
-            )}
             {!selection.ok && (
               <span className="inline-flex items-center gap-1.5 text-rex-danger">
                 <AlertTriangle size={13} />
@@ -280,6 +302,7 @@ export function ConsoleWorkspace({
                 {t('shell.unread', { count: facts.degraded.length })}
               </span>
             )}
+            <a className="ml-auto text-rex-cyan hover:underline" href={withWorkspace('/settings/diagnostics', selection.requested)}>{t('shell.diagnostics')}</a>
           </div>
         </div>
         <main id="console-content" className="mx-auto max-w-[1440px] px-4 py-7 lg:px-8 lg:py-9" tabIndex={-1}>
@@ -288,25 +311,25 @@ export function ConsoleWorkspace({
           </div>
           {mounted.has('tools') && (
             <div hidden={view !== 'tools'}>
-              <ToolsWorkspace facts={facts} onMcp={() => navigate('mcp')} selectedId={selectedToolId} onSelect={setSelectedToolId} />
+              <ToolsWorkspace facts={facts} onMcp={() => navigate('mcp')} navigate={navigate} sub={sub} />
             </div>
           )}
           {(mounted.has('routing') || mounted.has('routingConfig')) && (
             <div hidden={view !== 'routing' && view !== 'routingConfig'}>
-              <GatewayWorkspace facts={facts} active={view === 'routing' || view === 'routingConfig'} view={view} navigate={navigate} />
+              <GatewayWorkspace facts={facts} active={view === 'routing' || view === 'routingConfig'} view={view} sub={sub} navigate={navigate} />
             </div>
           )}
           {mounted.has('mcp') && (
             <div hidden={view !== 'mcp'}>
-              <ResourcesWorkspace facts={facts} />
+              <ResourcesWorkspace facts={facts} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
             </div>
           )}
           <div hidden={view !== 'memory'}>
-            <MemoryWorkspace facts={facts} target={memoryTarget} />
+            <MemoryWorkspace facts={facts} target={memoryTarget} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
           </div>
           <div hidden={view !== 'activity'}>
             <Heading
-              eyebrow="ACTIVITY"
+              eyebrow={t('console.eyebrow.activity')}
               title={t('shell.activityTitle')}
               description={t('shell.activityDesc')}
             />
@@ -327,57 +350,21 @@ export function ConsoleWorkspace({
                 <p className="py-6 text-sm text-rex-text-muted">{t('shell.noSessions')}</p>
               )}
             </Panel>
+            <SectionDetails>
+              {facts.sessionsAudit?.ok === true && facts.sessionsAudit.withoutMeta.length > 0 ? <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p> : <p>{t('shell.activityAuditClear')}</p>}
+            </SectionDetails>
           </div>
           {pluginViews.map((item) => (
             <PluginPanelView key={item.id} item={item} active={view === item.id} />
           ))}
-          <div hidden={view !== 'settings'}>
-            <Heading
-              eyebrow="PREFERENCES"
-              title={t('shell.settingsTitle')}
-              description={t('shell.settingsDesc')}
-            />
-            <Panel className="max-w-2xl p-6">
-              <h2 className="mb-4 text-sm font-semibold">{t('shell.theme')}</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { id: 'light', name: t('shell.themeLight'), icon: Sun },
-                  { id: 'dark', name: t('shell.themeDark'), icon: Moon },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => changeTheme(item.id)}
-                    aria-pressed={theme === item.id}
-                    className={`flex items-center gap-3 rounded-xl border p-4 text-sm focus-visible:outline-2 focus-visible:outline-rex-cyan ${theme === item.id ? 'border-rex-cyan bg-rex-cyan/5' : 'border-rex-border'}`}
-                  >
-                    <item.icon size={18} />
-                    {item.name}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-7 border-t border-rex-border pt-5">
-                <h2 className="mb-2 text-sm font-semibold">{t('shell.configTarget')}</h2>
-                <p className="text-xs leading-6 text-rex-text-muted">
-                  {project?.name}
-                  <br />
-                  {facts.rootDir}
-                </p>
-                <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-rex-text-muted">
-                  <ShieldCheck size={15} className="shrink-0" />
-                  {t('shell.memoryScopeHint')}
-                </p>
-              </div>
-              <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>
-                {t('shell.recollect')}
-              </Button>
-            </Panel>
-          </div>
+          <div hidden={view !== 'settings'}><SettingsWorkspace facts={facts} project={project} sub={sub} navigate={(next) => navigate('settings', next)} theme={theme} onThemeChange={changeTheme} /></div>
         </main>
+        <CommandPalette
+          items={paletteItems}
+          navigate={navigate}
+        />
         <footer className="mx-4 mt-2 flex flex-wrap items-center gap-2 border-t border-rex-border py-4 text-[10px] leading-5 text-rex-text-muted lg:mx-8">
           <LockHint />
-          <span className="ml-auto">
-            {t('shell.readItems')}{facts.timings.map((entry) => `${entry.item} ${entry.ms}ms`).join(' · ')}
-          </span>
         </footer>
       </div>
     </div>
@@ -391,5 +378,78 @@ function LockHint() {
       <ShieldCheck size={12} />
       {t('shell.readOnlyHint')}
     </span>
+  );
+}
+
+function SettingsWorkspace({
+  facts,
+  project,
+  sub,
+  navigate,
+  theme,
+  onThemeChange,
+}: {
+  facts: ConsoleFacts;
+  project: ConsoleFacts['projects'][number] | undefined;
+  sub: string;
+  navigate: (sub: string) => void;
+  theme: string;
+  onThemeChange: (value: string) => void;
+}) {
+  const t = useT();
+  const tabs = [
+    { id: 'general', label: t('通用'), href: '/settings' },
+    { id: 'diagnostics', label: t('诊断'), href: '/settings/diagnostics' },
+    { id: 'about', label: t('关于'), href: '/settings/about' },
+  ];
+  const current = tabs.some((item) => item.id === sub) ? sub : 'general';
+  return (
+    <>
+      <SectionHeader
+        eyebrow={t('console.eyebrow.settings')}
+        title={current === 'diagnostics' ? t('settings.diagnosticsTitle') : current === 'about' ? t('settings.aboutTitle') : t('shell.settingsTitle')}
+        description={current === 'diagnostics' ? t('settings.diagnosticsDescription') : current === 'about' ? t('settings.aboutDescription') : t('shell.settingsDesc')}
+      />
+      <SubNav ariaLabel={t('设置导航')} items={tabs} current={current} onNavigate={navigate} />
+      {current === 'general' && <Panel className="max-w-2xl p-6">
+        <h2 className="mb-4 text-sm font-semibold">{t('shell.theme')}</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {[{ id: 'light', name: t('shell.themeLight'), icon: Sun }, { id: 'dark', name: t('shell.themeDark'), icon: Moon }].map((item) => (
+            <button key={item.id} onClick={() => onThemeChange(item.id)} aria-pressed={theme === item.id} className={`flex items-center gap-3 rounded-xl border p-4 text-sm focus-visible:outline-2 focus-visible:outline-rex-cyan ${theme === item.id ? 'border-rex-cyan bg-rex-cyan/5' : 'border-rex-border'}`}>
+              <item.icon size={18} />{item.name}
+            </button>
+          ))}
+        </div>
+      </Panel>}
+      {current === 'diagnostics' && <DiagnosticsSettings facts={facts} project={project} />}
+      {current === 'about' && <AboutSettings facts={facts} />}
+    </>
+  );
+}
+
+function DiagnosticsSettings({ facts, project }: { facts: ConsoleFacts; project: ConsoleFacts['projects'][number] | undefined }) {
+  const t = useT();
+  return (
+    <SectionDetails>
+      <div className="space-y-2">
+        <p>{t('settings.rootDir')}: <span className="break-all font-rex-mono">{facts.rootDir}</span></p>
+        <p>{t('shell.oneCollection')} · {facts.totalMs}ms · {facts.services.rows.length} {t('shell.serviceInstances')}</p>
+        <p>{facts.memories.length < (project?.memos ?? 0) ? t('shell.readBack', { read: facts.memories.length, total: project?.memos }) : t('common.memoryCount', { count: project?.memos ?? facts.memories.length })}</p>
+        {facts.sessionsAudit?.ok === true && <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p>}
+        <p>{t('shell.readItems')}{facts.timings.map((entry) => `${entry.item} ${entry.ms}ms`).join(' · ')}</p>
+      </div>
+    </SectionDetails>
+  );
+}
+
+function AboutSettings({ facts }: { facts: ConsoleFacts }) {
+  const t = useT();
+  const version = typeof (facts as unknown as { version?: unknown }).version === 'string' ? (facts as unknown as { version: string }).version : null;
+  return (
+    <Panel className="max-w-2xl p-6">
+      <h2 className="text-sm font-semibold">AIOS</h2>
+      <a className="mt-4 inline-flex text-sm text-rex-cyan hover:underline" href="https://cli.rexai.top/zh/" target="_blank" rel="noreferrer">{t('settings.documentation')}</a>
+      {version && <p className="mt-3 text-xs text-rex-text-muted">{t('settings.version')}: {version}</p>}
+    </Panel>
   );
 }

@@ -129,7 +129,7 @@ export async function runGatewayBrowserChecks(t, { baseUrl, token }) {
     await visible(page, page.getByText('有未保存的修改', { exact: true }));
     await page.getByRole('navigation', { name: '网关工作区' }).getByRole('button', { name: /供应商与模型/ }).click();
     assert.equal(new URL(page.url()).searchParams.get('ws'), 'browser-fixture');
-    assert.equal(new URL(page.url()).searchParams.get('section'), 'providers');
+    assert.equal(new URL(page.url()).pathname, '/routing/providers');
     assert.equal(await page.getByRole('button', { name: '刷新模型目录', exact: true }).isDisabled(), true);
     await page.getByRole('navigation', { name: '网关工作区' }).getByRole('button', { name: /请求记录/ }).click();
     await visible(page, page.getByRole('heading', { name: '请求明细' }));

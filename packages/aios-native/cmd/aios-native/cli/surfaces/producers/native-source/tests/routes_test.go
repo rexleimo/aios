@@ -7,6 +7,7 @@ import (
 	routes "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source/routes"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -70,6 +71,15 @@ func TestCanonicalRoutesMatchOriginalNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	target := t.TempDir()
+	if runtime.GOOS == "windows" {
+		volume := "Z:"
+		if strings.EqualFold(filepath.VolumeName(oracle.Root), volume) {
+			volume = "Y:"
+		}
+		// Planning uses paths from two volumes without accessing the target drive.
+		target = volume + `\diagnostic-workspace`
+	}
 	manifest, err := catalog.Load(oracle.Root)
 	if err != nil {
 		t.Fatal(err)
@@ -93,15 +103,25 @@ func TestCanonicalRoutesMatchOriginalNode(t *testing.T) {
 					definition = item
 				}
 			}
-			entry := filepath.Join(oracle.Root, "scripts", "ctx-agent.mjs")
-			args := append([]string{entry}, routes.Arguments(client, layout, definition.Route)...)
-			quoted := []string{}
-			for _, arg := range args {
-				quoted = append(quoted, oracleShellArg(arg))
+			operations, err := routes.Plan(context.Background(), oracle.Root, target, oracle.Root, map[string]string{client.ID: oracle.Root}, nil, client, nil)
+			if err != nil {
+				t.Fatal(err)
 			}
-			body := routes.Render(client.ID, layout, definition, "node "+strings.Join(quoted, " "))
+			file := definition.Route + "." + layout.Extension
+			var body string
+			for _, op := range operations {
+				if filepath.Base(op.TargetPath) != file {
+					continue
+				}
+				if runtime.GOOS == "windows" && op.TargetPath != filepath.Join(oracle.Root, layout.CommandDir, file) {
+					t.Fatalf("cross-volume route lost its absolute target: %s", op.TargetPath)
+				}
+				body = op.Content.CoerceString()
+				break
+			}
 			// Captured command bodies use the original Windows launcher path.
 			capturedEntry := oracle.Root + "\\scripts\\ctx-agent.mjs"
+			entry := filepath.Join(oracle.Root, "scripts", "ctx-agent.mjs")
 			want := strings.ReplaceAll(expected.Content, oracleShellArg(capturedEntry), oracleShellArg(entry))
 			if body != want {
 				t.Fatalf("route producer bytes differ\ngot:%s\nwant:%s", body, want)

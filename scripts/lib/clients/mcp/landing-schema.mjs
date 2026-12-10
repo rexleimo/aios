@@ -75,6 +75,9 @@ const PI_FIELDS = Object.freeze(['command', 'args', 'env', 'lifecycle']);
  * CLIENT_MCP_TARGETS 没登记落点的地方（目前只有 pi）。
  */
 export const MCP_LANDING_OVERRIDES = Object.freeze({
+  antigravity: {
+    home: { entryPath: 'mcpServers', allowedFields: ['command', 'args', 'env'], writable: true, unknownFieldPolicy: 'reject' },
+  },
   claude: {
     home: { entryPath: 'mcpServers', allowedFields: STDIO_CLAUDE_FAMILY, writable: true, unknownFieldPolicy: 'reject' },
     project: { entryPath: 'mcpServers', allowedFields: STDIO_CLAUDE_FAMILY, writable: true, unknownFieldPolicy: 'reject' },

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -29,11 +29,20 @@ export async function startIsolatedConsole(t) {
   fs.mkdirSync(ui, { recursive: true });
   let child;
   let output = '';
-  const log = process.env.AIOS_BROWSER_SERVER_LOG || '/tmp/gateway-clients-resources-server.log';
+  const log = process.env.AIOS_BROWSER_SERVER_LOG || path.join(os.tmpdir(), 'gateway-clients-resources-server.log');
   fs.writeFileSync(log, '');
   const cleanup = () => {
     if (child?.pid) {
-      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Our isolated child already exited. */ }
+      try {
+        if (process.platform === 'win32') {
+          // Windows does not support POSIX process-group signals. Kill the
+          // detached Next tree before removing the copied app directory.
+          child.kill('SIGKILL');
+          spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+        } else {
+          process.kill(-child.pid, 'SIGKILL');
+        }
+      } catch { /* Our isolated child already exited. */ }
     }
     fs.writeFileSync(log, output);
     fs.rmSync(sandbox, { recursive: true, force: true });
@@ -51,7 +60,7 @@ export async function startIsolatedConsole(t) {
     if (['.next', 'node_modules', 'tsconfig.tsbuildinfo'].includes(entry) || entry.startsWith('.env')) continue;
     fs.cpSync(path.join(originalUi, entry), path.join(ui, entry), { recursive: true });
   }
-  fs.symlinkSync(path.join(originalUi, 'node_modules'), path.join(ui, 'node_modules'), 'dir');
+  fs.symlinkSync(path.join(originalUi, 'node_modules'), path.join(ui, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   // ESM import specifiers need file:// URLs: a bare Windows path like E:\... is
   // parsed as protocol "e:" and next.config.mjs fails to load. pathToFileURL is
   // a no-op shape change on POSIX, so CI behaviour is identical.

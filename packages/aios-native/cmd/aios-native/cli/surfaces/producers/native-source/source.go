@@ -76,6 +76,10 @@ func (s *Source) Plan(ctx context.Context, o l.Options, mode string) ([]p.Client
 	if err != nil {
 		return nil, err
 	}
+	return s.plan(ctx, manifest, o, mode, false)
+}
+
+func (s *Source) plan(ctx context.Context, manifest *catalog.Manifest, o l.Options, mode string, legacy bool) ([]p.ClientProjection, error) {
 	clients, err := manifest.Select(o.Client, "native")
 	if err != nil {
 		return nil, err
@@ -95,12 +99,15 @@ func (s *Source) Plan(ctx context.Context, o l.Options, mode string) ([]p.Client
 	}
 	plans := []p.ClientProjection{}
 	for _, client := range selected {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		operations, targets, err := emit.Render(s.config.SourceRoot, client, selected, s.config.Environment)
 		if err != nil {
 			return nil, err
 		}
 		for i := range operations {
-			if strings.HasPrefix(operations[i].Kind, "json-") {
+			if !legacy && strings.HasPrefix(operations[i].Kind, "json-") {
 				operations[i].Content, err = s.bindRuntime(ctx, operations[i].Content)
 				if err != nil {
 					return nil, err
@@ -117,9 +124,13 @@ func (s *Source) Plan(ctx context.Context, o l.Options, mode string) ([]p.Client
 			}
 			operations = append(operations, extra...)
 		}
-		extra, err := routes.Plan(ctx, s.config.SourceRoot, s.config.TargetRoot, s.config.Home, s.config.Homes, s.config.Environment, client, func(ctx context.Context, id string, args []string) (string, error) {
+		var bind routes.Bind = func(ctx context.Context, id string, args []string) (string, error) {
 			return s.command(ctx, CommandID(id), args)
-		})
+		}
+		if legacy {
+			bind = nil
+		}
+		extra, err := routes.Plan(ctx, s.config.SourceRoot, s.config.TargetRoot, s.config.Home, s.config.Homes, s.config.Environment, client, bind)
 		if err != nil {
 			return nil, err
 		}

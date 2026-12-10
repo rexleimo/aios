@@ -9,5 +9,5 @@ export const dynamic = 'force-dynamic';
 export default async function RoutingConfigPage({ searchParams }: { searchParams: Promise<{ ws?: string }> }) {
   const { ws } = await searchParams;
   const { facts, selection } = await collectForRequest({ ws });
-  return <ConsoleWorkspace initialView="routingConfig" facts={facts} selection={selection} />;
+  return <ConsoleWorkspace initialView="routingConfig" initialSub="config" facts={facts} selection={selection} />;
 }

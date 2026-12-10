@@ -16,6 +16,7 @@ import {
 import { OPENCODE_MCP_TIMEOUT_MS } from '../../../lib/clients/opencode/config.mjs';
 
 const REAL_SHAPES = Object.freeze({
+  'antigravity/home': { command: 'uvx', args: ['code-review-graph', 'serve'], env: {} },
   'claude/home': { type: 'stdio', command: 'node', args: [], env: {}, startupTimeoutSec: 10 },
   'claude/project': { command: 'node', args: [], type: 'stdio', cwd: '.' },
   'codex/home': { command: 'node', args: [], type: 'stdio', startup_timeout_sec: 10 },

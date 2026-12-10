@@ -8,7 +8,7 @@ import { EVENT_ID_PATTERN } from '../../../../../apps/shell/ui/src/lib/data/memo
 const ui = file => new URL(`../../../../../apps/shell/ui/src/${file}`, import.meta.url);
 
 test('current Console has one route and an understandable label for every destination', () => {
-  assert.deepEqual(PRIMARY_VIEWS.map(view => view.label), ['首页', 'Agent 客户端', '模型路由', '资源库', '记忆', '活动记录']);
+  assert.deepEqual(PRIMARY_VIEWS.map(view => view.label), ['开始', 'Agent 客户端', '模型路由', '资源库', '记忆', '活动记录']);
   for (const [id, view] of Object.entries(CONSOLE_VIEWS)) {
     assert.equal(viewForPath(view.href), id);
     assert.ok(view.label.length > 0 && view.title.length > 0);
@@ -108,7 +108,7 @@ test('the first screen is fed by real facts and never pays for the evidence audi
 });
 
 test('server route entries fetch real facts and import no fixture state', () => {
-  for (const file of ['app/(console)/page.tsx', 'app/(console)/[section]/page.tsx', 'app/(console)/routing/config/page.tsx']) {
+  for (const file of ['app/(console)/page.tsx', 'app/(console)/[section]/page.tsx', 'app/(console)/[section]/[sub]/page.tsx', 'app/(console)/routing/config/page.tsx']) {
     const source = readFileSync(ui(file), 'utf8');
     assert.match(source, /import \{ ConsoleWorkspace \}/u);
     assert.match(source, /collectForRequest/u, `${file} must fetch real facts on the server for the requested workspace`);

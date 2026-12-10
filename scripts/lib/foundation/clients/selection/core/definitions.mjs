@@ -264,6 +264,15 @@ export const SHARED_AGENT_SKILL_ROOT = '.agents/skills';
 // namespace: JSON 顶层键 / TOML 表前缀。
 // createIfMissing: true 表示即使目标文件不存在也可创建；null/undefined 按消费方默认（home scope 默认 false，project scope 默认 true）。
 export const CLIENT_MCP_TARGETS = Object.freeze({
+  // Antigravity App shares this user configuration with the newer CLI and IDE.
+  // This MCP-only target is relative to the OS home, independent of Gemini CLI settings.
+  antigravity: Object.freeze({
+    format: 'json',
+    namespace: 'mcpServers',
+    scopes: Object.freeze([
+      Object.freeze({ scope: 'home', file: '.gemini/config/mcp_config.json', createIfMissing: true }),
+    ]),
+  }),
   codex: Object.freeze({
     format: 'toml',
     namespace: 'mcp_servers',

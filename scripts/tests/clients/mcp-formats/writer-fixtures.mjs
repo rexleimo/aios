@@ -16,6 +16,11 @@ export const STDIO_CWD = Object.freeze({ ...STDIO, cwd: '.' });
 
 export const CASES = Object.freeze([
   {
+    key: 'antigravity/home', clientId: 'antigravity', scope: 'home', file: '.gemini/config/mcp_config.json',
+    original: '{\n  "mcpServers": { "pencil": { "command": "pencil" } },\n  "extensionSetting": true\n}\n',
+    entry: { command: 'uvx', args: ['code-review-graph', 'serve'] },
+  },
+  {
     key: 'claude/home', clientId: 'claude', scope: 'home', file: '../.claude.json',
     original: `{
   "firstTimeOnboard": true,

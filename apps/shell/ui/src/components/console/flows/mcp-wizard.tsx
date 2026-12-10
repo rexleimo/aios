@@ -26,7 +26,8 @@ export interface McpPreset {
   entry: { command: string; args: string[] };
   requiredEnv: string[];
   description: string;
-  costNotice: string;
+  costNotice?: string;
+  landing?: { clientId: string; scope: string };
 }
 
 export function McpWizard({
@@ -52,7 +53,9 @@ export function McpWizard({
         file: scope.file,
         entryPath: scope.format,
       })),
-  );
+  ).filter((option) => !preset?.landing || (
+    option.clientId === preset.landing.clientId && option.scope === preset.landing.scope
+  ));
   const [step, setStep] = useState(0);
   const [landingKey, setLandingKey] = useState(landingOptions[0]?.key ?? '');
   const [name, setName] = useState(preset?.name ?? '');
@@ -68,7 +71,8 @@ export function McpWizard({
   const running = state.phase === 'previewing' || state.phase === 'installing';
 
   const landing = landingOptions.find((option) => option.key === landingKey) ?? null;
-  const entry: Record<string, unknown> = { type: 'stdio', command: command.trim(), args: args.filter((arg) => arg !== '') };
+  const entry: Record<string, unknown> = { command: command.trim(), args: args.filter((arg) => arg !== '') };
+  if (landing?.clientId !== 'antigravity') entry.type = 'stdio';
   if (!preset && env.key.trim() && env.value) entry.env = { [env.key.trim()]: env.value };
   const signature = JSON.stringify([landingKey, name, entry, landingOptions]);
   useEffect(() => { flow.invalidate(); }, [flow, signature]);
@@ -165,8 +169,8 @@ export function McpWizard({
         <div className="space-y-4">
           {preset && <div className="space-y-2 rounded-rex-md border border-rex-orange/30 p-3 text-xs leading-6">
             <p>{preset.description}</p>
-            <p>{preset.costNotice}</p>
-            <p>{t("请在启动客户端的环境中设置")} {preset.requiredEnv.join('、')}{t("，由 MCP 服务进程继承。不要在此填写密钥；预览和安装不会调用付费接口。")}</p>
+            {preset.costNotice && <p>{preset.costNotice}</p>}
+            {preset.requiredEnv.length > 0 && <p>{t("请在启动客户端的环境中设置")} {preset.requiredEnv.join('、')}{t("，由 MCP 服务进程继承。不要在此填写密钥；预览和安装不会调用付费接口。")}</p>}
           </div>}
           <Field label={t("服务名称")} hint={t("字母数字开头，可含 . _ -，最长 64；这个名字也是配置里的键")}>
             <Input

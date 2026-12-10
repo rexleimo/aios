@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { runGatewayBrowserChecks } from '../browser/gateway-workspace.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..');
@@ -87,20 +88,40 @@ test('the development server serves the current Console through the token gate',
     fs.cpSync(path.join(ui, entry), path.join(sandboxUi, entry), { recursive: true });
   }
   fs.symlinkSync(path.join(ui, 'node_modules'), path.join(sandboxUi, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
-  fs.writeFileSync(path.join(sandboxUi, 'next.config.mjs'), `import config from ${JSON.stringify(path.join(ui, 'next.config.mjs'))};\nexport default { ...config, turbopack: { ...config.turbopack, root: ${JSON.stringify(ROOT)} } };\n`);
+  fs.writeFileSync(path.join(sandboxUi, 'next.config.mjs'), `import config from ${JSON.stringify(pathToFileURL(path.join(ui, 'next.config.mjs')).href)};\nexport default { ...config, turbopack: { ...config.turbopack, root: ${JSON.stringify(ROOT)} } };\n`);
   const child = spawn(process.execPath, [LAUNCHER, 'dev', '--root', sandbox, '--port', String(port)], {
     cwd: ROOT, detached: process.platform !== 'win32', env: { ...process.env, AIOS_UI_PORT: String(port), AIOS_PROJECT_ROOT: ROOT }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
   child.stdout.on('data', chunk => { output += String(chunk); });
   child.stderr.on('data', chunk => { output += String(chunk); });
-  t.after(() => {
+  t.after(async () => {
     stopTree(child);
+    if (child.exitCode === null) {
+      await Promise.race([
+        new Promise(resolve => child.once('exit', resolve)),
+        new Promise(resolve => setTimeout(resolve, 2_000)),
+      ]);
+    }
     if (process.env.AIOS_GATEWAY_TEST_ARTIFACTS) {
       fs.mkdirSync(process.env.AIOS_GATEWAY_TEST_ARTIFACTS, { recursive: true });
       fs.writeFileSync(path.join(process.env.AIOS_GATEWAY_TEST_ARTIFACTS, 'dev-server.log'), output);
     }
-    fs.rmSync(sandbox, { recursive: true, force: true });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        fs.rmSync(sandbox, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        if (attempt === 4) {
+          // Windows can retain a Next/Turbopack cache handle briefly after the
+          // process tree is gone; leave this generated sandbox for tmp:gc
+          // instead of turning an otherwise passing contract into a cleanup
+          // failure.
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
   });
   const tokenFile = path.join(os.tmpdir(), `aios-ui-token-${port}`);
   assert.ok(await waitFor(() => fs.existsSync(tokenFile), 30_000), 'launcher must publish its token');
@@ -133,10 +154,14 @@ test('the development server serves the current Console through the token gate',
   // 页头说的是「哪个工作区 + 本次采集耗时」：选中项与数据必须同源，不能再出现
   // 「显示 10-27 但记忆是 11-07」那种两个面不同新鲜度的并排。
   assert.match(page.body, /工作区(?:<!-- -->)?\s*<strong/u, 'the header must name the workspace it collected for');
-  assert.match(page.body, /一次采集/u);
-  // 首页是 magpie 路由总览：每个 agent 一行，行内如实标注本机有没有配置落点（真实事实，不是示例）。
-  assert.match(page.body, /最近请求与配置默认，分开看清/u, 'home must render the read-only routing overview');
-  assert.match(page.body, /本机有配置落点|本机无落点/u, 'each agent row must state its real local landing presence');
+  const diagnostics = await request(port, '/settings/diagnostics', { cookie });
+  assert.equal(diagnostics.status, 200);
+  assert.match(diagnostics.body, /一次采集/u);
+  // 首页是任务工作台；AgentOverview 只属于模型路由总览。
+  assert.match(page.body, /从下一步开始，让 Agent 继续工作/u, 'home must render the task workbench');
+  const routingOverview = await request(port, '/routing', { cookie });
+  assert.equal(routingOverview.status, 200);
+  assert.match(routingOverview.body, /客户端与模型|决策日志/u, 'the routing overview must render AgentOverview');
   assert.doesNotMatch(page.body, /把工具管好，把精力留给创作。/u, 'the approved slogan was retired by the landing roadmap');
   assert.doesNotMatch(page.body, /示例数据 · 不读取私人文件/u, 'the global demo banner is gone: the first screen is real data');
   assert.doesNotMatch(page.body, /示例环境/u);
@@ -152,13 +177,36 @@ test('the development server serves the current Console through the token gate',
   assert.equal(crossSite.status, 403);
   assert.equal(crossSite.headers.get('x-aios-deny'), 'cross-site');
 
-  for (const [pathname, label] of [['/tools', 'Agent 客户端'], ['/routing', '模型路由'], ['/routing/config', '模型路由'], ['/mcp', '资源库'], ['/memory', '记忆'], ['/activity', '活动记录']]) {
+  const clientsResponse = await request(port, '/api/clients', { cookie });
+  let clientId;
+  try {
+    const payload = JSON.parse(clientsResponse.body);
+    const rows = payload.clients ?? payload.rows ?? payload;
+    if (Array.isArray(rows)) clientId = rows[0]?.id ?? rows[0]?.clientId;
+  } catch {
+    // The client detail check is optional when this fixture exposes no client facts.
+  }
+  const subroutes = [
+    ['/routing/providers', '模型路由'],
+    ['/routing/requests', '模型路由'],
+    ['/mcp/skills', '资源库'],
+    ['/mcp/subagents', '资源库'],
+    ['/memory/storage', '记忆'],
+    ...(clientId ? [[`/tools/${encodeURIComponent(clientId)}`, 'Agent 客户端']] : []),
+  ];
+  for (const [pathname, label] of subroutes) {
     const rendered = await request(port, pathname, { cookie });
     assert.equal(rendered.status, 200, `${pathname} must render`);
     assert.match(rendered.body, new RegExp(`aria-label="${label}"[^>]*aria-current="page"`, 'u'));
     assert.doesNotMatch(rendered.body, /返回正式控制台|能力进程已连接/u);
   }
   assert.equal((await request(port, '/settings', { cookie })).status, 200);
+  assert.equal((await request(port, '/settings/diagnostics', { cookie })).status, 200);
+  assert.equal((await request(port, '/settings/about', { cookie })).status, 200);
+  const oldProviders = await request(port, '/routing?section=providers', { cookie });
+  assert.equal(oldProviders.status, 307);
+  assert.equal(new URL(oldProviders.headers.get('location'), `http://127.0.0.1:${port}`).pathname, '/routing/providers');
+  assert.equal((await request(port, '/mcp/no-such-tab', { cookie })).status, 404);
   for (const [pathname, target] of [['/prototype', '/'], ['/overview', '/'], ['/sessions', '/activity'], ['/usage', '/activity'], ['/matrix', '/tools']]) {
     const moved = await request(port, pathname, { cookie });
     assert.equal(moved.status, 307, `${pathname} must redirect`);

@@ -1,15 +1,19 @@
 package nativesource_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces"
 	producers "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers"
 	source "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/native-source"
 	f "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/filesystem"
+	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/ops/doctor"
 	p "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
@@ -199,4 +203,58 @@ func TestPublicNativeUpdateAndMetadataInspection(t *testing.T) {
 	if err != nil || string(after) != changed {
 		t.Fatal("doctor mutated metadata")
 	}
+}
+
+func TestDoctorNativeUsesRealProjectionInspection(t *testing.T) {
+	root, target := fixture(t)
+	ctx := context.Background()
+	var stdout bytes.Buffer
+	config := surfaces.Config{InstallRoot: root, ProjectRoot: target, Output: &stdout}
+	projection, err := source.New(source.Config{SourceRoot: root, TargetRoot: target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plans, err := projection.Plan(ctx, l.Options{Client: "hermes"}, "install")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&p.Service{Files: f.ProjectionStore{}}).ApplyClientProjections(ctx, plans); err != nil {
+		t.Fatal(err)
+	}
+	check := func(wantStatus string, wantExit int, flags ...string) {
+		t.Helper()
+		stdout.Reset()
+		args := append([]string{"--native", "--client", "hermes", "--json"}, flags...)
+		err := surfaces.Run(ctx, "doctor", args, config)
+		if wantExit == 0 && err != nil {
+			t.Fatal(err)
+		}
+		if wantExit != 0 {
+			status, ok := err.(interface{ ExitCode() int })
+			if !ok || status.ExitCode() != wantExit {
+				t.Fatalf("want exit %d, got %v", wantExit, err)
+			}
+		}
+		var report d.Result
+		if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+		if report.ExitCode != wantExit || len(report.Checks) != 1 || report.Checks[0].ID != "doctor:native" || report.Checks[0].Status != wantStatus {
+			t.Fatalf("unexpected report: %+v", report)
+		}
+	}
+	check("ok", 0)
+	metadata := filepath.Join(target, ".hermes/.aios-native-sync.json")
+	const damaged = `{"schemaVersion":1,"managedBy":"aios","kind":"native-sync","client":"hermes","tier":"invalid"}`
+	if err := os.WriteFile(metadata, []byte(damaged), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check("error", 1)
+	check("error", 1, "--fix", "--dry-run")
+	after, err := os.ReadFile(metadata)
+	if err != nil || string(after) != damaged || !strings.Contains(stdout.String(), ".aios-native-sync.json") {
+		t.Fatalf("doctor must report drift without writing: %s (%v)", &stdout, err)
+	}
+	check("ok", 0, "--fix")
+	check("ok", 0)
 }

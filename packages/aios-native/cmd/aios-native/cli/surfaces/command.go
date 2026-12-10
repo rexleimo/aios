@@ -110,16 +110,8 @@ func Run(ctx context.Context, command string, args []string, c Config) (err erro
 			defaultInit = &commandInitializer{owner: owner}
 			service.Init = defaultInit
 		}
-		if !p.options.DryRun && (command != "uninstall" || p.options.Yes) {
-			owners := producer.Config{}
-			if c.Owners != nil {
-				owners = *c.Owners
-			}
-			owners.InstallRoot, owners.ProjectRoot, owners.Output = install, project, c.Output
-			if owners.Native == nil {
-				owners.Native = producer.NativeProjection{Source: commandProjectionSource{config: nativesource.Config{SourceRoot: install, TargetRoot: project, Home: owners.Home, Homes: owners.Homes, Environment: owners.Environment, Runtime: c.ProjectionRuntime}}, Application: entry.NewProjection()}
-			}
-			service.Components = producer.New(owners)
+		if command != "doctor" && !p.options.DryRun && (command != "uninstall" || p.options.Yes) {
+			service.Components = producer.New(projectionOwners(c, install, project, c.ProjectionRuntime))
 		}
 	}
 	if c.Lifecycle != nil {
@@ -157,6 +149,12 @@ func Run(ctx context.Context, command string, args []string, c Config) (err erro
 		if c.Doctor != nil {
 			doctor = *c.Doctor
 			doctor.Output = c.Output
+		} else {
+			runtime := c.ProjectionRuntime
+			if runtime == nil {
+				runtime = projectionCommandRuntime{}
+			}
+			doctor.Gates = nativeDoctor{projection: projectionOwners(c, install, project, runtime).Native}
 		}
 		if p.json {
 			doctor.Output = io.Discard
@@ -187,6 +185,70 @@ func Run(ctx context.Context, command string, args []string, c Config) (err erro
 		return json.NewEncoder(c.Output).Encode(result)
 	}
 	return nil
+}
+
+func projectionOwners(c Config, install, project string, runtime nativesource.Runtime) producer.Config {
+	owners := producer.Config{}
+	if c.Owners != nil {
+		owners = *c.Owners
+	}
+	owners.InstallRoot, owners.ProjectRoot, owners.Output = install, project, c.Output
+	if owners.Native != nil {
+		return owners
+	}
+	owners.Native = producer.NativeProjection{
+		Source: commandProjectionSource{config: nativesource.Config{
+			SourceRoot:  owners.InstallRoot,
+			TargetRoot:  owners.ProjectRoot,
+			Home:        owners.Home,
+			Homes:       owners.Homes,
+			Environment: owners.Environment,
+			Runtime:     runtime,
+		}},
+		Application: entry.NewProjection(),
+	}
+	return owners
+}
+
+type projectionCommandRuntime struct{}
+
+func (projectionCommandRuntime) Resolve(_ context.Context, id nativesource.CommandID, args []string) (nativesource.Command, error) {
+	switch id {
+	case nativesource.PlanCommand, nativesource.ContextAgentCommand:
+	default:
+		return nativesource.Command{}, fmt.Errorf("unknown native projection command: %s", id)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return nativesource.Command{}, err
+	}
+	return nativesource.Command{Executable: executable, Args: append([]string{"cli", string(id)}, args...)}, nil
+}
+
+type nativeDoctor struct{ projection producer.Component }
+
+func (n nativeDoctor) Inspect(ctx context.Context, id string, o d.Options) (d.Check, int, error) {
+	if id != "doctor:native" {
+		return d.Check{Status: "error", Note: "native diagnostic owner unavailable", Fix: "Install an accepted native implementation of this gate."}, 1, nil
+	}
+	check := d.Check{Status: "ok", Note: "native projections and managed route commands match"}
+	options := l.Options{Client: o.Client, DryRun: o.DryRun}
+	err := n.projection.Doctor(ctx, options)
+	var drift *nativesource.DriftError
+	if o.Fix && !o.DryRun && errors.As(err, &drift) {
+		err = n.projection.Install(ctx, options)
+		if err == nil {
+			err = n.projection.Doctor(ctx, options)
+		}
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return d.Check{}, 0, ctx.Err()
+		}
+		check.Status, check.Note = "error", err.Error()
+		check.Fix = "Run: aios update --components native"
+	}
+	return check, 0, nil
 }
 
 type commandInitializer struct {

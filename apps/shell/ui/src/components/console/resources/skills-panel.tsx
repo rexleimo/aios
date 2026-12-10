@@ -20,8 +20,8 @@ export function SkillsPanel() {
   const rows = state.status === 'ready' ? state.data.skills.filter(row => clientFilter === 'all' || row.client === clientFilter) : [];
   return (
     <>
-      <Heading eyebrow="SKILLS" title={t("技能来自哪里，落在哪些客户端。")}
-        description={t("来自 aios skill list --json；目录登记、实际落点和客户端已加载是不同事实。")}
+      <Heading eyebrow={t('console.eyebrow.skills')} title={t("技能来自哪里，落在哪些客户端。")}
+        description={t('resources.skills.lead')}
         actions={<><Button variant="outline" onClick={refresh} disabled={state.status === 'loading'}>{t("刷新技能清单")}</Button>
           <Button onClick={() => open({ action: 'install' })} disabled={state.status !== 'ready'}>{t("安装技能")}</Button></>} />
       <div aria-live="polite" aria-busy={state.status === 'loading'}>

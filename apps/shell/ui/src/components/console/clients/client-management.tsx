@@ -4,12 +4,13 @@ import { t } from '../../../i18n/t.mjs';
 import { useState } from 'react';
 import { ChevronDown, GripVertical } from 'lucide-react';
 import { clientLabel, landingTokenLabel, NON_CLIENT_HOSTS, type ConsoleFacts } from '../../../lib/console-facts';
-import { Badge, Button, Heading, Modal, Panel, Select } from '../console-ui';
+import { Badge, Button, Modal, Panel, Select } from '../console-ui';
 import { ClientUpdateDialog, type UpdatePreview } from './client-update-dialog';
 import { useClientManagement, type ClientConnection, type ClientInstallation } from './use-client-management';
 import { connectionMutationBlocked, connectionSummary, installationSummary, updatePreviewSupported } from './client-management-model.mjs';
 import { AgentProfiles } from './agent-profiles';
 import { ClientLogo } from './client-logo';
+import { SectionHeader } from '../../ui/section-shell';
 
 const CONNECTABLE = new Set(['claude', 'codex', 'pi']);
 const sourceLabel = (source: ClientInstallation['source']) => typeof source === 'string' ? source : source?.label || source?.kind || t("来源未知");
@@ -126,7 +127,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   };
 
   return <div className="space-y-5">
-    <Heading eyebrow="AGENT CLIENTS" title={t("Agent 客户端")} description={t("打开「接入」后，网关的模型会作为可选项出现在 agent 的模型列表里；也可在此直接选模型。点开查看配置落点与版本细节。")} actions={<Button variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>} />
+<SectionHeader eyebrow={t('console.eyebrow.clients')} title={t("Agent 客户端")} description={t("打开「接入」后，网关的模型会作为可选项出现在 agent 的模型列表里；也可在此直接选模型。点开查看配置落点与版本细节。")} action={<Button variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>} />
     {state.loading && <p role="status" className="text-xs text-rex-text-muted">{t("正在读取客户端安装、网关与模型目录…")}</p>}
     {Object.entries(state.errors).map(([label, error]) => <p key={label} role="alert" className="text-xs leading-6 text-rex-danger">{label}{t("未读到：")}{error}</p>)}
     {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}

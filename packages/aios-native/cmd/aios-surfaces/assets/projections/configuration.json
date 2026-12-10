@@ -1,6 +1,17 @@
 {
   "kind": "aios.configuration.source-declarations.v1",
   "targets": {
+    "antigravity": {
+      "format": "json",
+      "namespace": "mcpServers",
+      "scopes": [
+        {
+          "scope": "home",
+          "file": ".gemini/config/mcp_config.json",
+          "createIfMissing": true
+        }
+      ]
+    },
     "codex": {
       "format": "toml",
       "namespace": "mcp_servers",
@@ -143,6 +154,14 @@
     }
   },
   "overrides": {
+    "antigravity": {
+      "home": {
+        "entryPath": "mcpServers",
+        "allowedFields": ["command", "args", "env"],
+        "writable": true,
+        "unknownFieldPolicy": "reject"
+      }
+    },
     "claude": {
       "home": {
         "entryPath": "mcpServers",
@@ -435,6 +454,22 @@
     }
   },
   "landings": [
+    {
+      "clientId": "antigravity",
+      "scope": "home",
+      "file": ".gemini/config/mcp_config.json",
+      "format": "json",
+      "entryPath": "mcpServers",
+      "allowedFields": ["command", "args", "env"],
+      "requiredFields": [],
+      "requiresRootKeys": [],
+      "unknownFieldPolicy": "reject",
+      "unverifiedFields": [],
+      "writable": true,
+      "registered": true,
+      "createIfMissing": true,
+      "note": ""
+    },
     {
       "clientId": "claude",
       "scope": "home",

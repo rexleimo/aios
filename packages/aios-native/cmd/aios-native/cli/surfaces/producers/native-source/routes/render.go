@@ -19,6 +19,18 @@ type Catalog struct {
 	Commands []Definition
 }
 
+func ShellArg(value string) string {
+	if value == "$PWD" || value == "${PWD##*/}" {
+		return `"` + value + `"`
+	}
+	if value != "" && strings.IndexFunc(value, func(r rune) bool {
+		return !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./:@=-", r)
+	}) < 0 {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+}
+
 func Load(root string) (*Catalog, error) {
 	file := root + "/scripts/lib/clients/native/routing/route-commands/constants.mjs"
 	raw, err := catalog.Declaration(file, "CLIENT_LAYOUTS")

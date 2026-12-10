@@ -33,20 +33,31 @@ func Plan(ctx context.Context, root, target, home string, homes, env map[string]
 		switch definition.Route {
 		case "single", "plan":
 		default:
-			command, err = bind(ctx, "ctx-agent", Arguments(client, layout, definition.Route))
-			if err != nil {
-				return nil, err
+			args := Arguments(client, layout, definition.Route)
+			if bind == nil {
+				// The release installer still writes these launchers. Render their
+				// exact text for inspection without invoking the compatibility runtime.
+				parts := []string{"node", ShellArg(filepath.Join(root, "scripts", "ctx-agent.mjs"))}
+				for _, arg := range args {
+					parts = append(parts, ShellArg(arg))
+				}
+				command = strings.Join(parts, " ")
+			} else {
+				command, err = bind(ctx, "ctx-agent", args)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 		body := Render(client.ID, layout, definition, command)
-		if definition.Route == "single" {
+		if bind != nil && definition.Route == "single" {
 			command, err = bind(ctx, "plan", []string{"auto-gate", "--task", "<task arguments>", "--client", client.ID})
 			if err != nil {
 				return nil, err
 			}
 			body = strings.ReplaceAll(body, `aios plan auto-gate --task "<task arguments>" --client `+client.ID, command)
 		}
-		if definition.Route == "plan" {
+		if bind != nil && definition.Route == "plan" {
 			command, err = bind(ctx, "plan", []string{"start", "--title", "<short-title>", "--task", "<task arguments>", "--client", client.ID})
 			if err != nil {
 				return nil, err
@@ -59,11 +70,11 @@ func Plan(ctx context.Context, root, target, home string, homes, env map[string]
 			body = strings.ReplaceAll(body, "aios plan set-status --status done", command)
 		}
 		file := filepath.Join(clientHome, layout.CommandDir, definition.Route+"."+layout.Extension)
-		relative, err := filepath.Rel(target, file)
-		if err != nil {
-			return nil, err
+		// Client homes and the diagnosed workspace can live on different volumes.
+		if relative, err := filepath.Rel(target, file); err == nil {
+			file = relative
 		}
-		out = append(out, p.Operation{Kind: FileKind, TargetPath: relative, Content: v.NewString(body)})
+		out = append(out, p.Operation{Kind: FileKind, TargetPath: file, Content: v.NewString(body)})
 	}
 	return out, nil
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { t } from '../../../i18n/t.mjs';
-import { ArrowRight, Check, FileText, Layers3, History, Star } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Check, Clipboard, FileText, Layers3, History, Star } from 'lucide-react';
 import { MEMO_SCOPE_LABELS, claimStatusLabel, type FactMemory } from '../../../lib/console-facts';
 import { Badge, Button } from '../console-ui';
 
@@ -22,7 +23,17 @@ export function MemoryDetail({
   onUpdate: () => void;
   onFollow: (id: string) => void;
 }) {
+  const [copied, setCopied] = useState(false);
   const relation = memory.supersededBy[0];
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(t('memory.copyPrompt', { value0: memory.excerpt }));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -81,6 +92,10 @@ export function MemoryDetail({
         </p>
       </details>
       <div className="mt-6 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => void copyPrompt()}>
+          <Clipboard size={14} />
+          {copied ? t('memory.copied') : t('memory.copyToAgent')}
+        </Button>
         <Button size="sm" variant="outline" onClick={onUseful} disabled={useful || busy}>
           {useful ? <Check size={14} /> : <Star size={14} />}
           {useful ? t("已标记有用") : busy ? t("执行中") : t("这条有用")}

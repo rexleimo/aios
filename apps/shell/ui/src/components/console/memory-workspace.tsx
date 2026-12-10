@@ -2,6 +2,7 @@
 
 import { t } from '../../i18n/t.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../../i18n/provider';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,9 +16,10 @@ import {
 } from 'lucide-react';
 
 import { MEMO_SCOPE_LABELS, type ConsoleFacts, type FactMemory } from '../../lib/console-facts';
-import { Badge, Button, Empty, Field, Heading, Input, Modal, Textarea } from './console-ui';
+import { Badge, Button, Empty, Field, Input, Modal, Panel, Textarea } from './console-ui';
 import { MemoryDetail } from './flows/memory-detail';
 import { ProjectButton } from './flows/project-button';
+import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
 
 /** 列表上的筛选片：每一个都对应 events.jsonl 里真实存在的字段值，不是造出来的分类。 */
 const FACETS: Array<[string, string, (memory: FactMemory) => boolean]> = [
@@ -25,11 +27,39 @@ const FACETS: Array<[string, string, (memory: FactMemory) => boolean]> = [
   ['checkpoint', t("里程碑"), (memory) => memory.checkpoint],
   ['verified', t("已验证"), (memory) => memory.claimStatus === 'verified'],
   ['unclaimed', t("未标注"), (memory) => memory.claimStatus === null],
-  ['shared', t("项目内共享"), (memory) => memory.scope === 'project_shared'],
-  ['private', t("仅本代理"), (memory) => memory.scope === 'agent_private'],
 ];
 
 export function MemoryWorkspace({
+  facts,
+  target,
+  sub = 'list',
+  navigate,
+}: {
+  facts: ConsoleFacts;
+  target: { id: string; nonce: number };
+  sub?: string;
+  navigate: (view: 'memory', sub: string) => void;
+}) {
+  const t = useT();
+  const tabs = [
+    { id: 'list', label: t('列表'), href: '/memory' },
+    { id: 'storage', label: t('存储与预算'), href: '/memory/storage' },
+  ];
+  return (
+    <>
+      <SectionHeader
+        eyebrow={t('console.eyebrow.memory')}
+        title={t('经验留下来，下一次接着用。')}
+        description={sub === 'storage' ? t('memory.storageDescription') : t('本机 {value0} 条记忆记录。', { value0: facts.memoryTotals?.events ?? facts.memories.length })}
+        action={sub === 'list' ? <Button variant="outline" onClick={() => window.location.reload()}><Gauge size={15} />{t('重新采集')}</Button> : undefined}
+      />
+      <SubNav ariaLabel={t('记忆导航')} items={tabs} current={sub === 'storage' ? 'storage' : 'list'} onNavigate={(next) => navigate('memory', next)} />
+      {sub === 'storage' ? <MemoryStorage facts={facts} /> : <MemoryList facts={facts} target={target} />}
+    </>
+  );
+}
+
+function MemoryList({
   facts,
   target,
 }: {
@@ -145,76 +175,10 @@ export function MemoryWorkspace({
     }
   }
 
-  const pinnedBudget = facts.memoryPinnedBudget?.[0] ?? null;
-
   return (
     <>
-      <Heading
-        eyebrow="PROJECT MEMORY"
-        title={t("经验留下来，下一次接着用。")}
-        description={t("本机 {value0} 条记忆记录，按它们真实存在的命名空间与适用范围组织。", { value0: facts.memoryTotals?.events ?? facts.memories.length })}
-        actions={
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            <Gauge size={15} />
-            
-            {t("重新采集")}
-          </Button>
-        }
-      />
-      <div className="mb-5 flex items-center gap-2 text-xs leading-5 text-rex-text-muted">
-        <ShieldCheck size={15} className="shrink-0 text-rex-cyan" />
-        
-        {t("记忆按 space 与 scope 陈列；顶部的项目选择器只决定配置目标，不筛记忆——memo 存储里没有按项目分栏这回事。")}
-      </div>
-      <div className="grid min-h-[570px] overflow-hidden rounded-2xl border border-rex-border bg-rex-bg lg:grid-cols-[190px_minmax(0,1fr)] xl:grid-cols-[190px_minmax(260px,.95fr)_minmax(300px,1.15fr)]">
-        <aside
-          aria-label={t("记忆命名空间")}
-          className="border-b border-rex-border bg-rex-panel/40 p-3 lg:border-r lg:border-b-0"
-        >
-          <p className="px-2 pt-2 pb-4 text-[11px] font-medium tracking-wide text-rex-text-muted">{t("阅读范围")}</p>
-          <div className="flex flex-wrap gap-1 lg:flex-col">
-            <ProjectButton name={t("全部 space")} active={space === 'all'} onClick={() => chooseSpace('all')} />
-            {facts.memorySpaces.map((entry) => {
-              const spaceKey = String(entry.space ?? entry.spaceKey ?? '');
-              return (
-                <ProjectButton
-                  key={spaceKey}
-                  name={spaceKey}
-                  description={t("{value0} 条 · {value1} KB", { value0: entry.events, value1: Math.round(Number(entry.chars ?? 0) / 1024) })}
-                  active={spaceKey === space}
-                  onClick={() => chooseSpace(spaceKey)}
-                />
-              );
-            })}
-          </div>
-          {facts.memorySpaces.length === 0 && (
-            <p className="mt-3 px-2 text-[11px] leading-5 text-rex-text-muted">
-              {facts.degraded.some((entry) => entry.item === 'memoryReport')
-                ? t("命名空间没读到：{value0}", { value0: facts.degraded.find((entry) => entry.item === 'memoryReport')?.error })
-                : t("本机没有记忆命名空间。")}
-            </p>
-          )}
-          {pinnedBudget && (
-            <div className="mt-5 rounded-lg border border-rex-border bg-rex-bg p-3 text-[11px] leading-5 text-rex-text-muted">
-              <p className="font-medium text-rex-text-body">{t("常驻记忆预算")}</p>
-              <p>
-                {pinnedBudget.chars} / {pinnedBudget.maxChars}  {t("字符")}
-              </p>
-              {pinnedBudget.truncated === true && (
-                <p className="mt-1 flex items-start gap-1.5 text-rex-danger">
-                  <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                  
-                  {t("已超出并被截断：常驻窗口只装得下一部分。")}
-                </p>
-              )}
-            </div>
-          )}
-          <p className="mt-5 px-2 text-[11px] leading-5 text-rex-text-muted">
-            
-            {t("出处：")}{facts.sources.find((source) => source.field === 'memories')?.origin ?? t("未记录")}
-          </p>
-        </aside>
-        <section aria-label={t("记忆列表")} className="min-w-0 border-b border-rex-border xl:border-r xl:border-b-0">
+      <div className="grid min-h-[570px] overflow-hidden rounded-2xl border border-rex-border bg-rex-bg lg:grid-cols-[minmax(0,1fr)_minmax(320px,1.05fr)]">
+        <section aria-label={t("记忆列表")} className="min-w-0 border-b border-rex-border lg:border-r lg:border-b-0">
           <div className="border-b border-rex-border p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="truncate text-sm font-semibold">
@@ -328,7 +292,7 @@ export function MemoryWorkspace({
             </ul>
           )}
         </section>
-        <section aria-label={t("记忆详情")} className="min-w-0 p-6 lg:col-span-2 xl:col-span-1">
+        <section aria-label={t("记忆详情")} className="min-w-0 p-6">
           {!selected ? (
             <Empty icon={FileText} title={t("让记忆有来有回")}>
               
@@ -384,5 +348,36 @@ export function MemoryWorkspace({
         </div>
       </Modal>
     </>
+  );
+}
+
+function MemoryStorage({ facts }: { facts: ConsoleFacts }) {
+  const t = useT();
+  const pinnedBudget = facts.memoryPinnedBudget?.[0] ?? null;
+  return (
+    <div className="space-y-5">
+      <Panel className="p-5">
+        <h2 className="text-sm font-semibold">{t('memory.storageSpaces')}</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {facts.memorySpaces.map((entry) => (
+            <div key={entry.spaceKey} className="rounded-lg border border-rex-border bg-rex-panel/40 p-4">
+              <p className="font-medium">{entry.space}</p>
+              <p className="mt-2 text-xs text-rex-text-muted">{entry.events} {t('条')} · {Math.round(Number(entry.chars ?? 0) / 1024)} KB</p>
+            </div>
+          ))}
+          {facts.memorySpaces.length === 0 && <p className="text-xs text-rex-text-muted">{t('memory.noSpaces')}</p>}
+        </div>
+      </Panel>
+      <Panel className="p-5">
+        <h2 className="text-sm font-semibold">{t('常驻记忆预算')}</h2>
+        {pinnedBudget ? <p className="mt-2 text-sm text-rex-text-muted">{pinnedBudget.chars} / {pinnedBudget.maxChars} {t('字符')}{pinnedBudget.truncated ? ` · ${t('memory.budgetTruncated')}` : ''}</p> : <p className="mt-2 text-xs text-rex-text-muted">{t('memory.budgetUnavailable')}</p>}
+      </Panel>
+      <SectionDetails>
+        <div className="space-y-3">
+          <p><ShieldCheck size={14} className="mr-1 inline text-rex-cyan" />{t('memory.storageExplanation')}</p>
+          <p>{t('出处：')}{facts.sources.find((source) => source.field === 'memories')?.origin ?? t('未记录')}</p>
+        </div>
+      </SectionDetails>
+    </div>
   );
 }

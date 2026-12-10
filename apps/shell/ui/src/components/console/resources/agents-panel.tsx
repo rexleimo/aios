@@ -30,8 +30,8 @@ export function AgentsPanel() {
   }
   return (
     <>
-      <Heading eyebrow="SUBAGENTS" title={t("角色目录与证据，不是正在运行的代理。")}
-        description={t("来自 aios agents list --json。当前管理接口只提供目录读取和 doctor；不提供安装、编辑、删除或启动。")}
+      <Heading eyebrow={t('console.eyebrow.subagents')} title={t("角色目录与证据，不是正在运行的代理。")}
+        description={t('resources.agents.lead')}
         actions={<><Button variant="outline" onClick={refresh} disabled={state.status === 'loading' || running}>{t("刷新角色目录")}</Button>
           <Button onClick={diagnose} disabled={state.status !== 'ready' || running}>{running ? t("正在体检…") : t("运行角色体检")}</Button></>} />
       <Panel className="mb-4 space-y-2 p-4 text-xs leading-6 text-rex-text-muted">

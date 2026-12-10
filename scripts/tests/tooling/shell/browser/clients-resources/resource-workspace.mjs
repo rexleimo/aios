@@ -66,7 +66,7 @@ export async function runResourceBrowserChecks(t, { fixture, baseUrl }) {
     await page.getByRole('tab', { name: 'Subagents', exact: true }).click();
     await visible(page, page.getByText('体检完成：1 个角色被阻止参与实时工作流。', { exact: true }));
     assert.deepEqual(state.manageReads, reads, 'visited panels retain their read state when changing resource tabs');
-    assert.equal(new URL(page.url()).pathname, '/mcp');
+    assert.equal(new URL(page.url()).pathname, '/mcp/subagents');
     assert.deepEqual(state.gatewayActions, []);
     assert.deepEqual(state.clientActions, []);
     await noPageOverflow(page);
