@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/usage"
 )
 
 const maxSSEScanToken = 1 << 20 // 1 MiB max SSE line
@@ -21,6 +23,10 @@ type sseFrame struct{ Event, Data string }
 // StreamResponse relays an upstream SSE stream to w, translating frames when
 // from != to and aborting immediately if ctx is cancelled (zero goroutine leaks).
 func StreamResponse(ctx context.Context, w http.ResponseWriter, upstream io.ReadCloser, from, to registry.Protocol, model string, maskStore *MaskStore) error {
+	return streamResponse(ctx, w, upstream, from, to, model, maskStore, nil)
+}
+
+func streamResponse(ctx context.Context, w http.ResponseWriter, upstream io.ReadCloser, from, to registry.Protocol, model string, maskStore *MaskStore, observer *usage.Observer) error {
 	stopCancel := context.AfterFunc(ctx, func() { _ = upstream.Close() })
 	defer stopCancel()
 	defer upstream.Close()
@@ -36,23 +42,38 @@ func StreamResponse(ctx context.Context, w http.ResponseWriter, upstream io.Read
 	}
 	flush()
 	if from == to {
-		return relayPassthroughSSE(ctx, w, flush, upstream, maskStore)
+		return relayPassthroughSSE(ctx, w, flush, upstream, maskStore, observer)
 	}
-	return relayTranslatedSSE(ctx, w, flush, upstream, from, to, model, maskStore)
+	return relayTranslatedSSE(ctx, w, flush, upstream, from, to, model, maskStore, observer)
 }
 
-func relayPassthroughSSE(ctx context.Context, w io.Writer, flush func(), upstream io.Reader, maskStore *MaskStore) error {
+func relayPassthroughSSE(ctx context.Context, w io.Writer, flush func(), upstream io.Reader, maskStore *MaskStore, observer *usage.Observer) error {
 	reader := bufio.NewReaderSize(upstream, 4096)
+	masked := maskStore != nil && maskStore.Len() > 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, err := reader.ReadString('\n')
+		// Borrow the reader buffer for normal events. Reassemble long lines
+		// before unmasking so a split placeholder cannot escape restoration.
+		line, err := reader.ReadSlice('\n')
+		if errors.Is(err, bufio.ErrBufferFull) {
+			prefix := bytes.Clone(line)
+			var tail []byte
+			tail, err = reader.ReadBytes('\n')
+			line = append(prefix, tail...)
+		}
 		if len(line) > 0 {
-			if _, wErr := io.WriteString(w, UnmaskText(line, maskStore)); wErr != nil {
+			if data, ok := bytes.CutPrefix(line, []byte("data:")); ok {
+				observer.Observe(data, true)
+			}
+			if masked {
+				line = []byte(UnmaskText(string(line), maskStore))
+			}
+			if _, wErr := w.Write(line); wErr != nil {
 				return wErr
 			}
-			if line == "\n" || line == "\r\n" {
+			if bytes.Equal(line, []byte("\n")) || bytes.Equal(line, []byte("\r\n")) {
 				flush()
 			}
 		}
@@ -66,7 +87,7 @@ func relayPassthroughSSE(ctx context.Context, w io.Writer, flush func(), upstrea
 	}
 }
 
-func relayTranslatedSSE(ctx context.Context, w io.Writer, flush func(), upstream io.Reader, from, to registry.Protocol, model string, maskStore *MaskStore) error {
+func relayTranslatedSSE(ctx context.Context, w io.Writer, flush func(), upstream io.Reader, from, to registry.Protocol, model string, maskStore *MaskStore, observer *usage.Observer) error {
 	scanner := bufio.NewScanner(upstream)
 	scanner.Buffer(make([]byte, 4096), maxSSEScanToken)
 	emitter := newSSEEmitter(w, flush, to, model, maskStore)
@@ -78,6 +99,7 @@ func relayTranslatedSSE(ctx context.Context, w io.Writer, flush func(), upstream
 			return nil
 		}
 		frame := sseFrame{Event: eventName, Data: strings.Join(dataLines, "\n")}
+		observer.Observe([]byte(frame.Data), true)
 		eventName, dataLines = "", dataLines[:0]
 		return emitter.consume(from, frame)
 	}

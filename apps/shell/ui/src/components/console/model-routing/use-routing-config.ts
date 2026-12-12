@@ -5,7 +5,7 @@ import { t } from '../../../i18n/t.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntentRouting, ModelOption } from './intent-routing-section';
 import type { Feedback } from '../console-ui';
-import { migrateEditableTargets, migrateTargetRefs, routingTargetReferences, toModelBindings, toModelCatalog, toRoutingTargets } from '../../../lib/config/model-routing.mjs';
+import { migrateEditableTargets, migrateTargetRefs, routingTargetReferences, serializeTargetRef, toModelBindings, toModelCatalog, toRoutingTargets } from '../../../lib/config/model-routing.mjs';
 import { describePolicyChanges, inheritPolicyDocument, projectPolicyAssignment, toPolicyContext } from '../../../lib/config/routing-policy.mjs';
 
 export interface RoutingProvider {
@@ -27,6 +27,7 @@ export interface RoutingProvider {
   accounts?: { id: string; apiKeyEnv: string; apiKey?: string }[];
 }
 export interface CustomModel {
+  pricingUsdPerMillion?: { input: number; output: number; cached?: number; cacheWrite?: number } | null;
   id: string;
   label: string;
   protocols: string[];
@@ -248,8 +249,29 @@ export function useRoutingConfig() {
     { role, clientId }
   );
   const changes: string[] = describePolicyChanges(saved, editable);
+  // Use the same validated candidates and canonical references as the assignment editor.
+  const active = editable?.activeModel ?? '';
+  const persisted = saved?.activeModel ?? '';
+  const target = targets.find(item => item.id === active);
+  function chooseDefault(activeModel: string) {
+    setFeedback(null);
+    setEditable(previous => previous ? { ...previous, activeModel } : previous);
+  }
+  const chatDefault = {
+    active,
+    persisted,
+    savedModels: models,
+    label: active === 'auto' ? t("自动选择") : target?.label,
+    provider: target?.provider,
+    changed: active !== persisted,
+    onlyChange: active !== persisted && JSON.stringify({ ...editable, activeModel: persisted }) === JSON.stringify(saved),
+    choices: new Map(draftModels.map(model => [model.id, serializeTargetRef({ kind: 'model', id: model.id }) as string])),
+    choose: chooseDefault,
+    undo: () => chooseDefault(persisted),
+  };
   return {
     editable,
+    chatDefault,
     auto,
     models: draftModels,
     targets,

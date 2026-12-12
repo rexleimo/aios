@@ -33,7 +33,7 @@ async function runLegacyControlBrowserChecks(t, { fixture, baseUrl }) {
   await t.test('legacy connect keeps the confirmed revision and port after polling replaces status', async st => {
     const { page, state } = await fixture(st, { gatewayStatus: { running: true, ready: true } });
     await page.goto(`${baseUrl}/routing`);
-    await visible(page, page.getByText('运行时就绪：可路由 2 个模型', { exact: true }));
+    await visible(page, page.getByText('路由状态：可路由 2 个模型', { exact: true }));
     const approved = { action: 'connect', confirm: true, client: 'codex', port: 3127, expectedRevision: state.catalogHash, target: 'auto' };
     await pickAgentModel(page, 'Codex', /AIOS Auto/u);
     const dialog = page.getByRole('dialog');
@@ -64,7 +64,7 @@ async function runLegacyControlBrowserChecks(t, { fixture, baseUrl }) {
       const gatewayStatus = { running: true, ready: true, ...(label === 'refresh error' ? {} : { configuredRevision }) };
       const { page, state } = await fixture(st, { gatewayStatus });
       await page.goto(`${baseUrl}/routing`);
-      await visible(page, page.getByText('运行时就绪：可路由 2 个模型', { exact: true }));
+      await visible(page, page.getByText('路由状态：可路由 2 个模型', { exact: true }));
       if (label === 'refresh error') {
         state.failGatewayRead = 503;
         await page.waitForResponse(response => response.url().endsWith('/api/model-routing/gateway') && response.status() === 503);
@@ -120,6 +120,158 @@ export async function runGatewayBrowserChecks(t, { baseUrl, token }) {
   await runResourceBrowserChecks(t, { fixture, baseUrl });
   await runRoutingProfileBrowserChecks(t, { fixture, baseUrl });
   await runLegacyControlBrowserChecks(t, { fixture, baseUrl });
+
+  await t.test('daily model overview separates the last route, loaded default and reversible change', async st => {
+    const model = (id, label, enabled = true) => ({ id, label, enabled, provider: 'fixture', protocols: ['openai-chat'], source: 'discovered' });
+    const { page, state, saved } = await fixture(st, {
+      configuration: {
+        models: [model('model-alpha', 'Alpha'), model('fixture/beta', 'Beta'), model('paused', 'Paused', false)],
+        editable: { activeModel: 'model-alpha', clientDefaults: { codex: 'model-alpha' } },
+      },
+      gatewayStatus: { running: true, managed: true, ready: true, configuredModelCount: 2, defaultRouteReady: true, loadedRevision: '1'.padStart(64, '0') },
+      viewport: { width: 390, height: 820 },
+    });
+    state.recent = [{ at: '2026-12-11T16:20:00Z', modelId: 'fixture/beta', providerId: 'fixture', clientId: 'codex', status: 200 }];
+    await page.goto(`${baseUrl}/routing`);
+    await visible(page, page.getByText('路由状态：可路由 2 个模型', { exact: true }));
+    const panel = page.getByRole('region', { name: '普通对话模型' });
+    assert.equal(await panel.count(), 1, 'overview must show the current model without opening assignments');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await visible(page, panel.getByText('Alpha', { exact: true }));
+    await visible(page, panel.getByText('已加载', { exact: true }));
+    await visible(page, panel.getByText('Beta', { exact: true }));
+    await visible(page, panel.getByText(/Codex.*200/));
+    await noPageOverflow(page);
+    const dialog = page.getByRole('dialog');
+    async function selectBeta() {
+      await button('切换模型').click();
+      assert.equal(await dialog.getByRole('radio').count(), 2);
+      await dialog.getByRole('searchbox').fill('BeTA');
+      assert.equal(await dialog.getByRole('radio').count(), 1);
+      await dialog.getByRole('radio', { name: /Beta/ }).click();
+      await noPageOverflow(page);
+      await dialog.getByRole('button', { name: '确认选择' }).click();
+      await visible(page, panel.getByText('待保存', { exact: true }));
+      await visible(page, panel.getByText('当前加载的默认模型：Alpha', { exact: true }));
+      await visible(page, panel.getByText('保存后需重启网关，新模型才会生效。', { exact: true }));
+      assert.equal(await button('保存全部修改').count(), 0);
+    }
+    await selectBeta();
+    await panel.getByRole('button', { name: '撤销切换' }).click();
+    await visible(page, panel.getByText('已加载', { exact: true }));
+    assert.equal(state.writes.length, 0);
+    await page.setViewportSize({ width: 1440, height: 920 });
+    await selectBeta();
+    state.gatewayStatus.needsReload = true;
+    await panel.getByRole('button', { name: '保存切换' }).click();
+    await visible(page, panel.getByText('待重新加载', { exact: true }));
+    await visible(page, panel.getByText('当前加载的默认模型：Alpha', { exact: true }));
+    assert.equal(saved().activeModel, 'model:fixture%2Fbeta');
+    assert.equal(saved().clientDefaults.codex, 'model:model-alpha');
+    assert.equal(state.writes.length, 1);
+    assert.deepEqual(state.gatewayActions, []);
+    state.gatewayStatus.needsReload = false;
+    state.gatewayStatus.loadedRevision = state.catalogHash;
+    state.recent = [{ clientId: 'claude', modelId: 'model-alpha', status: 502 }];
+    await visible(page, panel.getByText('已加载', { exact: true }));
+    await visible(page, panel.getByText(/Claude Code.*502/));
+    state.catalogHash = '9'.repeat(64);
+    await visible(page, panel.getByText('配置已在别处修改', { exact: true }));
+    assert.equal(await button('切换模型').count(), 0);
+  });
+
+  await t.test('local model preview reads on demand and stages one exact model only after confirmation', async st => {
+    const { page, state, saved } = await fixture(st, { empty: true, viewport: { width: 390, height: 820 } });
+    let reads = 0;
+    await page.route('**/api/model-routing/models/local', route => {
+      reads++;
+      assert.equal(route.request().method(), 'GET');
+      return route.fulfill(reads === 1
+        ? { json: { models: [] } }
+        : { json: { models: ['Demo/Alpha', 'Org/Case-Sensitive'] } });
+    });
+    await page.goto(`${baseUrl}/routing`);
+    await visible(page, page.getByText('还没有可选模型', { exact: true }));
+    const button = name => page.getByRole('button', { name, exact: true });
+    const preview = button('读取本机模型');
+    assert.equal(reads, 0);
+    assert.equal(await preview.count(), 1, 'preview is available before saving a provider');
+    await preview.click();
+    const dialog = page.getByRole('dialog');
+    await visible(page, dialog.getByText(/没有返回模型/));
+    await dialog.getByRole('button', { name: '重试', exact: true }).click();
+    const stage = dialog.getByRole('button', { name: '加入草稿并设为默认', exact: true });
+    await visible(page, dialog.getByText('Demo/Alpha', { exact: true }));
+    assert.equal(await stage.isDisabled(), true);
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await button('保存全部修改').count(), 0);
+    await preview.click();
+    await dialog.getByRole('searchbox').fill('case');
+    assert.equal(await dialog.getByText('Demo/Alpha', { exact: true }).count(), 0);
+    await dialog.getByText('Org/Case-Sensitive', { exact: true }).click();
+    await noPageOverflow(page);
+    await stage.click();
+    await visible(page, page.getByText('待保存的普通对话默认模型：Org/Case-Sensitive', { exact: true }));
+    assert.equal(state.writes.length, 0);
+    assert.equal(reads, 3);
+    await button('放弃修改').click();
+    await button('确认放弃修改').click();
+    await preview.click();
+    await dialog.getByText('Org/Case-Sensitive', { exact: true }).click();
+    await stage.click();
+    await button('保存全部修改').click();
+    await visible(page, page.getByText('与已读取配置一致', { exact: true }));
+    assert.equal(saved().providers[0].baseUrl, 'http://127.0.0.1:3425/v1');
+    assert.equal(saved().providers[0].authMode, 'none');
+    assert.equal(saved().customModels.length, 1);
+    assert.equal(saved().customModels[0].upstreamModel, 'Org/Case-Sensitive');
+    assert.equal(saved().activeModel, 'model:magpie%2Forg%2Fcase-sensitive');
+    assert.deepEqual(state.gatewayActions, []);
+    assert.equal(state.refreshes, 0);
+  });
+
+  await t.test('gateway journey sets a normal chat default in the provider list without saving or writing client settings', async st => {
+    const model = (id, label, enabled = true) => ({ id, label, enabled, provider: 'fixture', protocols: ['openai-chat'], source: 'discovered' });
+    const { page, state, saved } = await fixture(st, {
+      configuration: {
+        models: [model('model-alpha', 'Alpha'), model('fixture/beta', 'Beta'), model('paused', 'Paused', false)],
+        editable: { activeModel: 'model-alpha', matrix: { default: { implementer: 'model-alpha' }, clients: {} } },
+      },
+      viewport: { width: 390, height: 900 },
+    });
+    await page.goto(`${baseUrl}/routing/providers`);
+    const nav = page.getByRole('navigation', { name: '网关工作区' });
+    const list = page.getByRole('list', { name: 'fixture 模型', exact: true });
+    await visible(page, list);
+    const row = label => list.getByRole('listitem').filter({ hasText: label });
+    const select = row('Beta').getByRole('button', { name: /设为默认/ });
+    assert.equal(await select.count(), 1, 'a routable model can be selected where it was discovered');
+    assert.equal(await row('Paused').getByRole('button', { name: /设为默认/ }).count(), 0);
+    await select.click();
+    await visible(page, row('Beta').getByText('默认模型', { exact: true }));
+    await visible(page, page.getByText('待保存的普通对话默认模型：Beta', { exact: true }));
+    await page.getByRole('button', { name: '撤销默认选择', exact: true }).click();
+    await visible(page, row('Alpha').getByText('默认模型', { exact: true }));
+    await select.click();
+    await noPageOverflow(page);
+    assert.equal(state.writes.length, 0);
+    await page.getByRole('button', { name: '放弃修改', exact: true }).click();
+    await page.getByRole('button', { name: '确认放弃修改' }).click();
+    await visible(page, row('Alpha').getByText('默认模型', { exact: true }));
+    await select.click();
+    await nav.getByRole('button', { name: /模型分配/ }).click();
+    await visible(page, page.getByRole('heading', { name: '默认分配', exact: true }));
+    assert.match(await assignmentRow(page, '普通对话').innerText(), /Beta/u);
+    assert.equal(state.writes.length, 0);
+    await page.getByRole('button', { name: '保存全部修改', exact: true }).click();
+    await visible(page, page.getByText('与已读取配置一致', { exact: true }));
+    assert.equal(saved().activeModel, 'model:fixture%2Fbeta');
+    assert.equal(saved().matrix.default.implementer, 'model:model-alpha');
+    assert.deepEqual(state.gatewayActions, []);
+    await page.getByRole('button', { name: '检查运行与接入' }).click();
+    await visible(page, page.getByRole('heading', { name: '本地网关', exact: true }));
+    assert.deepEqual(state.gatewayActions, []);
+  });
 
   await t.test('gateway draft survives sections, history, other views and ws deep links', async st => {
     const { page, state, saved } = await fixture(st);
@@ -250,14 +402,16 @@ export async function runGatewayBrowserChecks(t, { baseUrl, token }) {
       await page.goto(`${baseUrl}/routing`);
       // The compact overview states model access via the runtime-ready badge + one-line summary;
       // the old "尚未配置模型访问" heading panel was removed to shorten the page.
-      await visible(page, page.getByText('运行时就绪：监听已启动，但尚无模型访问配置', { exact: true }));
+      await visible(page, page.getByText('路由状态：监听已启动，但尚无模型访问配置', { exact: true }));
       await visible(page, page.getByRole('list', { name: '接入步骤' }).getByText('配置模型来源', { exact: true }));
-      await visible(page, page.getByText('运行时就绪：监听已启动，但尚无模型访问配置', { exact: true }));
-      for (const picker of await page.getByRole('combobox', { name: /接入模型$/u }).all()) {
-        if ((await picker.innerText()).includes('断开并还原配置')) assert.equal(await picker.isDisabled(), true);
-      }
+      const codex = page.getByRole('combobox', { name: 'Codex 接入模型' });
+      assert.equal(await codex.innerText(), '未接入');
+      assert.equal(await codex.isDisabled(), true);
       await noPageOverflow(page);
       if (artifacts) await page.screenshot({ path: path.join(artifacts, `gateway-empty-overview-${width}.png`), fullPage: true });
+      await page.getByRole('button', { name: '配置模型来源', exact: true }).click();
+      await visible(page, page.getByText('添加第一个模型来源', { exact: true }));
+      assert.equal(state.gatewayActions.length, 0);
       await page.getByRole('navigation', { name: '网关工作区' }).getByRole('button', { name: /模型分配/ }).click();
       await visible(page, page.getByRole('heading', { name: '尚无可路由模型', exact: true }));
       assert.equal(await assignmentRow(page, '实现').getByRole('button', { name: '修改', exact: true }).isDisabled(), true);
@@ -284,11 +438,41 @@ export async function runGatewayBrowserChecks(t, { baseUrl, token }) {
     assert.equal(saved().customModels[0].upstreamModel, 'Org/Model-Instruct');
     assert.equal(saved().customModels[0].provider, 'local');
     await page.getByRole('navigation', { name: '网关工作区' }).getByRole('button', { name: /运行总览/ }).click();
-    await visible(page, page.getByText('运行时就绪：监听已启动，但尚无模型访问配置', { exact: true }));
+    await visible(page, page.getByText('路由状态：监听已启动，但尚无模型访问配置', { exact: true }));
     assert.equal(state.gatewayActions.length, 0, 'saved models must not imply a restarted or connected runtime');
     assert.equal(state.refreshes, 0, 'manual setup must not make an implicit discovery request');
     await noPageOverflow(page);
     assert.equal(await page.evaluate(() => document.getAnimations().filter(animation => animation.playState === 'running').length), 0);
+  });
+
+  await t.test('gateway guide navigates to the blocking step without choosing a client', async st => {
+    const { page, state } = await fixture(st, {
+      gatewayStatus: { running: true, ready: true, managed: true, pid: 123, configuredModelCount: 2, defaultRouteReady: false },
+      connectionOverrides: { claude: { connected: false } },
+    });
+    const button = name => page.getByRole('button', { name, exact: true });
+    const overview = async () => page.goto(`${baseUrl}/routing`);
+    await overview();
+    await button('设置默认模型').click();
+    await visible(page, page.getByRole('heading', { name: '默认分配', exact: true }));
+    state.gatewayStatus.defaultRouteReady = true;
+    await overview();
+    await button('接入第一个客户端').click();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    const picker = page.getByRole('combobox', { name: 'Codex 接入模型' });
+    await pickAgentModel(page, 'Codex', /Alpha/u);
+    await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await picker.innerText(), '选择模型接入');
+    state.gatewayStatus.needsReload = true;
+    await overview();
+    await button('重启并加载配置').click();
+    await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await picker.isDisabled(), true);
+    assert.deepEqual(state.gatewayActions, []);
+    await button('重启并加载配置').click();
+    await button('确认重启').click();
+    await visible(page, page.getByText('已重新启动，加载结果见运行状态。', { exact: true }));
+    assert.deepEqual(state.gatewayActions, [{ action: 'stop', confirm: true }, { action: 'start', confirm: true, port: 3127 }]);
   });
 
   await t.test('runtime control is confirmed and separate from traffic; request filters preserve totals', async st => {

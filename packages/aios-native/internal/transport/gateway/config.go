@@ -5,6 +5,7 @@
 package gateway
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/intent"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/usage"
 )
 
 // RouteError represents a structured routing/validation error with HTTP status.
@@ -44,6 +46,9 @@ type RouteCandidate struct {
 	NeedsTranslation                   bool
 	Reason                             string
 	intent                             *intent.Result
+	pricing                            *usage.Rates
+	baselineModel                      string
+	baselineRates                      *usage.Rates
 }
 
 // ModelEntry represents an item returned by GET /v1/models.
@@ -58,11 +63,14 @@ type ModelEntry struct {
 
 // HealthStatus reports gateway readiness counts.
 type HealthStatus struct {
-	OK               bool   `json:"ok"`
-	Ready            bool   `json:"ready"`
-	ConfiguredModels int    `json:"configuredModels"`
-	ReadyModels      int    `json:"readyModels"`
-	Code             string `json:"code,omitempty"`
+	LoadedRevision    string          `json:"loadedRevision,omitempty"`
+	DefaultRouteReady bool            `json:"defaultRouteReady"`
+	ClientRoutes      map[string]bool `json:"clientRoutes,omitempty"`
+	OK                bool            `json:"ok"`
+	Ready             bool            `json:"ready"`
+	ConfiguredModels  int             `json:"configuredModels"`
+	ReadyModels       int             `json:"readyModels"`
+	Code              string          `json:"code,omitempty"`
 }
 
 const (
@@ -75,6 +83,7 @@ const (
 
 // Config configures the model-router HTTP/SSE gateway.
 type Config struct {
+	loadedRevision   string
 	Host             string                    `json:"host,omitempty"`
 	Port             int                       `json:"port,omitempty"`
 	RequestTimeout   time.Duration             `json:"-"`
@@ -133,24 +142,34 @@ type AccountConfig struct {
 
 // ModelConfig binds a logical model ID to a provider, protocol(s), and optional fallbacks.
 type ModelConfig struct {
-	ID            string   `json:"id,omitempty"`
-	Name          string   `json:"name,omitempty"`
-	Label         string   `json:"label,omitempty"`
-	Provider      string   `json:"provider"`
-	UpstreamModel string   `json:"upstreamModel,omitempty"`
-	Protocol      string   `json:"protocol,omitempty"`
-	Protocols     []string `json:"protocols,omitempty"`
-	Fallbacks     []string `json:"fallbacks,omitempty"`
-	Cost          string   `json:"cost,omitempty"`
+	Enabled       *bool        `json:"enabled,omitempty"`
+	ID            string       `json:"id,omitempty"`
+	Name          string       `json:"name,omitempty"`
+	Label         string       `json:"label,omitempty"`
+	Provider      string       `json:"provider"`
+	UpstreamModel string       `json:"upstreamModel,omitempty"`
+	Protocol      string       `json:"protocol,omitempty"`
+	Protocols     []string     `json:"protocols,omitempty"`
+	Fallbacks     []string     `json:"fallbacks,omitempty"`
+	Cost          string       `json:"cost,omitempty"`
+	Pricing       *usage.Rates `json:"pricingUsdPerMillion,omitempty"`
 }
 
-// GroupConfig defines an ordered routing group of model candidates.
+// GroupConfig matches the registry written by the Console and model-router CLI.
 type GroupConfig struct {
-	ID       string   `json:"id,omitempty"`
-	Name     string   `json:"name,omitempty"`
-	Routing  string   `json:"routing,omitempty"`
-	Members  []string `json:"members"`
-	Disabled bool     `json:"disabled,omitempty"`
+	ID      string   `json:"id,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Routing string   `json:"routing,omitempty"`
+	Members []string `json:"models"`
+	Enabled *bool    `json:"enabled,omitempty"`
+}
+
+func (g GroupConfig) enabled() bool {
+	return g.Enabled == nil || *g.Enabled
+}
+
+func (m ModelConfig) enabled() bool {
+	return m.Enabled == nil || *m.Enabled
 }
 
 // RoleDefault maps a role name to a task type and optional preferred model.
@@ -184,6 +203,8 @@ type Attempt struct {
 
 // Decision captures an auditable, secret-free per-request routing record.
 type Decision struct {
+	usage.Metrics
+	usage.Estimate
 	At               time.Time         `json:"at"`
 	ClientID         string            `json:"clientId,omitempty"`
 	Role             string            `json:"role,omitempty"`
@@ -215,6 +236,7 @@ func LoadConfigFile(path string) (Config, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Config{}, fmt.Errorf("parse gateway config %q: %w", path, err)
 	}
+	cfg.loadedRevision = fmt.Sprintf("%x", sha256.Sum256(data))
 	return cfg.withDefaults(), nil
 }
 

@@ -25,6 +25,15 @@ export function parseDocument(text) {
   return document;
 }
 
+function rateCard(price, id) {
+  const valid = (v) => Number.isFinite(v) && v >= 0 && v <= 1e9;
+  if (!isRecord(price) || !valid(price.input) || !valid(price.output) ||
+      Object.keys(price).some(k => !['input', 'output', 'cached', 'cacheWrite'].includes(k) || !valid(price[k]))) {
+    throw new ConfigError('Invalid pricingUsdPerMillion for ' + id, `models.${id}.pricingUsdPerMillion`);
+  }
+  return { ...price };
+}
+
 /** 投影成界面可编辑的形状：providers 列表 + matrix（default/clients）+ intentRouting。 */
 export function toEditable(document) {
   const providers = Object.entries(document.providers || {}).map(([id, p]) => ({
@@ -59,6 +68,7 @@ export function toEditable(document) {
           protocols: Array.isArray(protocols) ? [...protocols] : [],
           provider: String(m?.provider || ''),
           upstreamModel: String(m?.upstreamModel ?? id),
+          ...(m?.pricingUsdPerMillion != null ? { pricingUsdPerMillion: rateCard(m.pricingUsdPerMillion, id) } : {}),
           ...(m?.enabled !== undefined ? { enabled: m.enabled } : {}),
         };
       }),
@@ -243,6 +253,8 @@ export function applyEdits(document, editable) {
         if (upstreamChanged) model.upstreamModel = upstreamModel;
       }
       if (cm.enabled !== undefined) model.enabled = cm.enabled;
+      if (cm.pricingUsdPerMillion === null) delete model.pricingUsdPerMillion;
+      else if (cm.pricingUsdPerMillion !== undefined) model.pricingUsdPerMillion = rateCard(cm.pricingUsdPerMillion, id);
       const bindingChanged = !previous || providerChanged || protocolsChanged || upstreamChanged || (previous.enabled === false && model.enabled !== false);
       if (bindingChanged && !lower(model.provider)) throw new ConfigError(`model "${id}": select an explicitly configured provider`, `models.${id}.provider`);
       return [id, model];

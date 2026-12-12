@@ -43,7 +43,8 @@ func TestAutomaticIntentRoutesToolContinuations(t *testing.T) {
 				confidence = `0.2`
 			}
 			content := `{"intent":"tests","confidence":` + confidence + `}`
-			_ = json.NewEncoder(w).Encode(gateway.M{"choices": gateway.A{gateway.M{"message": gateway.M{"content": content}}}})
+			_ = json.NewEncoder(w).Encode(gateway.M{"choices": gateway.A{gateway.M{"message": gateway.M{"content": content}}},
+				"usage": gateway.M{"prompt_tokens": 10, "completion_tokens": 2}})
 			return
 		}
 		var response gateway.M
@@ -55,6 +56,7 @@ func TestAutomaticIntentRoutesToolContinuations(t *testing.T) {
 		default:
 			response = gateway.M{"type": "message", "role": "assistant", "model": model, "content": gateway.A{gateway.M{"type": "text", "text": "fixture response"}}}
 		}
+		response["usage"] = gateway.M{"input_tokens": 20, "cache_read_input_tokens": 80, "output_tokens": 9}
 		_ = json.NewEncoder(w).Encode(response)
 	}))
 	t.Cleanup(upstream.Close)
@@ -63,9 +65,9 @@ func TestAutomaticIntentRoutesToolContinuations(t *testing.T) {
 	config := gateway.M{
 		"schemaVersion": 2, "activeModel": "default", "masking": true,
 		"models": gateway.M{
-			"default":    gateway.M{"protocols": protocols},
-			"target":     gateway.M{"protocols": protocols},
-			"classifier": gateway.M{"protocols": []string{"openai-chat"}},
+			"default":    gateway.M{"protocols": protocols, "pricingUsdPerMillion": gateway.M{"input": 4, "cached": 2, "output": 20}},
+			"target":     gateway.M{"protocols": protocols, "pricingUsdPerMillion": gateway.M{"input": 2, "cached": 1, "output": 10}},
+			"classifier": gateway.M{"protocols": []string{"openai-chat"}, "pricingUsdPerMillion": gateway.M{"input": 1, "output": 5}},
 		},
 		"providers": gateway.M{"local": gateway.M{
 			"baseUrl": upstream.URL, "apiKey": "fixture-key", "endpointStyle": "relay",
@@ -114,15 +116,30 @@ func TestAutomaticIntentRoutesToolContinuations(t *testing.T) {
 		t.Helper()
 		request(t, "/v1/messages", gateway.M{"model": model, "messages": messages, "max_tokens": 32}, headers, wantModel, wantCalls...)
 	}
+	checkCost := func(t *testing.T, expected float64) {
+		t.Helper()
+		rows := server.Decisions()
+		raw, err := json.Marshal(rows[len(rows)-1])
+		var d struct {
+			CostUSD, BaselineCostUSD float64
+			BaselineModelID          string
+		}
+		if err != nil || json.Unmarshal(raw, &d) != nil || d.BaselineModelID != "default" ||
+			d.CostUSD < expected-1e-12 || d.CostUSD > expected+1e-12 || d.BaselineCostUSD != 0.00042 {
+			t.Fatalf("expected cost %g against default 0.00042, got %s", expected, raw)
+		}
+	}
 	t.Run("auto", func(t *testing.T) {
 		post(t, "aios-auto", gateway.A{user}, nil, "target", "classifier", "target")
 		decision := server.Decisions()[0]
+		checkCost(t, 0.00023)
 		if decision.Intent != "tests" || decision.ClassifierModel != "classifier" || decision.Confidence == nil || *decision.Confidence != .9 {
 			t.Fatalf("missing intent decision metadata: %+v", decision)
 		}
 	})
 	t.Run("tool continuation with history", func(t *testing.T) {
 		post(t, "aios-auto", continuation, nil, "target", "target")
+		checkCost(t, 0.00021)
 	})
 	t.Run("explicit session", func(t *testing.T) {
 		headers := map[string]string{"X-Gateway-Session": "fixture-session"}

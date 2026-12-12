@@ -5,18 +5,14 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Check,
-  FileClock,
-  LayoutDashboard,
-  Plug,
   RotateCcw,
   Save,
-  Settings2,
   ShieldCheck,
 } from 'lucide-react';
 import type { ConsoleFacts } from '../../lib/console-facts';
 import type { NavId } from '../../lib/console-navigation';
 import { Badge, Button, ErrorState, Heading, InlineFeedback, Loading, Modal, Panel } from './console-ui';
-import { AgentOverview } from './model-routing/agent-overview';
+import { AgentOverview, type LatestRequest } from './model-routing/agent-overview';
 import { GatewayControl } from './model-routing/gateway-control';
 import { ModelSourceSection } from './model-routing/model-source-section';
 import { RoutingConfigPanel } from './model-routing/routing-config';
@@ -26,10 +22,10 @@ import { useRoutingConfig } from './model-routing/use-routing-config';
 import { SectionDetails, SubNav } from '../ui/section-shell';
 
 const SECTIONS = [
-  { id: 'overview', label: t("运行总览"), description: t("启停与客户端接入"), icon: LayoutDashboard },
-  { id: 'providers', label: t("供应商与模型"), description: t("管理请求的上游"), icon: Plug },
-  { id: 'config', label: t("模型分配"), description: t("决定请求交给谁"), icon: Settings2 },
-  { id: 'requests', label: t("请求记录"), description: t("查看实际路由结果"), icon: FileClock },
+  { id: 'overview', label: t("运行总览") },
+  { id: 'providers', label: t("供应商与模型") },
+  { id: 'config', label: t("模型分配") },
+  { id: 'requests', label: t("请求记录") },
 ] as const;
 type Section = (typeof SECTIONS)[number]['id'];
 
@@ -54,7 +50,13 @@ export function GatewayWorkspace({
       ? 'config'
       : 'overview';
   const routing = useRoutingConfig();
+  const [latest, setLatest] = useState<LatestRequest>();
   const [confirm, setConfirm] = useState<'discard' | 'reload' | null>(null);
+  const [assignmentVisit, setAssignmentVisit] = useState(0);
+  function openAssignment() {
+    setAssignmentVisit(value => value + 1);
+    selectSection('config');
+  }
   const saving = routing.status === 'saving';
 
   function selectSection(next: Section) {
@@ -66,7 +68,7 @@ export function GatewayWorkspace({
       <Heading
         eyebrow={t('console.eyebrow.gateway')}
         title={t("模型网关")}
-        description={t("接入客户端，配置模型来源，让每一次请求都有清晰的去向。")}
+        description={t("查看最近一次请求，切换普通对话模型，或为客户端单独指定模型。")}
         actions={
           <Badge tone="info">
             <ShieldCheck size={12} />
@@ -76,30 +78,21 @@ export function GatewayWorkspace({
         }
       />
 
-      <SubNav
-        ariaLabel={t("网关工作区")}
-        current={section}
-        onNavigate={(next) => selectSection(next as Section)}
-        items={SECTIONS.map((item) => ({ id: item.id, label: item.label, href: item.id === 'overview' ? '/routing' : item.id === 'config' ? '/routing/config' : `/routing/${item.id}` }))}
-      />
+      <div className="@container">
+        <div className="[&_nav]:mb-0 [&_nav]:grid [&_nav]:grid-cols-2 [&_nav]:gap-1 @md:[&_nav]:flex [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:text-sm [&_button[aria-current=page]]:bg-rex-cyan/10 [&_button[aria-current=page]]:font-semibold [&_button[aria-current=page]]:text-rex-cyan">
+          <SubNav
+            ariaLabel={t("网关工作区")}
+            current={section}
+            onNavigate={(next) => selectSection(next as Section)}
+            items={SECTIONS.map((item) => ({ id: item.id, label: item.label, href: item.id === 'overview' ? '/routing' : item.id === 'config' ? '/routing/config' : `/routing/${item.id}` }))}
+          />
+        </div>
+      </div>
 
       <div hidden={section !== 'overview'} className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">{t("先接通，再分配。")}</h2>
-            <p className="mt-1 text-xs leading-5 text-rex-text-muted">
-              
-              {t("运行状态、客户端接入和历史请求分别展示，互不推断。")}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => selectSection('providers')}>
-            
-            {t("管理模型来源")}
-            <ArrowRight size={14} />
-          </Button>
-        </div>
-        <GatewayControl active={active && section === 'overview'} navigate={navigate} />
+        <GatewayControl active={active && section === 'overview'} navigate={navigate} dirty={routing.dirty} onAssignment={openAssignment} routing={routing} latest={latest} />
         <AgentOverview
+          onLatest={setLatest}
           clients={facts.clients}
           issues={[]}
           active={active && section === 'overview'}
@@ -123,6 +116,8 @@ export function GatewayWorkspace({
         >
           <div hidden={section !== 'providers'}>
             <ModelSourceSection
+              chatDefault={routing.chatDefault}
+              onAssignment={openAssignment}
               models={routing.managementModels}
               customModels={routing.editable.customModels}
               providers={routing.editable.providers}
@@ -138,11 +133,12 @@ export function GatewayWorkspace({
             />
           </div>
           <div hidden={section !== 'config'}>
-            <RoutingConfigPanel routing={routing} />
+            {routing.models.length === 0 && <Button className="mb-4" size="sm" onClick={() => selectSection('providers')}>{t("配置模型来源")}</Button>}
+            <RoutingConfigPanel key={assignmentVisit} routing={routing} />
           </div>
         </fieldset>
       )}
-      {section === 'requests' && <RequestHistory active={active} models={routing.models} />}
+      {section === 'requests' && <RequestHistory active={active} models={routing.models} onSetup={selectSection} />}
 
       {section === 'config' && <div className="min-h-[480px]"><RoutingGraph models={routing.models} /></div>}
 
@@ -153,7 +149,7 @@ export function GatewayWorkspace({
         />
       )}
 
-      {routing.editable &&
+      {routing.editable && !(section === 'overview' && routing.chatDefault.onlyChange) &&
         (routing.dirty || section === 'providers' || section === 'config' || routing.feedback) && (
           <Panel className={`${routing.dirty ? 'sticky bottom-4 z-10' : ''} grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-rex-cyan/25 bg-rex-bg/95 p-4 shadow-lg backdrop-blur-sm sm:flex sm:flex-wrap sm:items-center`}>
             <span
@@ -165,12 +161,19 @@ export function GatewayWorkspace({
               <p className="text-xs font-semibold">
                 {saving ? t("正在写入配置…") : routing.dirty ? t("有未保存的修改") : t("与已读取配置一致")}
               </p>
-               <p className="mt-1 text-[11px] leading-5 text-rex-text-muted">{t("所有分区共用草稿；保存仅写入磁盘，运行中的网关需重启加载。")}</p>
+              {section !== 'overview' && <p className="mt-1 text-[11px] leading-5 text-rex-text-muted">{t("所有分区共用草稿；保存仅写入磁盘，运行中的网关需重启加载。")}</p>}
                {routing.dirty && <details className="mt-1 text-[11px] leading-5 text-rex-text-muted">
                  <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-rex-cyan">{t("修改摘要（")}{routing.changes.length}  {t("项）")}</summary>
                  <ul className="mt-1 max-h-24 space-y-1 overflow-y-auto">{routing.changes.map((change) => <li key={change}>{change}</li>)}</ul>
                </details>}
-              <InlineFeedback feedback={routing.feedback} />
+              {routing.chatDefault.changed && (
+                <p className="mt-1 break-all text-xs font-medium" role="status">
+                  {routing.chatDefault.label
+                    ? t("待保存的普通对话默认模型：{name}", { name: routing.chatDefault.label })
+                    : routing.chatDefault.active ? t("所选默认模型不可用，请重新选择。") : t("保存后将清除普通对话的默认模型。")}
+                </p>
+              )}
+              <InlineFeedback feedback={routing.dirty && routing.feedback?.tone === 'ok' ? null : routing.feedback} />
             </div>
             <div className="col-span-2 flex flex-wrap justify-end gap-2 sm:ml-auto">
               <Button
@@ -178,11 +181,12 @@ export function GatewayWorkspace({
                 variant="ghost"
                 disabled={saving}
                 onClick={() => setConfirm('reload')}
+                title={t("重新读取配置")}
                 aria-label={t("重新读取配置")}
               >
                 <RotateCcw size={14} />
                 
-                {t("重新读取")}
+                {!(section === 'overview' && routing.dirty) && t("重新读取")}
               </Button>
               {routing.dirty && (
                 <Button size="sm" variant="outline" disabled={saving} onClick={() => setConfirm('discard')}>
@@ -190,7 +194,12 @@ export function GatewayWorkspace({
                   {t("放弃修改")}
                 </Button>
               )}
-              <Button size="sm" disabled={!routing.dirty || saving} onClick={() => void routing.save()}>
+              {!routing.dirty && routing.models.length > 0 && (section === 'providers' || section === 'config') && (
+                <Button size="sm" variant="default" onClick={() => selectSection('overview')}>
+                  {t("检查运行与接入")} <ArrowRight size={14} />
+                </Button>
+              )}
+              <Button id="gateway-save-draft" size="sm" variant={routing.dirty ? 'default' : 'outline'} disabled={!routing.dirty || saving} onClick={() => void routing.save()}>
                 <Save size={14} />
                 {saving ? t("保存中…") : t("保存全部修改")}
               </Button>

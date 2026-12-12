@@ -1,5 +1,6 @@
 'use client';
 
+import { acceptsAuto } from '../../../lib/gateway-setup-guide.mjs';
 import { t } from '../../../i18n/t.mjs';
 // 总览页「接入客户端」：照 magpie 的 Agent 列表——一行一个客户端，图标 / 版本 / 更新 / AIOS 模型 ID
 // 全部内联；接入由程序就地写全局配置（父组件的确认门 + /api/model-routing/gateway）。
@@ -30,6 +31,8 @@ interface AccessGateway {
   port: number;
   running: boolean;
   ready?: boolean;
+  defaultRouteReady?: boolean;
+  clientRoutes?: Record<string, boolean>;
   configuredRevision?: string | null;
   clients?: AccessClient[];
 }
@@ -47,7 +50,8 @@ export function AgentAccessPanel({
   onNavigate: (view: NavId) => void;
 }) {
   const state = useClientManagement();
-  const [selected, setSelected] = useState<Record<string, string>>({});
+  const currentCatalog = state.targetRevision === status?.configuredRevision;
+  const canSelect = canConnect && currentCatalog && !state.loading && !error;
   const [copied, setCopied] = useState('');
   const [update, setUpdate] = useState<UpdatePreview | null>(null);
   const [failure, setFailure] = useState('');
@@ -88,14 +92,14 @@ export function AgentAccessPanel({
         
         {t("接入客户端")}
       </SmallTitle>
-      <p className="text-xs leading-6 text-rex-text-muted">{t("选模型即接入：程序就地写入客户端全局配置并备份原值，不启停网关；选「断开并还原配置」即还原。")}</p>
+      <p className="text-xs leading-6 text-rex-text-muted">{t("选择客户端和目标，确认后才会修改配置")}</p>
       {/* 固定高度：异步读取逐个返回时，下面列表/折叠区不因提示文案增减而跳动。 */}
       <div className="mt-1 min-h-12 text-xs leading-5">
         {error ? <p role="alert" className="text-rex-danger">{t("网关状态刷新失败：")}{error}</p>
           : failure ? <p role="alert" className="text-rex-danger">{failure}</p>
             : Object.keys(state.errors).length > 0
               ? <p role="alert" className="text-rex-danger">{Object.values(state.errors).join('；')}{t("未读到")}</p>
-              : <InlineFeedback feedback={feedback} idle={canConnect ? t("选择模型即写入客户端配置，操作前需确认。") : t("先让运行中的网关加载就绪的模型路由，再接入客户端；已接入的仍可断开还原。")} />}
+              : <InlineFeedback feedback={feedback} idle={canConnect ? status?.defaultRouteReady === false ? t("没有全局默认模型。可选固定目标，或先设置默认分配。") : t("接入前自动备份客户端原配置，断开时可还原。") : t("先让运行中的网关加载就绪的模型路由，再接入客户端；已接入的仍可断开还原。")} />}
       </div>
 
       <ul className="mt-3 divide-y divide-rex-border rounded-rex-md border border-rex-border">
@@ -105,17 +109,21 @@ export function AgentAccessPanel({
           const label = clientLabel(id);
           const connected = item?.connected === true;
           const current = item && 'target' in item ? String((item as { target?: string | null }).target || 'auto') : 'auto';
-          const target = selected[id] ?? current;
-          const pickerValue = connected ? target : DISCONNECT_VALUE;
-          const clientOptions = [
-            ...state.targets,
-            { value: DISCONNECT_VALUE, label: t("断开并还原配置") },
-          ];
-          if (target && target !== DISCONNECT_VALUE && !clientOptions.some((option) => option.value === target)) {
-            clientOptions.unshift({ value: target, label: t("{target} · 当前引用未在目录中", { target: target }) });
+          const targets = canSelect
+            ? state.targets.filter(option => option.value !== 'auto' || acceptsAuto(status, id))
+            : [];
+          const clientOptions = [...targets];
+          if (connected) {
+            if (!clientOptions.some(option => option.value === current)) {
+              const known = state.targets.find(option => option.value === current);
+              clientOptions.unshift(known ?? { value: current, label: t("{target} · 当前引用未在目录中", { target: current }) });
+            }
+            clientOptions.push({ value: DISCONNECT_VALUE, label: t("断开并还原配置") });
+          } else {
+            clientOptions.unshift({ value: '', label: canSelect ? t("选择模型接入") : t("未接入") });
           }
           // 选模型接入需要网关就绪且无刷新错误；断开（已接入）不依赖目录版本或刷新成功。
-          const disabled = busy || state.busy || !item || (connected ? false : state.loading || !!error || !canConnect);
+          const disabled = busy || state.busy || !item || (!connected && !canSelect);
           return (
             <li key={id} className="grid min-w-0 items-center gap-x-3 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
               {/* 照 AgentOverview 的一行式：左侧身份块，右侧事实/操作块；不在行内换行堆三行。 */}
@@ -133,13 +141,13 @@ export function AgentAccessPanel({
                 <div className="min-w-0 flex-1">
                   <Select
                     aria-label={t("{value0} 接入模型", { value0: label.name })}
-                    value={pickerValue}
+                    value={connected ? current : ''}
                     onValueChange={(value) => {
+                      if (!value) return;
                       if (value === DISCONNECT_VALUE) {
                         if (connected) onDisconnect(id);
                         return;
                       }
-                      setSelected((previous) => ({ ...previous, [id]: value }));
                       onConnect(id, value);
                     }}
                     options={clientOptions}
@@ -152,8 +160,8 @@ export function AgentAccessPanel({
                   aria-label={t("{value0} 接入网关", { value0: label.name })}
                   aria-checked={connected}
                   title={connected ? t("已接入 · 点击断开并还原") : t("未接入 · 点击接入（写入全局配置）")}
-                  disabled={disabled}
-                  onClick={() => connected ? onDisconnect(id) : onConnect(id, target)}
+                  disabled={disabled || (!connected && !acceptsAuto(status, id))}
+                  onClick={() => connected ? onDisconnect(id) : onConnect(id, 'auto')}
                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rex-cyan disabled:opacity-40 ${connected ? 'bg-rex-cyan' : 'bg-rex-border'}`}
                 >
                   <span aria-hidden="true" className={`h-5 w-5 rounded-full bg-rex-bg transition-transform motion-reduce:transition-none ${connected ? 'translate-x-5' : 'translate-x-0.5'}`} />

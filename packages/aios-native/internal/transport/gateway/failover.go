@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/usage"
 )
 
 var errUpstreamRedirect = errors.New("upstream redirects are not allowed")
@@ -116,7 +118,7 @@ func newDefaultHTTPClient() *http.Client {
 
 func rejectUpstreamRedirect(*http.Request, []*http.Request) error { return errUpstreamRedirect }
 
-func (s *Server) classifyIntent(ctx context.Context, model, prompt string, mask *MaskStore) (string, error) {
+func (s *Server) classifyIntent(ctx context.Context, model, prompt string, mask *MaskStore, charge *usage.Classification) (string, error) {
 	if _, ok := s.cfg.Models[model]; !ok {
 		model = strings.ToLower(model)
 	}
@@ -142,6 +144,7 @@ func (s *Server) classifyIntent(ctx context.Context, model, prompt string, mask 
 	applyUpstreamHeaders(req, classifier, nil, false)
 	client := *s.httpClient
 	client.CheckRedirect = rejectUpstreamRedirect
+	charge.Called = true
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -155,6 +158,10 @@ func (s *Server) classifyIntent(ctx context.Context, model, prompt string, mask 
 	if err != nil || len(raw) > maxClassifierResponse {
 		return "", errors.New("cannot read bounded classifier response")
 	}
+	var metrics usage.Metrics
+	observer := usage.Observer{Metrics: &metrics, Protocol: classifier.TargetProtocol}
+	observer.Observe(raw, false)
+	charge.Cost = classifier.pricing.Price(metrics.Usage)
 	var decoded M
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return "", err
@@ -312,7 +319,9 @@ func executeWithFailover(
 }
 
 func buildOutgoingPayload(intake map[string]any, cand RouteCandidate, stream, masking bool, maskStore *MaskStore) ([]byte, error) {
-	body := cloneMap(intake)
+	// Only the top-level model and stream fields change. Translation builds
+	// its own payload and masking recursively constructs new maps/slices.
+	body := maps.Clone(intake)
 	if cand.NeedsTranslation {
 		translated, err := TranslateRequest(body, cand.ClientProtocol, cand.TargetProtocol)
 		if err != nil {
@@ -326,11 +335,7 @@ func buildOutgoingPayload(intake map[string]any, cand RouteCandidate, stream, ma
 		}
 	}
 	body["model"] = cand.UpstreamModel
-	if stream {
-		body["stream"] = true
-	} else {
-		body["stream"] = false
-	}
+	body["stream"] = stream
 	return json.Marshal(body)
 }
 

@@ -12,9 +12,34 @@ const status = (patch = {}) => ({
 
 const stateOf = (guide, key) => guide.steps.find((step) => step.key === key).state;
 
-test('guide steps are in dependency order: start, models, connect', () => {
+test('next action resolves the actual blocker before suggesting client writes', () => {
+  const live = status({ running: true, ready: true, configuredModelCount: 2, readyModels: 2 });
+  assert.equal(deriveSetupGuide({ ...live, defaultRouteReady: false }).kind, 'assignment');
+  assert.equal(deriveSetupGuide({ ...live, needsReload: true }).kind, 'reload');
+  assert.equal(deriveSetupGuide({ ...live, needsReload: true, managed: false }).kind, 'external');
+  assert.equal(deriveSetupGuide(live, { error: 'offline' }).kind, 'retry');
+  assert.equal(deriveSetupGuide(live, { dirty: true }).kind, 'draft');
+  assert.equal(deriveSetupGuide({ ...live, configuredRevision: null }).kind, 'retry');
+  assert.equal(deriveSetupGuide({ ...status(), configuredProviderCount: 0 }).kind, 'providers');
+  assert.equal(deriveSetupGuide({ ...status(), configuredProviderCount: 1 }).kind, 'models');
+  assert.equal(deriveSetupGuide({ ...live, defaultRouteReady: false, clients: [{ connected: true, target: 'model:fixed' }] }).kind, 'ready');
+});
+
+test('next step tells users to choose a default instead of adding another source', () => {
+  const live = status({ running: true, ready: true, configuredModelCount: 2, defaultRouteReady: false });
+  const guide = deriveSetupGuide(live);
+  assert.equal(guide.steps.find(step => step.state === 'next').title, '选择默认模型');
+  assert.equal(guide.nextAction.label, '设置默认模型');
+  const saved = deriveSetupGuide({ ...live, needsReload: true });
+  assert.equal(saved.steps.find(step => step.state === 'next').title, '加载已保存的配置');
+  const staged = deriveSetupGuide(live, { dirty: true });
+  assert.equal(staged.nextAction.label, '查看修改');
+  assert.equal(staged.steps.filter(step => step.state === 'next').length, 0);
+});
+
+test('guide configures the source before starting the listener and connecting', () => {
   const guide = deriveSetupGuide(status());
-  assert.deepEqual(guide.steps.map((step) => step.key), ['start', 'models', 'connect']);
+  assert.deepEqual(guide.steps.map((step) => step.key), ['models', 'start', 'connect']);
 });
 
 test('pending read shows a loading action without claiming any state', () => {

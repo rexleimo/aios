@@ -10,14 +10,16 @@ import { ModelSourceProviderDetail } from '../gateway/model-source-provider-deta
 import { ModelSourceProviderDialog } from '../gateway/model-source-provider-dialog';
 import { ModelSourceProviderNav, UNASSIGNED_PROVIDER } from '../gateway/model-source-provider-nav';
 import type { ModelOption } from './intent-routing-section';
-import type { CustomModel, RoutingProvider } from './use-routing-config';
+import type { CustomModel, RoutingController, RoutingProvider } from './use-routing-config';
 
 type SourceEditor = { kind: 'provider'; value?: RoutingProvider } | { kind: 'model'; value?: CustomModel };
 
 export function ModelSourceSection({
-  models, customModels, providers, onChangeCustomModels, onChangeProviders, onRefresh, saving, dirty,
+  models, customModels, providers, chatDefault, onAssignment, onChangeCustomModels, onChangeProviders, onRefresh, saving, dirty,
 }: {
   models: ModelOption[];
+  chatDefault: RoutingController['chatDefault'];
+  onAssignment: () => void;
   customModels: CustomModel[];
   providers: RoutingProvider[];
   onChangeCustomModels: (next: CustomModel[]) => void;
@@ -45,6 +47,8 @@ export function ModelSourceSection({
   const selected = providers.find((provider) => provider.id === selectedId)
     ?? (selectedId === UNASSIGNED_PROVIDER && unassigned.length ? undefined : providers[0]);
   const activeId = selected?.id ?? (unassigned.length ? UNASSIGNED_PROVIDER : '');
+  const canDiscover = providers.some(item => item.enabled !== false);
+  const needsModels = canDiscover && !dirty && chatDefault.choices.size === 0;
   const children = selected ? catalog.filter((model) => model.provider === selected.id) : unassigned;
   const filtered = children.filter((item) =>
     (source === 'all' || (item.source || 'curated') === source) &&
@@ -100,22 +104,43 @@ export function ModelSourceSection({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{t("管理模型来源")}</h2>
-          <p className="mt-1 text-xs leading-5 text-rex-text-muted">{t("选择供应商，管理它的模型。")}</p>
+          <p className="mt-1 text-xs leading-5 text-rex-text-muted">{!providers.length
+            ? t("先填写服务地址，再获取模型列表或手动添加模型。")
+            : !canDiscover ? t("所有供应商均已停用，请先启用要使用的供应商。")
+            : !chatDefault.choices.size
+              ? dirty ? t("保存后即可刷新模型目录，也可以先手动添加模型。") : t("刷新模型目录，或在供应商下手动添加模型。")
+              : t("在列表中设置普通对话的默认模型。角色和客户端的单独设置不变。")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline"
-            disabled={saving || refreshing || dirty || !providers.some((item) => item.enabled !== false)}
+          <Button size="sm" variant={needsModels ? 'default' : 'outline'}
+            disabled={saving || refreshing || dirty || !canDiscover}
             onClick={() => setConfirm({ kind: 'refresh', id: '' })}>
             <RefreshCw size={14} className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
             {refreshing ? t("发现中…") : t("刷新模型目录")}
           </Button>
-          <Button size="sm" onClick={() => setEditor({ kind: 'provider' })}><Plus size={14} />{t("添加供应商")}</Button>
+          <Button size="sm" variant={needsModels ? 'outline' : 'default'} onClick={() => setEditor({ kind: 'provider' })}><Plus size={14} />{t("添加供应商")}</Button>
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[11px] leading-5 text-rex-text-muted">
         <p>{providers.length}  {t("个供应商 ·")} {catalog.length - unassigned.length}  {t("个所属模型")}{unassigned.length ? t(" · {value0} 个待绑定", { value0: unassigned.length }) : ''}</p>
-        <p>{dirty ? t("请先保存或放弃修改，再刷新目录；未保存的供应商不会被用于发现。") : t("刷新范围：所有已保存的供应商")}</p>
+        {canDiscover && <p>{dirty ? t("保存或放弃修改后可刷新目录。") : t("刷新范围：所有已保存的供应商")}</p>}
       </div>
+      {(chatDefault.choices.size > 0 || chatDefault.active) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-rex-md border border-rex-border bg-rex-panel/50 px-4 py-3 text-sm">
+          <span className="text-xs text-rex-text-muted">{t("普通对话默认")}</span>
+          <strong className="min-w-0 break-all font-semibold">
+            {chatDefault.label
+              ? [chatDefault.provider, chatDefault.label].filter(Boolean).join(' / ')
+              : chatDefault.active ? t("原目标不可用") : t("未设置")}
+          </strong>
+          {chatDefault.changed && (
+            <Button size="sm" variant="ghost" onClick={chatDefault.undo}>{t("撤销默认选择")}</Button>
+          )}
+          <Button size="sm" variant="outline" className="ml-auto" onClick={onAssignment}>
+            {chatDefault.label ? t("查看分配规则") : t("设置默认模型")}
+          </Button>
+        </div>
+      )}
       <InlineFeedback feedback={feedback} />
       <Panel className="min-w-0 overflow-hidden">
         <div className="grid min-w-0 lg:grid-cols-[224px_minmax(0,1fr)]">
@@ -160,7 +185,7 @@ export function ModelSourceSection({
                   )}
                 </div>
                 {filtered.length ? (
-                  <ModelSourceModelList models={filtered} providerId={selected?.id || t("待绑定")}
+                  <ModelSourceModelList models={filtered} providerId={selected?.id || t("待绑定")} chatDefault={chatDefault}
                     onEdit={(id) => setEditor({ kind: 'model', value: customModels.find((item) => item.id === id) })}
                     onRemove={(id) => setConfirm({ kind: 'model', id })} />
                 ) : (

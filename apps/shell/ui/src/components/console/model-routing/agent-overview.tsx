@@ -18,6 +18,9 @@ interface IntentFallback {
   fallbackModelId: string;
 }
 interface DecisionEntry {
+  providerId?: string;
+  status?: number;
+  error?: string;
   at?: string;
   clientId?: string;
   role?: string;
@@ -25,6 +28,7 @@ interface DecisionEntry {
   intent?: string;
   intentFallback?: IntentFallback;
 }
+export type LatestRequest = { entry?: DecisionEntry; unavailable?: boolean };
 interface DecisionsPayload {
   exists: boolean;
   counters: { requests: number; errors: number; autoRouted: number };
@@ -47,12 +51,14 @@ export function AgentOverview({
   active,
   navigate,
   compact = false,
+  onLatest,
 }: {
   clients: FactClient[];
   issues: FactIssue[];
   active: boolean;
   navigate: (view: NavId) => void;
   compact?: boolean;
+  onLatest?: (latest: LatestRequest) => void;
 }) {
   // 拦截矩阵的宿主槽位（aios-harness/generic-mcp）不是可接入客户端，不在此展示。
   const visibleClients = clients.filter((client) => !NON_CLIENT_HOSTS.has(client.clientId));
@@ -61,25 +67,39 @@ export function AgentOverview({
   const [decisionsError, setDecisionsError] = useState('');
   const polling = useRef<AbortController | null>(null);
   const inFlight = useRef<AbortSignal | null>(null);
+  const lastReported = useRef('');
 
   const loadDecisions = useCallback(async () => {
     const signal = polling.current?.signal;
     if (!signal || signal.aborted || inFlight.current === signal) return;
     inFlight.current = signal;
+    // Unchanged polling results must not rebuild the parent's entire routing draft.
+    function report(latest: LatestRequest) {
+      if (!onLatest) return;
+      const key = JSON.stringify(latest);
+      if (lastReported.current === key) return;
+      lastReported.current = key;
+      onLatest(latest);
+    }
     try {
       const res = await fetch('/api/model-routing/decisions?limit=50', { signal, cache: 'no-store' });
       const body = await res.json();
       if (signal.aborted) return;
       if (!res.ok) throw new Error(body.detail || body.error || t("读取失败"));
       setDecisions(body as DecisionsPayload);
+      const entry = body.recent?.[0];
+      report({ entry });
       setDecisionsError('');
     } catch (error) {
       // Preserve both the last snapshot and the error until a successful refresh.
-      if (!signal.aborted) setDecisionsError(error instanceof Error ? error.message : String(error));
+      if (!signal.aborted) {
+        setDecisionsError(error instanceof Error ? error.message : String(error));
+        report({ unavailable: true });
+      }
     } finally {
       if (inFlight.current === signal) inFlight.current = null;
     }
-  }, []);
+  }, [onLatest]);
 
   const loadConfig = useCallback(async (signal: AbortSignal) => {
     try {
@@ -155,7 +175,7 @@ export function AgentOverview({
         <div className="flex min-h-24 flex-wrap items-center justify-between gap-2 rounded-rex-md border border-rex-border bg-rex-panel/40 px-4 py-3 text-xs">
             <span className="text-rex-text-muted">
             
-            {t("最近请求涉及")} <span className="font-semibold text-rex-text">{visibleClients.length}</span>  {t("个客户端")}
+            {t("最近请求涉及")} <span className="font-semibold text-rex-text">{decisions ? Object.keys(decisions.byClient ?? {}).length : '—'}</span>  {t("个客户端")}
             {decisions ? t(" · 日志内 {value0} 条请求", { value0: decisions.counters.requests }) : t(" · 日志读取中")}
             <span className="ml-1">{t("（仅为历史日志，不代表在线）")}</span>
           </span>
@@ -296,7 +316,8 @@ function Counter({ label, value, state, tone }: { label: string; value?: number;
   return (
     <span className="flex items-baseline gap-1.5">
       <span className={`inline-block min-w-[4ch] text-right font-rex-display text-xl font-semibold tabular-nums ${tone || 'text-rex-text'}`}>{value ?? '—'}</span>
-      <span className="text-[11px] text-rex-text-muted">{label} · {state}</span>
+      <span className="text-[11px] text-rex-text-muted">{label}</span>
+      <span className="text-[11px] text-rex-text-muted">· {state}</span>
     </span>
   );
 }

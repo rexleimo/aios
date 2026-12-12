@@ -19,6 +19,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/intent"
 	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/registry"
+	"github.com/rexleimo/aios/packages/aios-native/internal/engineering/modelrouter/usage"
 )
 
 var knownClientPrefixes = map[string]bool{
@@ -212,11 +213,12 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request, proto r
 		HeaderTarget: firstNonEmpty(r.Header.Get("X-Gateway-Target"), r.Header.Get("X-AIOS-Target"), r.Header.Get("X-Gateway-Model")),
 		HeaderProv:   r.Header.Get("X-Gateway-Provider"), Stream: stream,
 	}
+	var classification usage.Classification
 	if route.allowsIntent() {
 		session := firstNonEmpty(r.Header.Get("X-Gateway-Session"), r.Header.Get("X-AIOS-Session"))
 		route.intent = s.intents.Select(reqCtx, intent.Request{Protocol: proto, Client: clientID, Session: session, Body: parsed},
 			func(ctx context.Context, model, prompt string) (string, error) {
-				return s.classifyIntent(ctx, model, prompt, maskStore)
+				return s.classifyIntent(ctx, model, prompt, maskStore, &classification)
 			})
 	}
 	candidates, err := s.router.Resolve(reqCtx, route)
@@ -230,10 +232,10 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request, proto r
 		s.failInference(w, proto, started, clientID, role, &candidates[0], toRouteError(err))
 		return
 	}
-	s.writeUpstreamResult(reqCtx, w, started, clientID, role, proto, result)
+	s.writeUpstreamResult(reqCtx, w, started, clientID, role, proto, result, classification)
 }
 
-func (s *Server) writeUpstreamResult(ctx context.Context, w http.ResponseWriter, started time.Time, clientID, role string, proto registry.Protocol, result *upstreamResult) {
+func (s *Server) writeUpstreamResult(ctx context.Context, w http.ResponseWriter, started time.Time, clientID, role string, proto registry.Protocol, result *upstreamResult, classification usage.Classification) {
 	cand := result.Candidate
 	base := Decision{
 		ClientID: clientID, Role: role, ModelID: cand.ModelID, UpstreamModel: cand.UpstreamModel,
@@ -250,11 +252,18 @@ func (s *Server) writeUpstreamResult(ctx context.Context, w http.ResponseWriter,
 	}
 	record := func(status int, errCode string) {
 		base.Status, base.Error, base.LatencyMs = status, errCode, time.Since(started).Milliseconds()
+		if status >= 200 && status < 300 && errCode == "" {
+			if base.FailoverCount > 0 {
+				cand.baselineModel = ""
+			}
+			base.Estimate = cand.pricing.Estimate(base.Usage, classification, cand.baselineModel, cand.baselineRates)
+		}
 		s.recordDecision(base)
 	}
+	observer := usage.Observer{Metrics: &base.Metrics, Started: started, Protocol: cand.TargetProtocol}
 	if result.IsStream {
 		errCode, status := "", result.Status
-		if streamErr := StreamResponse(ctx, w, result.StreamBody, cand.TargetProtocol, cand.ClientProtocol, cand.ModelID, result.MaskStore); streamErr != nil {
+		if streamErr := streamResponse(ctx, w, result.StreamBody, cand.TargetProtocol, cand.ClientProtocol, cand.ModelID, result.MaskStore, &observer); streamErr != nil {
 			if errors.Is(streamErr, context.Canceled) {
 				status, errCode = 499, "CLIENT_CANCELLED"
 			} else if errors.Is(streamErr, context.DeadlineExceeded) {
@@ -278,6 +287,7 @@ func (s *Server) writeUpstreamResult(ctx context.Context, w http.ResponseWriter,
 		_, _ = w.Write(result.BodyBytes)
 		return
 	}
+	observer.Observe(result.BodyBytes, false)
 	if cand.NeedsTranslation {
 		var upstreamJSON M
 		if err := json.Unmarshal(result.BodyBytes, &upstreamJSON); err != nil {

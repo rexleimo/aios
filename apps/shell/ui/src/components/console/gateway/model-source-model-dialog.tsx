@@ -33,10 +33,28 @@ export function ModelSourceModelDialog({
   const [error, setError] = useState<Feedback | null>(null);
   const initialFocus = useRef<HTMLInputElement>(null);
   const editingId = initialValue?.id || '';
+  const tiers = [
+    ['input', t("输入单价")], ['output', t("输出单价")],
+    ['cached', t("缓存读取单价")], ['cacheWrite', t("缓存写入单价")],
+  ] as const;
+  const [prices, setPrices] = useState<Record<string, string>>(() => Object.fromEntries(
+    tiers.map(([key]) => [key, String(initialValue?.pricingUsdPerMillion?.[key] ?? '')]),
+  ));
 
   function submit() {
+    const priced = Object.values(prices).some(v => v !== '');
+    if (priced && (!prices.input || !prices.output || Object.values(prices).some(v =>
+      v !== '' && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1e9)))) {
+      setError({ text: t("请同时填写输入和输出单价，价格不能为负。"), tone: 'error' });
+      return;
+    }
     const next = {
       ...model,
+      pricingUsdPerMillion: priced ? {
+        input: Number(prices.input), output: Number(prices.output),
+        ...(prices.cached !== '' ? { cached: Number(prices.cached) } : {}),
+        ...(prices.cacheWrite !== '' ? { cacheWrite: Number(prices.cacheWrite) } : {}),
+      } : initialValue?.pricingUsdPerMillion ? null : undefined,
       id: model.id.trim().toLowerCase() || modelBindingId(model.provider, model.upstreamModel, modelIds),
       upstreamModel: (model.upstreamModel || '').trim(),
       label: model.label.trim() || (model.upstreamModel || '').trim(),
@@ -118,6 +136,18 @@ export function ModelSourceModelDialog({
           available={initialValue?.protocols}
           onChange={(protocols) => setModel({ ...model, protocols })}
         />
+        <details className="rounded-lg border border-rex-border p-3 text-xs" open={!!initialValue?.pricingUsdPerMillion || !!error}>
+          <summary className="cursor-pointer font-medium">{t("计价设置 · 美元 / 百万 Token")}</summary>
+          <p className="my-3 leading-5 text-rex-text-muted">{t("全部留空不计价。缓存单价留空时按输入单价计算。保存后重启网关生效。")}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {tiers.map(([key, label]) => (
+              <Field key={key} label={label}>
+                <Input aria-label={label} type="number" min="0" max="1000000000" step="any"
+                  value={prices[key]} onChange={event => setPrices({ ...prices, [key]: event.target.value })} />
+              </Field>
+            ))}
+          </div>
+        </details>
         <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" className="accent-rex-cyan focus-visible:outline-2 focus-visible:outline-rex-cyan" checked={model.enabled !== false} onChange={(event) => setModel({ ...model, enabled: event.target.checked })} />
           

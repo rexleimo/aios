@@ -68,15 +68,20 @@ async function runGatewayCli(root: string, argv: string[]): Promise<unknown> {
 async function configuredStatus(root: string) {
   try {
     const snapshot = await readRegistrySnapshot(path.join(root, 'memory', 'specs', 'model-registry.json'), path.join(root, 'scripts', 'lib', 'tooling', 'specs', 'registry', 'model-registry.json'));
-    const models = toModelCatalog(parseDocument(snapshot.text));
-    return { configuredReady: models.length > 0, configuredModelCount: models.length, configuredRevision: snapshot.hash };
+    const document = parseDocument(snapshot.text);
+    const models = toModelCatalog(document);
+    return { configuredReady: models.length > 0, configuredModelCount: models.length, configuredRevision: snapshot.hash,
+      configuredProviderCount: Object.keys(document.providers ?? {}).length };
   } catch {
     return { configuredReady: false, configuredModelCount: 0, configuredRevision: null, configError: 'config-unreadable' };
   }
 }
 
 // The listener owns its startup snapshot. Saved registry edits cannot establish live readiness.
-async function listenerReadiness(status: { running?: boolean; port?: number }) {
+async function listenerReadiness(status: { running?: boolean; port?: number }): Promise<{
+  ready: boolean; code?: string; configuredModels?: number; readyModels?: number;
+  loadedRevision?: string; defaultRouteReady?: boolean; clientRoutes?: Record<string, boolean>;
+}> {
   if (!status.running) return { ready: false, configuredModels: 0, readyModels: 0, code: 'gateway-not-running' };
   if (!Number.isInteger(status.port) || Number(status.port) < 1 || Number(status.port) > 65535) return { ready: false, code: 'gateway-readiness-unavailable' };
   try {
@@ -85,6 +90,9 @@ async function listenerReadiness(status: { running?: boolean; port?: number }) {
     if (!response.ok || health?.ok !== true) return { ready: false, code: 'gateway-readiness-unavailable' };
     return {
       ready: health.ready === true,
+      loadedRevision: typeof health.loadedRevision === 'string' && /^[a-f0-9]{64}$/u.test(health.loadedRevision) ? health.loadedRevision : undefined,
+      defaultRouteReady: typeof health.defaultRouteReady === 'boolean' ? health.defaultRouteReady : undefined,
+      clientRoutes: Object.fromEntries([...CLIENTS].filter(id => health.clientRoutes?.[id] === true).map(id => [id, true])),
       configuredModels: Number.isInteger(health.configuredModels) && health.configuredModels >= 0 ? health.configuredModels : 0,
       readyModels: Number.isInteger(health.readyModels) && health.readyModels >= 0 ? health.readyModels : 0,
       ...(['NO_ROUTE_CONFIGURED', 'PROVIDER_CREDENTIALS_MISSING', 'PROTOCOL_TRANSLATION_UNAVAILABLE', 'PROVIDER_CONFIG_INVALID'].includes(health.code) ? { code: health.code } : {}),
@@ -99,7 +107,8 @@ export async function GET(): Promise<Response> {
     const root = repoRoot();
     const result = await runGatewayCli(root, ['gateway-status', '--json']) as Record<string, unknown>;
     const [configured, health] = await Promise.all([configuredStatus(root), listenerReadiness(result)]);
-    return json(200, { ok: true, ...result, ...configured, ...health, generationVerified: false });
+    const needsReload = !!(health.loadedRevision && configured.configuredRevision && health.loadedRevision !== configured.configuredRevision);
+    return json(200, { ok: true, ...result, ...configured, ...health, needsReload, generationVerified: false });
   } catch (error) {
     return json(502, { error: 'gateway-status-failed', detail: error instanceof Error ? error.message : String(error) });
   }
@@ -152,6 +161,12 @@ export async function POST(request: NextRequest): Promise<Response> {
         return json(409, { error: 'gateway-changed', detail: 'gateway stopped or its port changed; refresh status before connecting' });
       }
       const health = await listenerReadiness(current);
+      if (health.loadedRevision && health.loadedRevision !== body.expectedRevision) {
+        return json(409, { error: 'gateway-config-changed', detail: 'Restart the gateway to load the saved configuration before connecting.' });
+      }
+      if (connectTarget(body.target) === 'auto' && health.defaultRouteReady === false && !health.clientRoutes?.[String(body.client)]) {
+        return json(409, { error: 'default-route-missing', detail: 'Choose a fixed model or configure a default route before using Auto.' });
+      }
       if (!health.ready) return json(409, { error: 'gateway-not-ready', detail: 'gateway is listening but has no ready model route; configure providers/models and restart before connecting' });
     }
     const result = await runGatewayCli(root, argv);

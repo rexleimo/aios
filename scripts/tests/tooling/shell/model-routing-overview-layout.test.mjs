@@ -102,7 +102,7 @@ async function layout(page) {
       const box = element.getBoundingClientRect();
       return { x: box.x, y: box.y, width: box.width, height: box.height };
     };
-    const badge = [...document.querySelectorAll('span')].find(element => element.textContent.startsWith('运行时就绪：'));
+    const badge = [...document.querySelectorAll('span')].find(element => element.textContent.startsWith('路由状态：'));
     const gateway = exact('本地网关').closest('section');
     // compact overview renders a one-line client summary, not the full client table.
     const clients = exact('客户端与模型')?.closest('section') || null;
@@ -181,16 +181,15 @@ test('overview reserves real loading slots while deferred registry, health and l
         if (options.failed) assert.match(text, /读取失败/u);
         // Model-access count is stated in the runtime-ready panel (compact overview).
         else assert.match(text, options.configured ? /1 个显式绑定模型/u : /0 个显式绑定模型|尚未读取/u);
-        // magpie 式：模型选择器即接入入口，没有单独开关。未接入时显示「断开并还原配置」选项。
+        // Disconnected clients never imply that a configuration can be restored.
         const pickers = page.getByRole('combobox', { name: /接入模型$/u });
         assert.equal(await pickers.count(), ALL_CLIENTS.length, 'one model picker per connectable client');
         for (const picker of await pickers.all()) {
           const label = await picker.innerText();
-          if (label.includes('断开并还原配置')) {
-            assert.equal(await picker.isDisabled(), !payloads[gatewayPath].body.ready, 'model picker blocked until gateway ready');
-          } else {
-            assert.equal(await picker.isDisabled(), false, 'connected client can change model or disconnect');
-          }
+          const connected = options.connected && await picker.getAttribute('aria-label') === 'Claude Code 接入模型';
+          const ready = payloads[gatewayPath].body.ready === true;
+          assert.equal(await picker.isDisabled(), !connected && !ready);
+          if (!connected) assert.equal(label, ready ? '选择模型接入' : '未接入');
         }
         if (options.connected) {
           assert.match(await page.getByRole('combobox', { name: 'Claude Code 接入模型' }).innerText(), /AIOS Auto/u);
@@ -201,10 +200,17 @@ test('overview reserves real loading slots while deferred registry, health and l
         assert.equal(await steps.getByRole('listitem').count(), 3, 'the three-step guide is always present');
         // compact overview: one-line client summary, no full client×model table.
         assert.equal(await page.getByText('客户端与模型', { exact: true }).count(), 0, 'the heavy client table is collapsed on the gateway overview');
-        assert.match(text, /最近请求涉及/u, 'a compact one-line client summary is shown instead');
+        assert.match(text, options.configured ? /最近请求涉及\s*1\s*个客户端/u : /最近请求涉及\s*0\s*个客户端/u);
         assert.equal(await page.getByText('下一步', { exact: true }).count(), options.failed ? 0 : 1,
           'one next step is marked only after status resolves');
-        assert.match(text, options.failed ? /正在读取网关状态/u : /还差一步就能开始用/u, 'headline reflects the real read state');
+        const headline = {
+          empty: '先添加一个模型供应商',
+          configured: '选择客户端和它要使用的模型',
+          'external-credentials-missing': '检查供应商地址和凭据',
+          'stale-connected': '启动网关以加载已保存的配置',
+          failed: '无法确认当前配置或网关状态',
+        }[name];
+        assert.equal(await page.getByRole('heading', { name: headline, exact: true }).count(), 1, 'headline reflects the actual blocker');
         const artifacts = process.env.AIOS_GATEWAY_TEST_ARTIFACTS;
         if (artifacts) {
           fs.mkdirSync(artifacts, { recursive: true });

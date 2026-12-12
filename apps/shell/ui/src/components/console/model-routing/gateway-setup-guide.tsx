@@ -8,16 +8,20 @@ import { deriveSetupGuide } from '../../../lib/gateway-setup-guide.mjs';
 import type { GatewayStatus } from './gateway-control';
 import { Button, Panel } from '../console-ui';
 
-export type GuideActionKind = 'start' | 'providers' | 'connect';
+export type GuideActionKind = 'start' | 'providers' | 'models' | 'assignment' | 'connect' | 'ready' | 'draft' | 'retry' | 'reload';
 
 export function GatewaySetupGuide({
   status,
+  dirty,
   pending,
   busy,
   error,
   canConnect,
   onAction,
+  children,
 }: {
+  children?: React.ReactNode;
+  dirty: boolean;
   status: GatewayStatus | null;
   pending: boolean;
   busy: boolean;
@@ -26,50 +30,40 @@ export function GatewaySetupGuide({
   onAction: (kind: GuideActionKind) => void;
 }) {
   const guide = deriveSetupGuide(status, {
-    pending,
+    pending, error, dirty,
     ...(status?.configuredModelCount !== undefined ? { modelCount: status.configuredModelCount } : {}),
   });
-  const actionable = guide.nextAction.label && !pending && !busy
-    && !(guide.kind === 'start' && !!error)
-    && !(guide.kind === 'connect' && !canConnect);
+  const label = guide.nextAction.label;
+  const blocked = busy || guide.kind === 'loading' || (guide.kind === 'connect' && !canConnect);
 
+  const showSteps = guide.kind !== 'ready' && guide.kind !== 'draft';
   return (
-    <Panel className="col-span-full min-w-0 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium tracking-[.08em] text-rex-text-muted">{t("当前状态")}</p>
-          {/* Fixed height: text never reflows as deferred reads resolve (layout invariant). */}
-          <h2 className="mt-1 min-h-7 text-lg font-semibold tracking-tight">
-            {guide.kind === 'ready' ? t("一切就绪，可以开始用了") : guide.kind === 'loading' ? t("正在读取网关状态…") : t("还差一步就能开始用")}
-          </h2>
-          <p className="mt-1 min-h-12 text-xs leading-6 text-rex-text-muted sm:min-h-6">
-            {guide.kind === 'ready'
-              ? t("网关在跑、{value0} 个客户端接入、可路由模型已加载。下方只是历史日志，不代表在线。", { value0: guide.connected })
-              : t("按顺序做完三步即可。状态来自本机实读，历史请求不参与判断。")}
-          </p>
+    <Panel className="@container col-span-full min-w-0 p-5">
+      {children}
+      {showSteps && (
+        <div className="mt-4 grid min-w-0 items-center gap-3 border-t border-rex-border pt-4 @4xl:grid-cols-[1fr_auto]">
+          <div className="flex min-h-14 items-center justify-between gap-2 @4xl:min-h-8">
+            <h2 className="min-w-0 text-sm font-medium">{guide.title}</h2>
+            {label && <Button size="sm" className="shrink-0" variant={guide.kind === 'providers' ? 'outline' : 'default'}
+              disabled={blocked} onClick={() => onAction(guide.kind as GuideActionKind)}>
+              {label}<ChevronRight size={14} />
+            </Button>}
+          </div>
+          <ol className="grid min-w-0 grid-cols-3 gap-1 @4xl:flex @4xl:gap-5" aria-label={t("接入步骤")}>
+            {guide.steps.map((step, index) => (
+              <li key={step.key} title={step.detail} aria-current={step.state === 'next' ? 'step' : undefined}
+                className="flex min-w-0 flex-col items-center gap-1 text-center text-xs text-rex-text-muted @4xl:flex-row">
+                <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
+                  step.state === 'done' ? 'bg-rex-green/15 text-rex-green' : step.state === 'next' ? 'bg-rex-cyan text-white' : 'bg-rex-panel text-rex-text-muted'}`}>
+                  {step.state === 'done' ? <Check size={13} /> : index + 1}
+                </span>
+                <span className={step.state === 'next' ? 'font-semibold text-rex-cyan' : undefined}>{step.title}</span>
+                <span className="sr-only">{step.state === 'done' ? t("已完成") : step.state === 'next' ? t("下一步") : t("待办")}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <Button size="sm" className="min-w-28" disabled={!actionable} onClick={() => onAction(guide.kind as GuideActionKind)}>
-          {guide.nextAction.label || t("读取状态中")}
-          <ChevronRight size={14} />
-        </Button>
-      </div>
-      <ol className="mt-4 grid min-w-0 gap-2 sm:grid-cols-3" aria-label={t("接入步骤")}>
-        {guide.steps.map((step, index) => (
-          <li key={step.key} className="min-w-0 rounded-rex-md border border-rex-border bg-rex-panel/40 p-3">
-            <div className="flex items-center gap-2">
-              <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
-                step.state === 'done' ? 'bg-rex-green/15 text-rex-green' : step.state === 'next' ? 'bg-rex-cyan text-white' : 'bg-rex-panel text-rex-text-muted'}`}>
-                {step.state === 'done' ? <Check size={13} /> : index + 1}
-              </span>
-              <span className="min-w-0 truncate text-xs font-medium">{step.title}</span>
-              <span className={`ml-auto shrink-0 text-[10px] ${step.state === 'done' ? 'text-rex-green' : step.state === 'next' ? 'text-rex-cyan' : 'text-rex-text-muted'}`}>
-                {step.state === 'done' ? t("已完成") : step.state === 'next' ? t("下一步") : t("待办")}
-              </span>
-            </div>
-            <p className="mt-2 min-h-10 text-[11px] leading-5 text-rex-text-muted">{step.detail}</p>
-          </li>
-        ))}
-      </ol>
+      )}
     </Panel>
   );
 }

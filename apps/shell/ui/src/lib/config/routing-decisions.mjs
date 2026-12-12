@@ -2,7 +2,7 @@
 //
 // 镜像 scripts/lib/tooling/model-router/session/decision-log.mjs 的读取/汇总语义；
 // 自包含（不 import scripts/lib，避免 Turbopack 整仓 trace），与 lib/config/model-routing.mjs 同一先例。
-// 写侧（网关进程）负责原子追加与滚动上限；本模块只读，绝不写日志。
+// Go 网关追加日志。本模块只读，绝不写日志。
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
@@ -17,6 +17,30 @@ export function defaultStateDir(env = process.env) {
 
 export function decisionLogPath(stateDir) {
   return path.join(stateDir, 'decisions.jsonl');
+}
+
+// Keep one bounded snapshot for active polls. Reopen on every poll to
+// check read access, and invalidate on append, replacement or truncation.
+export function createDecisionReader() {
+  let cached;
+  return function read(filePath) {
+    let fd;
+    try {
+      fd = fs.openSync(filePath, 'r');
+      const { dev, ino, size, mtimeNs, ctimeNs } = fs.fstatSync(fd, { bigint: true });
+      const version = [filePath, dev, ino, size, mtimeNs, ctimeNs].join(':');
+      if (cached?.version === version) return cached.snapshot;
+      const snapshot = readDecisions(fd);
+      cached = size <= 8n * 1024n * 1024n ? { version, snapshot } : undefined;
+      return snapshot;
+    } catch (error) {
+      cached = undefined;
+      if (error?.code === 'ENOENT') return { exists: false, entries: [] };
+      throw error;
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+  };
 }
 
 // 读侧防御性脱敏：写侧已剥敏，这里再剥一次——日志可能被旧版本/手工写入污染。
@@ -88,4 +112,68 @@ export function parseLimit(raw) {
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) return 20;
   return Math.min(Math.max(Math.floor(value), 1), 100);
+}
+
+// Calendar days in the local gateway's timezone, including today.
+export function filterDecisions(entries, period, providerId, now = new Date()) {
+  const days = new Map([['today', 1], ['7d', 7], ['30d', 30]]).get(period);
+  const start = days && new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1).getTime();
+  return entries.filter((row) => {
+    if (providerId && row.providerId !== providerId) return false;
+    if (!days) return true;
+    const at = Date.parse(row.at);
+    return at >= start && at <= now.getTime();
+  });
+}
+
+const count = (value) => Number.isSafeInteger(value) && value >= 0;
+
+// Weight ratios by observed prompt tokens / generation time. Missing fields
+// do not contribute zeroes, and incomplete streams are excluded from timings.
+export function summarizeUsage(entries) {
+  let cost = 0, priced = 0, baseline = 0, compared = 0, routed = 0;
+  let input = 0, output = 0, measured = 0, recovered = 0;
+  let cached = 0, eligible = 0, timed = 0, first = 0, generated = 0, elapsed = 0;
+  for (const row of entries) {
+    const usage = row.usage ?? {};
+    const prompt = usage.prompt_tokens ?? usage.input_tokens;
+    const completion = usage.output_tokens ?? usage.completion_tokens;
+    const read = usage.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? usage.input_tokens_details?.cached_tokens;
+    if (count(prompt) && count(completion)) {
+      input += prompt;
+      output += completion;
+      measured++;
+    }
+    if (count(prompt) && count(read) && read <= prompt) {
+      cached += read;
+      eligible += prompt;
+    }
+    if (row.error || !(row.status >= 200 && row.status < 300)) continue;
+    if (Number.isFinite(row.costUsd) && row.costUsd >= 0) {
+      cost += row.costUsd;
+      priced++;
+      if (row.intent && !row.failoverCount && Number.isFinite(row.baselineCostUsd) && row.baselineCostUsd >= 0) {
+        baseline += row.baselineCostUsd;
+        routed += row.costUsd;
+        compared++;
+      }
+    }
+    if (row.failoverCount > 0) recovered++;
+    if (!count(row.firstTokenMs)) continue;
+    timed++;
+    first += row.firstTokenMs;
+    if (count(completion) && completion > 0 && count(row.latencyMs) && row.latencyMs > row.firstTokenMs) {
+      generated += completion;
+      elapsed += row.latencyMs - row.firstTokenMs;
+    }
+  }
+  return {
+    tokens: measured ? input + output : null, measured, input, output, recovered,
+    costUsd: priced ? cost : null, priced, compared,
+    savingsUsd: compared ? baseline - routed : null,
+    savingsRate: baseline ? (baseline - routed) / baseline : null,
+    cached, eligible, cacheHitRate: eligible ? cached / eligible : null,
+    timed, firstTokenMs: timed ? first / timed : null,
+    tokensPerSecond: elapsed ? generated * 1000 / elapsed : null,
+  };
 }

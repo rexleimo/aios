@@ -19,6 +19,7 @@ import (
 type Router struct {
 	cfg      Config
 	selector *selection.Service
+	picker   selection.GroupPicker
 }
 
 // NewRouter constructs a Router backed by the modelrouter selection service.
@@ -34,6 +35,9 @@ func NewRouter(cfg Config) (*Router, error) {
 func buildSelectionService(cfg Config) (*selection.Service, error) {
 	modelsMap, roleMap := M{}, M{}
 	for id, m := range cfg.Models {
+		if !m.enabled() {
+			continue
+		}
 		modelsMap[strings.ToLower(strings.TrimSpace(id))] = M{
 			"provider": m.Provider, "protocols": modelProtocolStrings(m),
 			"label": firstNonEmpty(m.Label, m.Name, id), "cost": m.Cost,
@@ -73,6 +77,17 @@ func buildSelectionService(cfg Config) (*selection.Service, error) {
 
 // Resolve computes the ordered list of RouteCandidates for req.
 func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidate, error) {
+	return (&routePlan{Router: r}).resolve(ctx, req)
+}
+
+// A plan belongs to one request. Fallback groups and health checks never advance the cursor.
+type routePlan struct {
+	*Router
+	primaryGroup string
+	preview      bool
+}
+
+func (r *routePlan) resolve(ctx context.Context, req RouteRequest) ([]RouteCandidate, error) {
 	from := req.ClientProtocol
 	if from == "" {
 		from = registry.Claude
@@ -83,7 +98,11 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 
 	modelIDs, reason, err := r.resolveModelChain(ctx, clientID, role, taskType, req.RequestedModel, req.HeaderTarget)
 	var intentModels []string
+	var defaultID string
 	if req.intent != nil {
+		if len(modelIDs) > 0 {
+			defaultID = modelIDs[0]
+		}
 		intentModels = r.expandRef(req.intent.ModelID)
 		modelIDs = appendUnique(slices.Clone(intentModels), modelIDs...)
 	}
@@ -124,6 +143,9 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 				if slices.Contains(intentModels, modelID) {
 					candidate.Reason, candidate.intent = "automatic intent route", req.intent
 				}
+				if providerID == m.Provider {
+					candidate.pricing = m.Pricing
+				}
 				candidates = append(candidates, candidate)
 			}
 		}
@@ -134,7 +156,40 @@ func (r *Router) Resolve(ctx context.Context, req RouteRequest) ([]RouteCandidat
 		}
 		return nil, &RouteError{Code: "NO_ROUTE_CONFIGURED", Message: "no eligible model is selected by the configured route", Status: http.StatusServiceUnavailable}
 	}
+	// Compare only with the pre-intent first choice if it was actually eligible.
+	if defaultID != "" && req.HeaderProv == "" && candidates[0].intent != nil {
+		for _, original := range candidates {
+			if original.ModelID == defaultID {
+				candidates[0].baselineModel = defaultID
+				candidates[0].baselineRates = original.pricing
+				break
+			}
+		}
+	}
+	if !r.preview && r.primaryGroup != "" && candidates[0].intent == nil {
+		r.orderGroup(candidates)
+	}
 	return candidates, nil
+}
+
+func (r *routePlan) orderGroup(candidates []RouteCandidate) {
+	group := r.cfg.RoutingGroups[r.primaryGroup]
+	if group.Routing != "rotate" && group.Routing != "usage" {
+		return
+	}
+	var eligible []string
+	for _, c := range candidates {
+		if slices.Contains(group.Members, c.ModelID) {
+			eligible = appendUnique(eligible, c.ModelID)
+		}
+	}
+	if len(eligible) == 0 || eligible[0] != candidates[0].ModelID {
+		return
+	}
+	first := r.picker.Pick(r.primaryGroup, group.Routing, eligible)
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return candidates[i].ModelID == first && candidates[j].ModelID != first
+	})
 }
 
 func (req RouteRequest) allowsIntent() bool {
@@ -149,7 +204,7 @@ func (req RouteRequest) allowsIntent() bool {
 	return err == nil && target != nil && target.Kind == "auto"
 }
 
-func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType, requestedModel, headerTarget string) ([]string, string, error) {
+func (r *routePlan) resolveModelChain(ctx context.Context, clientID, role, taskType, requestedModel, headerTarget string) ([]string, string, error) {
 	if sel := firstNonEmpty(strings.TrimSpace(headerTarget), strings.TrimSpace(requestedModel)); sel != "" {
 		target, err := parseSelector(sel)
 		if err != nil {
@@ -159,7 +214,7 @@ func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType
 			return r.expandTarget(target, "explicit request target")
 		}
 		if target == nil {
-			if grp, ok := r.cfg.RoutingGroups[sel]; ok && !grp.Disabled {
+			if grp, ok := r.cfg.RoutingGroups[sel]; ok && grp.enabled() {
 				return r.expandGroup(sel, grp, "explicit group target")
 			}
 			if m, ok := r.lookupModel(sel); ok {
@@ -171,7 +226,11 @@ func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType
 	var chain []string
 	reason := "default route"
 	add := func(ref, why string) {
+		previous := r.primaryGroup
 		items := r.expandRef(ref)
+		if len(chain) > 0 || len(items) == 0 {
+			r.primaryGroup = previous
+		}
 		if len(items) > 0 && reason == "default route" && why != "" {
 			reason = why
 		}
@@ -208,7 +267,7 @@ func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType
 		add(r.cfg.ClientDefaults[clientID], fmt.Sprintf("client default for client=%q", clientID))
 	}
 	add(r.cfg.ActiveModel, "active model")
-	if len(chain) == 0 && len(r.cfg.Models) == 1 {
+	if len(chain) == 0 && len(r.cfg.Models) == 1 && r.cfg.ActiveModel == "" {
 		for id, m := range r.cfg.Models {
 			chain, reason = r.expandModelWithFallbacks(id, m), "single configured model"
 		}
@@ -219,7 +278,7 @@ func (r *Router) resolveModelChain(ctx context.Context, clientID, role, taskType
 	return chain, reason, nil
 }
 
-func (r *Router) expandRef(ref string) []string {
+func (r *routePlan) expandRef(ref string) []string {
 	ref = strings.TrimSpace(ref)
 	if ref == "" || ref == "auto" || ref == "aios-auto" {
 		return nil
@@ -229,13 +288,8 @@ func (r *Router) expandRef(ref string) []string {
 		kind, id = t.Kind, t.ID
 	}
 	if kind == "" || kind == "group" {
-		if grp, ok := r.cfg.RoutingGroups[id]; ok && !grp.Disabled {
-			var out []string
-			for _, member := range grp.Members {
-				if m, ok := r.lookupModel(member); ok {
-					out = appendUnique(out, r.expandModelWithFallbacks(member, m)...)
-				}
-			}
+		if grp, ok := r.cfg.RoutingGroups[id]; ok && grp.enabled() {
+			out, _, _ := r.expandGroup(id, grp, "")
 			return out
 		}
 		if kind == "group" {
@@ -248,10 +302,10 @@ func (r *Router) expandRef(ref string) []string {
 	return nil
 }
 
-func (r *Router) expandTarget(t *registry.Target, reason string) ([]string, string, error) {
+func (r *routePlan) expandTarget(t *registry.Target, reason string) ([]string, string, error) {
 	if t.Kind == "group" {
 		grp, ok := r.cfg.RoutingGroups[t.ID]
-		if !ok || grp.Disabled {
+		if !ok || !grp.enabled() {
 			return nil, "", &RouteError{Code: "UNKNOWN_TARGET", Message: fmt.Sprintf("group %q is not registered", t.ID), Status: http.StatusBadRequest}
 		}
 		return r.expandGroup(t.ID, grp, reason)
@@ -263,7 +317,7 @@ func (r *Router) expandTarget(t *registry.Target, reason string) ([]string, stri
 	return r.expandModelWithFallbacks(t.ID, m), reason, nil
 }
 
-func (r *Router) expandGroup(id string, grp GroupConfig, reason string) ([]string, string, error) {
+func (r *routePlan) expandGroup(id string, grp GroupConfig, reason string) ([]string, string, error) {
 	var out []string
 	for _, member := range grp.Members {
 		if _, ok := r.lookupModel(member); ok {
@@ -273,6 +327,7 @@ func (r *Router) expandGroup(id string, grp GroupConfig, reason string) ([]strin
 	if len(out) == 0 {
 		return nil, "", &RouteError{Code: "NO_ROUTE_CONFIGURED", Message: fmt.Sprintf("group %q has no eligible members", id), Status: http.StatusServiceUnavailable}
 	}
+	r.primaryGroup = id
 	return out, reason, nil
 }
 
@@ -288,12 +343,12 @@ func (r *Router) expandModelWithFallbacks(id string, m ModelConfig) []string {
 
 func (r *Router) lookupModel(id string) (ModelConfig, bool) {
 	if m, ok := r.cfg.Models[id]; ok {
-		return m, true
+		return m, m.enabled()
 	}
 	lower := strings.ToLower(strings.TrimSpace(id))
 	for k, m := range r.cfg.Models {
 		if strings.ToLower(strings.TrimSpace(k)) == lower {
-			return m, true
+			return m, m.enabled()
 		}
 	}
 	return ModelConfig{}, false
@@ -362,11 +417,14 @@ func selectTargetProtocol(from registry.Protocol, m ModelConfig, p ProviderConfi
 func (r *Router) ListModels() []ModelEntry {
 	entries := []ModelEntry{{ID: "aios-auto", Object: "model", Created: 1767225600, OwnedBy: "aios", Type: "model", DisplayName: "Auto"}}
 	modelIDs, groupIDs := make([]string, 0, len(r.cfg.Models)), make([]string, 0, len(r.cfg.RoutingGroups))
-	for id := range r.cfg.Models {
-		modelIDs = append(modelIDs, id)
+	for id, m := range r.cfg.Models {
+		provider := r.cfg.Providers[m.Provider]
+		if m.enabled() && (provider.Enabled == nil || *provider.Enabled) {
+			modelIDs = append(modelIDs, id)
+		}
 	}
 	for id, g := range r.cfg.RoutingGroups {
-		if !g.Disabled && len(g.Members) > 0 {
+		if g.enabled() && slices.ContainsFunc(g.Members, func(member string) bool { return slices.Contains(modelIDs, member) }) {
 			groupIDs = append(groupIDs, id)
 		}
 	}
@@ -387,19 +445,35 @@ func (r *Router) Health() HealthStatus {
 	configured, readyModels := len(r.cfg.Models), 0
 	for _, m := range r.cfg.Models {
 		p, ok := r.cfg.Providers[m.Provider]
-		if !ok || !p.hasCredentials(r.cfg) {
+		if !m.enabled() || !ok || !p.hasCredentials(r.cfg) {
 			continue
 		}
 		if accs := p.resolvedAccounts(r.cfg); len(accs) > 0 && resolveEndpoint(p, accs[0], selectTargetProtocol(registry.Chat, m, p)) != "" {
 			readyModels++
 		}
 	}
-	if readyModels > 0 {
-		return HealthStatus{OK: true, Ready: true, ConfiguredModels: configured, ReadyModels: readyModels}
+	status := HealthStatus{OK: true, Ready: readyModels > 0, ConfiguredModels: configured,
+		ReadyModels: readyModels, LoadedRevision: r.cfg.loadedRevision}
+	if !status.Ready {
+		status.Code = "NO_ROUTE_CONFIGURED"
+		if configured > 0 {
+			status.Code = "PROVIDER_CREDENTIALS_MISSING"
+		}
+		return status
 	}
-	code := "NO_ROUTE_CONFIGURED"
-	if configured > 0 {
-		code = "PROVIDER_CREDENTIALS_MISSING"
+	// Resolve locally, without dispatching a classifier or contacting the upstream.
+	canRoute := func(client string) bool {
+		routes, err := (&routePlan{Router: r, preview: true}).resolve(context.Background(), RouteRequest{ClientID: client, RequestedModel: "aios-auto"})
+		return err == nil && len(routes) > 0
 	}
-	return HealthStatus{OK: true, Ready: false, ConfiguredModels: configured, Code: code}
+	status.DefaultRouteReady = canRoute("")
+	if !status.DefaultRouteReady {
+		status.ClientRoutes = make(map[string]bool)
+		for client := range r.cfg.ClientDefaults {
+			if canRoute(client) {
+				status.ClientRoutes[client] = true
+			}
+		}
+	}
+	return status
 }

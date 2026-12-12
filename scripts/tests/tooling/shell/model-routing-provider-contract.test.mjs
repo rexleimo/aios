@@ -246,6 +246,8 @@ test('provider dialog exposes all account refs, stages explicit edits, and confi
       }));
       window.renderSummary = () => root.render(createElement(ModelSourceSection, {
         models: [], customModels: [], providers: [window.initialProvider],
+        chatDefault: { active: '', choices: new Map(), changed: false, choose() {}, undo() {} },
+        onAssignment() {},
         onChangeCustomModels() {}, onChangeProviders() {}, onRefresh() {}, saving: false, dirty: false
       }));
       window.renderProvider(window.initialProvider);`, resolveDir: path.resolve(import.meta.dirname, '../../../../apps/shell/ui'), sourcefile: 'provider-dialog-fixture.tsx' },
@@ -324,6 +326,7 @@ test('provider dialog exposes all account refs, stages explicit edits, and confi
 
   await page.evaluate(() => window.renderSummary());
   await page.getByText('配置详情', { exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: '设置默认模型', exact: true }).count(), 0, 'no default action without eligible models');
   const summary = page.getByRole('list', { name: 'upstream 账号有效密钥引用' });
   await summary.waitFor();
   assert.match(await summary.innerText(), /primary：env:PRIMARY_KEY/u);

@@ -263,6 +263,56 @@ test('catalog filters only malformed bound connections; unrelated valid provider
 });
 
 const ui = new URL('../../../../../apps/shell/ui/', import.meta.url);
+
+test('local list returns only model IDs from fixed loopback and never forwards credentials or follows redirects', async t => {
+  const endpoint = new URL('src/app/api/model-routing/models/local/route.ts', ui);
+  const source = fs.readFileSync(endpoint, 'utf8').replace("'../../../../../lib/config/routing/local-models.mjs'",
+    JSON.stringify(new URL('src/lib/config/routing/local-models.mjs', ui).href));
+  const { GET: list } = await import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`);
+  let response;
+  const mock = t.mock.method(globalThis, 'fetch', async () => response);
+  response = Response.json({ data: [
+    { id: 'Model/ABC', privateField: 'hidden' }, { id: 'Model/ABC' }, { id: 'model/abc' }, {}, { id: 1 },
+    { id: 'invalid\nmodel' }, { id: '\ud800' }, { id: ' ' }, { id: 'a'.repeat(257) },
+  ] });
+  const request = new Request('http://localhost/api/model-routing/models/local?url=https://example.invalid', { headers: { authorization: 'never-forward' } });
+  const ok = await list(request);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await ok.json(), { models: ['Model/ABC', 'model/abc'] });
+  const [url, options] = mock.mock.calls[0].arguments;
+  assert.equal(url, 'http://127.0.0.1:3425/v1/models');
+  assert.equal(options.method, 'GET');
+  assert.equal(options.headers, undefined);
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.cache, 'no-store');
+  for (const [bad, code] of [
+    [new Response('sensitive error', { status: 401 }), 'auth'], [Response.json({ secret: 'private' }), 'invalid'],
+    [new Response('x'.repeat(1024 * 1024 + 1)), 'invalid'], [new Response('unreachable', { status: 503 }), 'offline'],
+  ]) {
+    response = bad;
+    const failure = await list(request);
+    assert.equal(failure.ok, false);
+    assert.deepEqual(await failure.json(), { error: code });
+  }
+});
+
+test('local model selection preserves exact upstream identity and will not replace another provider', async () => {
+  const { localSource, localChoice } = await import(new URL('src/lib/config/routing/local-models.mjs', ui));
+  const editable = toEditable({});
+  const provider = localSource(editable, []);
+  const { model, target } = localChoice('Org/Case-Sensitive', []);
+  const doc = applyEdits({}, { ...editable, targetRefVersion: 1, providers: [provider], customModels: [model], activeModel: target });
+  validateDocument(doc);
+  assert.equal(doc.activeModel, 'model:magpie%2Forg%2Fcase-sensitive');
+  assert.equal(toModelCatalog(doc)[0].upstreamModel, 'Org/Case-Sensitive');
+  assert.equal(localChoice('org/case-sensitive', toModelCatalog(doc)).model.id, 'magpie/org/case-sensitive-2');
+  assert.equal(localSource(toEditable(doc), toModelCatalog(doc)).id, 'magpie');
+  for (const other of [{ id: 'other' }, { enabled: false }, { authMode: 'required' }, { baseUrl: 'https://example.invalid' }]) {
+    assert.equal(localSource({ ...editable, providers: [{ ...provider, ...other }] }, []), undefined);
+  }
+});
+
 const routeUrl = new URL('src/app/api/config/model-routing/route.ts', ui);
 const source = fs.readFileSync(routeUrl, 'utf8')
   .replace("'../../../../lib/config/model-routing.mjs'", JSON.stringify(new URL('src/lib/config/model-routing.mjs', ui).href))

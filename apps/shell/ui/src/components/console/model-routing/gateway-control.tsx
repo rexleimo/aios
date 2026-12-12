@@ -12,6 +12,9 @@ import type { NavId } from '../../../lib/console-navigation';
 import { Badge, Button, InlineFeedback, Modal, Panel, SmallTitle, type Feedback } from '../console-ui';
 import { AgentAccessPanel } from './agent-access-panel';
 import { GatewaySetupGuide, type GuideActionKind } from './gateway-setup-guide';
+import type { LatestRequest } from './agent-overview';
+import type { RoutingController } from './use-routing-config';
+import { ChatOverview } from './policy/chat-overview';
 
 interface GatewayClient {
   client: string;
@@ -29,9 +32,14 @@ export interface GatewayStatus {
   url: string;
   connected: boolean;
   clients: GatewayClient[];
+  configuredProviderCount?: number;
+  defaultRouteReady?: boolean;
+  clientRoutes?: Record<string, boolean>;
+  needsReload?: boolean;
   configuredReady?: boolean;
   configuredModelCount?: number;
   configuredRevision?: string | null;
+  loadedRevision?: string;
   ready?: boolean;
   configuredModels?: number;
   readyModels?: number;
@@ -40,11 +48,20 @@ export interface GatewayStatus {
 }
 
 type ConnectConfirmation = { kind: 'connect'; client: string; port: number; expectedRevision: string; target: string } | { kind: 'disconnect'; client: string };
-type ConfirmState = { kind: 'start' | 'stop' } | ConnectConfirmation;
-type Busy = 'start' | 'stop' | 'connect' | 'disconnect' | null;
+type Restart = { kind: 'restart'; port: number; pid: number; revision: string };
+type ConfirmState = Restart | { kind: 'start' | 'stop' } | ConnectConfirmation;
+type Busy = 'restart' | 'start' | 'stop' | 'connect' | 'disconnect' | null;
 
 const POLL_MS = 2500;
-export function GatewayControl({ active, navigate }: { active: boolean; navigate?: (view: NavId) => void }) {
+export function GatewayControl({ active, navigate, dirty = false, onAssignment, routing, latest }: {
+  routing?: RoutingController;
+  latest?: LatestRequest;
+  active: boolean;
+  navigate?: (view: NavId, section?: string) => void;
+  dirty?: boolean;
+  onAssignment?: () => void;
+}) {
+  const access = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<GatewayStatus | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
@@ -52,6 +69,8 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [connectFeedback, setConnectFeedback] = useState<Feedback | null>(null);
   const inFlight = useRef(false);
+  const [observedHash, setObservedHash] = useState('');
+  const configHash = routing?.hash ?? '';
 
   const loadStatus = useCallback(async () => {
     if (inFlight.current) return;
@@ -61,20 +80,24 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
       const body = await res.json();
       if (!res.ok) throw new Error(body.detail || body.error || t("读取失败"));
       setStatus(body as GatewayStatus);
+      setObservedHash(configHash);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       inFlight.current = false;
     }
-  }, []);
+  }, [configHash]);
 
   useEffect(() => {
     if (!active) return;
+    if (busy) return;
     void loadStatus();
-    const timer = setInterval(() => void loadStatus(), POLL_MS);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadStatus();
+    }, POLL_MS);
     return () => clearInterval(timer);
-  }, [active, loadStatus]);
+  }, [active, busy, loadStatus]);
 
   async function runAction(action: 'start' | 'stop') {
     setConfirm(null);
@@ -102,6 +125,38 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
     } finally {
       setBusy(null);
       await loadStatus();
+    }
+  }
+
+  async function restart(approved: Restart) {
+    setConfirm(null);
+    setBusy('restart');
+    setFeedback(null);
+    let stopped = false;
+    try {
+      const check = await fetch('/api/model-routing/gateway', { cache: 'no-store' });
+      const live = await check.json();
+      if (!check.ok || !live.managed || !live.running || live.pid !== approved.pid || live.port !== approved.port ||
+          live.configuredRevision !== approved.revision || dirty) {
+        throw new Error(t("网关或配置已变化，请刷新后重新确认。"));
+      }
+      for (const action of ['stop', 'start']) {
+        const response = await fetch('/api/model-routing/gateway', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action, confirm: true, ...(action === 'start' ? { port: approved.port } : {}) }),
+        });
+        const body = await response.json();
+        if (!response.ok || body.ok === false || (action === 'stop' && !body.result?.stopped)) {
+          throw new Error(body.detail || body.result?.reason || body.error || t("操作失败"));
+        }
+        stopped = true;
+      }
+      setFeedback({ tone: 'ok', text: t("已重新启动，加载结果见运行状态。") });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : t("操作失败");
+      setFeedback({ tone: 'error', text: stopped ? t("已关闭但启动失败，请重新启动网关。{reason}", { reason }) : reason });
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -142,7 +197,7 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
   const canStop = running && managed;
   const ready = running && status?.ready === true;
   const validRevision = typeof status?.configuredRevision === 'string' && /^[a-f0-9]{64}$/u.test(status.configuredRevision);
-  const canConnect = ready && validRevision && Number.isInteger(status?.port) && Number(status?.port) > 0 && Number(status?.port) < 65536;
+  const canConnect = ready && !status?.stale && !status?.needsReload && !dirty && !error && validRevision && Number.isInteger(status?.port) && Number(status?.port) > 0 && Number(status?.port) < 65536;
   const readinessText = pending
     ? t("尚未读取")
     : !running
@@ -170,11 +225,12 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
       : running && !managed
         ? t("这个网关由外部前台进程启动，界面无法停机；请在启动它的终端按 Ctrl+C。aios model-router gateway-stop 仅对托管进程有效。")
         : running
-          ? t("界面托管进程 pid {value0}。停止网关不会自动还原客户端配置。", { value0: status?.pid })
+          ? t("停止网关不会自动还原客户端配置。")
           : restoreNotice || t("网关尚未启动。启动监听不会自动接入客户端，也不会自动配置模型。");
 
   const confirmMeta = (() => {
     if (!confirm) return { title: '', description: '' };
+    if (confirm.kind === 'restart') return { title: t("重启并加载配置？"), description: t("将短暂中断正在处理的请求，随后在原端口启动网关。客户端配置保持不变。") };
     if (confirm.kind === 'start') return { title: t("启动本地网关？"), description: t("将在本机 {value0} 启动一个常驻网关进程，接入的客户端会开始把请求交给它路由。只绑 127.0.0.1，密钥仍只存环境变量。", { value0: status?.url }) };
     if (confirm.kind === 'stop') return { title: t("关闭本地网关？"), description: t("将停止界面托管的网关进程，接入的客户端在网关重新启动前无法路由请求。") };
     if (confirm.kind === 'connect') {
@@ -191,28 +247,39 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
   function onConfirm() {
     if (!confirm) return;
     if (confirm.kind === 'connect' || confirm.kind === 'disconnect') void runConnectAction(confirm);
+    else if (confirm.kind === 'restart') void restart(confirm);
     else void runAction(confirm.kind);
   }
 
   const onGuideAction = (kind: GuideActionKind) => {
     if (kind === 'start') setConfirm({ kind: 'start' });
-    else if (kind === 'providers') navigate?.('routing');
-    else if (kind === 'connect') {
-      const first = status?.clients.find((item) => !item.connected);
-      if (first && canConnect && status?.configuredRevision) setConfirm({ kind: 'connect', client: first.client, port: status.port, expectedRevision: status.configuredRevision, target: 'auto' });
+    else if (kind === 'providers' || kind === 'models') navigate?.('routing', 'providers');
+    else if (kind === 'assignment') onAssignment?.();
+    else if (kind === 'ready') navigate?.('routing', 'requests');
+    else if (kind === 'retry') void loadStatus();
+    else if (kind === 'draft') document.getElementById('gateway-save-draft')?.focus();
+    else if (kind === 'reload' && canStop && status?.pid && status.configuredRevision) {
+      setConfirm({ kind: 'restart', port: status.port, pid: status.pid, revision: status.configuredRevision });
+    } else if (kind === 'connect') {
+      access.current?.focus({ preventScroll: true });
+      access.current?.scrollIntoView({ block: 'start' });
     }
   };
 
   return (
     <div className="min-w-0 space-y-5">
-      <GatewaySetupGuide
+      {navigate && onAssignment && <GatewaySetupGuide
+        dirty={dirty}
         status={status}
         pending={pending}
         busy={busy !== null}
         error={error}
         canConnect={canConnect}
         onAction={onGuideAction}
-      />
+      >
+        {routing && <ChatOverview routing={routing} status={status} latest={latest} error={!!error}
+          checking={observedHash !== configHash} busy={!!busy} onModels={() => onGuideAction('providers')} onHistory={() => onGuideAction('ready')} />}
+      </GatewaySetupGuide>}
       <Panel className="min-w-0 p-6">
         <SmallTitle
           action={
@@ -239,22 +306,25 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
         <p className="text-xs leading-6 text-rex-text-muted">
           
           {t("监听地址")} <code className="inline-block w-52 max-w-full truncate rounded bg-rex-panel px-1 py-0.5 align-bottom font-rex-mono" title={status?.url}>{status?.url || t("正在读取…")}</code>
-          {' · '}{t("启动加载配置，改配置后需重启。")}
+          {running && managed && status?.pid ? <span className="ml-2 hidden font-rex-mono sm:inline">PID {status.pid}</span> : null}
         </p>
-        <p className="mt-2 min-h-20 break-words text-[11px] leading-5 text-rex-text-muted sm:min-h-15">{processNotice}</p>
-        <Panel className="mt-3 space-y-2 bg-rex-panel/40 p-3 text-xs leading-5">
-          <Badge className="min-h-11 w-full whitespace-normal leading-5" tone={pending ? 'neutral' : ready ? 'ok' : 'warn'}>{t("运行时就绪：")}{readinessText}</Badge>
-          <p className="text-rex-text-muted">{t("已保存配置：")}{status?.configuredModelCount === undefined ? t("尚未读取") : t("{value0} 个显式绑定模型", { value0: status.configuredModelCount })}{t("。改配置后需重启网关加载。")}</p>
-        </Panel>
-        <div className="mt-3 min-h-12 break-words text-[11px] leading-5">
+        <div className="mt-3 grid min-w-0 items-center gap-2 text-xs leading-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Badge className="min-h-11 w-full whitespace-normal leading-5 sm:min-h-7" tone={pending ? 'neutral' : ready && !status?.needsReload ? 'ok' : 'warn'}>{t("路由状态：")}{readinessText}</Badge>
+          <p className="text-rex-text-muted sm:w-44 sm:text-right">
+            {status?.configuredModelCount === undefined ? t("尚未读取") : t("{value0} 个显式绑定模型", { value0: status.configuredModelCount })}
+          </p>
+        </div>
+        <div className="mt-2 min-h-20 break-words text-xs leading-5 text-rex-text-muted sm:min-h-8">
           {error ? <>
             <span className="text-rex-danger">{pending ? t("状态读取失败") : t("刷新失败")}：{error}</span>
             <Button className="ml-2" size="sm" variant="ghost" onClick={() => void loadStatus()}>{t("重试")}</Button>
-          </> : <InlineFeedback feedback={feedback} idle={t("启停会在本机绑定/释放 127.0.0.1 端口，操作前需确认。")} />}
+          </> : <InlineFeedback feedback={feedback} idle={processNotice} />}
         </div>
       </Panel>
 
+      <div ref={access} tabIndex={-1} className="scroll-mt-20 rounded-rex-lg focus-visible:outline-2 focus-visible:outline-rex-cyan">
       <AgentAccessPanel
+        key={status?.configuredRevision ?? 'pending'}
         status={status}
         canConnect={canConnect}
         busy={busy !== null}
@@ -266,6 +336,7 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
         onDisconnect={(client) => setConfirm({ kind: 'disconnect', client })}
         onNavigate={(view) => navigate?.(view)}
       />
+      </div>
 
       <Modal
         open={confirm !== null}
@@ -277,7 +348,7 @@ export function GatewayControl({ active, navigate }: { active: boolean; navigate
           <Button variant="outline" onClick={() => setConfirm(null)}>{t("取消")}</Button>
           <Button variant={confirm?.kind === 'stop' || confirm?.kind === 'disconnect' ? 'danger' : 'default'} onClick={onConfirm}>
             <Power size={14} />
-            {confirm?.kind === 'start' ? t("确认启动") : confirm?.kind === 'stop' ? t("确认关闭") : confirm?.kind === 'connect' ? t("确认接入") : t("确认还原")}
+            {confirm?.kind === 'restart' ? t("确认重启") : confirm?.kind === 'start' ? t("确认启动") : confirm?.kind === 'stop' ? t("确认关闭") : confirm?.kind === 'connect' ? t("确认接入") : t("确认还原")}
           </Button>
         </div>
       </Modal>
