@@ -4,8 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.0] - 2026-12-13
 
+### Breaking changes
 
+- Managed Codex runs in AIOS Git projects now return a failure when edits lack a valid Rex acceptance record. Check `aios doctor --client codex` for workflow access and Stop hook readiness before updating unattended jobs.
+- Direct review integrations must declare the worktree, a commit or a range and return a verdict bound to the selected snapshot. This release bundles [Rex v2.0.0](https://github.com/rexleimo/rex-harness/releases/tag/v2.0.0).
+
+### Added
+
+- Codex setup reports review and Stop hook readiness. Rex can compare existing repository tests and package exports with the starting state, keep requirements fixed during development and distinguish sparse checkout omissions from deletions.
+- The console adds section routes and Code Map setup. The gateway shows active routes and request usage and lets users change the default chat model.
+
+### Fixed
+
+- Stabilized Windows frame recording and Search destination selection during integration tests.
 
 ## [9.0.8] - 2026-12-06
 

@@ -21,6 +21,8 @@ description: "AIOS 工程与增长博客中文版：覆盖记忆系统、单 Age
 
 ## 最新文章
 
+- [AIOS v10.0.0 在交付前核对 Rex 验收记录](2026-12-v1000-rex-acceptance.md)
+
 - [v9.0.0：AIOS 核心服务迁移到 Go](2026-12-v900-native-runtime.md)
 - [v8.2.0：AIOS 插件现在可以用一条命令从 GitHub 安装](2026-11-plugin-ecosystem.md) — 把社区插件装进当前项目、固定到解析出的 commit、跳过仓库构建脚本，并通过 PR 提交列表
 

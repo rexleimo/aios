@@ -23,6 +23,8 @@ New to AIOS? These posts will get you oriented:
 
 ## Latest Posts
 
+- [v10.0.0: AIOS checks Rex acceptance before reporting success](2026-12-v1000-rex-acceptance.md)
+
 - [v9.0.0: AIOS Moves Its Core Services to Go](2026-12-v900-native-runtime.md)
 
 - [v8.2.0: AIOS Plugins Now Install from GitHub with One Command](2026-11-plugin-ecosystem.md) — install a community plugin into the current project, pin it to the resolved commit, skip repository build scripts, and submit a listing by PR
