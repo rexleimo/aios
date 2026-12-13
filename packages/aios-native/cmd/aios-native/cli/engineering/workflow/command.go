@@ -67,6 +67,9 @@ func RunParsedPlan(ctx context.Context, config Config) error {
 }
 func runParsed(ctx context.Context, sub string, options p.Value, config Config) error {
 	var err error
+	if p.Has(options, "reviewDeclaration") && !p.Includes("auto-gate|always-on", sub) {
+		return fail(config.Error, fmt.Errorf("review options require plan auto-gate or always-on; hooks accept reviewDeclaration in the payload"))
+	}
 	root := config.WorkspaceRoot
 	if value := p.Trim(options.Get("workspaceRoot")); value != "" {
 		root = value

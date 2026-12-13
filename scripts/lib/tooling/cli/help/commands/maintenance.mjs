@@ -217,6 +217,13 @@ Options:
   --message <text>               User message for auto-gate; a /plan /review /single prefix declares intent
   --explicit-intent <value>      Declare the workflow disposition for auto-gate (e.g. read-only, plan);
                                  unknown values are refused, never guessed from text
+  --review-scope <worktree|commit|range>
+                                 Use separate CLI flags with --explicit-intent review.
+                                 Hooks and MCP use reviewDeclaration. Bare /review selects the worktree.
+  --review-target <ref>          Commit or range endpoint
+  --review-base <ref>            Base for a range review
+  --review-parent <ref>          Select a parent of a merge commit
+  --review-spec <path>           Repository-relative spec in the selected scope
   --new-work-item                Open a second ledger: without it, a planned turn reuses the active
                                  not-done plan instead of writing a duplicate document
   --work-item <id>               Canonical work-item identity for plan start and auto-gate: re-registering

@@ -1,3 +1,4 @@
+import { beginCodexDelivery, reportDelivery, codexRuntimeEnv, codexExecRoot } from '../../../clients/rex-harness/codex-run.mjs';
 import { getClientCommandName, resolveClientFromRuntimeId } from '../../clients/registry.mjs';
 import { classifyChannelEvidence } from '../../../tooling/model-router/routing/availability.mjs';
 import { ROOT_DIR, parsePositiveInteger, runCommand, runCommandWithInput } from '../context/common.mjs';
@@ -50,17 +51,25 @@ export function buildCodexOneShotArgs({ configArgs = buildCodexMcpDisableArgs(pr
   return ['exec', ...configArgs, ...extraArgs, '-'];
 }
 
-function runCodexOneShot(prompt, extraArgs) {
+function runCodexOneShot(prompt, extraArgs = [], { workspaceRoot = process.cwd(), capabilityCommand, request = prompt } = {}) {
+  const guard = capabilityCommand ? null : beginCodexDelivery(codexExecRoot(workspaceRoot, extraArgs), extraArgs, request);
+  if (guard?.blocked) {
+    const delivery = reportDelivery(guard, 1);
+    return { output: delivery.reason, protocolOutput: '', diagnostics: delivery.reason, exitCode: 1, delivery };
+  }
+  if (guard?.warning) console.error('[aios] ' + guard.warning);
   const cmd = commandForRuntime('codex-cli');
-  const args = buildCodexOneShotArgs({ extraArgs });
-  const result = runCommandWithInput(cmd, args, prompt);
+  const args = buildCodexOneShotArgs({ extraArgs: [...(guard?.config || []), ...extraArgs] });
+  const result = runCommandWithInput(cmd, args, prompt, { cwd: workspaceRoot, env: codexRuntimeEnv() });
+  const delivery = reportDelivery(guard, result.status ?? 1);
   const protocolOutput = String(result.stdout || '');
   const diagnostics = String(result.stderr || '');
   return {
     output: `${protocolOutput}${diagnostics}`,
     protocolOutput,
     diagnostics,
-    exitCode: result.status ?? 1,
+    exitCode: delivery.exitCode,
+    ...(guard ? { delivery } : {}),
   };
 }
 
@@ -73,7 +82,7 @@ const ONE_SHOT_HANDLERS = {
     commandForRuntime('gemini-cli'),
     ['-p', prompt, ...extraArgs]
   ),
-  'codex-cli': ({ prompt, extraArgs }) => runCodexOneShot(prompt, extraArgs),
+  'codex-cli': ({ prompt, extraArgs, options }) => runCodexOneShot(prompt, extraArgs, options),
   'opencode-cli': ({ prompt, extraArgs }) => {
     const cmd = commandForRuntime('opencode-cli');
     const generation = detectOpenCodeCliGeneration(cmd, process.env);
@@ -129,7 +138,7 @@ const ONE_SHOT_HANDLERS = {
 // even while the pending-smoke short-circuit still blocks live execution.
 export const ONE_SHOT_HANDLERS_FOR_TEST = ONE_SHOT_HANDLERS;
 
-export function runOneShotAgent(agent, prompt, extraArgs) {
+export function runOneShotAgent(agent, prompt, extraArgs, options = {}) {
   if (PENDING_SMOKE_ONE_SHOT_AGENTS.has(agent)) {
     return {
       output: `${agent} is pending-smoke: live one-shot execution is blocked until CLI arguments, MCP config, and unattended smoke evidence are verified.\n`,
@@ -147,7 +156,7 @@ export function runOneShotAgent(agent, prompt, extraArgs) {
       exitCode: 1,
     };
   }
-  return handler({ prompt, extraArgs });
+  return handler({ prompt, extraArgs, options });
 }
 
 export function buildRoutedCommandSpec({

@@ -6,6 +6,11 @@ function collectOptionValue(value, previous = []) {
   return [...(Array.isArray(previous) ? previous : []), String(value || '')];
 }
 
+function reviewValue(value, previous) {
+  if (previous !== undefined) throw new Error('Duplicate review option');
+  return value;
+}
+
 const PLAN_CLI = new Command()
   .name('plan')
   .helpOption(false)
@@ -32,6 +37,11 @@ const PLAN_CLI = new Command()
   // 中文注释：声明通道。策略层绝不从文本推断 intent，因此这里只负责把用户的显式声明原样传下去；
   // 未知取值由 workflow-policy 以 explicit-intent-unknown 拒绝（fail closed），本层不维护白名单副本。
   .option('--explicit-intent <value>', 'Explicit workflow disposition declaration for auto-gate')
+  .option('--review-scope <worktree|commit|range>', 'Review the declared Git scope', reviewValue)
+  .option('--review-target <ref>', 'Target commit or range endpoint', reviewValue)
+  .option('--review-base <ref>', 'Comparison base for a range review', reviewValue)
+  .option('--review-parent <ref>', 'Parent of the target merge commit', reviewValue)
+  .option('--review-spec <path>', 'Repository-relative spec in the selected scope', reviewValue)
   .option('--task-id <id>', 'Task id for plan task')
   .option('--acceptance <text>', 'Task acceptance criteria')
   .option('--context <ref[:reason]>', 'Required context declaration; repeat to add more', collectOptionValue, [])
@@ -89,6 +99,10 @@ export function parsePlanArgs(argv) {
   try {
     const parsed = PLAN_CLI.parse(parseArgv, { from: 'user' });
     const flags = parsed.opts();
+    const reviewDeclaration = Object.fromEntries(Object.entries({
+      scope: flags.reviewScope, target: flags.reviewTarget, base: flags.reviewBase,
+      parent: flags.reviewParent, spec: flags.reviewSpec,
+    }).filter(([, value]) => value !== undefined));
     return {
       mode: help ? 'help' : 'command',
       help,
@@ -129,6 +143,7 @@ export function parsePlanArgs(argv) {
         workItem: typeof flags.workItem === 'string' ? flags.workItem : null,
         source: flags.source,
         explicitIntent: flags.explicitIntent ? String(flags.explicitIntent).trim() : '',
+        ...(Object.keys(reviewDeclaration).length ? { reviewDeclaration } : {}),
         workspaceRoot: flags.workspace ? String(flags.workspace).trim() : '',
         force: Boolean(flags.force),
         html: Boolean(flags.html),

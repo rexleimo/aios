@@ -160,6 +160,15 @@ func Run(ctx context.Context, command string, args []string, c Config) (err erro
 			doctor.Output = io.Discard
 		}
 		p.doctor.Disabled = strings.Split(os.Getenv("AIOS_DISABLED_GATES"), ",")
+		// Only consume diagnostics scoped to the project selected by the native parser.
+		var live struct {
+			ProjectRoot string  `json:"projectRoot"`
+			Check       d.Check `json:"check"`
+		}
+		if raw := os.Getenv("AIOS_CODEX_DELIVERY_CHECK"); raw != "" && json.Unmarshal([]byte(raw), &live) == nil &&
+			filepath.Clean(live.ProjectRoot) == filepath.Clean(project) && live.Check.ID == "doctor:codex-delivery" {
+			p.doctor.CodexDelivery = &live.Check
+		}
 		var report d.Result
 		report, err = doctor.Run(ctx, p.doctor)
 		result = report

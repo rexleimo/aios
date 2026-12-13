@@ -54,7 +54,7 @@ func Evaluate(request, active, evaluation p.Value) (p.Value, error) {
 	if message == "" {
 		return decision("noop", "empty-message"), nil
 	}
-	newObjective := NewObjective(message)
+	newObjective := intent == "review" || NewObjective(message)
 	isResume := !newObjective && (p.Includes("continue|continuation|resume", intent) || resume.MatchString(message))
 	isAck := !newObjective && (p.Includes("ack|acknowledgement|acknowledgment|confirm", intent) || Acknowledgement(message))
 	if isResume || isAck {

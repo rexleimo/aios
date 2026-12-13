@@ -219,5 +219,8 @@ func (e Engine) commit(ctx context.Context, presented, command, payload, artifac
 	if !p.Has(advanced, "blockedReason") {
 		candidate = seal(candidate)
 	}
+	if verdict := candidate.Get("reviewVerdict"); !verdict.Nullish() && workflow.Get("reviewVerdict").Nullish() {
+		artifacts.Set("reviewVerdict", verdict)
+	}
 	return e.persist(ctx, "hosted-evidence", workflow, candidate, p.Object("projectionKind", view, "activationId", command.Get("activationId"), "inputCommandFingerprint", p.Hash(p.Bytes(command, 0)), "consumedTokenFingerprint", p.Hash([]byte(p.S(command.Get("executionToken")))), "advanced", advanced, "artifacts", artifacts, "evidence", evidence))
 }

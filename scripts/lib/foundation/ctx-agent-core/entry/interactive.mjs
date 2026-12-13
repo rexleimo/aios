@@ -1,3 +1,4 @@
+import { beginCodexDelivery, reportDelivery, codexRuntimeEnv, codexExecRoot } from '../../../clients/rex-harness/codex-run.mjs';
 /* Interactive startup keeps the client prompt untouched while the bridge owns
  * durable session finalization after the client process exits. */
 import { statSync } from 'node:fs';
@@ -167,6 +168,12 @@ export async function runInteractiveAgentWithSaveGuard(agent, extraArgs, opts = 
 export function runInteractiveAgent(agent, extraArgs, opts = {}) {
   const builder = INTERACTIVE_BUILDERS[agent];
   if (!builder) throw new Error(`Unsupported interactive agent: ${agent}`);
-  const { cmd, args } = builder({ extraArgs, ...opts });
-  return runCommand(cmd, args, { cwd: opts.workspaceRoot, stdio: 'inherit' });
+  const { cmd, args } = builder({ ...opts, extraArgs });
+  const guard = agent === 'codex-cli' ? beginCodexDelivery(codexExecRoot(opts.workspaceRoot || process.cwd(), extraArgs || [])) : null;
+  const result = guard?.blocked ? { status: 1 }
+    : runCommand(cmd, [...(guard?.config || []), ...args], { cwd: opts.workspaceRoot, stdio: 'inherit',
+      env: agent === 'codex-cli' ? codexRuntimeEnv() : undefined });
+  if (!guard) return result;
+  const delivery = reportDelivery(guard, result.status ?? 1);
+  return { ...result, delivery, status: delivery.exitCode };
 }

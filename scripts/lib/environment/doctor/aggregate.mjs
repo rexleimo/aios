@@ -454,6 +454,14 @@ export async function runDoctorSuite({
     });
   }
 
+  if (!disabledGates.has('doctor:codex-delivery')) {
+    const { codexDeliveryCheck } = await import('./codex-delivery.mjs');
+    const check = await codexDeliveryCheck({ projectRoot, rootDir, env, client });
+    if (check) {
+      addDoctorCheck(checks, check);
+      if (check.status === 'warn') effectiveWarns += 1;
+    }
+  }
   printDoctorCheckSummary(io, checks);
   io.log('');
   io.log(`[summary] effective_warn=${effectiveWarns}`);

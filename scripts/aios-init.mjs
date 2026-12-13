@@ -209,9 +209,15 @@ export async function main(argv = process.argv.slice(2)) {
         const hookIcon = dryRun ? '?' : hookResult.action === 'skip' ? '✓' : '+';
         console.log(`${hookIcon} ${cfg.hookFile}: ${hookResult.reason}`);
       }
-    } else {
+    } else if (agent !== 'codex') {
       console.log(`- ${agent}: no hook support (bridge provides save guard)`);
     }
+  }
+
+  if (agents.includes('codex') && !dryRun) {
+    const { installCodexDelivery } = await import('./lib/environment/aios-init/codex-delivery.mjs');
+    const installation = await installCodexDelivery(workspaceRoot, AIOS_ROOT);
+    console.log('- codex delivery configuration: ' + installation.status);
   }
 
   // 2b. MCP config migration — write browser/auth/shell MCP servers to all client home configs
@@ -396,6 +402,13 @@ export async function main(argv = process.argv.slice(2)) {
   if (dryRun) {
     console.log('\nDry-run complete. Run without --dry-run to apply.');
   } else {
+    if (agents.includes('codex')) {
+      const { codexDeliveryCheck } = await import('./lib/environment/doctor/codex-delivery.mjs');
+      const check = await codexDeliveryCheck({ projectRoot: workspaceRoot, rootDir: AIOS_ROOT, client: 'codex' });
+      console.log('[' + check.status + '] Codex delivery ' + check.note);
+      console.log(check.fix);
+      console.log('Recheck with aios doctor --client codex.');
+    }
     console.log(`\nDone. Run your agent directly to start using the context registry.`);
   }
 }

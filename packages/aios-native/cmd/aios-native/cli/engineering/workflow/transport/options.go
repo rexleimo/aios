@@ -7,6 +7,8 @@ import (
 )
 
 var valueFlags = map[string]string{
+	"review-scope": "scope", "review-target": "target", "review-base": "base",
+	"review-parent": "parent", "review-spec": "spec",
 	"title": "title", "task": "task", "objective": "objective", "status": "status", "note": "note", "client": "client", "session": "sessionId", "policy-mode": "policyMode", "work-item": "workItem", "source": "source", "message": "message", "explicit-intent": "explicitIntent", "task-id": "taskId", "acceptance": "acceptance", "context": "contextRequirements", "target": "targets", "allow-write": "allowedWrites", "candidate-ref": "candidateRefs", "confirmed-by": "confirmedBy", "kind": "kind", "value": "value", "activation": "activationId", "command-token": "commandToken", "evidence-kind": "evidenceKind", "evidence-ref": "evidenceRef", "testability-file": "testabilityFile", "requirements-file": "requirementsFile", "wayfinder-file": "wayfinderFile", "planning-file": "planningFile", "workspace": "workspaceRoot", "format": "format",
 }
 var boolFlags = map[string]string{"dry-run": "dryRun", "new-work-item": "newWorkItem", "force": "force", "propose-context": "proposeContext", "confirm-context-candidates": "confirmContextCandidates", "html": "html", "json": "json"}
@@ -54,7 +56,14 @@ func Parse(args []string) (string, p.Value, bool, error) {
 			i++
 			value = args[i]
 		}
-		if p.Includes("contextRequirements|targets|allowedWrites|candidateRefs", key) {
+		if strings.HasPrefix(name, "review-") {
+			declaration := v.Get("reviewDeclaration")
+			if p.Has(declaration, key) {
+				return sub, v, false, fmt.Errorf("duplicate review option '--%s'", name)
+			}
+			declaration.Set(key, p.Str(value))
+			v.Set("reviewDeclaration", declaration)
+		} else if p.Includes("contextRequirements|targets|allowedWrites|candidateRefs", key) {
 			list := v.Get(key)
 			if list.Kind != p.ArrayKind {
 				list = p.Arr()

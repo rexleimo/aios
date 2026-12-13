@@ -40,10 +40,17 @@ export function codexHomeDir(env = process.env, homeDir = '') {
   return path.join(homeDir || os.homedir(), '.codex');
 }
 
-export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
-  /* 中文注意：这里的五大 MCP 清单与项目 .mcp.json / .gemini/settings.json /
-   * ~/.workbuddy/mcp.json 是同一套服务的两份落点——新增第六个服务时两处都要改，
-   * codex-config.test.mjs 锁定了 5 个表名防漏。 */
+function workflowTable(root) {
+  return [
+    '[mcp_servers.aios-workflow]',
+    'command = ' + tomlBasic(process.execPath),
+    'args = ' + tomlBasicArray([path.join(root, 'scripts', 'aios-mcp-server.mjs'), '--workflow-only']),
+    'startup_timeout_sec = 30',
+  ].join('\n');
+}
+
+export function buildManagedCodexConfig({ rootDir, existingAuth = {}, workflow = true }) {
+  // Codex 只加载三个工作流工具，不把通用管理命令加入默认上下文。
   const root = path.resolve(rootDir);
   const browser = resolveBrowserRuntime(root);
   const shell = buildAiosShellMcpServer({ rootDir: root });
@@ -108,6 +115,7 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {} }) {
   lines.push('[mcp_servers.aios-memory.env]');
   lines.push(`AIOS_WORKSPACE_ROOT = ${tomlLiteral(root)}`);
   lines.push('');
+  if (workflow) lines.push(workflowTable(root));
   lines.push(MANAGED_END);
   return lines.join('\n');
 }
@@ -192,6 +200,7 @@ export async function syncCodexHomeConfig({
   homeDir = '',
   fsImpl = fs,
   tmpdir = os.tmpdir(),
+  workflowOnly = false,
 } = {}) {
   const targetPath = path.join(codexHomeDir(env, homeDir), 'config.toml');
   /* 中文注释：同一道易失根守卫（与 migrateBrowserMcpConfig 一致）。
@@ -204,9 +213,20 @@ export async function syncCodexHomeConfig({
     if (['ENOENT', 'ENOTDIR'].includes(error?.code)) return '';
     throw error;
   });
+  const unmanaged = stripManagedTables(previous, { rootDir });
+  const hasExternal = Boolean(readTomlEntries(unmanaged, ['mcp_servers']).entries['aios-workflow']);
   const existingAuth = readTomlEntries(previous, ['mcp_servers']).entries['aios-auth-tools'] || {};
-  const stripped = stripManagedTables(previous, { rootDir });
-  const next = `${stripped ? `${stripped}\n` : ''}${buildManagedCodexConfig({ rootDir, existingAuth })}\n`;
+  // 单项目 init 只补缺失的服务，不改用户设置、项目 trust 或同名自定义服务。
+  let next;
+  if (workflowOnly) {
+    if (hasExternal || readTomlEntries(previous, ['mcp_servers']).entries['aios-workflow']) {
+      return { status: hasExternal ? 'external' : 'reused', path: targetPath };
+    }
+    next = previous + '\n' + [MANAGED_BEGIN, workflowTable(path.resolve(rootDir)), MANAGED_END, ''].join('\n');
+  } else {
+    const block = buildManagedCodexConfig({ rootDir, existingAuth, workflow: !hasExternal });
+    next = (unmanaged ? unmanaged + '\n' : '') + block + '\n';
+  }
   if (next === previous) return { status: 'reused', path: targetPath };
   await fsImpl.mkdir(path.dirname(targetPath), { recursive: true });
   const tmp = `${targetPath}.tmp.${process.pid}`;

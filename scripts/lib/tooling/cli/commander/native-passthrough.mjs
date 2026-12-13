@@ -133,6 +133,13 @@ export async function tryNativeCliPassthrough({
     AIOS_PROJECT_ROOT: projectRoot,
   };
 
+  if (['doctor', 'verify'].includes(invocation.command)) {
+    delete childEnv.AIOS_CODEX_DELIVERY_CHECK;
+    const { nativeDeliveryCheck } = await import('../../../environment/doctor/codex-delivery.mjs');
+    const check = await nativeDeliveryCheck(argv, { rootDir, projectRoot, env });
+    if (check) childEnv.AIOS_CODEX_DELIVERY_CHECK = check;
+  }
+
   const result = await new Promise((resolve) => {
     const child = spawnImpl(invocation.binary, invocation.args, {
       stdio: stdinText === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'],

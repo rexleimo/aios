@@ -324,9 +324,10 @@ the harness only reads declarations. Two concrete channels:
    field set (e.g. `read-only`, `implement`, `plan`, `review`, `debug`,
    `team`, `harness`) to declare the disposition for the current turn.
 
-Without one of these, the policy returns its deterministic default (`guarded`
-for substantive changes, capability `plannedByDefault` for design/testing
-workflows) — that is the safe fallback, not an inference of your intent.
+For review, declare `explicitIntent: review` and `reviewDeclaration` with
+`scope: worktree`, `commit` + `target`, or `range` + `base` and `target`.
+Reuse the current task's review Command. Clarify ambiguous scope.
+Without a declaration the existing guarded or plannedByDefault policy applies.
 
 ## Requirements Readiness
 

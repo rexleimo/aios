@@ -242,7 +242,17 @@ func (h *Host) Plan(ctx context.Context, operation PlanOperation) (PlanResult, e
 				return nil, err
 			}
 		}
-		turn := turnFrom(options)
+		turn, review, err := policy.ParseGateTurn(options)
+		if err != nil {
+			return nil, err
+		}
+		if !review.Nullish() {
+			observations, err := provider.PrepareReview(ctx, review, options.Get("observations"), options.Get("dryRun").Truthy(), h.engine(h.state).Call)
+			if err != nil {
+				return nil, err
+			}
+			turn.Observations = Optional[Object]{Present: true, Value: p.Bytes(observations, 0)}
+		}
 		inspection, err := h.Inspect(ctx)
 		if err != nil {
 			return nil, err

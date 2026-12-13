@@ -2,32 +2,39 @@ package policy
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+	"unicode"
 
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 )
 
-var workflowCommand = regexp.MustCompile(`(?i)^/(plan|team|subagent|harness|single|grill|spec|tickets|review|implement|debug|wayfinder)\b[:\s-]*`)
+// 仅识别完整的斜杠命令。连字符、其他标点和紧挨的正文均属于命令名。
+func splitCommand(message string) (string, string) {
+	value := strings.TrimSpace(message)
+	if !strings.HasPrefix(value, "/") {
+		return "", value
+	}
+	end := strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == ':' })
+	if end < 0 {
+		end = len(value)
+	}
+	switch name := strings.ToLower(value[1:end]); name {
+	case "plan", "team", "subagent", "harness", "single", "grill", "spec", "tickets", "review", "implement", "debug", "wayfinder":
+		return name, strings.TrimSpace(strings.TrimPrefix(value[end:], ":"))
+	default:
+		return "", value
+	}
+}
 
 func ParseCommand(message string) (string, p.Value) {
-	value := strings.TrimSpace(message)
-	match := workflowCommand.FindStringSubmatch(value)
-	if match == nil {
-		return value, p.Null()
+	name, rest := splitCommand(message)
+	if name == "" || name == "single" {
+		return rest, p.Null()
 	}
-	intent := strings.ToLower(match[1])
-	if intent == "single" {
-		return strings.TrimSpace(value[len(match[0]):]), p.Null()
-	}
-	if intent == "subagent" {
-		intent = "team"
-	}
-	rest := strings.TrimSpace(value[len(match[0]):])
 	if rest == "" {
-		rest = value
+		rest = strings.TrimSpace(message)
 	}
-	return rest, p.Str(intent)
+	return rest, p.Str(Alias(name))
 }
 func Alias(intent string) string {
 	aliases := map[string]string{"subagent": "team", "planning": "tickets", "ticket": "tickets", "implementation": "implement", "clarification": "grill", "clarify": "grill", "specification": "spec", "root-cause": "debug", "readonly": "read-only"}
@@ -88,10 +95,24 @@ func Directive(d, plan, command p.Value, mode string) string {
 			lines = append(lines, "trigger: "+p.S(command.Get("reasonCode"))+" refs="+join(command.Get("triggerEvidenceRefs"), ", "))
 		}
 		lines = append(lines, "provider: "+p.S(provider.Get("kind"))+":"+p.S(provider.Get("id")), "objective: "+p.S(command.Get("objective")), "expected-evidence: "+join(Flatten(command.Get("expectedEvidence")), ", "))
+		snapshot := ""
+		for _, ref := range p.List(command.Get("triggerEvidenceRefs")) {
+			if strings.HasPrefix(p.S(ref), "review-snapshot:") {
+				snapshot = p.S(ref)
+				break
+			}
+		}
+		if snapshot != "" {
+			lines = append(lines, "review-input: `aios rex review-input --ref "+snapshot+"`")
+		}
 		if p.S(provider.Get("kind")) != "agent" {
 			items := p.Arr()
 			for _, kind := range Flatten(command.Get("expectedEvidence")).Items {
-				items.Items = append(items.Items, p.Object("kind", kind, "refs", p.Arr(p.Str("artifact-or-command-ref"))))
+				refs := p.Arr(p.Str("artifact-or-command-ref"))
+				if snapshot != "" {
+					refs = p.Arr(p.Str(snapshot), p.Or(command.Get("review").Get("verdictRef"), "artifact:.rex-harness/review-"+p.S(command.Get("activationId"))+".json"))
+				}
+				items.Items = append(items.Items, p.Object("kind", kind, "refs", refs))
 			}
 			lines = append(lines, "evidence-output: End the Provider response with exactly one line: AIOS_REX_EVIDENCE="+string(p.Bytes(p.Object("schemaVersion", 1, "activationId", command.Get("activationId"), "evidence", items), 0)), "evidence-rule: Report only refs that actually exist; do not invoke the next Provider.")
 		} else {

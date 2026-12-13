@@ -47,7 +47,6 @@ const PROCESS_ENTRY_PREFIX = 'rex-harness/bin/';
  * 每项是 `<文件> -> <子模块内部路径>`；两个方向都断言，所以修好一项必须同时删掉基线行。
  */
 const TEST_BASELINE = Object.freeze([
-  'scripts/tests/execution/rex/runtime/rex-activation-store.test.mjs -> rex-harness/tests/fixtures/requirements-decision.mjs',
   'scripts/tests/execution/rex/runtime/rex-capability-runtime.test.mjs -> rex-harness/tests/fixtures/requirements-decision.mjs',
   'scripts/tests/execution/rex/runtime/rex-explicit-intent.test.mjs -> rex-harness/src/cli/start.mjs',
   'scripts/tests/execution/rex/runtime/rex-harness-adapter.test.mjs -> rex-harness/tests/fixtures/requirements-decision.mjs',

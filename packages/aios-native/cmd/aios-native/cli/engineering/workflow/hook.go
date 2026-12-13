@@ -74,6 +74,9 @@ func hookView(ctx context.Context, root, installation string, options, payload p
 		return p.Value{}, err
 	}
 	params := p.Object("message", p.Trim(p.First(payload.Get("prompt"), payload.Get("message"))), "client", client, "sessionId", p.Trim(p.First(payload.Get("sessionId"), payload.Get("session_id"), payload.Get("session").Get("id"))), "explicitIntent", p.Or(payload.Get("explicitIntent"), nil), "policyMode", p.First(payload.Get("policyMode"), payload.Get("policy_mode"), p.Str(os.Getenv("AIOS_WORKFLOW_POLICY_MODE"))), "source", "auto-gate")
+	if declared := payload.Get("reviewDeclaration"); declared.Kind != p.Missing {
+		params.Set("reviewDeclaration", declared)
+	}
 	result, err := h.Plan(ctx, host.PlanOperation{Kind: "auto-gate", Parameters: p.Bytes(params, 0)})
 	if err != nil {
 		return p.Value{}, err

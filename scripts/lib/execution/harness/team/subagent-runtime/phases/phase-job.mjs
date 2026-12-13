@@ -77,6 +77,7 @@ export async function executePhaseJob(plan, job, phase, dependencyRuns, {
     userPrompt: outbound.userPrompt,
     timeoutMs,
     env: injectAgentIdEnv(env, agentId),
+    standaloneDelivery: !rexBinding?.activationId && (phase?.canEditFiles === true || job?.launchSpec?.canEditFiles === true),
     io,
     cwd: rootDir,
     codexOutput: shouldUseClientStructuredOutput(executionClientId) ? structuredOutput : null,

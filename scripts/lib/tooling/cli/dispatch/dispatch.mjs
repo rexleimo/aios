@@ -67,7 +67,10 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
     if (parsed.command === 'rex') {
       const { createRexCommandRunner } = await import('../../../clients/rex-harness/command.mjs');
       const runRex = createRexCommandRunner({ rootDir: process.env.AIOS_REX_ROOT || rootDir });
-      const result = await runRex(parsed.options.args, { write: (value) => stdout.write(value) });
+      const result = await runRex(parsed.options.args, {
+        write: (value) => stdout.write(value),
+        cwd: parsed.options.args[0] === 'review-input' ? context.projectRoot : undefined,
+      });
       process.exitCode = result.exitCode;
       return;
     }

@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { getCommandSpawnSpec } from '../../../../foundation/platform/process.mjs';
 
-export function spawnInherited(command, args, cwd, env) {
+export function spawnInherited(command, args, cwd, env, input) {
   const spec = getCommandSpawnSpec(command, args, { env });
   const result = spawnSync(spec.command, spec.args, {
     windowsHide: true,
     cwd,
     env,
-    stdio: 'inherit',
+    stdio: input === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'],
+    input,
     shell: spec.shell ?? false,
   });
 

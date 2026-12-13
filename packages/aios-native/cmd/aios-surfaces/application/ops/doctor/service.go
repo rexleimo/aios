@@ -9,6 +9,7 @@ import (
 )
 
 type Options struct {
+	CodexDelivery                                            *Check
 	Profile, Client                                          string
 	Strict, Fix, DryRun, NativeOnly, Verbose, GlobalSecurity bool
 	Disabled                                                 []string
@@ -176,6 +177,21 @@ func (s Service) Run(ctx context.Context, o Options) (Result, error) {
 		}
 		result.Checks = append(result.Checks, current)
 		result.EffectiveWarns += warnings
+	}
+	if check := o.CodexDelivery; check != nil && (o.Client == "all" || o.Client == "codex") {
+		enabled := true
+		for _, id := range o.Disabled {
+			if strings.TrimSpace(id) == check.ID {
+				enabled = false
+			}
+		}
+		if enabled {
+			result.Checks = append(result.Checks, *check)
+			if check.Status != "ok" {
+				result.EffectiveWarns++
+			}
+			log("[codex] %s", check.Fix)
+		}
 	}
 	for _, item := range result.Checks {
 		log("[check] %s\n  status: %s\n  note: %s", item.ID, item.Status, item.Note)

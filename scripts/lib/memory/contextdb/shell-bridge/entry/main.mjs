@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { existsSync } from 'node:fs';
+import { codexExecIndex, codexExecRequest } from '../../../../clients/rex-harness/codex-args.mjs';
+import { existsSync, readFileSync } from 'node:fs';
 import { normalizeCodeHome } from '../context/code-home.mjs';
 import { parseArgs, usage, validateOptions } from './cli.mjs';
 import { writeBridgeContextIndex } from '../context/context-index.mjs';
@@ -128,7 +129,8 @@ function buildChildEnv(env, { command = '', managed = false } = {}) {
 
 async function prepareBridgeState(opts, env) {
   const firstArg = opts.passthroughArgs[0] || '';
-  const blockedSubcommand = isBlockedSubcommand(opts.command, firstArg);
+  const execIndex = opts.command === 'codex' ? codexExecIndex(opts.passthroughArgs) : -1;
+  const blockedSubcommand = execIndex >= 0 || isBlockedSubcommand(opts.command, firstArg);
   const runner = blockedSubcommand ? null : detectRunner(env);
   const workspace = blockedSubcommand ? '' : detectWorkspaceRoot(opts.cwd);
   const project = env.CTXDB_REPO_NAME || (workspace ? path.basename(workspace) : '');
@@ -137,7 +139,7 @@ async function prepareBridgeState(opts, env) {
     await writeBridgeContextIndex({ workspace, agent: opts.agent, env });
   }
 
-  return { firstArg, blockedSubcommand, runner, workspace, project };
+  return { firstArg, blockedSubcommand, runner, workspace, project, execIndex };
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -156,7 +158,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   const {
-    firstArg,
+    firstArg, execIndex,
     blockedSubcommand,
     runner,
     workspace,
@@ -203,6 +205,26 @@ export async function main(argv = process.argv.slice(2)) {
   if (shouldBlockDirectNativeAgent({ env, interactive, workspace, aiosInitDone, shouldWrap })) {
     process.stderr.write(`${buildDirectNativeBlockMessage({ opts, workspace, project })}\n`);
     process.exit(66);
+  }
+
+  // exec 不进入交互式 ctx-agent，但其进程返回值仍须绑定本次真实增量。
+  if (execIndex >= 0) {
+    const { beginCodexDelivery, codexExecRoot, codexProjectRoot, reportDelivery, codexRuntimeEnv } =
+      await import('../../../../clients/rex-harness/codex-run.mjs');
+    const args = normalizedArgs;
+    const cwd = codexExecRoot(opts.cwd, args);
+    let input;
+    const request = codexExecRequest(args, () => {
+      if (process.stdin.isTTY || !codexProjectRoot(cwd)) return;
+      input = readFileSync(0);
+      return input.toString('utf8');
+    });
+    const guard = beginCodexDelivery(cwd, args, request);
+    if (guard?.warning) console.error('[aios] ' + guard.warning);
+    const code = guard?.blocked ? 1 : spawnInherited('codex', [
+      ...args.slice(0, execIndex + 1), ...(guard?.config || []), ...args.slice(execIndex + 1)],
+      opts.cwd, codexRuntimeEnv(env), input);
+    process.exit(reportDelivery(guard, code).exitCode);
   }
 
   if (!shouldWrap) {

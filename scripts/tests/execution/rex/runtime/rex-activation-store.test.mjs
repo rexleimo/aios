@@ -1,5 +1,6 @@
 import {installRexRenameFailure} from '../fixtures/workflow-native-implementation-completion-rex-io-fixture.mjs';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import {
   mkdir,
@@ -12,8 +13,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { captureStandaloneExecutionReceipt } from '../../../../../rex-harness/src/index.mjs';
-import { REQUIREMENTS_DECISION_FIXTURE } from '../../../../../rex-harness/tests/fixtures/requirements-decision.mjs';
+import { captureStandaloneExecutionReceipt, readReviewSnapshot } from '../../../../../rex-harness/src/index.mjs';
+import {
+  captureScenarioReceipt, checkoutCase, checkoutDecision, checkoutFailure, markScenarioGreen,
+} from '../fixtures/checkout-scenario.mjs';
 import { runAutoGate } from '../../../../lib/foundation/planning/flow/auto-gate.mjs';
 import { findStandaloneWorkflow } from '../../../../../rex-harness/src/index.mjs';
 import {
@@ -22,47 +25,6 @@ import {
   readStoredAiosCapabilityActivation,
   startStoredAiosCapabilityActivation,
 } from '../../../../lib/execution/workflows/adapters/rex-activation-store.mjs';
-
-const SCENARIO_GREEN_MARKER = '.rex-scenario-green';
-const SCENARIO_ARGS = Object.freeze([
-  '-e',
-  `const fs = require('node:fs'); process.exit(fs.existsSync('${SCENARIO_GREEN_MARKER}') ? 0 : 7);`,
-]);
-
-function scenarioCommand(rootDir) {
-  return {
-    executable: process.execPath,
-    args: SCENARIO_ARGS,
-    cwd: rootDir,
-  };
-}
-
-function captureScenarioReceipt(rootDir) {
-  return captureStandaloneExecutionReceipt({
-    rootDir,
-    ...scenarioCommand(rootDir),
-  }).ref;
-}
-
-async function markScenarioGreen(rootDir) {
-  await writeFile(path.join(rootDir, SCENARIO_GREEN_MARKER), 'green\n', 'utf8');
-}
-
-function honestRedDecision(rootDir, receiptRef) {
-  return {
-    kind: 'behavior-delta',
-    decisionRef: 'artifact:testability-decision',
-    redCandidate: {
-      publicEntry: 'public checkout validation',
-      setup: 'A checkout request that requires the requested validation behavior.',
-      command: scenarioCommand(rootDir),
-      expected: 'The requested validation rejects the invalid checkout.',
-      observed: 'The invalid checkout is accepted before implementation.',
-      failureReason: 'The requested validation behavior is absent.',
-      receiptRef,
-    },
-  };
-}
 
 function completeTestDesign(rootDir, activationId) {
   const designed = advanceStoredAiosCapabilityActivation({
@@ -75,14 +37,13 @@ function completeTestDesign(rootDir, activationId) {
     ],
   });
   assert.equal(designed.command.stageId, 'decide-testability');
-  const redReceipt = captureScenarioReceipt(rootDir);
   return advanceStoredAiosCapabilityActivation({
     rootDir,
     activationId: designed.activation.activationId,
     evidence: [
       { kind: 'testability-decision-recorded', refs: ['artifact:testability-decision'] },
     ],
-    testabilityDecision: honestRedDecision(rootDir, redReceipt),
+    testabilityDecision: checkoutFailure(rootDir),
   });
 }
 
@@ -201,9 +162,17 @@ test('failed standalone persist leaves the previous activation command unchanged
   }
 });
 
-test('auto-gate persists the current rex activation and exposes one executable command', async () => {
+test('auto-gate persists the current rex activation and exposes one executable command', async t => {
+  // 使用与本测试导入的 Rex 相配套的工作区运行时，避免读到已安装的旧版本。
+  const installation = process.env.AIOS_ROOT_DIR;
+  process.env.AIOS_ROOT_DIR = path.resolve(import.meta.dirname, '../../../../..');
+  t.after(() => {
+    if (installation === undefined) delete process.env.AIOS_ROOT_DIR;
+    else process.env.AIOS_ROOT_DIR = installation;
+  });
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-rex-activation-'));
   try {
+    execFileSync('git', ['init', '-q'], { cwd: rootDir });
     const result = runAutoGate({
       rootDir,
       message: 'Clarify the domain vocabulary and acceptance criteria before implementing checkout.',
@@ -249,9 +218,9 @@ test('auto-gate persists the current rex activation and exposes one executable c
       evidence: [
         { kind: 'non-goals-recorded', refs: ['artifact:requirements'] },
         { kind: 'first-slice-identified', refs: ['artifact:requirements'] },
-        { kind: 'requirements-decision-recorded', refs: [REQUIREMENTS_DECISION_FIXTURE.decisionRef] },
+        { kind: 'requirements-decision-recorded', refs: [checkoutDecision.decisionRef] },
       ],
-      requirementsDecision: REQUIREMENTS_DECISION_FIXTURE,
+      requirementsDecision: checkoutDecision,
     });
     assert.equal(completed.outcome, 'completed');
     assert.equal(completed.command, null);
@@ -306,12 +275,23 @@ test('auto-gate persists the current rex activation and exposes one executable c
     assert.equal(tddCompleted.nextCapability.activation.capabilityId, 'software.review.standards-spec');
     assert.equal(tddCompleted.nextCapability.command.provider.id, 'rex-code-review');
 
+    const { activationId, review: { inputRef, verdictRef } } = tddCompleted.nextCapability.command;
+    const snapshot = readReviewSnapshot({ rootDir, ref: inputRef });
+    assert.ok(snapshot.paths.includes('checkout.mjs'));
+    assert.deepEqual(snapshot.tests.acceptance, [checkoutCase]);
+    const receiptRef = captureScenarioReceipt(rootDir, activationId);
+    const verdict = {
+      schemaVersion: 1, kind: 'rex.standards-spec-review.v1', status: 'complete',
+      fixedPoint: snapshot.base, diffRef: inputRef, specStatus: 'missing', specSource: null,
+      standardsFindings: [], specFindings: [], verdict: 'pass', evidenceRefs: [inputRef, 'activation:' + activationId, receiptRef],
+    };
+    await writeFile(path.join(rootDir, verdictRef.slice('artifact:'.length)), JSON.stringify(verdict));
     const reviewCompleted = advanceStoredAiosCapabilityActivation({
       rootDir,
       activationId: tddCompleted.nextCapability.activation.activationId,
       evidence: [
-        { kind: 'standards-review-recorded', refs: ['artifact:review'] },
-        { kind: 'spec-review-recorded', refs: ['artifact:review'] },
+        { kind: 'standards-review-recorded', refs: [inputRef, verdictRef] },
+        { kind: 'spec-review-recorded', refs: [inputRef, verdictRef] },
       ],
     });
     assert.equal(reviewCompleted.nextCapability, null);
@@ -328,6 +308,7 @@ test('auto-gate persists the current rex activation and exposes one executable c
     );
     const persistedWorkflow = JSON.parse(await readFile(workflowPath, 'utf8'));
     assert.equal(persistedWorkflow.status, 'completed');
+    assert.deepEqual(persistedWorkflow.reviewVerdict, verdict);
     assert.deepEqual(persistedWorkflow.completedCapabilities, [
       'software.requirements.clarify',
       'software.testing.design',

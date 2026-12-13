@@ -78,6 +78,9 @@ func mcpTool(ctx context.Context, h *host.Host, root, name string, params p.Valu
 	case "aios_plan_auto_gate":
 		kind = "auto-gate"
 		options = p.Object("message", p.First(params.Get("message"), params.Get("prompt"), params.Get("objective"), p.Str("")), "client", p.Or(params.Get("client"), "unknown"), "sessionId", p.First(params.Get("sessionId"), params.Get("session_id"), p.Str("")), "policyMode", p.First(params.Get("policyMode"), params.Get("policy_mode"), p.Str(os.Getenv("AIOS_WORKFLOW_POLICY_MODE"))), "explicitIntent", p.First(params.Get("explicitIntent"), params.Get("intent"), p.Null()), "dryRun", p.First(params.Get("dryRun"), params.Get("dry_run")).Truthy(), "source", "auto-gate")
+		if declared := params.Get("reviewDeclaration"); declared.Kind != p.Missing {
+			options.Set("reviewDeclaration", declared)
+		}
 	case "aios_plan_task":
 		id := p.Trim(p.First(params.Get("task_id"), params.Get("taskId")))
 		if id == "" {
@@ -113,7 +116,7 @@ func mcpTool(ctx context.Context, h *host.Host, root, name string, params p.Valu
 	case "aios_capability_evidence":
 		kind = "capability-evidence"
 		options = p.Object("activationId", p.First(params.Get("activationId"), params.Get("activation_id")), "commandToken", p.First(params.Get("commandToken"), params.Get("command_token")), "evidence", params.Get("evidence"))
-		for _, entry := range []struct{ key, alias string }{{"requirementsDecision", "requirements_decision"}, {"wayfinderArtifact", "wayfinder_artifact"}, {"planningArtifact", "planning_artifact"}} {
+		for _, entry := range []struct{ key, alias string }{{"testabilityDecision", "testability_decision"}, {"requirementsDecision", "requirements_decision"}, {"wayfinderArtifact", "wayfinder_artifact"}, {"planningArtifact", "planning_artifact"}} {
 			value := p.First(params.Get(entry.key), params.Get(entry.alias))
 			if entry.key == "planningArtifact" {
 				value = p.First(value, params.Get("deliveryTicket"), params.Get("delivery_ticket"))

@@ -149,6 +149,19 @@ const TOOLS = [
         client: { type: 'string', description: 'Client id e.g. hermes' },
         sessionId: { type: 'string', description: 'Client session id for acknowledgement continuation matching' },
         explicitIntent: { type: 'string', enum: ['plan', 'planned', 'implement', 'direct', 'read-only', 'readonly', 'review', 'debug', 'spec', 'grill', 'tickets', 'team', 'harness', 'status', 'explain', 'ops', 'guarded', 'noop'], description: 'Explicit semantic intent declaration for this turn. The policy never guesses intent from free text; declare it here (or use a /command prefix in message) when the user wants a specific disposition (e.g. read-only for inspection, implement to override a planned-by-default capability, plan/tickets/spec/grill/design for planning, team/harness for delegation).' },
+        reviewDeclaration: {
+          type: 'object',
+          description: 'With explicitIntent=review declare worktree, commit (target), or range (base, target). Ask only for an ambiguous scope.',
+          required: ['scope'],
+          additionalProperties: false,
+          properties: {
+            scope: { enum: ['worktree', 'commit', 'range'] },
+            base: { type: 'string' },
+            target: { type: 'string' },
+            parent: { type: 'string' },
+            spec: { type: 'string' },
+          },
+        },
         policyMode: { type: 'string', enum: ['adaptive', 'strict'], description: 'Workflow policy mode; defaults to AIOS_WORKFLOW_POLICY_MODE or adaptive' },
         dryRun: { type: 'boolean', description: 'Evaluate and return a decision without persisting a planned artifact' },
       },
@@ -179,6 +192,10 @@ const TOOLS = [
           },
         },
         workspace: { type: 'string', description: 'Workspace root (defaults to CWD)' },
+        testabilityDecision: {
+          type: 'object',
+          description: 'Typed testability decision for decide-testability, bound to the observed receipt.',
+        },
         requirementsDecision: {
           type: 'object',
           description: 'Typed rex.requirements-decision.v1 payload; accepted only with requirements-decision-recorded evidence',
@@ -526,18 +543,30 @@ function findSkillMdInDir(dir, depth = 3) {
 }
 
 /* 中文注释：JSON-RPC 消息处理主函数 */
+const workflowOnly = process.argv.includes('--workflow-only');
+const workflowNames = new Set(['aios_plan_auto_gate', 'aios_capability_evidence']);
+let delivery;
+
 async function handleMessage(message) {
   if (!message || typeof message.id === 'undefined') return undefined;
 
   if (message.method === 'initialize') {
+    if (workflowOnly && !delivery) {
+      const { deliveryBridge } = await import('./lib/clients/rex-harness/delivery-mcp.mjs');
+      delivery = deliveryBridge();
+    }
     return makeResponse(message.id, {
       protocolVersion: '2024-11-05',
       capabilities: { tools: {} },
-      serverInfo: { name: 'aios-hermes-bridge', version: '1.0.0' },
+      serverInfo: { name: workflowOnly ? 'aios-workflow' : 'aios-hermes-bridge', version: '1.0.0' },
     });
   }
 
   if (message.method === 'tools/list') {
+    if (workflowOnly) {
+      const { deliveryTool } = await import('./lib/clients/rex-harness/delivery-mcp.mjs');
+      return makeResponse(message.id, { tools: [...TOOLS.filter(tool => workflowNames.has(tool.name)), deliveryTool] });
+    }
     // A4: AIOS_MCP_TOOL_DESC=compact|minimal shrinks tool descriptions for lean context
     const { applyMcpToolDescriptionMode } = await import('./lib/foundation/planning/ops/mcp-compact.mjs');
     const { withJudgmentTool } = await import('./lib/learning/judgment/mcp-tool.mjs');
@@ -567,10 +596,14 @@ async function handleMessage(message) {
       'aios_judge': handleJudge,
     };
 
-    const handler = handlers[toolName];
+    const handler = !workflowOnly || workflowNames.has(toolName) ? handlers[toolName]
+      : toolName === 'aios_delivery' ? delivery : null;
     if (!handler) return makeError(message.id, -32601, `Unknown tool: ${toolName}`);
 
     try {
+      if (workflowOnly && args.workspace && path.resolve(args.workspace) !== process.cwd()) {
+        throw new Error('The workflow server is scoped to this workspace');
+      }
       const result = await handler(args);
       return makeResponse(message.id, result);
     } catch (err) {
@@ -582,7 +615,8 @@ async function handleMessage(message) {
     return message.method === 'ping' ? makeResponse(message.id, {}) : undefined;
   }
 
-  return makeResponse(message.id, { capabilities: {}, tools: [] });
+  // Codex 先探测 server/discover。未知方法必须返回协议错误，让客户端协商 initialize。
+  return makeError(message.id, -32601, 'Method not found');
 }
 
 /* 中文注释：stdio 入口 — 与 shell-mcp-server.mjs 一致的 JSON-RPC over stdin/stdout 模式 */

@@ -29,7 +29,8 @@ disposition 由显式声明驱动，模型不猜"用户是否想只读/是否要
 - 用户带 workflow 命令前缀（`/plan` `/single` `/implement` `/review` `/debug` `/spec` `/grill` `/tickets` `/team` `/harness`）时，把声明的 intent 透传给 workflow-policy；`/single` = direct、不建计划。
 - 用户说 `继续` / `接着做` / `下一步` / `resume` / `continue`（带非空 tail）→ 新目标；裸确认（`好` / `可以` / `确认` / `ok`）→ 继续同会话活动计划。
 - 只读场景由调用方显式声明 `explicit-intent: read-only`，不靠"解释/说明"等词判断。
-- 模型自身需要时也可显式声明 intent（如 `/implement` 覆盖 capability 默认计划），但不得用关键词表假装识别。
+- 审查时由智能体按用户目标调用 `aios_plan_auto_gate`，传 `explicitIntent: review` 和 `reviewDeclaration`。范围为 `worktree`、`commit + target` 或 `range + base + target`，可带 `spec` 或合并提交的 `parent`。范围不明时只问缺项。已有审查 Command 直接复用。
+- 无 MCP 时用 `aios plan auto-gate --explicit-intent review --review-scope …` 及对应独立参数。不得用关键词表识别用户意图。
 
 ## 路由流程
 

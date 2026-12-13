@@ -35,7 +35,7 @@ export function planDoctor(rawOptions = {}) {
 
 export async function runDoctor(rawOptions = {}, { rootDir, projectRoot = rootDir, io = console } = {}) {
   const { options } = planDoctor(rawOptions);
-  const result = await runDoctorSuite({ rootDir, projectRoot, ...options, io });
+  const result = await runDoctorSuite({ rootDir, projectRoot: rawOptions.projectRoot || projectRoot, ...options, io });
   if (result.exitCode !== 0) {
     process.exitCode = result.exitCode;
   }

@@ -53,6 +53,11 @@ func (e Engine) start(ctx context.Context, decision, request p.Value, key string
 			return p.Value{}, err
 		}
 		if found && p.S(presented.Get("workflow").Get("status")) == "active" {
+			want := reviewSnapshotRef(decision.Get("evidenceRefs"))
+			have := reviewSnapshotRef(presented.Get("command").Get("triggerEvidenceRefs"))
+			if want != have {
+				return p.Value{}, fmt.Errorf("active review work item has a different snapshot; declare a new work item")
+			}
 			return e.project(presented, request)
 		}
 		catalog, err := e.Call(ctx, "catalog.get", p.Obj())
@@ -155,10 +160,14 @@ func (e Engine) Apply(ctx context.Context, request, decision p.Value, source str
 			} else if !intent.Nullish() {
 				normalized = string(p.Bytes(intent, 0))
 			}
-			encoded := p.Bytes(p.Object("message", policy.Text(p.Str(message)), "explicitIntent", normalized), 0)
+			identity := p.Object("message", policy.Text(p.Str(message)), "explicitIntent", normalized)
+			if snapshot := reviewSnapshotRef(decision.Get("capabilityDecision").Get("evidenceRefs")); snapshot != "" {
+				identity.Set("reviewSnapshot", p.Str(snapshot))
+			}
+			encoded := p.Bytes(identity, 0)
 			key = "turn:" + p.S(p.Or(request.Get("client"), "unknown")) + ":" + p.S(p.Or(request.Get("sessionId"), "anonymous")) + ":" + p.Hash(encoded)[:16]
 		}
-		if persistence == "reuse" {
+		if persistence == "reuse" && reviewSnapshotRef(decision.Get("capabilityDecision").Get("evidenceRefs")) == "" {
 			for _, candidate := range []string{p.Trim(active.Get("workItemId")), p.Trim(active.Get("relativePath"))} {
 				if candidate == "" {
 					continue
@@ -190,4 +199,13 @@ func (e Engine) Apply(ctx context.Context, request, decision p.Value, source str
 	}
 	command := p.Or(capability.Get("command"), nil)
 	return p.Object("ok", true, "policy", p.Object("schemaVersion", 2, "mode", policy.Mode(p.S(request.Get("policyMode"))), "description", "Risk-based workflow policy: persist plans only for planned work."), "action", decision.Get("action"), "created", created, "plan", active, "state", active, "capabilityActivation", p.Or(capability.Get("activation"), nil), "capabilityCommand", command, "injection", policy.Directive(decision, active, command, "lean"), "decision", decision, "dryRun", dry, "json", false), nil
+}
+
+func reviewSnapshotRef(refs p.Value) string {
+	for _, ref := range p.List(refs) {
+		if value := p.S(ref); strings.HasPrefix(value, "review-snapshot:") {
+			return value
+		}
+	}
+	return ""
 }

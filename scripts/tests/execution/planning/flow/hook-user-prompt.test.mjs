@@ -76,7 +76,8 @@ test('aios plan hook-user-prompt honors --client and attaches recall on planned 
         workspaceRoot: rootDir,
         prompt: '先澄清结账验收标准，再实现校验逻辑。',
       }),
-      env: { ...process.env, XAI_API_KEY: 'xai-should-not-matter' },
+      // 此用例验证客户端与召回。后台补装图谱会在断言结束后继续占用临时工作区。
+      env: { ...process.env, XAI_API_KEY: 'xai-should-not-matter', AIOS_CODEMAP_AUTO_INSTALL: '0' },
     });
     assert.equal(result.status, 0, result.stderr);
     const output = JSON.parse(result.stdout);

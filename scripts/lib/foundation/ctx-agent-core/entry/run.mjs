@@ -40,10 +40,11 @@ async function runInteractiveStartup(opts) {
   sessionId = facadeResult.facade?.sessionId || sessionId;
   await printStartupSummary(opts.workspaceRoot, facadeResult.facade);
 
-  await runInteractiveAgentWithSaveGuard(opts.agent, opts.extraArgs, {
+  const result = await runInteractiveAgentWithSaveGuard(opts.agent, opts.extraArgs, {
     ...opts,
     sessionId,
   });
+  if (result?.delivery?.exitCode) process.exitCode = result.delivery.exitCode;
   return true;
 }
 
@@ -239,7 +240,9 @@ async function executePrompt(opts) {
 
   let result;
   if (routeDecision.routeMode === 'single') {
-    result = runOneShotAgent(opts.agent, providerPrompt, opts.extraArgs);
+    result = runOneShotAgent(opts.agent, providerPrompt, opts.extraArgs, {
+      workspaceRoot: opts.workspaceRoot, capabilityCommand: workflow?.capabilityCommand, request: routedPrompt,
+    });
   } else {
     result = await runRoutedOneShotTask({
       ...opts,
