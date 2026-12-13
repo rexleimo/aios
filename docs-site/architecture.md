@@ -20,7 +20,7 @@ You tell your AI coding agent what you need — in one sentence. AIOS makes it a
 | ContextDB | mcp-server/src/contextdb/, .aios/context-db/ | persist sessions, memo, checkpoints, search data, and context packs |
 | Workflow Policy | scripts/lib/planning/workflow-policy.mjs, auto-gate.mjs, cli.mjs | classify noop, direct, guarded, or planned work |
 | Operations | scripts/aios.mjs, team, harness, orchestrate, HUD | dispatch work, record status, and surface evidence |
-| Browser | scripts/run-browser-use-mcp.sh, chrome.*, browser.*, page.* | run browser-use MCP over CDP |
+| Browser | `scripts/run-local-browser-mcp.mjs`, `aios-native browser`, `browser_*` | launch or attach to Chromium over CDP |
 | Research | scripts/lib/rl-core/, rl-* adapters | isolated RL experiments and evaluation |
 
 ## Runtime flow
@@ -92,15 +92,16 @@ aios doctor --native --verbose
 
 ## Browser runtime
 
-The documented default is browser-use MCP over CDP:
+The client entry is named `mcp-browser-use`. Its launcher,
+`scripts/run-local-browser-mcp.mjs`, runs the native `aios-native browser` service over stdio.
 
-- launcher: scripts/run-browser-use-mcp.sh
-- launch: chrome.launch_cdp
-- connect: browser.connect_cdp
-- page actions: page.semantic_snapshot, page.extract_text, page.goto, page.screenshot
-- profile configuration: config/browser-profiles.json
+- Inspect the session and configured profiles with `browser_health`.
+- Use `browser_launch` to start a local browser or attach to the selected profile's CDP endpoint.
+- Use `browser_navigate`, `browser_snapshot`, and `browser_screenshot` to verify page state.
 
-Use a visible CDP browser, read semantic or targeted text first, and keep read -> act -> verify loops short. The legacy Playwright MCP in mcp-server is retained for compatibility and low-level inspection; it is not the default business-flow path.
+Profiles live in the workspace's `config/browser-profiles.json`. See the
+[Browser MCP troubleshooting steps](../troubleshooting/#browser-mcp) for attaching to an existing browser.
+Keep authentication steps human-controlled.
 
 ## RL research surface
 
