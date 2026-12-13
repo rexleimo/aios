@@ -114,7 +114,11 @@ export async function filmPage(options) {
     throw error;
   }
 
-  const browser = await chromium.launch({ executablePath: resolveBrowserExecutable(executablePath) });
+  // Windows 无头 GPU 合成可能在跳变前后丢帧，录制器会跳过这些帧。用软件渲染保留逐帧测量。
+  const browser = await chromium.launch({
+    executablePath: resolveBrowserExecutable(executablePath),
+    args: process.platform === 'win32' ? ['--disable-gpu'] : [],
+  });
   try {
     const page = await browser.newPage({ viewport: { width, height } });
     const failed = [];

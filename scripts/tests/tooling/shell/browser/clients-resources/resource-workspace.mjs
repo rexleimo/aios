@@ -34,11 +34,15 @@ async function searchWizard(page, baseUrl) {
   await page.getByRole('button', { name: '添加 DeepSeek 搜索', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await visible(page, dialog.getByRole('heading', { name: '添加 MCP 服务', exact: true }));
-  const landing = await dialog.getByRole('radio', { checked: true }).locator('..').innerText();
-  const selected = /^Claude Code · (user|home)\n/u.exec(landing);
-  assert.ok(selected, `Search must target the selected writable Claude landing: ${landing}`);
+  // 实际可写客户端的顺序取决于机器。选择本场景要验证的落点，不依赖首选项。
+  const radio = scope => dialog.getByRole('radio', { name: 'Claude Code · ' + scope });
+  const scope = await radio('user').count() ? 'user' : 'home';
+  const target = radio(scope);
+  await visible(page, target);
+  await target.check();
+  assert.ok(await target.isChecked(), 'Search must target the selected writable Claude landing');
   await dialog.getByRole('button', { name: '下一步', exact: true }).click();
-  return { dialog, scope: selected[1] };
+  return { dialog, scope };
 }
 
 export async function runResourceBrowserChecks(t, { fixture, baseUrl }) {
