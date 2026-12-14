@@ -32,6 +32,7 @@ export async function readSoloRunStatus({ rootDir, sessionId } = {}) {
       quota: summary.pacing.quota?.spend ? { spendCount: summary.pacing.quota.spend.length } : null,
     } : null,
     stopRequested: control?.stopRequested === true || summary.stopRequested === true,
+    pauseRequested: control?.pauseRequested === true || summary.pauseRequested === true,
     worktree: defaultWorktreeState(summary.worktree),
     continuitySummaryPath: normalizeText(summary.continuity?.markdownPath),
     continuityJsonPath: normalizeText(summary.continuity?.jsonPath),

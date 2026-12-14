@@ -27,6 +27,29 @@ export function buildStopOutcome({ sessionId, iteration } = {}) {
   });
 }
 
+export function buildPauseOutcome({ sessionId, iteration, reason = '' } = {}) {
+  const normalizedReason = normalizeText(reason);
+  return normalizeSoloIterationOutcome({
+    sessionId,
+    iteration,
+    outcome: 'paused',
+    summary: normalizedReason
+      ? `Pause requested by operator: ${normalizedReason}.`
+      : 'Pause requested by operator.',
+    stage: 'handoff',
+    evidence: [
+      normalizedReason
+        ? `operator pause requested: ${normalizedReason}`
+        : 'operator pause requested',
+    ],
+    keyChanges: [],
+    keyLearnings: [],
+    nextAction: 'Complete manual handoff and run aios harness resume when ready.',
+    shouldStop: true,
+    failureClass: 'pause-requested',
+  });
+}
+
 function buildLogEntries({ prompt = '', rawOutput = '', extra = [] } = {}) {
   const entries = [];
   if (normalizeText(prompt)) {
@@ -110,6 +133,7 @@ export async function persistIterationState({
     lastStage: outcome.stage,
     latestEvidence: outcome.evidence,
     stopRequested: false,
+    pauseRequested: false,
     backoff: nextBackoff,
     updatedAt: outcome.createdAt,
   });

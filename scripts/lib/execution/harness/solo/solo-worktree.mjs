@@ -21,6 +21,7 @@ function shouldPreserveForStatus(finalStatus = '') {
   const normalized = normalizeText(finalStatus).toLowerCase();
   return normalized === 'blocked'
     || normalized === 'human-gate'
+    || normalized === 'paused'
     || normalized === 'stopped'
     || normalized === 'failed'
     || normalized === 'backoff';

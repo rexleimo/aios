@@ -8,7 +8,7 @@ export {
   SOLO_HARNESS_DIRNAME,
   SOLO_STAGES,
 } from './solo-journal/plumbing/constants.mjs';
-export { clearSoloHarnessStop, readSoloControl, requestSoloHarnessStop, writeSoloControl } from './solo-journal/lifecycle/control.mjs';
+export { clearSoloHarnessControl, clearSoloHarnessStop, readSoloControl, requestSoloHarnessPause, requestSoloHarnessStop, writeSoloControl } from './solo-journal/lifecycle/control.mjs';
 export { initSoloRunJournal } from './solo-journal/lifecycle/init.mjs';
 export { renderObjectiveMarkdown, safeReadJson } from './solo-journal/plumbing/io.mjs';
 export { appendSoloIteration, readLatestIterationRecord } from './solo-journal/lifecycle/iteration.mjs';

@@ -94,13 +94,16 @@ export function normalizePacingState(input = null) {
 }
 
 export function defaultControl(sessionId, overrides = {}) {
+  const stopRequested = overrides.stopRequested === true;
+  const pauseRequested = !stopRequested && overrides.pauseRequested === true;
   return {
     schemaVersion: 1,
     kind: 'solo-harness.control',
     sessionId: normalizeText(sessionId),
-    stopRequested: overrides.stopRequested === true,
+    stopRequested,
+    pauseRequested,
     reason: normalizeText(overrides.reason),
-    requestedAt: overrides.stopRequested === true
+    requestedAt: (stopRequested || pauseRequested)
       ? normalizeText(overrides.requestedAt, new Date().toISOString())
       : null,
     updatedAt: normalizeText(overrides.updatedAt, new Date().toISOString()),
@@ -131,6 +134,7 @@ export function normalizeRunSummary(input = {}) {
     lastStage: normalizeOptionalStage(input.lastStage),
     latestEvidence: normalizeStringArray(input.latestEvidence),
     stopRequested: input.stopRequested === true,
+    pauseRequested: input.pauseRequested === true,
     backoff: {
       ...defaultBackoff(),
       ...(input.backoff && typeof input.backoff === 'object' ? input.backoff : {}),

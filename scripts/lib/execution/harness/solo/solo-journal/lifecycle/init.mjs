@@ -30,6 +30,7 @@ export async function initSoloRunJournal(input = {}) {
     workspaceRoot: normalizeText(input.workspaceRoot, existingSummary?.workspaceRoot || ''),
     status: normalizeText(existingSummary?.status, 'running'),
     stopRequested: existingSummary?.stopRequested === true,
+    pauseRequested: existingSummary?.pauseRequested === true,
     worktree: {
       ...(existingSummary?.worktree || defaultWorktreeState(input.worktree)),
       ...defaultWorktreeState(input.worktree),
@@ -48,6 +49,7 @@ export async function initSoloRunJournal(input = {}) {
     ...(existingControl || {}),
     sessionId,
     stopRequested: existingControl?.stopRequested === true,
+    pauseRequested: existingControl?.pauseRequested === true,
     reason: existingControl?.reason || '',
     requestedAt: existingControl?.requestedAt || null,
     updatedAt: new Date().toISOString(),

@@ -31,6 +31,19 @@ export async function requestSoloHarnessStop({ rootDir, sessionId, reason = 'ope
     rootDir,
     sessionId,
     stopRequested: true,
+    pauseRequested: false,
+    reason,
+    requestedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function requestSoloHarnessPause({ rootDir, sessionId, reason = 'operator-pause' } = {}) {
+  return await writeSoloControl({
+    rootDir,
+    sessionId,
+    stopRequested: false,
+    pauseRequested: true,
     reason,
     requestedAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -42,8 +55,11 @@ export async function clearSoloHarnessStop({ rootDir, sessionId } = {}) {
     rootDir,
     sessionId,
     stopRequested: false,
+    pauseRequested: false,
     reason: '',
     requestedAt: null,
     updatedAt: new Date().toISOString(),
   });
 }
+
+export const clearSoloHarnessControl = clearSoloHarnessStop;

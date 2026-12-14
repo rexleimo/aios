@@ -5,7 +5,6 @@ import {
   initSoloRunJournal,
   readSoloRunStatus,
   readSoloRunSummary,
-  requestSoloHarnessStop,
   writeSoloRunSummary,
 } from '../../../../harness/solo/solo-journal.mjs';
 import { finalizeSoloWorktree, prepareSoloWorktree } from '../../../../harness/solo/solo-worktree.mjs';
@@ -20,6 +19,7 @@ import { buildPiRpcExecuteTurn } from './execute-turn-pi-rpc.mjs';
 import { createLifecycleHooks } from '../support/hooks.mjs';
 import { resolveResumeWorktree } from '../session/worktree.mjs';
 import { writeHarnessDashboard } from '../../../../harness/ops/dashboard.mjs';
+import { handleHarnessControlSubcommand } from './control.mjs';
 
 /**
  * `--dry-run` 的唯一渲染器：run 与 resume 共用。它只做本地读与检查，不调 provider、不改状态。
@@ -74,25 +74,8 @@ export async function runHarnessCommand(options = {}, {
     return { exitCode: 0, status };
   }
 
-  if (subcommand === 'stop') {
-    const existing = await readSoloRunSummary({ rootDir, sessionId: options.sessionId });
-    if (!existing) {
-      return { exitCode: 1 };
-    }
-    await requestSoloHarnessStop({
-      rootDir,
-      sessionId: options.sessionId,
-      reason: normalizeText(options.reason, 'operator-request'),
-    });
-    const summary = await writeSoloRunSummary({
-      rootDir,
-      ...existing,
-      stopRequested: true,
-      updatedAt: new Date().toISOString(),
-    });
-    const status = await readSoloRunStatus({ rootDir, sessionId: summary.sessionId });
-    await renderStatus(io, status, options.json === true);
-    return { exitCode: 0, status };
+  if (subcommand === 'pause' || subcommand === 'stop') {
+    return await handleHarnessControlSubcommand({ subcommand, rootDir, options, io });
   }
 
   if (subcommand === 'run') {
@@ -299,6 +282,7 @@ export async function runHarnessCommand(options = {}, {
       rootDir,
       ...existing,
       stopRequested: false,
+      pauseRequested: false,
       worktree: restoredWorktree,
       updatedAt: new Date().toISOString(),
     });

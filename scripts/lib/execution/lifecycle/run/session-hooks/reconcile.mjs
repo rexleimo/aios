@@ -21,6 +21,7 @@ import { autoMemoSessionClose, readSessionCloseCandidate } from './close.mjs';
 const INTERRUPTION_FILE = 'session-interruption.json';
 const ACTIVE_STATUSES = new Set(['running', 'backoff']);
 const TERMINAL_STATUSES = new Set(['done', 'stopped', 'failed', 'blocked', 'human-gate', 'interrupted']);
+const SUSPENDED_STATUSES = new Set(['paused']);
 export const DEFAULT_STALE_AFTER_MS = 10 * 60 * 1000;
 
 function sessionsRoot(rootDir, env = process.env) {
@@ -114,6 +115,10 @@ export async function reconcileUnclosedSessions({
     const status = String(summary.status || '').trim().toLowerCase();
     if (TERMINAL_STATUSES.has(status)) {
       result.skipped.push({ sessionId, reason: `terminal:${status}` });
+      continue;
+    }
+    if (SUSPENDED_STATUSES.has(status)) {
+      result.skipped.push({ sessionId, reason: 'paused' });
       continue;
     }
     const owner = await readSessionOwner(rootDir, sessionId);

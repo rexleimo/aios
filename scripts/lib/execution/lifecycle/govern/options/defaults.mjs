@@ -214,3 +214,13 @@ export function createDefaultHarnessStopOptions() {
     reason: 'operator-request',
   };
 }
+
+export function createDefaultHarnessPauseOptions() {
+  return {
+    subcommand: 'pause',
+    sessionId: '',
+    workspaceRoot: '',
+    json: false,
+    reason: 'operator-pause',
+  };
+}

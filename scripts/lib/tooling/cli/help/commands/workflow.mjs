@@ -112,6 +112,7 @@ Options:
   aios harness run --objective <text> [options]
   aios harness status --session <id> [options]
   aios harness resume --session <id> [options]
+  aios harness pause --session <id> [options]
   aios harness stop --session <id> [options]
 
 Examples:
@@ -119,6 +120,7 @@ Examples:
   aios harness run --objective "Draft tomorrow handoff" --session demo-session --dry-run --json
   aios harness status --session demo-session --json
   aios harness resume --session demo-session
+  aios harness pause --session demo-session --reason "manual-login"
   aios harness stop --session demo-session
 
 Options:

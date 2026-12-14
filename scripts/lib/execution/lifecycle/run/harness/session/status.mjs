@@ -13,6 +13,9 @@ export function formatHarnessStatusText(status = null) {
     `Last stage: ${status.lastStage || '(none)'}`,
     `Stop requested: ${status.stopRequested ? 'yes' : 'no'}`,
   ];
+  if (status.pauseRequested === true) {
+    lines.push('Pause requested: yes');
+  }
   if (Array.isArray(status.latestEvidence) && status.latestEvidence.length > 0) {
     lines.push(`Latest evidence: ${status.latestEvidence.join(' | ')}`);
   }

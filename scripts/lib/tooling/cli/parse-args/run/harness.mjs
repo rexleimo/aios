@@ -2,6 +2,7 @@
 import { Command } from 'commander';
 import {
   createDefaultHarnessDashboardOptions,
+  createDefaultHarnessPauseOptions,
   createDefaultHarnessResumeOptions,
   createDefaultHarnessRunOptions,
   createDefaultHarnessStatusOptions,
@@ -96,7 +97,7 @@ const DASHBOARD_OPTIONS = [
   ['--json', 'Output as JSON'],
 ];
 
-for (const name of ['run', 'status', 'resume', 'stop', 'dashboard']) {
+for (const name of ['run', 'status', 'resume', 'pause', 'stop', 'dashboard']) {
   const opts = name === 'run' ? RUN_OPTIONS : name === 'status' ? STATUS_OPTIONS : name === 'resume' ? RESUME_OPTIONS : name === 'dashboard' ? DASHBOARD_OPTIONS : STOP_OPTIONS;
   const cmd = program
     .command(name)
@@ -234,7 +235,7 @@ export function parseHarnessArgs(argv) {
       }
       if (effectiveFlags.turnTimeoutMs !== undefined) options.turnTimeoutMs = parseTurnTimeoutMs(effectiveFlags.turnTimeoutMs);
     } else {
-      options = createDefaultHarnessStopOptions();
+      options = subcommand === 'pause' ? createDefaultHarnessPauseOptions() : createDefaultHarnessStopOptions();
       if (effectiveFlags.session) options.sessionId = String(effectiveFlags.session);
       if (effectiveFlags.workspace) options.workspaceRoot = String(effectiveFlags.workspace);
       if (effectiveFlags.reason) options.reason = String(effectiveFlags.reason);

@@ -14,7 +14,8 @@ import { resolveAbortRecord } from './abort-records.mjs';
 import { normalizeSoloIterationOutcome } from '../support/normalizers.mjs';
 // work-7：loop 不再自己比 outcome 字符串——材料性由 S 通道确认，其余归类查表。
 import { countsAsNoopPoll, requiresOperatorRelease, terminatesSuccessfully } from '../support/turn-consequences.mjs';
-import { buildStopOutcome, persistIterationState } from '../support/state.mjs';
+import { persistIterationState } from '../support/state.mjs';
+import { handleLoopControlRequest } from './control-check.mjs';
 
 export async function runSoloHarnessLoop({
   rootDir,
@@ -141,35 +142,20 @@ export async function runSoloHarnessLoop({
 
   while (iteration <= max) {
     const control = await readSoloControl({ rootDir, sessionId });
-    if (control?.stopRequested === true) {
-      summary = await persistIterationState({
-        rootDir,
-        sessionId,
-        summary,
-        outcome: buildStopOutcome({ sessionId, iteration }),
-        checkpointWriter,
-      });
-      await runHook({
-        rootDir,
-        sessionId,
-        hook: 'onSessionEnd',
-        phase: 'session-end',
-        iteration,
-        callback: lifecycleHooks?.onSessionEnd,
-        payload: {
-          rootDir,
-          sessionId,
-          objective: summary.objective,
-          iteration,
-          summary,
-          stoppedByControl: true,
-          reason: 'control-stop-request',
-        },
-      });
-      return finish({
-        summary,
-        stoppedByControl: true,
-      });
+    const controlOutcome = await handleLoopControlRequest({
+      rootDir,
+      sessionId,
+      iteration,
+      summary,
+      control,
+      checkpointWriter,
+      runHook,
+      lifecycleHooks,
+      recordIterationEvent,
+    });
+    summary = controlOutcome.summary;
+    if (controlOutcome.handled) {
+      return finish(controlOutcome.result);
     }
 
     const nowMs = Date.now();
