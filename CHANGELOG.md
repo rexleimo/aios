@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.1.2] - 2026-12-14
+
+- Fixed a Windows Server CI timing race in `TestJobResourceJoinAfterHistoricalExit` (`packages/aios-native/internal/process/supervisor/resource_contract_windows_test.go`) by waiting up to 5s for pre-Join Windows Job `ActiveProcesses` accounting to settle after `root.Wait()` while keeping the post-`Join()` accounting check strictly single-shot.
+- Includes the AIOS 10.1.0 and 10.1.1 changes and [Rex v2.1.0](https://github.com/rexleimo/rex-harness/releases/tag/v2.1.0) below; neither v10.1.0 nor v10.1.1 produced release assets.
+
 ## [10.1.1] - 2026-12-14
 
 - Fixed `runModelRouterWorkerCommand` in `scripts/lib/execution/harness/worker/cli.mjs` to validate `--probe`, `--manifest`, or `--files` before probing the local worker endpoint (`http://127.0.0.1:18089`), and pinned an unreachable endpoint in `scripts/tests/execution/harness/team/worker-runner.test.mjs` so CI without a running local server exercises the missing-flag error path cleanly.

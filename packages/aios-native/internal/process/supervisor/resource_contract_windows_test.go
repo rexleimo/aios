@@ -107,6 +107,36 @@ func resourceAwait(t *testing.T, dir, nonce string) resourceReady {
 	return resourceReady{}
 }
 
+func resourceAwaitAccounting(t *testing.T, handle windows.Handle, expectedTotal, expectedActive uint32) jobAccounting {
+	t.Helper()
+	until := time.Now().Add(5 * time.Second)
+	var before jobAccounting
+	for {
+		var err error
+		before, err = accounting(handle)
+		if err != nil {
+			t.Fatal("wrong original Job historical inventory", before, err)
+		}
+		if before.Total > expectedTotal {
+			t.Fatal("wrong original Job historical inventory", before, err)
+		}
+		if before.Total == expectedTotal && before.Active == expectedActive {
+			return before
+		}
+		if time.Now().After(until) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if before.Total != expectedTotal {
+		t.Fatal("wrong original Job historical inventory", before)
+	}
+	if before.Active != expectedActive {
+		t.Fatal("wrong pre-Join active membership", before)
+	}
+	return before
+}
+
 func resourceOpen(t *testing.T, pid int, extraRights uint32) windows.Handle {
 	t.Helper()
 	h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION|extraRights, false, uint32(pid))
@@ -240,17 +270,11 @@ func resourceJoin(t *testing.T, role string) {
 		t.Fatal("unexpected historical lookup operational error", lookupErr)
 	}
 	t.Logf("[JOB-RESOURCE-RED] creation nonce=%s rootPID=%d descendantPID=%d exitedReaped=%t lookupUnavailable=true sentinelPID=%d heldPID=%d heldCreated=%d", nonce, ready.PID, ready.Descendant, ready.ExitedReaped, foreign.PID, heldIdentity.pid, heldIdentity.created)
-	before, err := accounting(job.handle)
 	expectedTotal, expectedActive := uint32(2), uint32(0)
 	if role == "root-cancel" {
 		expectedTotal, expectedActive = 3, 1
 	}
-	if err != nil || before.Total != expectedTotal {
-		t.Fatal("wrong original Job historical inventory", before, err)
-	}
-	if before.Active != expectedActive {
-		t.Fatal("wrong pre-Join active membership", before)
-	}
+	before := resourceAwaitAccounting(t, job.handle, expectedTotal, expectedActive)
 	job.members.mu.Unlock()
 	locked = false
 
