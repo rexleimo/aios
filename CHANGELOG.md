@@ -7,6 +7,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ## [10.0.1] - 2026-12-14
 
 - This release carries the AIOS 10 changes below. The v10.0.0 tag did not produce release assets.
+- Bundled [Rex v2.0.1](https://github.com/rexleimo/rex-harness/releases/tag/v2.0.1) to keep same-size tracked edits visible alongside new files during review.
+- The Linux process test repeats an interrupted status query before checking the independent process. All termination and identity assertions still apply.
 - Added a reproducible review skill certification against the committed Rex v2.0.0 baseline. The original comparison with v9.0.8 remains available.
 - The review integration test now reports which snapshot fields and fixture paths differ if the CLI and hook disagree.
 

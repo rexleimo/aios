@@ -34,6 +34,10 @@ func (i *identity) Close() error { return unix.Close(i.fd) }
 func (i *identity) Ended() (bool, error) {
 	fds := []unix.PollFd{{Fd: int32(i.fd), Events: unix.POLLIN}}
 	_, err := unix.Poll(fds, 0)
+	// 信号打断 poll 时还没有读到进程状态，只重做这次非阻塞查询。
+	for errors.Is(err, unix.EINTR) {
+		_, err = unix.Poll(fds, 0)
+	}
 	if err != nil {
 		return false, err
 	}
