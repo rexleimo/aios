@@ -116,11 +116,11 @@ function goTestSelection() {
 if (check) {
   const unformatted = run(['-l', 'cmd', 'internal'], 'gofmt');
   if (unformatted.trim()) throw new Error('Go source was not formatted; run gofmt and review the changes');
-  run(['vet', './...'], 'go', { env: buildEnv });
+  run(['vet', './...'], 'go', { env: buildEnv, timeout: 600_000 });
 }
 
 mkdirSync(path.dirname(output), { recursive: true });
-run(['build', '-trimpath', '-ldflags=-s -w', '-o', output, './cmd/aios-native'], 'go', { env: buildEnv });
+run(['build', '-trimpath', '-ldflags=-s -w', '-o', output, './cmd/aios-native'], 'go', { env: buildEnv, timeout: 600_000 });
 
 // 中文注释：成功执行不证明架构相同（宿主可能启用了仿真），发布前再核验二进制构建信息。
 const buildInformation = run(['version', '-m', output], 'go', { quiet: true });

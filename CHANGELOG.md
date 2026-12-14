@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.5] - 2026-12-14
+
+- Raised the `go vet ./...` and `go build` subprocess timeouts in `packages/aios-native/build.mjs` from 120s to 600s so cold-cache Intel macOS runners do not hit `ETIMEDOUT` while downloading modules and vetting all packages.
+- Includes the AIOS 10.0.3 and 10.0.4 Windows fixes below. The v10.0.4 tag did not produce release assets.
+
 ## [10.0.4] - 2026-12-14
 
 - Resolved Windows compression tool probes against `PATH`/`PATHEXT` before spawning a subprocess and executed `.exe`/`.com` binaries directly instead of launching `powershell.exe` when `PATH` is empty or the tool is absent, preventing 15s PowerShell hangs during isolated Windows init tests.
