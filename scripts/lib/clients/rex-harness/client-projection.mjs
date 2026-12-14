@@ -1,9 +1,55 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { PROJECTION_MARKER } from './projection-drift.mjs';
 import { resolveClientSelection } from '../../foundation/clients/registry.mjs';
 import { resolveTargetRoot } from '../../tooling/components/skills/catalog.mjs';
 import { normalizeScope, resolveHomeMap } from '../../tooling/components/skills/normalizers.mjs';
+
+export const REX_PROJECTION_MODES = Object.freeze(['full', 'entry-only']);
+
+/**
+ * Remove secondary Rex-projected skill directories while keeping user-owned dirs untouched.
+ */
+export function pruneRexProjectionToEntryOnly({ targetRoot, entrySkill = 'rex-workflow' } = {}) {
+  const kept = [];
+  const pruned = [];
+
+  if (!targetRoot || !fs.existsSync(targetRoot)) {
+    return { kept, pruned };
+  }
+
+  const dirents = fs.readdirSync(targetRoot, { withFileTypes: true });
+  for (const entry of dirents) {
+    if (!entry.isDirectory()) continue;
+
+    const entryPath = path.join(targetRoot, entry.name);
+    const markerPath = path.join(entryPath, PROJECTION_MARKER);
+    if (!fs.existsSync(markerPath)) {
+      continue;
+    }
+
+    if (entry.name === entrySkill) {
+      let parsed = {};
+      try {
+        const raw = fs.readFileSync(markerPath, 'utf8');
+        const loaded = JSON.parse(raw);
+        if (loaded && typeof loaded === 'object') parsed = loaded;
+      } catch {
+        parsed = {};
+      }
+      parsed.projectionMode = 'entry-only';
+      fs.writeFileSync(markerPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+      kept.push(entry.name);
+    } else {
+      fs.rmSync(entryPath, { recursive: true, force: true });
+      pruned.push(entry.name);
+    }
+  }
+
+  return { kept, pruned };
+}
 
 function unique(values) {
   return [...new Set(values)];
@@ -44,10 +90,14 @@ export async function installRexClientProjections({
   projectRoot = rootDir,
   client = 'all',
   scope = 'project',
+  mode = 'full',
   homeMap = {},
   env = process.env,
   io = console,
 } = {}) {
+  if (!REX_PROJECTION_MODES.includes(mode)) {
+    throw new Error(`unknown rex projection mode "${mode}" (expected one of ${REX_PROJECTION_MODES.join(', ')})`);
+  }
   let selectedClients = resolveRexProjectionClients(client);
   const normalizedScope = normalizeScope(scope);
   const homes = resolveHomeMap(homeMap, env);
@@ -69,17 +119,29 @@ export async function installRexClientProjections({
     selectedClients = selectedClients.filter((clientId) => supported.has(clientId));
   }
 
-  const results = selectedClients.map((clientId) => rex.installClientProjection({
-    client: clientId,
-    rootDir: projectRoot,
-    targetRoot: resolveTargetRoot({
+  const pruned = [];
+  const results = selectedClients.map((clientId) => {
+    const targetRoot = resolveTargetRoot({
       rootDir,
       projectRoot,
       clientName: clientId,
       scope: normalizedScope,
       homes,
-    }),
-  }));
+    });
+    const projection = rex.installClientProjection({
+      client: clientId,
+      rootDir: projectRoot,
+      targetRoot,
+    });
+    if (mode === 'entry-only') {
+      const outcome = pruneRexProjectionToEntryOnly({ targetRoot });
+      for (const item of outcome.pruned) {
+        pruned.push({ client: clientId, targetRoot, name: item });
+      }
+      return { ...projection, projectionMode: 'entry-only', pruned: outcome.pruned };
+    }
+    return projection;
+  });
   const conflicts = results.flatMap((result) => result.conflicts.map((skill) => ({
     client: result.client,
     skill,
@@ -120,6 +182,7 @@ export async function installRexClientProjections({
 
   return Object.freeze({
     kind: 'aios.rex-client-projections.v1',
+    mode,
     status: conflicts.length > 0 || errors.length > 0
       ? 'conflicts'
       : installed.length + updated.length + adopted.length + migrated.length > 0 ? 'installed' : 'unchanged',
@@ -128,6 +191,7 @@ export async function installRexClientProjections({
     updated: Object.freeze(updated),
     adopted: Object.freeze(adopted),
     migrated: Object.freeze(migrated),
+    pruned: Object.freeze(pruned),
     conflicts: Object.freeze(conflicts),
     errors: Object.freeze(errors),
     recoveries: Object.freeze(recoveries),

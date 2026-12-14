@@ -19,6 +19,7 @@ export function parseRexClientProjectionArgs(argv = []) {
     projectRoot: null,
     client: 'all',
     scope: 'global',
+    mode: 'full',
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -45,6 +46,10 @@ export function parseRexClientProjectionArgs(argv = []) {
       index += 1;
       continue;
     }
+    if (argument === '--entry-only') {
+      options.mode = 'entry-only';
+      continue;
+    }
     if (argument === '-h' || argument === '--help') {
       options.help = true;
       continue;
@@ -58,7 +63,7 @@ export function parseRexClientProjectionArgs(argv = []) {
 export async function installRexClientSkills(argv = process.argv.slice(2), deps = {}) {
   const options = parseRexClientProjectionArgs(argv);
   if (options.help) {
-    (deps.io ?? console).log('Usage: node scripts/install-rex-client-projections.mjs [--root <AIOS_DIR>] [--project-root <PROJECT_DIR>] [--client <client|all>] [--scope <global|project>]');
+    (deps.io ?? console).log('Usage: node scripts/install-rex-client-projections.mjs [--root <AIOS_DIR>] [--project-root <PROJECT_DIR>] [--client <client|all>] [--scope <global|project>] [--entry-only]');
     return Object.freeze({ status: 'help' });
   }
 
@@ -68,6 +73,7 @@ export async function installRexClientSkills(argv = process.argv.slice(2), deps 
     projectRoot: options.projectRoot ?? options.rootDir,
     client: options.client,
     scope: options.scope,
+    mode: options.mode,
     io: deps.io ?? console,
   });
 }
