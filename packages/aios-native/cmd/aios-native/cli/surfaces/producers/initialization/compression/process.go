@@ -74,21 +74,91 @@ func (e *NativeExecutor) execute(parent context.Context, program string, args []
 	}
 	return Capture{Status: result.ChildExit, Started: true}, nil
 }
+func (e *NativeExecutor) resolveWindows(command string) string {
+	if command == "" {
+		return ""
+	}
+	getEnv := func(key string) string {
+		if e.Environment != nil {
+			for k, v := range e.Environment {
+				if strings.EqualFold(k, key) {
+					return v
+				}
+			}
+			return ""
+		}
+		return os.Getenv(key)
+	}
+	pathVal := getEnv("PATH")
+	var pathext []string
+	if raw := getEnv("PATHEXT"); raw != "" {
+		for _, ext := range strings.Split(raw, ";") {
+			ext = strings.ToLower(strings.TrimSpace(ext))
+			if ext != "" {
+				pathext = append(pathext, ext)
+			}
+		}
+	}
+	if len(pathext) == 0 {
+		pathext = []string{".com", ".exe", ".bat", ".cmd", ".ps1"}
+	}
+	regularFile := func(p string) bool {
+		info, err := os.Stat(p)
+		return err == nil && !info.IsDir()
+	}
+	tryExtensions := func(base string) string {
+		if filepath.Ext(base) != "" {
+			if regularFile(base) {
+				return base
+			}
+			return ""
+		}
+		for _, ext := range pathext {
+			candidate := base + ext
+			if regularFile(candidate) {
+				return candidate
+			}
+		}
+		return ""
+	}
+	if filepath.IsAbs(command) || strings.ContainsAny(command, `/\`) {
+		return tryExtensions(command)
+	}
+	for _, dir := range filepath.SplitList(pathVal) {
+		if dir == "" {
+			continue
+		}
+		if match := tryExtensions(filepath.Join(dir, command)); match != "" {
+			return match
+		}
+	}
+	return ""
+}
 func (e *NativeExecutor) Capture(ctx context.Context, command string, args []string, timeout time.Duration) (Capture, error) {
 	var out, stderr bytes.Buffer
 	program := command
 	argv := args
 	if runtime.GOOS == "windows" {
-		shell, flags, err := e.shell()
-		if err != nil {
-			return Capture{Status: -1}, err
+		resolved := e.resolveWindows(command)
+		if resolved == "" {
+			return Capture{Status: -1}, nil
 		}
-		words := []string{"&", psQuote(command)}
-		for _, arg := range args {
-			words = append(words, psQuote(arg))
+		ext := strings.ToLower(filepath.Ext(resolved))
+		if ext == ".exe" || ext == ".com" {
+			program = resolved
+			argv = args
+		} else {
+			shell, flags, err := e.shell()
+			if err != nil {
+				return Capture{Status: -1}, err
+			}
+			words := []string{"&", psQuote(resolved)}
+			for _, arg := range args {
+				words = append(words, psQuote(arg))
+			}
+			program = shell
+			argv = append(flags, strings.Join(words, " ")+"; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (-not $?) { exit 1 }")
 		}
-		program = shell
-		argv = append(flags, strings.Join(words, " ")+"; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (-not $?) { exit 1 }")
 	} else if !filepath.IsAbs(program) {
 		// Tools use this invocation's PATH, including a just-installed ~/.local/bin.
 		program = ""

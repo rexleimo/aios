@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 			os.Exit(0)
 		}
 		if name == "rtk" && len(os.Args) > 1 && os.Args[1] == "slow-probe" {
-			time.Sleep(2 * time.Second)
+			time.Sleep(3 * time.Second)
 			os.Exit(0)
 		}
 		os.Exit(7)
@@ -152,11 +152,32 @@ func TestNativeCaptureMarksPerProbeTimeoutWithoutOwnerError(t *testing.T) {
 	env["COMPRESSION_TOOL_FIXTURE"] = "1"
 
 	executor := c.NativeExecutor{Environment: env, Workspace: root}
-	capture, err := executor.Capture(context.Background(), "rtk", []string{"slow-probe"}, 200*time.Millisecond)
+	capture, err := executor.Capture(context.Background(), "rtk", []string{"slow-probe"}, 500*time.Millisecond)
 	if err != nil {
 		t.Fatalf("expected nil error on per-probe timeout, got %v", err)
 	}
 	if !capture.TimedOut || !capture.Started || capture.Status != -1 {
 		t.Fatalf("expected TimedOut=true Started=true Status=-1, got %+v", capture)
+	}
+}
+
+func TestNativeCaptureMissingToolInEmptyPathReturnsImmediatelyWithoutTimeout(t *testing.T) {
+	executor := c.NativeExecutor{Environment: map[string]string{"PATH": ""}, Workspace: t.TempDir()}
+	start := time.Now()
+	capture, err := executor.Capture(context.Background(), "rtk", []string{"--version"}, 5*time.Second)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if capture.TimedOut {
+		t.Fatal("expected TimedOut to be false")
+	}
+	if capture.Started {
+		t.Fatal("expected Started to be false")
+	}
+	if capture.Status != -1 {
+		t.Fatalf("expected Status -1, got %d", capture.Status)
+	}
+	if elapsed := time.Since(start); elapsed >= 2*time.Second {
+		t.Fatalf("expected execution under 2s, took %v", elapsed)
 	}
 }

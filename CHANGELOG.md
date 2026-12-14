@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.4] - 2026-12-14
+
+- Resolved Windows compression tool probes against `PATH`/`PATHEXT` before spawning a subprocess and executed `.exe`/`.com` binaries directly instead of launching `powershell.exe` when `PATH` is empty or the tool is absent, preventing 15s PowerShell hangs during isolated Windows init tests.
+- Includes the AIOS 10.0.3 Windows Job pinning and probe-timeout classification fixes below. The v10.0.3 tag did not produce release assets.
+
 ## [10.0.3] - 2026-12-14
 
 - Pinned Go buffers passed as `uintptr` to Windows Job Object syscalls (`windows.go`, `members_windows.go`) with `runtime.Pinner` and added a goroutine stack-growth canary test (`TestAccountingSurvivesGoroutineStackGrowth`) to prevent zeroed job accounting reads during stack copies.
