@@ -77,7 +77,17 @@ test('AIOS CLI, Codex hook and MCP deliver the same snapshot to the Rex review P
   const read = (ref) => run(['rex', 'review-input', '--ref', ref]);
 
   const working = snapshotRef(review(['--review-scope', 'worktree']));
-  assert.equal(snapshotRef(hook('/review')), working);
+  const hooked = snapshotRef(hook('/review'));
+  if (hooked !== working) {
+    // CI 只报告偏差字段和夹具路径，不输出补丁正文或本地文档。
+    const left = read(working);
+    const right = read(hooked);
+    const changed = Object.keys({ ...left, ...right }).filter(key =>
+      JSON.stringify(left[key]) !== JSON.stringify(right[key]));
+    const files = (input) => input.patch.split('\n').filter(line => line.startsWith('diff --git '));
+    t.diagnostic(JSON.stringify({ changed, cli: files(left), hook: files(right) }));
+  }
+  assert.equal(hooked, working);
   assert.match(read(working).patch, /NEW_UNTRACKED/);
   const pinned = snapshotRef(review(['--review-scope', 'commit', '--review-target', target]));
   const typed = { explicitIntent: 'review', reviewDeclaration: { scope: 'commit', target } };

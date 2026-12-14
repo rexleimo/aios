@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "kind": "aios.skill-training-certification.v2",
+  "skillId": "rex-code-review",
+  "sourcePath": "rex-harness/skill-sources/rex-code-review/SKILL.md",
+  "base": "d79fc29e95c49b11dc1eaed6451d3c6f97f5f5d8",
+  "status": "accepted",
+  "nonRegression": true,
+  "acceptedSkillHash": "f4cba2329a2a9d1c6a5ff98f2a1adaa9e3e8920ddb2eda4264bd9595efe0a5a5",
+  "baseline": {
+    "kind": "git",
+    "contentSha256": "f4cba2329a2a9d1c6a5ff98f2a1adaa9e3e8920ddb2eda4264bd9595efe0a5a5"
+  },
+  "candidate": {
+    "contentSha256": "f4cba2329a2a9d1c6a5ff98f2a1adaa9e3e8920ddb2eda4264bd9595efe0a5a5"
+  },
+  "metrics": {
+    "baseline": {
+      "taskCount": 3,
+      "trainTaskCount": 2,
+      "validationTaskCount": 1,
+      "trainHard": 1,
+      "validationHard": 1,
+      "overallHard": 1
+    },
+    "candidate": {
+      "taskCount": 3,
+      "trainTaskCount": 2,
+      "validationTaskCount": 1,
+      "trainHard": 1,
+      "validationHard": 1,
+      "overallHard": 1
+    }
+  },
+  "artifacts": {
+    "tasks": "tasks.json",
+    "baselineSkill": "baseline-skill.md",
+    "baselineRaw": "baseline.raw.json",
+    "baselineScored": "baseline.scored.json",
+    "candidateRaw": "candidate.raw.json",
+    "candidateScored": "candidate.scored.json"
+  },
+  "generatedAt": "2026-12-14T02:02:08.605Z"
+}

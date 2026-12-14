@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.1] - 2026-12-14
+
+- This release carries the AIOS 10 changes below. The v10.0.0 tag did not produce release assets.
+- Added a reproducible review skill certification against the committed Rex v2.0.0 baseline. The original comparison with v9.0.8 remains available.
+- The review integration test now reports which snapshot fields and fixture paths differ if the CLI and hook disagree.
+
 ## [10.0.0] - 2026-12-13
 
 ### Breaking changes
