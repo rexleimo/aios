@@ -23,6 +23,8 @@ AIOS를 처음 사용하시나요? 이 게시물들이 방향을 잡아줄 것�
 
 ## 최신 글
 
+- [v10.1.0: 덧셈이 아닌 뺄셈 — 단일 진입점으로 줄인 뒤 샌드박스 블라인드 벤치마크에서 확인한 것](2026-12-subtraction-and-blind-benchmark.md) — Docker(`--network none`) 및 로컬 Qwen4(`pi` / Claude Code) 실측: `--entry-only`의 83.7%~94.7% 추가 오버헤드 회수와 단일 작업에서 기본 실행이 여전히 가장 가벼운 이유
+
 - [AIOS v10.0.0에서 작업 완료 전에 Rex 승인 기록 확인하기](2026-12-v1000-rex-acceptance.md)
 
 - [v9.0.0: AIOS 핵심 서비스를 Go로 이전](2026-12-v900-native-runtime.md)

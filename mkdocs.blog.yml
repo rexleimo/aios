@@ -135,6 +135,7 @@ nav:
   - Docs Home: https://cli.rexai.top/
   - Blog Home: index.md
   - Posts:
+      - "v10.1.0: Subtracting Skills — Sandbox Blind Benchmarks": 2026-12-subtraction-and-blind-benchmark.md
       - "v10.0.0: AIOS checks Rex acceptance before reporting success": 2026-12-v1000-rex-acceptance.md
       - "v9.0.0 AIOS Moves Its Core Services to Go": 2026-12-v900-native-runtime.md
       - "v8.2.0 AIOS Plugins Now Install from GitHub with One Command": 2026-11-plugin-ecosystem.md

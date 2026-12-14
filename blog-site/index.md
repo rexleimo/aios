@@ -23,6 +23,8 @@ New to AIOS? These posts will get you oriented:
 
 ## Latest Posts
 
+- [v10.1.0: Subtracting Skills — What Sandbox Blind Benchmarks Showed After Trimming AIOS to a Single Entry](2026-12-subtraction-and-blind-benchmark.md) — Docker (`--network none`) and local Qwen4 measurements across `pi` and Claude Code: recovering 83.7%–94.7% overhead via `--entry-only` while respecting where bare runs stay fastest
+
 - [v10.0.0: AIOS checks Rex acceptance before reporting success](2026-12-v1000-rex-acceptance.md)
 
 - [v9.0.0: AIOS Moves Its Core Services to Go](2026-12-v900-native-runtime.md)

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.1.0] - 2026-12-14
+
+- Trimmed global default skills and locked a subtraction-first watchlist policy for agent tooling evaluation.
+- Added pause and resume control for solo harness execution.
+- Added a local small-context worker slicing runner to the model router for constrained-context models.
+- Wired context gates into `memo add`, the judgment CLI, and auto projection updates; delegated `entry-only` and `auto` projection modes to [Rex v2.1.0](https://github.com/rexleimo/rex-harness/releases/tag/v2.1.0).
+- Published a four-language (`en`/`zh`/`ja`/`ko`) subtraction and sandbox blind benchmark blog post, wired the new regression suites in `scripts/test-suites.json`, and certified all changed skills.
+
 ## [10.0.5] - 2026-12-14
 
 - Raised the `go vet ./...` and `go build` subprocess timeouts in `packages/aios-native/build.mjs` from 120s to 600s so cold-cache Intel macOS runners do not hit `ETIMEDOUT` while downloading modules and vetting all packages.

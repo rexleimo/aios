@@ -21,6 +21,8 @@ description: "AIOS 工程与增长博客中文版：覆盖记忆系统、单 Age
 
 ## 最新文章
 
+- [v10.1.0: 不做加法做减法——把技能减到单入口后，我们在沙盒盲测里看到了什么](2026-12-subtraction-and-blind-benchmark.md) — 本地 Qwen4 与 Docker 盲测实录：`--entry-only` 将额外注入开销砍掉 83.7%〜94.7%，以及为什么单任务裸跑依然最轻
+
 - [AIOS v10.0.0 在交付前核对 Rex 验收记录](2026-12-v1000-rex-acceptance.md)
 
 - [v9.0.0：AIOS 核心服务迁移到 Go](2026-12-v900-native-runtime.md)

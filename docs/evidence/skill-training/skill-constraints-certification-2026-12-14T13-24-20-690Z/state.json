@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "kind": "aios.skill-training-certification.v2",
+  "skillId": "skill-constraints",
+  "sourcePath": "skill-sources/skill-constraints/SKILL.md",
+  "base": "v10.0.5",
+  "status": "accepted",
+  "nonRegression": true,
+  "acceptedSkillHash": "e11bbb140b4486c410c274806cf827a736175079486243a90d75d7346b5e772d",
+  "baseline": {
+    "kind": "git",
+    "contentSha256": "1a261820c0b9c6fb73032afaa43657a4761ec4f7882a6a7444686984fa80d621"
+  },
+  "candidate": {
+    "contentSha256": "e11bbb140b4486c410c274806cf827a736175079486243a90d75d7346b5e772d"
+  },
+  "metrics": {
+    "baseline": {
+      "taskCount": 3,
+      "trainTaskCount": 2,
+      "validationTaskCount": 1,
+      "trainHard": 1,
+      "validationHard": 1,
+      "overallHard": 1
+    },
+    "candidate": {
+      "taskCount": 3,
+      "trainTaskCount": 2,
+      "validationTaskCount": 1,
+      "trainHard": 1,
+      "validationHard": 1,
+      "overallHard": 1
+    }
+  },
+  "artifacts": {
+    "tasks": "tasks.json",
+    "baselineSkill": "baseline-skill.md",
+    "baselineRaw": "baseline.raw.json",
+    "baselineScored": "baseline.scored.json",
+    "candidateRaw": "candidate.raw.json",
+    "candidateScored": "candidate.scored.json"
+  },
+  "generatedAt": "2026-12-14T13:24:20.690Z"
+}
