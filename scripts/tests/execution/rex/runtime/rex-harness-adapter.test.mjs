@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -207,7 +210,17 @@ test('AIOS adapter advances the rex-owned workflow runtime with rex-native Provi
   assert.equal(advanced.workflow.activationHistory.length, 1);
 });
 
-test('AIOS adapter cannot promote a requirements record with unresolved critical decisions', () => {
+test('AIOS adapter cannot promote a requirements record with unresolved critical decisions', t => {
+  // 从需求进入测试设计会冻结 Git 快照。只让真实适配器观察本用例的项目。
+  const previous = process.cwd();
+  const project = mkdtempSync(path.join(os.tmpdir(), 'aios-readiness-'));
+  t.after(() => {
+    process.chdir(previous);
+    rmSync(project, { recursive: true, force: true, maxRetries: 3 });
+  });
+  execFileSync('git', ['init', '-q'], { cwd: project, windowsHide: true });
+  writeFileSync(path.join(project, 'SPEC.md'), 'Clarify checkout before implementing.\n');
+  process.chdir(project);
   const started = startAiosSoftwareWorkflow({
     workflowActivationId: 'workflow-aios-readiness', workItemKey: 'readiness',
     request: { explicitIntent: 'grill', message: 'Clarify checkout before implementing' },

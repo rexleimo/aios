@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.2] - 2026-12-14
+
+- Moved native downloads and extraction to the runner's temporary directory. The readiness test now uses its own Git repository so release archives cannot enter the review snapshot.
+- Includes the AIOS 10 changes and Rex v2.0.1 described below. Preflight stopped v10.0.1 before publication.
+
 ## [10.0.1] - 2026-12-14
 
 - This release carries the AIOS 10 changes below. The v10.0.0 tag did not produce release assets.

@@ -108,6 +108,12 @@ test('release workflow preserves modes and independently checks both compiled ta
   const buildSteps = workflow.jobs.build.steps.map(step => String(step.run || ''));
   assert.ok(buildSteps.some(step => step.includes('tar -xzf')));
   assert.ok(buildSteps.some(step => step.includes('native-artifacts-extracted')));
+  const steps = workflow.jobs.build.steps;
+  const download = steps.find(step => step.with?.pattern === 'native-*');
+  const extract = steps.find(step => step.run?.includes('tar -xzf'));
+  assert.equal(download.with.path, '${{ runner.temp }}/native-artifacts');
+  assert.equal(extract['working-directory'], '${{ runner.temp }}');
+  assert.ok(buildSteps.some(step => step.includes('--artifacts "$RUNNER_TEMP/native-artifacts-extracted"')));
 });
 
 
