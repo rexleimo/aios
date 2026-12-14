@@ -35,6 +35,16 @@ const MODEL_ROUTER_CLI = new Command()
   .option('--models <list>', 'Comma-separated model ids')
   .option('--routing <mode>', 'Group routing mode (ordered; legacy smart is ordered)')
   .option('--refresh', 'Models: discover provider model lists and merge them into the registry')
+  .option('--endpoint <url>', 'Worker: OpenAI-compatible local/remote endpoint URL')
+  .option('--model <id>', 'Worker: override detected model id')
+  .option('--probe', 'Worker: probe endpoint model and compute safe chunk budget')
+  .option('--manifest <path>', 'Worker: JSON task list path')
+  .option('--files <list>', 'Worker: comma-separated file paths to slice and run sequentially')
+  .option('--out <path>', 'Worker: checkpoint JSON output path')
+  .option('--max-context <n>', 'Worker: override context window tokens')
+  .option('--max-tokens <n>', 'Worker: override max output tokens')
+  .option('--expect-json', 'Worker: parse JSON response and shrink-retry once on failure')
+  .option('--keep-thinking', 'Worker: keep model thinking enabled instead of disabling')
   .option('--workspace <path>', 'Workspace root');
 
 export function parseModelRouterArgs(argv) {
@@ -78,6 +88,16 @@ export function parseModelRouterArgs(argv) {
       ...(flags.models ? { models: flags.models } : {}),
       ...(flags.routing ? { routing: flags.routing } : {}),
       ...(flags.refresh ? { refresh: true } : {}),
+      ...(flags.endpoint ? { endpoint: flags.endpoint } : {}),
+      ...(flags.model ? { model: flags.model } : {}),
+      ...(flags.probe ? { probe: true } : {}),
+      ...(flags.manifest ? { manifest: flags.manifest } : {}),
+      ...(flags.files ? { files: flags.files } : {}),
+      ...(flags.out ? { out: flags.out } : {}),
+      ...(flags.maxContext ? { maxContext: Number(flags.maxContext) } : {}),
+      ...(flags.maxTokens ? { maxTokens: Number(flags.maxTokens) } : {}),
+      ...(flags.expectJson ? { expectJson: true } : {}),
+      ...(flags.keepThinking ? { keepThinking: true } : {}),
       ...(flags.workspace ? { workspaceRoot: flags.workspace } : {}),
     };
 

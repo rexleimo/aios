@@ -21,6 +21,7 @@ import {
 import { getProviderForModel, listGatewayModels, loadProviders } from '../providers/registry.mjs';
 import { importProvidersFromClients } from '../providers/import.mjs';
 import { runTui } from '../tui.mjs';
+import { runModelRouterWorkerCommand } from '../../../execution/harness/worker/cli.mjs';
 import { getClientRoleMatrix, resolveModelForClientRole } from '../routing/client-role-matrix.mjs';
 import {
   GATEWAY_DEFAULT_PORT,
@@ -347,6 +348,10 @@ const COMMAND_HANDLERS = Object.freeze({
     for (const client of result.clients) io.log(`  ${client.client}: ${client.connected ? 'connected' : 'not connected'} — ${client.launch}`);
     return { exitCode: 0 };
   },
+
+  async worker({ rawOptions, workspaceRoot, io }) {
+    return await runModelRouterWorkerCommand({ rawOptions, workspaceRoot, io });
+  },
 });
 
 export async function runModelRouterCommand(rawOptions = {}, { rootDir, registryRoot, io = console } = {}) {
@@ -367,7 +372,7 @@ export async function runModelRouterCommand(rawOptions = {}, { rootDir, registry
   }
 
   // 生命周期子命令管理进程，不读注册表：配置损坏时也必须能查状态/停网关，故不被 withRegistry 拦下。
-  if (subcommand === 'gateway-start' || subcommand === 'gateway-stop' || subcommand === 'gateway-status' || subcommand === 'gateway-tray') {
+  if (subcommand === 'gateway-start' || subcommand === 'gateway-stop' || subcommand === 'gateway-status' || subcommand === 'gateway-tray' || subcommand === 'worker') {
     return handler({ rawOptions, registry: null, registryRoot, workspaceRoot, io });
   }
   return withRegistry(io, (registrySnapshot) => handler({ rawOptions, registry: registrySnapshot.document, registrySnapshot, registryRoot, workspaceRoot, io }), registryRoot);
