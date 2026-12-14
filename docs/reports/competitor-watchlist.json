@@ -1,24 +1,10 @@
 {
   "schemaVersion": 4,
-  "lastUpdated": "2026-10-15",
-  "lastMetadataCheck": "2026-10-12 (trigger screening + new-player scan; all 5 active refs core contracts unchanged since 2026-09-28; no deep dive triggered; see docs/reports/2026-10-12-competitor-refresh.md)",
+  "lastUpdated": "2026-12-14",
+  "lastMetadataCheck": "2026-12-14 (subtraction cleanup per user decision: removed mattpocock/skills from pendingDeepDive and locked hard rules against re-scanning portfolio.remove or tracking weak-model skill/prompt scaffolding packs)",
   "lastDeepDive": "2026-08-14 (TencentDB v2.0.0/v2.0.1-beta.1 full source; OMO v5 hashline-core + memory-core + fork-cost; Graphiti/Letta/mem0/OpenHarness current trees; see docs/reports/2026-08-14-competitor-source-refresh.md). 2026-10-12 was trigger screening + new-player scan only, no source deep dive",
   "refreshMethod": "api.github.com metadata + codeload.github.com tarballs + local source review of ACL/loadout/hashline/citation/temporal contracts",
-  "pendingDeepDive": [
-    {
-      "id": "mattpocock-skills",
-      "name": "Matt Pocock Skills (aihero)",
-      "repo": "mattpocock/skills",
-      "pillar": "intelligent-planning",
-      "candidateQuestion": "一份变更的交付正文（最小可视摘要 + before/after 证据 + 可逆性 door/blast radius）是否值得作为控制面产物结构化产出，而不是停在仓库的 PR 模板文书层？",
-      "localClosestModule": "公文形状层：.github/PULL_REQUEST_TEMPLATE.md（37 行勾选框版）；门禁层：scripts/lib/clients/opencode/config.mjs:56 注入 verification-before-completion；控制面层：rex-code-review 的 rex.standards-spec-review.v1 verdict artifact（rex-harness/skill-sources/rex-code-review/SKILL.md:98）。自查结论：缺口只在文书形状层，证据契约与门禁已有 owner，未发现无覆盖的控制面问法——故登记为 pending 而非准入。",
-      "decision": "pending",
-      "decisionDate": "2026-10-15",
-      "alreadyAbsorbed": "pr 三节形状按「落点三问」第①问已落父仓库模板（docs/architecture/adr/0003）；本条目不是为它入册，而是留一条明确的重评判据，防止同一候选被反复当新发现。",
-      "overlapWarning": "retro 的「会话 → 环境改动建议」闭环与 Hermes 的 skill governance（proposal → review → apply/rollback）在 pillar 上重叠；将来若主张 team-workflow 参照，必须先做与 Hermes 的问法去重。",
-      "reevaluateIf": "出现可源码验证的「证据信封直接产出交付正文」（如 rex evidence schema 渲染出 Summary/Evidence/Door 三节）时作为新候选重评；仅发布新 skill 或新版本不构成重评理由。"
-    }
-  ],
+  "pendingDeepDive": [],
   "rejectedCandidates": [
     {
       "id": "codewhale",
@@ -31,6 +17,16 @@
       "reason": "同一 append-only 语义 AIOS solo-journal 已具备：scripts/lib/harness/solo-journal/iteration.mjs:20 每轮 NDJSON 步内追加日志、hooks.mjs:23 hook 事件流、原子 per-iteration outcome 文件 + rolling summary；恢复面另有 session-owner 租约（claimSessionOwner/isProcessAlive/installSessionSignalHandlers）比 fleet resume 更早防脑裂；回滚面有 solo-worktree.mjs + session/changed-files.mjs。唯一独立想法 constitution.json 声明式行为约束与现有 workflow policy/capability routing 重叠。按 portfolioPolicy 无未覆盖支柱问题，不满足准入。",
       "residualDifference": "resume 起点能否落在 iteration 内部而非边界；但按 iteration 边界恢复是现有设计意图，不构成立项理由。",
       "reevaluateIf": "出现可验证的步内（sub-iteration）恢复且现有 solo-journal 边界恢复被证明不足时，作为新候选重评；不得自动回到 watchlist。"
+    },
+    {
+      "id": "mattpocock-skills",
+      "name": "Matt Pocock Skills (aihero)",
+      "repo": "mattpocock/skills",
+      "pillar": "intelligent-planning",
+      "decision": "rejected",
+      "decisionDate": "2026-12-14",
+      "reason": "user decision (2026-12-14) — 强模型时代坚持做减法，不再跟踪以 skill/prompt 流程约束为主体的外部模板包；交付文书形状与证据门禁已有本地 owner（.github/PULL_REQUEST_TEMPLATE.md + rex-code-review），避免与已移除的 superpowers/ecc 重复走回加法老路。",
+      "reevaluateIf": "仅在用户主动点名且出现非 prompt/skill 脚手架的确定性运行时机制时重评，不得自动回到 watchlist。"
     }
   ],
   "consumedDependencies": {
@@ -103,7 +99,9 @@
       "Stars, forks and routine release numbers are no longer maintained because they do not trigger product decisions.",
       "引用本仓库能力前必须给出当前源码写入点/调用点行号；给不出即标未验证，不得当已完成引用。",
       "新候选进入 pendingDeepDive 前，必须先给出「本仓库哪个模块最接近该能力」的自查结论；纯外部视角会系统性高估缺口。",
-      "移除任何参照前，必须先扫一遍其它条目的理由是否引用了它；若引用，该移除必须连带重评引用方。cleanupNotes 每次收缩记录附「受影响的引用方」。"
+      "移除任何参照前，必须先扫一遍其它条目的理由是否引用了它；若引用，该移除必须连带重评引用方。cleanupNotes 每次收缩记录附「受影响的引用方」。",
+      "严禁在后续竞品扫描中再次拉取、统计或推荐 portfolio.remove 中的仓库（如 superpowers / ecc / openclaw / mem0 / gnhf / OpenHarness）；remove 条目仅作防重入记录，除非用户主动点名，否则一律零扫描、零引用。",
+      "强模型时代做减法原则：不再跟踪或引入以「弱模型 prompt/skill 流程限制与话术脚手架」为主体的竞品或候选；只保留前沿强模型仍无法仅靠推理能力解决的确定性运行时、真实验证闭环、私有事实保鲜、执行沙箱/接管与多模型协同调度机制。"
     ]
   },
   "coreValue": {
@@ -371,7 +369,8 @@
     "2026-10-12 支柱缺口登记：team-workflow 移除 OpenClaw 后无活跃参照。按 portfolioPolicy decisionRules，新候选必须回答该支柱内一个未被覆盖的问题才可入选；Paperclip（agent 组织治理/预算/心跳）为当前最近似候选，但其治理抽象与 AIOS capability routing 模型差异大，暂留观察不自动晋升。",
     "2026-10-13 组合引用完整性：移除一个参照会让**其它条目的归档理由静默失效**——OpenViking 与 Hermes 的归档理由都写着「已被 OpenClaw 覆盖」，而 OpenClaw 本轮被移除。三个同源发现（SoL-Pi 影响过决策却不在册；两条归档理由悬空；Hermes 归错 pillar 导致两处落空）都不是外部信息不足，而是组合账本内部的引用完整性问题。已补 decisionRules 第 ③ 条：移除前先扫谁引用了它。",
     "2026-10-13 Hermes 复位：其 uniqueReferenceQuestion（后台 skill review + curator 的可审计闭环）逐字对应 OpenClaw 移除后登记的 team-workflow 缺口，且原 pillar 记错（intelligent-planning → team-workflow）。原归档理由依赖已移除的 OpenClaw，不再成立。「已有专门映射」也不构成理由——docs/hermes-inspired-capability-mapping.md 不含 skill governance。",
-    "2026-10-13 SoL-Pi 入册 consumedDependencies：影响过 v2 方法论与 token-bench 闸门规则、并被 A/B 博客署名，却从未进册。说明准入流程只覆盖「候选进 pendingDeepDive」，漏了「已在影响我们的来源」这一类。"
+    "2026-10-13 SoL-Pi 入册 consumedDependencies：影响过 v2 方法论与 token-bench 闸门规则、并被 A/B 博客署名，却从未进册。说明准入流程只覆盖「候选进 pendingDeepDive」，漏了「已在影响我们的来源」这一类。",
+    "2026-12-14 强模型减法纪律（user decision）：清理 pendingDeepDive 中的 mattpocock/skills 至 rejectedCandidates，并新增两条硬规则——严禁再扫描/推荐 portfolio.remove 仓库（superpowers/ecc/openclaw 等），不再跟踪弱模型 prompt/skill 流程限制类模板包；重心收拢到强模型仍无法自行解决的确定性验证交付、私有事实保鲜、执行沙箱/接管与强弱模型协同调度。"
   ],
   "p0OptimizationTargets": {
     "memo": "Supersede ACL/publish gate + runtime provenance + ContextItem validity + candidate promotion + proposal-only consolidation",
@@ -511,6 +510,16 @@
         "Hermes：理由原引用 OpenClaw（已移除）→ 复位为 team-workflow 参照",
         "crossCuttingTrends：OpenClaw 移除登记的支柱缺口原本指向 Paperclip，本轮改为指向 Hermes（更贴）"
       ]
+    },
+    {
+      "date": "2026-12-14",
+      "reason": "强模型时代做减法清理（user decision）：移除外部 skill/prompt 流程脚手架候选，并禁止后续竞品扫描重复拉取或推荐 portfolio.remove 仓库。",
+      "moved": "mattpocock/skills: pendingDeepDive -> rejectedCandidates",
+      "rulesAdded": [
+        "严禁在后续竞品扫描中再次拉取、统计或推荐 portfolio.remove 中的仓库",
+        "强模型时代做减法原则：不再跟踪或引入弱模型 prompt/skill 流程限制与话术脚手架，聚焦确定性验证、私有事实保鲜、执行沙箱/接管与多模型协同调度"
+      ],
+      "affectedReferenceParties": []
     }
   ]
 }

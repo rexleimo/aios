@@ -6,7 +6,7 @@ installCatalogName: verification-loop
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: true
+  global: false
   project: false
 tags: [general, verification]
 repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]

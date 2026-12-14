@@ -6,7 +6,7 @@ installCatalogName: versioning-by-impact
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: true
+  global: false
   project: false
 tags: [general, release]
 repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]

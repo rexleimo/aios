@@ -6,7 +6,7 @@ installCatalogName: security-scan
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: true
+  global: false
   project: false
 tags: [general, security]
 repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
