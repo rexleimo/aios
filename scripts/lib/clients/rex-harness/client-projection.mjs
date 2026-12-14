@@ -150,15 +150,20 @@ export async function installRexClientProjections({
       client: clientId,
       rootDir: projectRoot,
       targetRoot,
+      mode,
     });
-    if (effectiveMode === 'entry-only') {
-      const outcome = pruneRexProjectionToEntryOnly({ targetRoot });
-      for (const item of outcome.pruned) {
+    let clientPruned = projection.pruned;
+    if (clientPruned === undefined && effectiveMode === 'entry-only') {
+      clientPruned = pruneRexProjectionToEntryOnly({ targetRoot }).pruned;
+    }
+    if (Array.isArray(clientPruned)) {
+      for (const item of clientPruned) {
         pruned.push({ client: clientId, targetRoot, name: item });
       }
-      return { ...projection, projectionMode: 'entry-only', pruned: outcome.pruned };
     }
-    return projection;
+    return effectiveMode === 'entry-only'
+      ? { ...projection, projectionMode: projection.projectionMode || 'entry-only', pruned: clientPruned || [] }
+      : projection;
   });
   const conflicts = results.flatMap((result) => result.conflicts.map((skill) => ({
     client: result.client,
@@ -203,7 +208,7 @@ export async function installRexClientProjections({
     mode,
     status: conflicts.length > 0 || errors.length > 0
       ? 'conflicts'
-      : installed.length + updated.length + adopted.length + migrated.length > 0 ? 'installed' : 'unchanged',
+      : installed.length + updated.length + adopted.length + migrated.length + pruned.length > 0 ? 'installed' : 'unchanged',
     clients: selectedClients,
     installed: Object.freeze(installed),
     updated: Object.freeze(updated),

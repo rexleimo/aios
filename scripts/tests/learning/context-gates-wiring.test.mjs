@@ -78,7 +78,7 @@ test('installRexClientProjections mode=auto preserves entry-only across updates 
   const codexRoot = path.join(projectRoot, '.codex', 'skills');
   assert.equal(detectRexProjectionMode({ targetRoot: codexRoot }), 'full');
 
-  await installRexClientProjections({
+  const entryInstall = await installRexClientProjections({
     rootDir,
     projectRoot,
     client: 'codex',
@@ -86,6 +86,8 @@ test('installRexClientProjections mode=auto preserves entry-only across updates 
     mode: 'entry-only',
     io: { log: () => {} },
   });
+  assert.equal(entryInstall.status, 'installed');
+  assert.deepEqual(entryInstall.conflicts, []);
   assert.equal(detectRexProjectionMode({ targetRoot: codexRoot }), 'entry-only');
   assert.deepEqual(await fs.readdir(codexRoot), ['rex-workflow']);
 
@@ -98,8 +100,23 @@ test('installRexClientProjections mode=auto preserves entry-only across updates 
     io: { log: () => {} },
   });
   assert.equal(autoUpdate.mode, 'auto');
+  assert.equal(autoUpdate.status, 'unchanged');
+  assert.deepEqual(autoUpdate.conflicts, []);
   assert.deepEqual(await fs.readdir(codexRoot), ['rex-workflow']);
   assert.equal(detectRexProjectionMode({ targetRoot: codexRoot }), 'entry-only');
+
+  const fullRestore = await installRexClientProjections({
+    rootDir,
+    projectRoot,
+    client: 'codex',
+    scope: 'project',
+    mode: 'full',
+    io: { log: () => {} },
+  });
+  assert.equal(fullRestore.status, 'installed');
+  assert.deepEqual(fullRestore.conflicts, []);
+  assert.equal(detectRexProjectionMode({ targetRoot: codexRoot }), 'full');
+  assert.ok((await fs.readdir(codexRoot)).length > 1);
 
   const geminiRoot = path.join(projectRoot, '.gemini', 'skills');
   await installRexClientProjections({
