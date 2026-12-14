@@ -248,7 +248,7 @@ test('skill selection gate ranks batched candidates by probability and fails ope
 
 test('rex projection --entry-only parses flag and prunes only .rex-projection.json dirs', async (t) => {
   const parsedDefault = parseRexClientProjectionArgs([]);
-  assert.equal(parsedDefault.mode, 'full');
+  assert.equal(parsedDefault.mode, undefined);
   const parsedEntryOnly = parseRexClientProjectionArgs(['--client', 'codex', '--entry-only']);
   assert.equal(parsedEntryOnly.mode, 'entry-only');
   assert.equal(parsedEntryOnly.client, 'codex');

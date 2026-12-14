@@ -1,7 +1,7 @@
 // scripts/lib/tooling/cli/parse-args/govern/judgment.mjs — `aios judgment` 参数解析。
 import { Command } from 'commander';
 
-const ALL_SUBCOMMANDS = ['status', 'enable', 'disable', 'ask'];
+const ALL_SUBCOMMANDS = ['status', 'enable', 'disable', 'ask', 'select-skills'];
 
 const SHARED_OPTIONS = [
   ['--json', 'Output as JSON'],
@@ -25,6 +25,12 @@ const ASK_OPTIONS = [
   ['--risk <class>', 'Risk class: read-only, guarded, or destructive'],
 ];
 
+const SELECT_SKILLS_OPTIONS = [
+  ['--task <text|@file>', 'Task summary to match skills against'],
+  ['--candidates <json|@file>', 'JSON array of candidate skills ({ id, description })'],
+  ['--max <n>', 'Maximum skills to select (default: 3)'],
+];
+
 const program = new Command()
   .name('judgment')
   .helpOption(false)
@@ -45,6 +51,7 @@ for (const name of ALL_SUBCOMMANDS) {
   for (const [flags, desc] of SHARED_OPTIONS) cmd.option(flags, desc);
   if (name === 'enable') for (const [flags, desc] of ENABLE_OPTIONS) cmd.option(flags, desc);
   if (name === 'ask') for (const [flags, desc] of ASK_OPTIONS) cmd.option(flags, desc);
+  if (name === 'select-skills') for (const [flags, desc] of SELECT_SKILLS_OPTIONS) cmd.option(flags, desc);
 }
 
 export function parseJudgmentArgs(argv = []) {
@@ -71,6 +78,9 @@ export function parseJudgmentArgs(argv = []) {
     state: '',
     questions: '',
     risk: 'guarded',
+    task: '',
+    candidates: '',
+    max: undefined,
   };
 
   try {
@@ -96,6 +106,9 @@ export function parseJudgmentArgs(argv = []) {
     if (flags.state !== undefined) options.state = String(flags.state);
     if (flags.questions !== undefined) options.questions = String(flags.questions);
     if (flags.risk !== undefined) options.risk = String(flags.risk);
+    if (flags.task !== undefined) options.task = String(flags.task);
+    if (flags.candidates !== undefined) options.candidates = String(flags.candidates);
+    if (flags.max !== undefined) options.max = String(flags.max);
     if (options.json) options.format = 'json';
 
     // 数字参数在这里转，非法值直接报错而不是变成 NaN 传下去。
@@ -107,7 +120,7 @@ export function parseJudgmentArgs(argv = []) {
       }
       options[key] = value;
     }
-    for (const [key, flag] of [['maxCalls', 'max-calls'], ['maxInputChars', 'max-input-chars']]) {
+    for (const [key, flag] of [['maxCalls', 'max-calls'], ['maxInputChars', 'max-input-chars'], ['max', 'max']]) {
       if (options[key] === undefined) continue;
       const value = Number(options[key]);
       if (!Number.isInteger(value) || value <= 0) {
@@ -123,6 +136,10 @@ export function parseJudgmentArgs(argv = []) {
       if (!options.state) throw new Error('judgment ask requires --state <text|@file>');
       if (!options.questions) throw new Error('judgment ask requires --questions <json|@file>');
     }
+    if (subcommand === 'select-skills') {
+      if (!options.task) throw new Error('judgment select-skills requires --task <text|@file>');
+      if (!options.candidates) throw new Error('judgment select-skills requires --candidates <json|@file>');
+    }
 
     return { mode: 'command', help: false, command: 'judgment', options };
   } catch (error) {
@@ -130,6 +147,8 @@ export function parseJudgmentArgs(argv = []) {
       error.message.includes('requires a vendor')
       || error.message.includes('requires --state')
       || error.message.includes('requires --questions')
+      || error.message.includes('requires --task')
+      || error.message.includes('requires --candidates')
       || error.message.includes('must be a number in')
       || error.message.includes('must be a positive integer')
     )) throw error;

@@ -12,6 +12,7 @@ import {
 } from './config.mjs';
 import { JUDGMENT_VENDORS, askJudgment, createJudgmentSession, hasCredential, resolveVendor } from './jev-client.mjs';
 import { RISK_CLASSES, judgeVerdict } from './verdict.mjs';
+import { evaluateSkillSelectionGate } from './context-gates.mjs';
 
 function readMaybeFile(value) {
   const raw = String(value ?? '');
@@ -235,7 +236,45 @@ export async function runJudgmentCommand(options = {}, { rootDir, stdout = proce
     return { exitCode: 0 };
   }
 
-  throw new Error(`unknown judgment subcommand "${subcommand}". Use: status, enable, disable, ask`);
+  if (subcommand === 'select-skills') {
+    const taskSummary = readMaybeFile(options.task).trim();
+    if (!taskSummary) throw new Error('aios judgment select-skills requires --task <text|@file>');
+
+    const rawCandidates = readMaybeFile(options.candidates).trim();
+    if (!rawCandidates) throw new Error('aios judgment select-skills requires --candidates <json|@file>');
+
+    let candidates;
+    try {
+      candidates = JSON.parse(rawCandidates);
+    } catch {
+      throw new Error('--candidates must be a JSON array');
+    }
+    if (!Array.isArray(candidates)) throw new Error('--candidates must be a JSON array');
+
+    const maxSelected = options.max !== undefined ? Number(options.max) : 3;
+    const result = await evaluateSkillSelectionGate({
+      taskSummary,
+      candidates,
+      maxSelected,
+      configPath,
+      env,
+      homeDir,
+      transport,
+    });
+
+    if (json) {
+      stdout.write(`${JSON.stringify({ ok: true, ...result }, null, 2)}\n`);
+      return { exitCode: 0 };
+    }
+
+    stdout.write(`Skill selection (gate=${result.gate}, selected=${result.selected.length}/${candidates.length}): ${result.reason}\n`);
+    for (const entry of result.selected) {
+      stdout.write(`  - ${entry.id || JSON.stringify(entry)}\n`);
+    }
+    return { exitCode: 0 };
+  }
+
+  throw new Error(`unknown judgment subcommand "${subcommand}". Use: status, enable, disable, ask, select-skills`);
 }
 
 export const JUDGMENT_HELP = Object.freeze({
@@ -244,6 +283,7 @@ export const JUDGMENT_HELP = Object.freeze({
     'aios judgment enable <typesafe> [--act-floor 0.8] [--confirm-floor 0.5] [--model jev-latest] [--probe] [--json]',
     'aios judgment disable <typesafe> [--json]',
     'aios judgment ask --state <text|@file> --questions <json|@file> [--risk read-only|guarded|destructive] [--json]',
+    'aios judgment select-skills --task <text|@file> --candidates <json|@file> [--max 3] [--json]',
   ],
   vendors: Object.keys(JUDGMENT_VENDORS),
   defaultState: 'disabled',

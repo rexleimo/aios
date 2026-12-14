@@ -19,7 +19,6 @@ export function parseRexClientProjectionArgs(argv = []) {
     projectRoot: null,
     client: 'all',
     scope: 'global',
-    mode: 'full',
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -73,7 +72,7 @@ export async function installRexClientSkills(argv = process.argv.slice(2), deps 
     projectRoot: options.projectRoot ?? options.rootDir,
     client: options.client,
     scope: options.scope,
-    mode: options.mode,
+    ...(options.mode ? { mode: options.mode } : {}),
     io: deps.io ?? console,
   });
 }

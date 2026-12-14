@@ -12,6 +12,8 @@ import { usageError } from '../../core/shared.mjs';
 import { getActiveMemoStorage, loadMemoStorageApi } from '../../core/storage-api.mjs';
 import { findSupersedeCandidates } from '../../../storage/govern/temporal.mjs';
 import { normalizeExtractionDate } from '../../../storage/mind/extraction.mjs';
+import { resolveJudgmentAvailability } from '../../../../../learning/judgment/availability.mjs';
+import { evaluateMemoryWorthinessGate } from '../../../../../learning/judgment/context-gates.mjs';
 
 // Bounded so a large space cannot make every write pay for a full scan.
 const HINT_SCAN_LIMIT = 500;
@@ -50,6 +52,58 @@ function resolveMemoAgent(flags) {
   return String(flags?.agent || '').trim() || String(process.env.AIOS_AGENT_ID || '').trim();
 }
 
+async function runMemoWorthinessGate({
+  text,
+  storageApi,
+  workspaceRoot,
+  storage,
+  space,
+  scope,
+  agent,
+  flags = {},
+  env = process.env,
+  io = console,
+  deps = {},
+} = {}) {
+  if (flags.gate === false || String(env.AIOS_MEMO_WORTHINESS_GATE || '').trim() === '0') {
+    return { proceed: true, gateResult: null };
+  }
+
+  const availability = resolveJudgmentAvailability({
+    env,
+    configPath: deps.configPath,
+    homeDir: deps.homeDir,
+  });
+  if (!availability.available) {
+    return { proceed: true, gateResult: null };
+  }
+
+  const events = typeof storageApi.listMemoEvents === 'function'
+    ? await storageApi.listMemoEvents(workspaceRoot, { storage, space, limit: 100, agent })
+    : [];
+  const existingFacts = Array.isArray(events)
+    ? events.map((entry) => entry?.text).filter((value) => typeof value === 'string')
+    : [];
+
+  const gateFn = deps.evaluateMemoryWorthinessGate || evaluateMemoryWorthinessGate;
+  const gateResult = await gateFn({
+    candidateText: text,
+    existingFacts,
+    scope,
+    env,
+    configPath: deps.configPath,
+    homeDir: deps.homeDir,
+    transport: deps.transport,
+  });
+
+  if (gateResult.decision === 'allow') {
+    return { proceed: true, gateResult };
+  }
+
+  io.log(`Memo not added (${gateResult.decision}: ${gateResult.reason}). Pass --no-gate or set AIOS_MEMO_WORTHINESS_GATE=0 to bypass.`);
+  return { proceed: false, gateResult };
+}
+
 export async function handleMemoAddCommand({
   secondary,
   rest,
@@ -58,6 +112,8 @@ export async function handleMemoAddCommand({
   workspaceMemoEntryMaxChars,
   io,
   runtimeIdentity = null,
+  env = process.env,
+  deps = {},
 }) {
   const { positionals, flags } = splitFlags(['add', secondary, ...rest].filter((part) => part !== undefined));
   const text = positionals.slice(1).join(' ').trim();
@@ -73,14 +129,33 @@ export async function handleMemoAddCommand({
   const anchoredDate = flags.date ? normalizeExtractionDate(flags.date) : '';
   const storageApi = await loadMemoStorageApi();
   const storage = await getActiveMemoStorage(workspaceRoot, storageApi);
+  const scope = flags.scope || 'project_shared';
+  const agent = resolveMemoAgent(flags);
+  const gateOutcome = await runMemoWorthinessGate({
+    text,
+    storageApi,
+    workspaceRoot,
+    storage,
+    space,
+    scope,
+    agent,
+    flags,
+    env,
+    io,
+    deps,
+  });
+  if (!gateOutcome.proceed) {
+    return;
+  }
+
   const record = await storageApi.appendMemoEvent({
     workspaceRoot,
     storage,
     space,
     text,
     refs,
-    scope: flags.scope || 'project_shared',
-    agent: resolveMemoAgent(flags),
+    scope,
+    agent,
     runtimeIdentity,
     validAt: flags.validAt || anchoredDate,
     entities: String(flags.entities || '').split(','),

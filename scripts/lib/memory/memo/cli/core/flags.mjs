@@ -22,7 +22,7 @@ function parseSupersedes(raw) {
 }
 
 const EMPTY_TEMPORAL_FLAGS = { validAt: '', supersedes: [], asOf: '', includeInvalid: false, supersedeHint: true };
-const EMPTY_EXTRACTION_FLAGS = { entities: '', date: '', evidenceRef: '', confidence: '' };
+const EMPTY_EXTRACTION_FLAGS = { entities: '', date: '', evidenceRef: '', confidence: '', gate: true };
 
 function extractionFlags(flags) {
   return {
@@ -64,7 +64,8 @@ const MEMO_LIST_CLI = new Command()
   .option('--entities <list>', 'Comma-separated files/commands/symbols the fact touches')
   .option('--date <YYYY-MM-DD>', 'Absolute calendar date the fact was established')
   .option('--evidence-ref <ref>', 'Single verification command, file:line, or doc path backing the fact')
-  .option('--confidence <level>', 'high (ran and verified) or medium (established but indirect)');
+  .option('--confidence <level>', 'high (ran and verified) or medium (established but indirect)')
+  .option('--no-gate', 'Skip memory worthiness judgment gate when adding');
 
 export function splitFlags(argv) {
   const doubleDashIdx = argv.indexOf('--');
@@ -92,6 +93,7 @@ export function splitFlags(argv) {
         level: String(flags.level || '').trim(),
         ...temporalFlags(flags),
         ...extractionFlags(flags),
+        gate: flags.gate !== false,
       },
     };
   } catch (error) {

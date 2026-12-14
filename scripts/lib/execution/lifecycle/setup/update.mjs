@@ -271,6 +271,7 @@ export async function runUpdate(rawOptions = {}, { rootDir, projectRoot = rootDi
       projectRoot,
       client: options.client,
       scope: options.scope,
+      mode: options.rexProjectionMode ?? 'auto',
       io,
     });
     if (!options.skipDoctor) {

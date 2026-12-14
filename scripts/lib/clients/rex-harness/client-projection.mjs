@@ -7,7 +7,24 @@ import { resolveClientSelection } from '../../foundation/clients/registry.mjs';
 import { resolveTargetRoot } from '../../tooling/components/skills/catalog.mjs';
 import { normalizeScope, resolveHomeMap } from '../../tooling/components/skills/normalizers.mjs';
 
-export const REX_PROJECTION_MODES = Object.freeze(['full', 'entry-only']);
+export const REX_PROJECTION_MODES = Object.freeze(['full', 'entry-only', 'auto']);
+
+/**
+ * Inspect whether a target skill root was previously pruned to entry-only mode.
+ */
+export function detectRexProjectionMode({ targetRoot, entrySkill = 'rex-workflow' } = {}) {
+  if (!targetRoot) return 'full';
+  const markerPath = path.join(targetRoot, entrySkill, PROJECTION_MARKER);
+  if (!fs.existsSync(markerPath)) return 'full';
+  try {
+    const raw = fs.readFileSync(markerPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed?.projectionMode === 'entry-only') return 'entry-only';
+  } catch {
+    // Parse/read failure conservatively falls back to full.
+  }
+  return 'full';
+}
 
 /**
  * Remove secondary Rex-projected skill directories while keeping user-owned dirs untouched.
@@ -128,12 +145,13 @@ export async function installRexClientProjections({
       scope: normalizedScope,
       homes,
     });
+    const effectiveMode = mode === 'auto' ? detectRexProjectionMode({ targetRoot }) : mode;
     const projection = rex.installClientProjection({
       client: clientId,
       rootDir: projectRoot,
       targetRoot,
     });
-    if (mode === 'entry-only') {
+    if (effectiveMode === 'entry-only') {
       const outcome = pruneRexProjectionToEntryOnly({ targetRoot });
       for (const item of outcome.pruned) {
         pruned.push({ client: clientId, targetRoot, name: item });
