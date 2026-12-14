@@ -22,6 +22,8 @@ type Config struct {
 	// HTTPClient is an explicit constructor seam for owned routing/TLS fixtures.
 	// Nil preserves normal environment/OS proxy resolution and TLS verification.
 	HTTPClient *http.Client
+	// CommandTimeout overrides the default 5s per-command deadline when positive.
+	CommandTimeout time.Duration
 }
 
 func safe(ctx context.Context, err error) error {
@@ -31,6 +33,9 @@ func safe(ctx context.Context, err error) error {
 	return ErrCommand
 }
 
-func commandContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(ctx, 5*time.Second)
+func commandContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	return context.WithTimeout(ctx, timeout)
 }

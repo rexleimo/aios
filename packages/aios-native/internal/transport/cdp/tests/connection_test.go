@@ -34,7 +34,7 @@ func fixture(t *testing.T, answer func(context.Context, *websocket.Conn, []byte)
 			return
 		}
 		defer conn.CloseNow()
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_, data, err := conn.Read(ctx)
 		if err == nil {

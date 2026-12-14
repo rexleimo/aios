@@ -7,14 +7,16 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 )
 
 type Client struct {
-	conn *websocket.Conn
-	mu   sync.Mutex
-	id   uint64
+	conn           *websocket.Conn
+	mu             sync.Mutex
+	id             uint64
+	commandTimeout time.Duration
 }
 
 func endpoint(raw string, websocketURL bool) (*url.URL, error) {
@@ -35,7 +37,7 @@ func endpoint(raw string, websocketURL bool) (*url.URL, error) {
 // Open discovers the announced WS authority without rewriting it to match the
 // discovery authority. Every failure is classified without reflecting URLs.
 func Open(parent context.Context, config Config) (*Client, error) {
-	ctx, cancel := commandContext(parent)
+	ctx, cancel := commandContext(parent, config.CommandTimeout)
 	defer cancel()
 	base := config.URL
 	if base == "" {
@@ -81,7 +83,7 @@ func dial(parent context.Context, config Config, raw string) (*Client, error) {
 	if _, err := endpoint(raw, true); err != nil {
 		return nil, err
 	}
-	ctx, cancel := commandContext(parent)
+	ctx, cancel := commandContext(parent, config.CommandTimeout)
 	defer cancel()
 	client, closeIdle := httpClient(config.HTTPClient, true)
 	defer closeIdle()
@@ -93,7 +95,7 @@ func dial(parent context.Context, config Config, raw string) (*Client, error) {
 		return nil, safe(ctx, err)
 	}
 	conn.SetReadLimit(MessageLimit)
-	return &Client{conn: conn}, nil
+	return &Client{conn: conn, commandTimeout: config.CommandTimeout}, nil
 }
 
 // Command serializes this operation's commands and correlates both integer ID
@@ -101,7 +103,7 @@ func dial(parent context.Context, config Config, raw string) (*Client, error) {
 func (c *Client) Command(parent context.Context, session, method string, params any) (json.RawMessage, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	ctx, cancel := commandContext(parent)
+	ctx, cancel := commandContext(parent, c.commandTimeout)
 	defer cancel()
 	c.id++
 	if params == nil {

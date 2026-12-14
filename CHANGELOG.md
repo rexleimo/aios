@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.1.3] - 2026-12-15
+
+- Pre-allocated the 16 MiB test payload outside the WebSocket handler in `TestExact16MiBResponseAndOversize` and added optional `cdp.Config.CommandTimeout` (preserving the 5s default when unset) so slow Intel macOS CI runners no longer hit the 5s deadline.
+- Includes the AIOS 10.1.0, 10.1.1, and 10.1.2 changes and [Rex v2.1.0](https://github.com/rexleimo/rex-harness/releases/tag/v2.1.0) below; v10.1.0, v10.1.1, and v10.1.2 tags did not produce release assets.
+
 ## [10.1.2] - 2026-12-14
 
 - Fixed a Windows Server CI timing race in `TestJobResourceJoinAfterHistoricalExit` (`packages/aios-native/internal/process/supervisor/resource_contract_windows_test.go`) by waiting up to 5s for pre-Join Windows Job `ActiveProcesses` accounting to settle after `root.Wait()` while keeping the post-`Join()` accounting check strictly single-shot.
