@@ -2,6 +2,7 @@ package compression
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -112,6 +113,14 @@ func (s *Service) Ensure(ctx context.Context, o Options) (result Result, err err
 	}
 	rtk, err := s.installed(ctx, "rtk")
 	if err != nil {
+		var timeout *ProbeTimeout
+		if errors.As(err, &timeout) {
+			result = Result{RTK: "inconclusive", Caveman: "missing", Headroom: "missing", HeadroomMCP: initialMCP(o.Agents, o.YesHeadroomMCP)}
+			if s.cavemanInstalled() {
+				result.Caveman = "installed"
+			}
+			return result, err
+		}
 		return result, err
 	}
 	caveman := s.cavemanInstalled()

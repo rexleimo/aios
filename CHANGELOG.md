@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.0.3] - 2026-12-14
+
+- Pinned Go buffers passed as `uintptr` to Windows Job Object syscalls (`windows.go`, `members_windows.go`) with `runtime.Pinner` and added a goroutine stack-growth canary test (`TestAccountingSurvivesGoroutineStackGrowth`) to prevent zeroed job accounting reads during stack copies.
+- Classified per-probe compression tool timeouts as inconclusive (`Capture.TimedOut` / `*ProbeTimeout`) and raised the probe timeout to 15s, preventing slow Windows PowerShell startup from misclassifying `rtk` as missing and failing on interactive compression consent.
+
 ## [10.0.2] - 2026-12-14
 
 - Moved native downloads and extraction to the runner's temporary directory. The readiness test now uses its own Git repository so release archives cannot enter the review snapshot.

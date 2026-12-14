@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 	"unsafe"
@@ -42,11 +43,15 @@ func newJob(deferDescendants bool) (*Job, error) {
 		return nil, fmt.Errorf("create process job: %w", err)
 	}
 	job := &Job{handle: handle}
-	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
 	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(handle, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
+	var pinner runtime.Pinner
+	pinner.Pin(&limits)
+	_, setErr := windows.SetInformationJobObject(handle, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)))
+	pinner.Unpin()
+	if setErr != nil {
 		job.Close()
-		return nil, fmt.Errorf("configure process job: %w", err)
+		return nil, fmt.Errorf("configure process job: %w", setErr)
 	}
 	job.members, err = newJobMembers(handle, deferDescendants)
 	if err != nil {
@@ -129,8 +134,16 @@ type jobAccounting struct {
 	Faults, Total, Active, Terminated      uint32
 }
 
+// accounting pins info with runtime.Pinner before converting &info to uintptr:
+// Windows receives the buffer as uintptr, which Go's stack copier cannot relocate.
+// Without pinning, a stack copy between conversion and the kernel call leaves
+// the kernel writing into the stale stack copy while accounting reads an untouched
+// local zero struct, which surfaced as "owned job membership changed after freeze".
 func accounting(handle windows.Handle) (jobAccounting, error) {
 	var info jobAccounting
+	var pinner runtime.Pinner
+	pinner.Pin(&info)
+	defer pinner.Unpin()
 	err := windows.QueryInformationJobObject(handle, windows.JobObjectBasicAccountingInformation, uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), nil)
 	return info, err
 }
@@ -253,6 +266,9 @@ func freezeJob(handle windows.Handle) error {
 		Reserved     [2]byte
 		High, Low    uint32
 	}{Flags: 1, Freeze: 1}
+	var pinner runtime.Pinner
+	pinner.Pin(&info)
+	defer pinner.Unpin()
 	set := windows.NewLazySystemDLL("ntdll.dll").NewProc("NtSetInformationJobObject")
 	if err := set.Find(); err != nil {
 		return fmt.Errorf("resolve owned job freeze: %w", err)

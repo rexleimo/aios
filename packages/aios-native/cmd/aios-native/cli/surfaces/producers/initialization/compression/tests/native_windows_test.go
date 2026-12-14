@@ -40,6 +40,10 @@ func TestMain(m *testing.M) {
 		if name == "rtk" && len(os.Args) > 1 && os.Args[1] == "init" {
 			os.Exit(0)
 		}
+		if name == "rtk" && len(os.Args) > 1 && os.Args[1] == "slow-probe" {
+			time.Sleep(2 * time.Second)
+			os.Exit(0)
+		}
 		os.Exit(7)
 	}
 	os.Exit(m.Run())
@@ -115,5 +119,44 @@ func TestNativeToolDetectionAndRTKInitializationUseRealOwnedChildren(t *testing.
 	capture, err := executor.Capture(context.Background(), "rtk", []string{"controlled-failure"}, 5*time.Second)
 	if err != nil || capture.Status != 7 {
 		t.Fatal("nonzero child exit became owner error or success", capture, err)
+	}
+}
+
+func TestNativeCaptureMarksPerProbeTimeoutWithoutOwnerError(t *testing.T) {
+	root := t.TempDir()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(root, "bin")
+	if err = os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(bin, "rtk.exe"), raw, 0700); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{}
+	for _, pair := range os.Environ() {
+		if key, value, ok := strings.Cut(pair, "="); ok {
+			if strings.EqualFold(key, "PATH") {
+				env["PATH"] = bin + ";" + value
+			} else {
+				env[key] = value
+			}
+		}
+	}
+	env["COMPRESSION_TOOL_FIXTURE"] = "1"
+
+	executor := c.NativeExecutor{Environment: env, Workspace: root}
+	capture, err := executor.Capture(context.Background(), "rtk", []string{"slow-probe"}, 200*time.Millisecond)
+	if err != nil {
+		t.Fatalf("expected nil error on per-probe timeout, got %v", err)
+	}
+	if !capture.TimedOut || !capture.Started || capture.Status != -1 {
+		t.Fatalf("expected TimedOut=true Started=true Status=-1, got %+v", capture)
 	}
 }

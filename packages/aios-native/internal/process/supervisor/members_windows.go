@@ -3,6 +3,7 @@ package supervisor
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
 	"time"
 	"unsafe"
@@ -44,9 +45,13 @@ func newJobMembers(job windows.Handle, deferDescendants bool) (*jobMembers, erro
 		key  uintptr
 		port windows.Handle
 	}{1, port}
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectAssociateCompletionPortInformation, uintptr(unsafe.Pointer(&association)), uint32(unsafe.Sizeof(association))); err != nil {
+	var pinner runtime.Pinner
+	pinner.Pin(&association)
+	_, setErr := windows.SetInformationJobObject(job, windows.JobObjectAssociateCompletionPortInformation, uintptr(unsafe.Pointer(&association)), uint32(unsafe.Sizeof(association)))
+	pinner.Unpin()
+	if setErr != nil {
 		windows.CloseHandle(port)
-		return nil, fmt.Errorf("associate owned job completion port: %w", err)
+		return nil, fmt.Errorf("associate owned job completion port: %w", setErr)
 	}
 	members := &jobMembers{job: job, port: port, handles: map[memberIdentity]windows.Handle{}, changed: make(chan struct{}, 1), done: make(chan struct{}), deferred: deferDescendants}
 	if !deferDescendants {
@@ -87,6 +92,9 @@ func identifyMember(process windows.Handle) (memberIdentity, error) {
 func memberInJob(process, job windows.Handle) error {
 	var belongs uint32
 	check := windows.NewLazySystemDLL("kernel32.dll").NewProc("IsProcessInJob")
+	var pinner runtime.Pinner
+	pinner.Pin(&belongs)
+	defer pinner.Unpin()
 	ok, _, callErr := check.Call(uintptr(process), uintptr(job), uintptr(unsafe.Pointer(&belongs)))
 	if ok == 0 {
 		return fmt.Errorf("verify owned job membership: %w", callErr)
@@ -241,7 +249,14 @@ func currentJobPIDs(job windows.Handle, query func(windows.Handle, []uintptr) (u
 func nativeCurrentJobPIDs(job windows.Handle, buffer []uintptr) (uint32, error) {
 	var returned uint32
 	size := uint32(len(buffer) * int(unsafe.Sizeof(uintptr(0))))
-	err := windows.QueryInformationJobObject(job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&buffer[0])), size, &returned)
+	var pinner runtime.Pinner
+	var ptr uintptr
+	if len(buffer) > 0 {
+		pinner.Pin(&buffer[0])
+		defer pinner.Unpin()
+		ptr = uintptr(unsafe.Pointer(&buffer[0]))
+	}
+	err := windows.QueryInformationJobObject(job, windows.JobObjectBasicProcessIdList, ptr, size, &returned)
 	return returned, err
 }
 

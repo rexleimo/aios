@@ -53,7 +53,10 @@ func (e *NativeExecutor) execute(parent context.Context, program string, args []
 	child, err := native.StartOwned(ctx, native.Spec{Path: program, Args: args, Cwd: e.Workspace, Env: e.environment()}, nil, out, stderr)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Capture{Status: -1}, ctx.Err()
+			if parent.Err() != nil {
+				return Capture{Status: -1}, parent.Err()
+			}
+			return Capture{Status: -1, TimedOut: errors.Is(ctx.Err(), context.DeadlineExceeded)}, nil
 		}
 		return Capture{Status: -1}, nil
 	}
@@ -67,7 +70,7 @@ func (e *NativeExecutor) execute(parent context.Context, program string, args []
 		return Capture{}, fmt.Errorf("compression child failed lifetime ownership checks")
 	}
 	if ctx.Err() != nil {
-		return Capture{Status: -1, Started: true}, nil
+		return Capture{Status: -1, Started: true, TimedOut: errors.Is(ctx.Err(), context.DeadlineExceeded)}, nil
 	}
 	return Capture{Status: result.ChildExit, Started: true}, nil
 }

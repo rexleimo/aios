@@ -20,7 +20,11 @@ func RTKInitCommand(agent string) string {
 	return ""
 }
 func (s *Service) probe(ctx context.Context, command string) (Capture, error) {
-	return s.config.Executor.Capture(ctx, command, []string{"--version"}, 5*time.Second)
+	result, err := s.config.Executor.Capture(ctx, command, []string{"--version"}, 15*time.Second)
+	if err == nil && result.TimedOut {
+		return result, &ProbeTimeout{Command: command}
+	}
+	return result, err
 }
 func (s *Service) installed(ctx context.Context, command string) (bool, error) {
 	result, err := s.probe(ctx, command)

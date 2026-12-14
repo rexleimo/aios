@@ -156,3 +156,55 @@ func TestPrecancelledToolsDoNotEnterExecutor(t *testing.T) {
 		t.Fatal(err, e.calls)
 	}
 }
+
+type timeoutExecutor struct {
+	calls []string
+}
+
+func (te *timeoutExecutor) Capture(_ context.Context, command string, args []string, _ time.Duration) (c.Capture, error) {
+	te.calls = append(te.calls, command+" "+strings.Join(args, " "))
+	return c.Capture{Status: -1, Started: true, TimedOut: true}, nil
+}
+
+func (te *timeoutExecutor) Script(_ context.Context, script string, _ time.Duration) (bool, error) {
+	te.calls = append(te.calls, script)
+	return false, nil
+}
+
+func TestTimedOutRTKProbeIsInconclusiveAndNeverEntersConsentOrInstall(t *testing.T) {
+	te := &timeoutExecutor{}
+	config, _ := setup(t, false)
+	config.Executor = te
+	consent := &answer{value: "y"}
+	config.Consent = consent
+
+	s, err := c.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := s.Ensure(context.Background(), c.Options{Agents: []string{"codex"}})
+
+	var pt *c.ProbeTimeout
+	if !errors.As(err, &pt) || pt.Command != "rtk" {
+		t.Fatalf("expected ProbeTimeout for rtk, got %v", err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected DeadlineExceeded, got %v", err)
+	}
+
+	var mo *c.MissingOwner
+	if errors.As(err, &mo) {
+		t.Fatal("unexpected MissingOwner error")
+	}
+
+	if result.RTK != "inconclusive" {
+		t.Fatalf("expected RTK inconclusive, got %q", result.RTK)
+	}
+	if consent.calls != 0 {
+		t.Fatalf("expected no consent calls, got %d", consent.calls)
+	}
+	if len(te.calls) != 1 || te.calls[0] != "rtk --version" {
+		t.Fatalf("unexpected executor calls: %v", te.calls)
+	}
+}

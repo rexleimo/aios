@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -302,4 +304,69 @@ func TestSynchronousAssignmentErrorCannotBecomeHistoricalGap(t *testing.T) {
 		t.Fatal("actual owned identity not joined", state, err)
 	}
 	t.Logf("real AssignProcessToJobObject failure persists after zero active: %v", err)
+}
+
+//go:noinline
+func callAccountingAtDepth(depth int, handle windows.Handle) (jobAccounting, error) {
+	if depth <= 0 {
+		return accounting(handle)
+	}
+	var frame [16]byte
+	runtime.KeepAlive(&frame)
+	return callAccountingAtDepth(depth-1, handle)
+}
+
+//go:noinline
+func callAccountingWithPad8(depth int, handle windows.Handle) (jobAccounting, error) {
+	var pad [8]byte
+	runtime.KeepAlive(&pad)
+	return callAccountingAtDepth(depth, handle)
+}
+
+func TestAccountingSurvivesGoroutineStackGrowth(t *testing.T) {
+	job, child, _ := ownedJobFixture(t)
+
+	oldMax := runtime.GOMAXPROCS(1)
+	defer runtime.GOMAXPROCS(oldMax)
+	oldGC := debug.SetGCPercent(-1)
+	defer debug.SetGCPercent(oldGC)
+
+	type probeResult struct {
+		info jobAccounting
+		err  error
+	}
+	check := func(wantActive uint32) {
+		for _, pad8 := range []bool{false, true} {
+			for depth := 0; depth <= 128; depth++ {
+				d, p8 := depth, pad8
+				ch := make(chan probeResult, 1)
+				go func() {
+					var info jobAccounting
+					var err error
+					if p8 {
+						info, err = callAccountingWithPad8(d, job.handle)
+					} else {
+						info, err = callAccountingAtDepth(d, job.handle)
+					}
+					ch <- probeResult{info: info, err: err}
+				}()
+				r := <-ch
+				if r.err != nil {
+					t.Fatalf("depth=%d pad8=%v: unexpected error: %v", d, p8, r.err)
+				}
+				if r.info.Total != 1 || r.info.Active != wantActive {
+					t.Fatalf("depth=%d pad8=%v: Total=%d Active=%d, want Total=1 Active=%d", d, p8, r.info.Total, r.info.Active, wantActive)
+				}
+			}
+		}
+	}
+
+	check(1)
+
+	if err := child.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = child.Wait()
+
+	check(0)
 }
