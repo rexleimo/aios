@@ -22,6 +22,12 @@ export async function runModelRouterWorkerCommand({
   const maxContext = Number(rawOptions.maxContext || rawOptions['max-context'] || 0);
   const maxTokens = Number(rawOptions.maxTokens || rawOptions['max-tokens'] || 0);
 
+  const hasAction = rawOptions.probe === true || Boolean(rawOptions.manifest) || Boolean(rawOptions.files);
+  if (!hasAction) {
+    io.error('Missing --probe, --manifest, or --files');
+    return { exitCode: 1 };
+  }
+
   const probe = await probeWorkerEndpoint({
     endpoint,
     model,

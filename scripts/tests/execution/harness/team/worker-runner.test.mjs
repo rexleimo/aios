@@ -178,7 +178,7 @@ test('parseModelRouterArgs parses worker flags and routes worker subcommand with
 
   const logs = [];
   const res = await runModelRouterCommand(
-    { subcommand: 'worker', json: true },
+    { subcommand: 'worker', endpoint: 'http://127.0.0.1:1', json: true },
     { rootDir: process.cwd(), io: { log: (m) => logs.push(m), error: (m) => logs.push(m) } },
   );
   assert.equal(res.exitCode, 1);
