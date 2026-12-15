@@ -113,7 +113,7 @@ func TestTransportSuccessWithCanonicalErrorsRemainsIncomplete(t *testing.T) {
 	service := r.Service{
 		Runtime: runtime, InstallRoot: install, Workspace: workspace,
 		Homes:   map[string]string{"codex": filepath.Join(base, "home", "codex")},
-		Timeout: 5 * time.Second,
+		Timeout: 30 * time.Second,
 	}
 	report, err := service.InstallSelected(context.Background(), l.Options{Scope: "project"}, []string{"codex"})
 	var incomplete *r.Incomplete

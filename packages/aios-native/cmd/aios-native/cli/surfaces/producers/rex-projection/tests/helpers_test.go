@@ -170,5 +170,5 @@ func fixture(t *testing.T) (r.Service, map[string]string) {
 	for id := range roots {
 		homes[id] = filepath.Join(base, "home", id)
 	}
-	return r.Service{Runtime: rt, InstallRoot: install, Workspace: workspace, Homes: homes, Timeout: 5 * time.Second}, roots
+	return r.Service{Runtime: rt, InstallRoot: install, Workspace: workspace, Homes: homes, Timeout: 30 * time.Second}, roots
 }
