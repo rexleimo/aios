@@ -46,22 +46,28 @@ test('docs-pages workflow submits published URLs to IndexNow after a deploy', ()
   assert.match(workflow, /continue-on-error:\s+true\s+run:\s+node scripts\/indexnow-submit\.mjs/);
 });
 
-test('docs-pages workflow builds localized HTML from Markdown before assembling the artifact', () => {
+test('docs-pages workflow builds Next.js static site before assembling the artifact', () => {
   const workflow = read('.github/workflows/pages.yml');
 
-  assert.match(workflow, /python -m pip install Markdown==[\d.]+\s+pymdown-extensions==[\d.]+/);
-  const buildIndex = workflow.indexOf('python landing/scripts/build-site.py');
-  const assembleIndex = workflow.indexOf('test -f landing/docs/index.html');
-  assert.ok(buildIndex >= 0, 'Pages must run the landing builder');
+  assert.match(workflow, /- "apps\/site\/\*\*"/);
+  assert.match(workflow, /uses:\s+actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
+  assert.match(workflow, /npm --prefix apps\/site ci/);
+  const buildIndex = workflow.indexOf('npm --prefix apps/site run build');
+  const assembleIndex = workflow.indexOf('test -f apps/site/out/docs/index.html');
+  assert.ok(buildIndex >= 0, 'Pages must run the apps/site static export build');
   assert.ok(assembleIndex > buildIndex, 'Pages must build before checking generated indexes');
 });
 
-test('generated landing HTML directories are ignored while handwritten inputs stay visible', () => {
+test('generated landing and Next.js site artifacts are ignored while handwritten inputs stay visible', () => {
   const ignore = read('.gitignore');
 
   for (const directory of ['docs', 'blog', 'zh', 'ja', 'ko']) {
     assert.match(ignore, new RegExp(`^/landing/${directory}/$`, 'mu'));
   }
+  for (const directory of ['.next', 'out', 'public']) {
+    assert.match(ignore, new RegExp(`^/apps/site/${directory}/$`, 'mu'));
+  }
   assert.doesNotMatch(ignore, /^\/landing\/assets\//mu);
   assert.doesNotMatch(ignore, /^\/landing\/scripts\//mu);
+  assert.doesNotMatch(ignore, /^\/apps\/site\/src\//mu);
 });

@@ -10,6 +10,7 @@ on:
       - "docs-site/**"
       - "blog-site/**"
       - "landing/**"
+      - "apps/site/**"
       - "scripts/mkdocs_version.py"
       - "scripts/mkdocs_single_h1.py"
       - "scripts/mkdocs_sitemap_merge.py"
@@ -35,31 +36,35 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          python-version: "3.12"
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "apps/site/package-lock.json"
 
-      # The published surface is built from Markdown sources in docs-site/ and
-      # blog-site/. landing/scripts/build-site.py renders localized HTML into
-      # landing/docs, landing/blog, and landing/{zh,ja,ko}; those generated
-      # directories stay out of Git. Deploy at the site root so /docs/, /blog/,
-      # /zh/... remain valid absolute paths.
-      - name: Build localized docs and blog
+      # The published surface is built by Next.js static export in apps/site/
+      # from Markdown sources in docs-site/ and blog-site/, with shared brand
+      # tokens matching apps/shell/ui. Generated .next/, public/, and out/ stay
+      # out of Git; out/ is deployed at the site root.
+      - name: Build static site (apps/site)
         run: |
-          python -m pip install Markdown==3.10.3 pymdown-extensions==10.21.3
-          python landing/scripts/build-site.py
+          npm --prefix apps/site ci
+          npm --prefix apps/site run build
 
-      - name: Assemble site from landing/
+      - name: Assemble site from apps/site/out/
         run: |
-          test -f landing/index.html
-          test -f landing/docs/index.html
-          test -f landing/blog/index.html
+          test -f apps/site/out/index.html
+          test -f apps/site/out/docs/index.html
+          test -f apps/site/out/blog/index.html
+          test -f apps/site/out/zh/index.html
+          test -f apps/site/out/llms.txt
+          test -f apps/site/out/robots.txt
+          test -f apps/site/out/sitemap.xml
+          test -f apps/site/out/8f42c1d7b9e356a0c4d2f8b1e6a9503c.txt
           mkdir -p site
-          cp landing/index.html site/
-          for d in assets docs blog zh ja ko getting-started; do
-            if [ -e "landing/$d" ]; then cp -R "landing/$d" site/; fi
-          done
+          cp -R apps/site/out/. site/
+          touch site/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0

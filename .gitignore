@@ -28,7 +28,7 @@ dist/
 !.aios/tasks/metrics/**
 .rex-harness/
 .contextdb-enable
-site/
+/site/
 .venv-docs/
 
 # Generated localized site pages. Markdown in docs-site/ and blog-site/ is the
