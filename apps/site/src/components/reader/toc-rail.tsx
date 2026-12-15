@@ -19,7 +19,7 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
           }
         }
       },
-      { rootMargin: "0px 0px -80% 0px", threshold: 0.1 }
+      { rootMargin: "-80px 0px -60% 0px", threshold: 0.1 }
     );
 
     for (const heading of headings) {
@@ -33,22 +33,18 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
   if (headings.length === 0) return null;
 
   return (
-    <aside className="sticky top-24 hidden max-h-[calc(100vh-8rem)] w-64 shrink-0 overflow-y-auto lg:block">
-      <Card density="compact" className="border border-[var(--rw-outline)] bg-[var(--rw-paper)]">
-        <CardContent>
-          <p className="mb-3 text-sm font-semibold">{title}</p>
-          <nav>
-            <ul className="space-y-1">
+    <aside className="sticky top-20 hidden max-h-[calc(100vh-6.5rem)] w-full min-w-0 overflow-y-auto xl:block">
+      <Card density="compact" className="border-2 border-[var(--rw-outline)] bg-[var(--rw-paper)]">
+        <CardContent className="p-4">
+          <p className="wild-eyebrow mb-3">{title}</p>
+          <nav aria-label={title}>
+            <ul className="space-y-1 border-l border-[var(--rw-grid)]">
               {headings.map((heading) => (
                 <li key={heading.id}>
                   <a
                     href={`#${heading.id}`}
-                    className={`block truncate rounded px-2 py-1 text-sm transition-colors ${
-                      activeId === heading.id
-                        ? "text-[var(--rw-accent)] font-medium"
-                        : "text-[var(--rw-muted)] hover:text-[var(--rw-ink)]"
-                    }`}
-                    style={{ paddingLeft: `${(heading.level - 1) * 0.75 + 0.5}rem` }}
+                    className={`block border-l-2 -ml-px py-1 pr-2 text-xs leading-snug transition-colors ${activeId === heading.id ? "border-[var(--rw-accent)] text-[var(--rw-accent)] font-semibold" : "border-transparent text-[var(--rw-muted)] hover:text-[var(--rw-ink)] hover:border-[var(--rw-outline)]"}`}
+                    style={{ paddingLeft: `${Math.max(0, heading.level - 2) * 0.75 + 0.75}rem` }}
                   >
                     {heading.text}
                   </a>

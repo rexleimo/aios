@@ -1,68 +1,63 @@
-"use client"
+"use client";
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef } from "react";
 
 export function ProseContent({
   html,
   copyLabel = "Copy",
-  copiedLabel = "Copied!",
+  copiedLabel = "Copied",
 }: {
-  html: string
-  copyLabel?: string
-  copiedLabel?: string
+  html: string;
+  copyLabel?: string;
+  copiedLabel?: string;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
+    const container = containerRef.current;
+    if (!container) return;
 
-    const preBlocks = container.querySelectorAll("pre.rex-code")
+    const buttons =
+      container.querySelectorAll<HTMLButtonElement>(
+        ".rex-code-block button[data-copy-code]"
+      );
 
-    preBlocks.forEach((el) => {
-      const pre = el as HTMLElement
-      if (pre.querySelector(".copy-btn")) return
+    const handlers: Array<{ btn: HTMLButtonElement; handler: () => void }> = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
 
-      const btn = document.createElement("button")
-      btn.className = "copy-btn"
-      btn.textContent = copyLabel
-      Object.assign(btn.style, {
-        position: "absolute",
-        top: "0.5rem",
-        right: "0.5rem",
-        padding: "0.25rem 0.5rem",
-        fontSize: "0.75rem",
-        borderRadius: "0.375rem",
-        border: "1px solid var(--color-border, #d1d5db)",
-        background: "var(--color-bg, #fff)",
-        cursor: "pointer",
-        opacity: "0",
-        transition: "opacity 0.2s",
-      })
+    buttons.forEach((btn) => {
+      btn.textContent = copyLabel;
+      btn.removeAttribute("data-copied");
 
-      pre.style.position = "relative"
+      const handler = () => {
+        const text =
+          btn.closest(".rex-code-block")?.querySelector("pre code")
+            ?.textContent ?? "";
 
-      pre.addEventListener("mouseenter", () => {
-        btn.style.opacity = "1"
-      })
-      pre.addEventListener("mouseleave", () => {
-        btn.style.opacity = "0"
-      })
+        navigator.clipboard?.writeText(text).then(() => {
+          btn.textContent = copiedLabel;
+          btn.setAttribute("data-copied", "true");
 
-      btn.addEventListener("click", () => {
-        const code = pre.querySelector("code")
-        const text = (code ?? pre).textContent ?? ""
-        navigator.clipboard.writeText(text).then(() => {
-          btn.textContent = copiedLabel
-          setTimeout(() => {
-            btn.textContent = copyLabel
-          }, 2000)
-        })
-      })
+          const timer = setTimeout(() => {
+            btn.textContent = copyLabel;
+            btn.removeAttribute("data-copied");
+          }, 1800);
 
-      pre.appendChild(btn)
-    })
-  }, [html, copyLabel, copiedLabel])
+          timers.push(timer);
+        });
+      };
+
+      btn.addEventListener("click", handler);
+      handlers.push({ btn, handler });
+    });
+
+    return () => {
+      handlers.forEach(({ btn, handler }) => {
+        btn.removeEventListener("click", handler);
+      });
+      timers.forEach(clearTimeout);
+    };
+  }, [html, copyLabel, copiedLabel]);
 
   return (
     <div
@@ -70,5 +65,5 @@ export function ProseContent({
       className="wild-prose"
       dangerouslySetInnerHTML={{ __html: html }}
     />
-  )
+  );
 }

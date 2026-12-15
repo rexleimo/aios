@@ -1,6 +1,8 @@
 @layer theme, base, wild-ui.tokens, wild-ui.components, components, utilities;
 @import "tailwindcss";
 @import "wild-ui/styles.layered.css";
+@import "./prose.css";
+
 :root { --wild-reader-scale: 1; }
 body { background: var(--rw-canvas); color: var(--rw-ink); font-family: var(--rw-font); background-image: var(--rw-drafting-grid); background-size: 28px 28px; }
 .wild-container { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2rem); }
@@ -9,20 +11,9 @@ body { background: var(--rw-canvas); color: var(--rw-ink); font-family: var(--rw
 .wild-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; --rw-control-height: 36px; }
 .wild-toolbar .rw-button { min-block-size: 36px; height: 36px; }
 .wild-toolbar .rw-button:is([data-size="icon"], [data-size="icon-sm"]) { min-inline-size: 36px; inline-size: 36px; min-block-size: 36px; height: 36px; padding: 0; }
+.wild-toolbar .rw-segmented { min-block-size: 36px; }
 .wild-h1 { font-family: var(--rw-serif); font-weight: 900; letter-spacing: -0.025em; line-height: 1.1; color: var(--rw-strong); font-size: clamp(2rem, 4.2vw, 3.25rem); }
 .wild-h2 { font-family: var(--rw-serif); font-weight: 800; letter-spacing: -0.02em; line-height: 1.18; color: var(--rw-strong); font-size: clamp(1.5rem, 2.6vw, 2.15rem); }
 .wild-eyebrow { font-family: var(--rw-mono); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rw-accent); }
 .wild-meta { font-family: var(--rw-mono); font-size: 0.75rem; color: var(--rw-muted); font-variant-numeric: tabular-nums; }
 .wild-client-icon-plate { background: #fffdf9; border: 1px solid var(--rw-grid); border-radius: 3px; padding: 2px; display: inline-flex; align-items: center; justify-content: center; }
-.wild-prose { font-size: calc(16px * var(--wild-reader-scale)); line-height: 1.8; }
-.wild-prose h1, .wild-prose h2, .wild-prose h3 { font-family: var(--rw-serif); font-weight: bold; margin-block: 1.5em 0.5em; }
-.wild-prose h2 { border-bottom: 2px solid var(--rw-grid); padding-bottom: 0.35em; }
-.wild-prose blockquote { border-left: 4px solid var(--rw-accent); background: var(--rw-surface); padding: 0.9rem 1.2rem; margin-block: 1em; }
-.wild-prose pre.rex-code { background: var(--rw-recessed); border: 2px solid var(--rw-outline); padding: 1rem; font-family: var(--rw-mono); overflow-x: auto; border-radius: 4px; }
-.wild-prose code { font-family: var(--rw-mono); }
-.wild-prose table { border: 2px solid var(--rw-outline); border-collapse: collapse; width: 100%; }
-.wild-prose .hljs-keyword { color: #a626a4; }
-.wild-prose .hljs-string { color: #50a14f; }
-.wild-prose .hljs-comment { color: #a0a1a7; font-style: italic; }
-.wild-prose .hljs-title { color: #4078f2; }
-.wild-prose .hljs-number { color: #986801; }
