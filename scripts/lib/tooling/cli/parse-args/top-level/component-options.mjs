@@ -2,10 +2,12 @@
 import {
   normalizeClient,
   normalizeComponents,
+  normalizeRexProjectionMode,
   normalizeSkillInstallMode,
   normalizeSkillNames,
   normalizeSkillScope,
   normalizeTokenProfile,
+  normalizeRexProjectionMode,
   normalizeWrapMode,
   takeValue,
 } from '../shared.mjs';
@@ -36,6 +38,10 @@ export function applyComponentOption({ command, options, defaults, rest, index, 
     case '--token-profile':
       if (command !== 'setup' && command !== 'update') return null;
       options.tokenProfile = normalizeTokenProfile(takeValue(rest, index, '--token-profile'));
+      return 1;
+    case '--rex-projection-mode':
+      if (command !== 'setup' && command !== 'update') return null;
+      options.rexProjectionMode = normalizeRexProjectionMode(takeValue(rest, index, '--rex-projection-mode'));
       return 1;
     case '--apply-client-cost-settings':
       if (command !== 'setup' && command !== 'update') return null;

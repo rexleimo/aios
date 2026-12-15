@@ -489,3 +489,78 @@ test('runUpdate browser flow does not block lifecycle when browser-use runtime i
   assert.match(logs.join('\n'), /\[warn\] browser component skipped:/);
   assert.match(logs.join('\n'), /aios internal browser doctor --fix/);
 });
+
+test('runSetup defaults Rex projection mode to entry-only and honors explicit full', async (t) => {
+  const rootDir = await setupRoot(t);
+  const projectRoot = path.join(rootDir, 'project');
+  const calls = [];
+
+  await runSetup({
+    components: ['skills'],
+    client: 'codex',
+    skipDoctor: true,
+    force: true,
+  }, {
+    rootDir,
+    projectRoot,
+    io: { log: () => {} },
+    deps: {
+      installContextDbSkills: async () => {},
+      installRexClientProjections: async (options) => { calls.push(options); },
+    },
+  });
+  assert.equal(calls[0].mode, 'entry-only');
+
+  await runSetup({
+    components: ['skills'],
+    client: 'codex',
+    rexProjectionMode: 'full',
+    skipDoctor: true,
+    force: true,
+  }, {
+    rootDir,
+    projectRoot,
+    io: { log: () => {} },
+    deps: {
+      installContextDbSkills: async () => {},
+      installRexClientProjections: async (options) => { calls.push(options); },
+    },
+  });
+  assert.equal(calls[1].mode, 'full');
+  assert.match(planSetup({ rexProjectionMode: 'full' }).preview, /--rex-projection-mode full/);
+});
+
+test('runUpdate defaults Rex projection mode to auto and honors explicit entry-only', async () => {
+  const calls = [];
+  await runUpdate({
+    components: ['skills'],
+    client: 'codex',
+    skipDoctor: true,
+  }, {
+    rootDir: '/tmp/aios-install',
+    projectRoot: '/tmp/user-project',
+    io: { log: () => {} },
+    deps: {
+      installContextDbSkills: async () => {},
+      installRexClientProjections: async (options) => { calls.push(options); },
+    },
+  });
+  assert.equal(calls[0].mode, 'auto');
+
+  await runUpdate({
+    components: ['skills'],
+    client: 'codex',
+    rexProjectionMode: 'entry-only',
+    skipDoctor: true,
+  }, {
+    rootDir: '/tmp/aios-install',
+    projectRoot: '/tmp/user-project',
+    io: { log: () => {} },
+    deps: {
+      installContextDbSkills: async () => {},
+      installRexClientProjections: async (options) => { calls.push(options); },
+    },
+  });
+  assert.equal(calls[1].mode, 'entry-only');
+  assert.match(planUpdate({ rexProjectionMode: 'entry-only' }).preview, /--rex-projection-mode entry-only/);
+});

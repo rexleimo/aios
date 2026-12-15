@@ -21,6 +21,7 @@ import (
 	update "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/update"
 	adapter "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/adapters/distribution"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
+	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
 
 type recoveryReleases struct{}
@@ -262,5 +263,45 @@ func TestPublicUpdateRecoveryPreservesActualOutcome(t *testing.T) {
 				t.Logf("actual-native-update-recovery fault=%s json=%t phase=%s recovery=%s retainedSHAInput=original causeEACCES=true retries=0", fault, jsonOutput, out.Phase, out.Retired)
 			})
 		}
+	}
+}
+
+func TestRexProjectionModeFlagAndDefaults(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	runJSON := func(command string, args ...string) l.Plan {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		service := l.Service{ProjectRoot: root}
+		if err := cli.Run(ctx, command, args, cli.Config{ProjectRoot: root, InstallRoot: root, Output: &out, Error: &stderr, Lifecycle: &service}); err != nil {
+			t.Fatalf("%s %v failed: %v stderr=%s", command, args, err, stderr.String())
+		}
+		var plan l.Plan
+		if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
+			t.Fatalf("decode plan JSON failed: %v raw=%s", err, out.String())
+		}
+		return plan
+	}
+
+	setupDefault := runJSON("setup", "--dry-run", "--json")
+	if setupDefault.Options.RexProjectionMode != "entry-only" || strings.Contains(setupDefault.Preview, "--rex-projection-mode") {
+		t.Fatalf("unexpected default setup plan: %+v", setupDefault)
+	}
+	setupFull := runJSON("setup", "--dry-run", "--json", "--rex-projection-mode", "full")
+	if setupFull.Options.RexProjectionMode != "full" || !strings.Contains(setupFull.Preview, "--rex-projection-mode full") {
+		t.Fatalf("unexpected full setup plan: %+v", setupFull)
+	}
+	updateDefault := runJSON("update", "--dry-run", "--json")
+	if updateDefault.Options.RexProjectionMode != "auto" || strings.Contains(updateDefault.Preview, "--rex-projection-mode") {
+		t.Fatalf("unexpected default update plan: %+v", updateDefault)
+	}
+	updateEntry := runJSON("update", "--dry-run", "--json", "--rex-projection-mode", "entry-only")
+	if updateEntry.Options.RexProjectionMode != "entry-only" || !strings.Contains(updateEntry.Preview, "--rex-projection-mode entry-only") {
+		t.Fatalf("unexpected entry-only update plan: %+v", updateEntry)
+	}
+	var uninstallOut, uninstallErr bytes.Buffer
+	uninstallSvc := l.Service{ProjectRoot: root}
+	if err := cli.Run(ctx, "uninstall", []string{"--rex-projection-mode", "full"}, cli.Config{ProjectRoot: root, InstallRoot: root, Output: &uninstallOut, Error: &uninstallErr, Lifecycle: &uninstallSvc}); err == nil {
+		t.Fatal("expected uninstall to reject --rex-projection-mode")
 	}
 }

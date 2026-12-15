@@ -96,12 +96,13 @@ function formatCatalogConflicts(conflicts) {
     .join('; ');
 }
 
-export function analyzeCatalogEntries({ rootDir, catalog, clientName, scope, selectedSkills, manifest }) {
+export function analyzeCatalogEntries({ rootDir, catalog, clientName, scope, selectedSkills, manifest, defaultOnly = false }) {
   const selected = new Set(normalizeSelectedSkills(selectedSkills));
   const entries = catalog
     .filter((entry) => entry.clients.includes(clientName))
     .filter((entry) => entry.scopes.includes(scope))
     .filter((entry) => selected.size === 0 || selected.has(entry.name))
+    .filter((entry) => !defaultOnly || selected.size > 0 || entry.defaultInstall?.[scope] === true)
     .map((entry) => {
       const sourcePath = resolveCatalogSourcePath(rootDir, entry.source);
       const relativeSkillPath = resolveCatalogRelativeSkillPath(rootDir, sourcePath);

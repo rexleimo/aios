@@ -181,7 +181,7 @@ func (s *Service) post(ctx context.Context, install string, o l.Options) error {
 
 func arguments(o l.Options) []string {
 	args := []string{"--yes"}
-	for _, f := range []struct{ name, value string }{{"--components", strings.Join(o.Components, ",")}, {"--client", o.Client}, {"--scope", o.Scope}, {"--mode", o.WrapMode}, {"--install-mode", o.InstallMode}, {"--token-profile", o.TokenProfile}, {"--skills", strings.Join(o.Skills, ",")}} {
+	for _, f := range []struct{ name, value string }{{"--components", strings.Join(o.Components, ",")}, {"--client", o.Client}, {"--scope", o.Scope}, {"--mode", o.WrapMode}, {"--install-mode", o.InstallMode}, {"--token-profile", o.TokenProfile}, {"--rex-projection-mode", o.RexProjectionMode}, {"--skills", strings.Join(o.Skills, ",")}} {
 		if f.value != "" {
 			args = append(args, f.name, f.value)
 		}

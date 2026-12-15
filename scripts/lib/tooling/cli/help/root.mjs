@@ -95,7 +95,7 @@ Examples:
   aios team status --provider codex --watch
   aios orchestrate --session codex-cli-20260303T080437-065e16c0 --format json
   aios learn-eval --limit 5
-  aios skill comply skill-sources/search-first/SKILL.md --client opencode --dry-run --json
+  aios skill comply skill-sources/pre-edit-safety-gate/SKILL.md --client opencode --dry-run --json
   aios skill health --json
   aios plugin install github:acme/demo
   aios plugin list --json

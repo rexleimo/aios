@@ -151,3 +151,47 @@ func TestDryRunAndCancellationCannotWrite(t *testing.T) {
 		t.Fatal("cancellation mutated")
 	}
 }
+func TestDefaultInstallFiltersNonDefaultSkillsAndPrunesManaged(t *testing.T) {
+	root := t.TempDir()
+	install := filepath.Join(root, "source")
+	project := filepath.Join(root, "project")
+	home := filepath.Join(root, "home")
+	manifest := `{"generatedRoots":{"codex":".codex/skills"},"skills":[]}`
+	put(t, filepath.Join(install, "config/skills-sync-manifest.json"), manifest)
+	put(t, filepath.Join(install, "skill-sources/core/SKILL.md"), "---\nname: core\ndescription: core\nclients: [codex]\nscopes: [global]\ndefaultInstall:\n  global: true\n  project: false\n---\ncore body\n")
+	put(t, filepath.Join(install, "skill-sources/optin/SKILL.md"), "---\nname: optin\ndescription: optin\nclients: [codex]\nscopes: [global]\ndefaultInstall:\n  global: false\n  project: false\n---\noptin body\n")
+	put(t, filepath.Join(install, "skill-sources/user-optin/SKILL.md"), "---\nname: user-optin\ndescription: user\nclients: [codex]\nscopes: [global]\ndefaultInstall:\n  global: false\n  project: false\n---\nuser body\n")
+
+	codexHome := filepath.Join(home, ".codex")
+	service := s.Service{Root: install, Project: project, Home: home, Homes: map[string]string{"codex": codexHome}}
+	ctx := context.Background()
+
+	// Seed managed opt-in skill via explicit selection and an unmanaged user-owned dir.
+	if err := service.Install(ctx, l.Options{Client: "codex", Scope: "global", InstallMode: "copy", Skills: []string{"optin"}}); err != nil {
+		t.Fatal(err)
+	}
+	managedOptin := filepath.Join(codexHome, "skills/optin")
+	if _, err := os.Stat(filepath.Join(managedOptin, "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	userOptin := filepath.Join(codexHome, "skills/user-optin")
+	put(t, filepath.Join(userOptin, "SKILL.md"), "user custom\n")
+
+	// Default install should install core, prune managed optin, and keep unmanaged user-optin.
+	if err := service.Install(ctx, l.Options{Client: "codex", Scope: "global", InstallMode: "copy"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(codexHome, "skills/core/SKILL.md")); err != nil {
+		t.Fatalf("expected core skill installed: %v", err)
+	}
+	if _, err := os.Stat(managedOptin); !os.IsNotExist(err) {
+		t.Fatalf("expected managed non-default skill pruned, got err=%v", err)
+	}
+	if got := read(t, filepath.Join(userOptin, "SKILL.md")); got != "user custom\n" {
+		t.Fatalf("unmanaged user skill altered: %q", got)
+	}
+	// Doctor on default selection should pass without complaining about non-default skills.
+	if err := service.Doctor(ctx, l.Options{Client: "codex", Scope: "global"}); err != nil {
+		t.Fatal(err)
+	}
+}

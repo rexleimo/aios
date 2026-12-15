@@ -82,6 +82,7 @@ export async function installRexWorkflowSkills({
   agents = [],
   workspaceRoot,
   rootDir = AIOS_ROOT,
+  mode = 'entry-only',
   dryRun = false,
   io = console,
   installRexClientProjectionsImpl = null,
@@ -101,6 +102,7 @@ export async function installRexWorkflowSkills({
     projectRoot: workspaceRoot,
     client: agents,
     scope: 'global',
+    mode,
     io,
   });
 }

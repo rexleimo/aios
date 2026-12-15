@@ -148,3 +148,56 @@ func TestRuntimeAuthenticationAndPreviewHaveNoProjectionSideEffects(t *testing.T
 		})
 	}
 }
+func TestEntryOnlyModeProjectsOnlyRexWorkflowAndPrunesSecondaries(t *testing.T) {
+	service, roots := fixture(t)
+	ctx := context.Background()
+	full, err := service.InstallSelected(ctx, l.Options{Client: "codex", Scope: "project", RexProjectionMode: "full"}, []string{"codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(service.Workspace, roots["codex"])
+	entries, err := os.ReadDir(target)
+	if err != nil || len(entries) <= 1 {
+		t.Fatalf("expected full projection with multiple skills, got len=%d err=%v", len(entries), err)
+	}
+	_ = full
+	entryOnly, err := service.InstallSelected(ctx, l.Options{Client: "codex", Scope: "project", RexProjectionMode: "entry-only"}, []string{"codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entryOnly.Status != "installed" && entryOnly.Status != "unchanged" {
+		t.Fatal(entryOnly)
+	}
+	after, err := os.ReadDir(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != 1 || after[0].Name() != "rex-workflow" {
+		t.Fatalf("expected only rex-workflow after entry-only projection, got %v", after)
+	}
+
+	// Preserve unmanaged user-owned dir and ensure mode="auto" keeps entry-only.
+	userDir := filepath.Join(target, "user-custom-skill")
+	put(t, filepath.Join(userDir, "SKILL.md"), []byte("# user custom\n"))
+	autoKeep, err := service.InstallSelected(ctx, l.Options{Client: "codex", Scope: "project", RexProjectionMode: "auto"}, []string{"codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if autoKeep.Status != "installed" && autoKeep.Status != "unchanged" {
+		t.Fatal(autoKeep)
+	}
+	afterAuto, err := os.ReadDir(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, item := range afterAuto {
+		names = append(names, item.Name())
+	}
+	if !reflect.DeepEqual(names, []string{"rex-workflow", "user-custom-skill"}) {
+		t.Fatalf("expected [rex-workflow user-custom-skill] after auto update, got %v", names)
+	}
+	if got := string(read(t, filepath.Join(userDir, "SKILL.md"))); got != "# user custom\n" {
+		t.Fatalf("unmanaged user dir mutated: %q", got)
+	}
+}

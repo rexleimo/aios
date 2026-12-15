@@ -9,12 +9,15 @@ import (
 // Update reapplies selected components without consulting or rewriting setup's
 // progress ledger. Runtime replacement/reexec belongs to distribution.
 func (s Service) Update(ctx context.Context, raw Options) (Plan, error) {
+	if strings.TrimSpace(raw.RexProjectionMode) == "" {
+		raw.RexProjectionMode = "auto"
+	}
 	plan, err := PlanSetup(raw, nil)
 	if err != nil {
 		return plan, err
 	}
 	plan.Command = "update"
-	plan.Preview = strings.Replace(plan.Preview, "aios setup ", "aios update ", 1)
+	plan.Preview = buildPreview("update", plan.Options)
 	o := plan.Options
 	if o.DryRun {
 		s.log("[plan] %s", plan.Preview)

@@ -144,6 +144,9 @@ test('standalone installer entrypoint validates arguments and keeps help side-ef
   });
   assert.equal(twoRootCalls[0].rootDir, path.resolve('/tmp/aios'));
   assert.equal(twoRootCalls[0].projectRoot, path.resolve('/tmp/work'));
+  assert.equal(parseRexClientProjectionArgs(['--entry-only']).mode, 'entry-only');
+  assert.equal(parseRexClientProjectionArgs(['--full']).mode, 'full');
+  assert.equal(parseRexClientProjectionArgs(['--auto']).mode, 'auto');
   assert.throws(() => parseRexClientProjectionArgs(['--unknown']), /unknown option: --unknown/u);
 
   const messages = [];

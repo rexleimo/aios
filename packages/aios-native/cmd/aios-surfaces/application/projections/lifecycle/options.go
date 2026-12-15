@@ -16,6 +16,7 @@ type Options struct {
 	InstallMode             string   `json:"installMode"`
 	Skills                  []string `json:"skills"`
 	TokenProfile            string   `json:"tokenProfile"`
+	RexProjectionMode       string   `json:"rexProjectionMode,omitempty"`
 	DryRun                  bool     `json:"dryRun"`
 	Yes                     bool     `json:"yes"`
 	Retry                   bool     `json:"retry"`
@@ -84,6 +85,12 @@ func Normalize(raw Options, uninstall bool) (Options, error) {
 			return o, fmt.Errorf("%s must be one of: %s", field.label, strings.Join(field.allowed, ", "))
 		}
 	}
+	if trimmed := strings.ToLower(strings.TrimSpace(o.RexProjectionMode)); trimmed != "" {
+		if !contains([]string{"entry-only", "full", "auto"}, trimmed) {
+			return o, fmt.Errorf("--rex-projection-mode must be one of: entry-only, full, auto")
+		}
+		o.RexProjectionMode = trimmed
+	}
 	return o, nil
 }
 func contains(values []string, value string) bool {
@@ -105,18 +112,15 @@ type Plan struct {
 	Preview string   `json:"preview"`
 }
 
-func PlanSetup(raw Options, completed []string) (Plan, error) {
-	o, err := Normalize(raw, false)
-	if err != nil {
-		return Plan{}, err
+func buildPreview(command string, o Options) string {
+	args := []string{"aios " + command + " --components", strings.Join(o.Components, ","), "--mode", o.WrapMode, "--client", o.Client, "--scope", o.Scope, "--install-mode", o.InstallMode, "--token-profile", o.TokenProfile}
+	defaultRexMode := "entry-only"
+	if command == "update" {
+		defaultRexMode = "auto"
 	}
-	pending := []string{}
-	for _, c := range ComponentOrder {
-		if selected(o.Components, c) && (o.Force || !contains(completed, c)) {
-			pending = append(pending, c)
-		}
+	if o.RexProjectionMode != "" && o.RexProjectionMode != defaultRexMode {
+		args = append(args, "--rex-projection-mode", o.RexProjectionMode)
 	}
-	args := []string{"aios setup --components", strings.Join(o.Components, ","), "--mode", o.WrapMode, "--client", o.Client, "--scope", o.Scope, "--install-mode", o.InstallMode, "--token-profile", o.TokenProfile}
 	for _, flag := range []struct {
 		enabled bool
 		name    string
@@ -128,5 +132,19 @@ func PlanSetup(raw Options, completed []string) (Plan, error) {
 	if len(o.Skills) > 0 {
 		args = append(args, "--skills", strings.Join(o.Skills, ","))
 	}
-	return Plan{Command: "setup", Options: o, Pending: pending, Preview: strings.Join(args, " ")}, nil
+	return strings.Join(args, " ")
+}
+
+func PlanSetup(raw Options, completed []string) (Plan, error) {
+	o, err := Normalize(raw, false)
+	if err != nil {
+		return Plan{}, err
+	}
+	pending := []string{}
+	for _, c := range ComponentOrder {
+		if selected(o.Components, c) && (o.Force || !contains(completed, c)) {
+			pending = append(pending, c)
+		}
+	}
+	return Plan{Command: "setup", Options: o, Pending: pending, Preview: buildPreview("setup", o)}, nil
 }

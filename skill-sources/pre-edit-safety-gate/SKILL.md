@@ -24,4 +24,4 @@ Run once before a cohesive code, workflow, or migration batch — not on every k
    - **解耦**: depend on narrow contracts, avoiding cyclic imports and hidden global state.
    - **目录**: place files and co-located tests in their owning domain directory.
 4. **Protect ownership & irreversible targets:** Only mutate paths proven AIOS-managed within approved scope; stop before unknown user-owned paths, secrets, or irreversible operations.
-5. **Execute & verify in batches:** Apply the cohesive batch, inspect `git diff` for duplication or scope drift, run focused tests, and refresh CRG or run broader suites at milestones rather than after every edit.
+5. **Execute & verify in batches:** Apply the cohesive batch, inspect `git diff` for duplication or scope drift, run focused tests, and verify fresh command output at milestones (refresh CRG or broader suites rather than after every edit) before claiming done.

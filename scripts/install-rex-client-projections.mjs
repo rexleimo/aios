@@ -49,6 +49,14 @@ export function parseRexClientProjectionArgs(argv = []) {
       options.mode = 'entry-only';
       continue;
     }
+    if (argument === '--full') {
+      options.mode = 'full';
+      continue;
+    }
+    if (argument === '--auto') {
+      options.mode = 'auto';
+      continue;
+    }
     if (argument === '-h' || argument === '--help') {
       options.help = true;
       continue;
@@ -62,7 +70,7 @@ export function parseRexClientProjectionArgs(argv = []) {
 export async function installRexClientSkills(argv = process.argv.slice(2), deps = {}) {
   const options = parseRexClientProjectionArgs(argv);
   if (options.help) {
-    (deps.io ?? console).log('Usage: node scripts/install-rex-client-projections.mjs [--root <AIOS_DIR>] [--project-root <PROJECT_DIR>] [--client <client|all>] [--scope <global|project>] [--entry-only]');
+    (deps.io ?? console).log('Usage: node scripts/install-rex-client-projections.mjs [--root <AIOS_DIR>] [--project-root <PROJECT_DIR>] [--client <client|all>] [--scope <global|project>] [--entry-only|--full|--auto]');
     return Object.freeze({ status: 'help' });
   }
 

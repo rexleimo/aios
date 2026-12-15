@@ -19,6 +19,9 @@ func (s Service) Plan(ctx context.Context, raw Options) (Plan, error) {
 }
 
 func (s Service) Setup(ctx context.Context, raw Options) (Plan, error) {
+	if strings.TrimSpace(raw.RexProjectionMode) == "" {
+		raw.RexProjectionMode = "entry-only"
+	}
 	plan, err := s.Plan(ctx, raw)
 	if err != nil {
 		return plan, err

@@ -24,9 +24,10 @@ type CatalogEntry struct {
 }
 
 type entry struct {
-	name, relative, source, generated string
-	clients, scopes                   []string
-	targets                           map[string]string
+	name, relative, source, generated          string
+	clients, scopes                            []string
+	targets                                    map[string]string
+	hasDefaultInstall, defaultGlobal, defaultProject bool
 }
 type catalog struct {
 	entries []entry
@@ -114,7 +115,27 @@ func load(ctx context.Context, root string) (catalog, error) {
 		if !relativePath(nameText) || strings.Contains(nameText, "/") {
 			return result, fmt.Errorf("invalid catalog skill name: %s", nameText)
 		}
-		result.entries = append(result.entries, entry{name: nameText, relative: skill.RelativeSkillPath, source: source, clients: list(row.Get("clients")), scopes: list(row.Get("scopes")), targets: skill.TargetRelativePathBySurface})
+		var hasDI, defGlobal, defProject bool
+		if di := row.Get("defaultInstall"); di != nil && di.Kind == v.Object {
+			hasDI = true
+			if g := di.Get("global"); g != nil && g.Kind == v.Boolean {
+				defGlobal = g.Bool
+			}
+			if p := di.Get("project"); p != nil && p.Kind == v.Boolean {
+				defProject = p.Bool
+			}
+		}
+		result.entries = append(result.entries, entry{
+			name:              nameText,
+			relative:          skill.RelativeSkillPath,
+			source:            source,
+			clients:           list(row.Get("clients")),
+			scopes:            list(row.Get("scopes")),
+			targets:           skill.TargetRelativePathBySurface,
+			hasDefaultInstall: hasDI,
+			defaultGlobal:     defGlobal,
+			defaultProject:    defProject,
+		})
 	}
 	sort.SliceStable(result.entries, func(i, j int) bool {
 		if result.entries[i].name != result.entries[j].name {
@@ -123,6 +144,20 @@ func load(ctx context.Context, root string) (catalog, error) {
 		return result.entries[i].source < result.entries[j].source
 	})
 	return result, nil
+}
+
+func (e entry) isDefault(scope string) bool {
+	if !e.hasDefaultInstall {
+		return true
+	}
+	switch scope {
+	case "global":
+		return e.defaultGlobal
+	case "project":
+		return e.defaultProject
+	default:
+		return false
+	}
 }
 
 func (c catalog) selectEntries(client, scope string, selected []string) ([]entry, error) {

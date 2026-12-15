@@ -35,7 +35,7 @@ func parse(command string, args []string) (parsed, error) {
 			p.help = true
 			continue
 		}
-		isValue := lifecycle && member(name, "--components", "--mode", "--client", "--scope", "--project-root", "--skills", "--install-mode", "--token-profile") || command == "doctor" && member(name, "--client", "--project-root", "--profile") || command == "init" && name == "--agent"
+		isValue := (command == "setup" || command == "update") && name == "--rex-projection-mode" || lifecycle && member(name, "--components", "--mode", "--client", "--scope", "--project-root", "--skills", "--install-mode", "--token-profile") || command == "doctor" && member(name, "--client", "--project-root", "--profile") || command == "init" && name == "--agent"
 		if isValue {
 			if !equals {
 				i++
@@ -65,6 +65,8 @@ func parse(command string, args []string) (parsed, error) {
 				p.options.InstallMode = value
 			case "--token-profile":
 				p.options.TokenProfile = value
+			case "--rex-projection-mode":
+				p.options.RexProjectionMode = value
 			case "--profile":
 				p.doctor.Profile = value
 			}

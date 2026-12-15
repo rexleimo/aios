@@ -10,6 +10,7 @@ import {
   QUALITY_GATE_MODES,
   RELEASE_STATUS_FORMAT_NAMES,
   RELEASE_STATUS_HISTORY_FORMAT_NAMES,
+  REX_PROJECTION_MODE_NAMES,
   SKILL_INSTALL_MODE_NAMES,
   SKILL_SCOPE_NAMES,
   SNAPSHOT_ROLLBACK_FORMAT_NAMES,
@@ -45,6 +46,10 @@ export function normalizeSkillInstallMode(raw = 'copy') {
 
 export function normalizeTokenProfile(raw = 'balanced') {
   return normalizeEnum(raw, 'balanced', TOKEN_PROFILE_NAMES, '--token-profile');
+}
+
+export function normalizeRexProjectionMode(raw = 'entry-only') {
+  return normalizeEnum(raw, 'entry-only', REX_PROJECTION_MODE_NAMES, '--rex-projection-mode');
 }
 
 // 纯函数：支持数组或逗号分隔输入，去重后保留用户声明的技能顺序。

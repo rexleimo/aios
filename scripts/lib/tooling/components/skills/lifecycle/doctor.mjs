@@ -16,7 +16,7 @@ import {
   snapshotDirectory,
   snapshotsEqual,
 } from './install-targets.mjs';
-import { normalizeScope, resolveHomeMap } from '../normalizers.mjs';
+import { normalizeScope, normalizeSelectedSkills, resolveHomeMap } from '../normalizers.mjs';
 import { assertProjectScopeAllowed, isSourceRepoProjectRoot } from '../safety.mjs';
 
 // 纯函数：把诊断输出中的路径统一成 POSIX 风格，避免 Windows 终端断言和文档示例漂移。
@@ -219,10 +219,20 @@ export async function doctorContextDbSkills({
     warnings += 1;
   }
 
+  const isDefaultSelection = normalizeSelectedSkills(selectedSkills).length === 0;
+
   for (const clientName of resolveClientSelection(client)) {
     const targetRoot = resolveTargetRoot({ rootDir, projectRoot, clientName, scope: normalizedScope, homes });
     io.log(`${clientName} target root: ${formatDisplayPath(targetRoot)}`);
-    const analysis = analyzeCatalogEntries({ rootDir, catalog, clientName, scope: normalizedScope, selectedSkills, manifest });
+    const analysis = analyzeCatalogEntries({
+      rootDir,
+      catalog,
+      clientName,
+      scope: normalizedScope,
+      selectedSkills,
+      manifest,
+      defaultOnly: false,
+    });
     if (analysis.conflicts.length > 0) {
       for (const conflict of analysis.conflicts) {
         const sources = conflict.sources.map(formatDisplayPath).join(', ');
@@ -231,10 +241,17 @@ export async function doctorContextDbSkills({
       }
       continue;
     }
-    const entries = analysis.entries;
-    if (entries.length === 0) {
+    const entries = isDefaultSelection
+      ? analysis.entries.filter((entry) => entry.defaultInstall?.[normalizedScope] === true)
+      : analysis.entries;
+    if (analysis.entries.length === 0) {
       io.log(`[warn] ${clientName} no catalog skills matched scope=${normalizedScope}.`);
       warnings += 1;
+      continue;
+    }
+    if (entries.length === 0) {
+      io.log(`[summary] ${clientName} ok=0 warn=0`);
+      warnings += collectOverrideWarnings({ rootDir, projectRoot, catalog, clientName, selectedSkills, homes, io, manifest });
       continue;
     }
 

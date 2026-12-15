@@ -232,3 +232,10 @@ aios/work/
 # mkdtemp(path.join(os.tmpdir(), prefix)) + after 清理，这里再兜一层：任何以 aios-
 # 开头的根级临时目录都不该进版本库。仓库内没有合法的 aios-* 根级路径。
 /aios-*/
+
+# Unified public web site (Next.js static export + copied runtime public assets)
+/apps/site/.next/
+/apps/site/out/
+/apps/site/public/
+/apps/site/next-env.d.ts
+/apps/site/tsconfig.tsbuildinfo

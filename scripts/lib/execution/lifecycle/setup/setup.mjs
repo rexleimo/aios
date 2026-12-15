@@ -3,6 +3,7 @@ import {
   hasComponent,
   normalizeClient,
   normalizeComponents,
+  normalizeRexProjectionMode,
   normalizeSkillInstallMode,
   normalizeSkillNames,
   normalizeSkillScope,
@@ -44,6 +45,7 @@ export function normalizeSetupOptions(rawOptions = {}) {
     installMode: normalizeSkillInstallMode(rawOptions.installMode ?? defaults.installMode),
     skills: normalizeSkillNames(rawOptions.skills ?? defaults.skills),
     tokenProfile: normalizeTokenProfile(rawOptions.tokenProfile ?? defaults.tokenProfile),
+    rexProjectionMode: normalizeRexProjectionMode(rawOptions.rexProjectionMode ?? defaults.rexProjectionMode),
     adoptLegacySuperpowers: Boolean(rawOptions.adoptLegacySuperpowers ?? defaults.adoptLegacySuperpowers),
     applyClientCostSettings: Boolean(rawOptions.applyClientCostSettings ?? defaults.applyClientCostSettings),
     skipPlaywrightInstall: Boolean(rawOptions.skipPlaywrightInstall ?? defaults.skipPlaywrightInstall),
@@ -65,6 +67,9 @@ export function planSetup(rawOptions = {}) {
     '--install-mode', options.installMode,
     '--token-profile', options.tokenProfile,
   ];
+  if (options.rexProjectionMode !== createDefaultSetupOptions().rexProjectionMode) {
+    args.push('--rex-projection-mode', options.rexProjectionMode);
+  }
   if (options.adoptLegacySuperpowers) args.push('--adopt-legacy-superpowers');
   if (options.skills.length > 0) args.push('--skills', options.skills.join(','));
   if (options.applyClientCostSettings) args.push('--apply-client-cost-settings');
@@ -186,6 +191,7 @@ export async function runSetup(rawOptions = {}, { rootDir, projectRoot = rootDir
         projectRoot,
         client: options.client,
         scope: options.scope,
+        mode: options.rexProjectionMode,
         io,
       });
       if (!options.skipDoctor) {
