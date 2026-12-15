@@ -1,100 +1,90 @@
-import { ArrowRight, BookOpen, Clock } from 'lucide-react';
-import { DOC_GROUPS, UI_STRINGS, localeHref } from '../../lib/site-config';
-import type { DocItem, Locale } from '../../lib/site-types';
+`use client`
 
-interface DocsIndexViewProps {
-  locale: Locale;
-  version: string;
-  allDocs: DocItem[];
-  introDoc?: DocItem | null;
-}
+import { ArrowRight, BookOpen, Clock } from "lucide-react";
+import { Badge, Card, CardHeader, CardTitle, CardDescription, CardFooter } from "wild-ui";
+import { DOC_GROUPS, UI_STRINGS, localeHref } from "../../lib/site-config";
+import type { DocItem, Locale } from "../../lib/site-types";
 
 export function DocsIndexView({
   locale,
   version,
   allDocs,
   introDoc,
-}: DocsIndexViewProps) {
+}: {
+  locale: Locale;
+  version: string;
+  allDocs: DocItem[];
+  introDoc?: DocItem | null;
+}) {
   const t = UI_STRINGS[locale];
-  const bySlug = new Map(
-    allDocs.filter((d) => d.slug !== 'index').map((d) => [d.slug, d]),
-  );
-  const assigned = new Set<string>();
-
-  const sections: Array<{ id: string; title: string; items: DocItem[] }> = [];
-  for (const group of DOC_GROUPS) {
-    const items: DocItem[] = [];
-    for (const slug of group.slugs) {
-      const doc = bySlug.get(slug);
-      if (doc) {
-        items.push(doc);
-        assigned.add(slug);
-      }
-    }
-    if (items.length > 0) {
-      sections.push({ id: group.id, title: group.titles[locale], items });
-    }
-  }
-
-  const remaining = allDocs.filter((d) => d.slug !== 'index' && !assigned.has(d.slug));
-  if (remaining.length > 0) {
-    sections.push({ id: 'more', title: t.more, items: remaining });
-  }
+  const nonIndexDocs = allDocs.filter((d) => d.slug !== "index");
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-10 max-w-3xl">
-        <div className="inline-flex items-center gap-2 rounded-full border border-rex-border bg-rex-panel px-3 py-1 text-xs font-medium text-rex-text-muted">
-          <BookOpen className="h-3.5 w-3.5 text-rex-blue" />
-          <span>{t.docs}</span>
-          <span className="font-rex-mono font-semibold text-rex-blue">v{version}</span>
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <header className="mb-16 border-b border-[var(--rw-outline)] pb-8">
+        <div className="flex items-center gap-3 mb-2">
+          <BookOpen className="h-8 w-8 text-[var(--rw-accent)]" />
+          <span className="text-sm font-mono uppercase tracking-widest text-[var(--rw-muted)]">
+            {version}
+          </span>
         </div>
-        <h1 className="mt-4 font-rex-display text-3xl sm:text-4xl font-bold tracking-tight text-rex-text">
-          {introDoc?.title || t.docsTitle}
+        <h1 className="text-5xl font-bold tracking-tight text-[var(--rw-ink)]">
+          {t["docsTitle"]}
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-rex-text-muted">
-          {introDoc?.description || t.docsSubtitle}
-        </p>
-      </div>
+        {introDoc && (
+          <p className="mt-4 max-w-2xl text-lg text-[var(--rw-muted)]">
+            {introDoc.description}
+          </p>
+        )}
+      </header>
 
-      <div className="space-y-10">
-        {sections.map((section) => (
-          <section key={section.id}>
-            <h2 className="mb-4 font-rex-display text-xl font-bold text-rex-text">
-              {section.title}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {section.items.map((doc) => (
-                <a
+      {DOC_GROUPS.map((group, groupIndex) => {
+        const groupDocs = nonIndexDocs.filter((doc: DocItem) =>
+          (group.slugs as string[]).includes(doc.slug)
+        );
+        if (groupDocs.length === 0) return null;
+
+        return (
+          <section key={group.id} className="mb-14">
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="text-3xl font-mono font-bold text-[var(--rw-accent)] opacity-60">
+                {String(groupIndex + 1).padStart(2, "0")}
+              </span>
+              <h2 className="text-2xl font-semibold text-[var(--rw-ink)]">
+                {group.titles[locale]}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {groupDocs.map((doc: DocItem) => (
+                <Card
                   key={doc.slug}
-                  href={localeHref(locale, `docs/${doc.slug}`)}
-                  className="group flex flex-col justify-between rounded-rex-md border border-rex-border bg-rex-bg-elevated p-5 transition-all hover:border-rex-blue/50 hover:shadow-sm"
+                  render={<a href={localeHref(locale, `docs/${doc.slug}`)} />}
+                  className="flex h-full flex-col justify-between border border-[var(--rw-outline)] bg-[var(--rw-paper)] transition-colors hover:border-[var(--rw-accent)]"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-rex-display text-base font-semibold text-rex-text group-hover:text-rex-blue transition-colors">
-                        {doc.title}
-                      </h3>
-                      <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-rex-text-soft group-hover:text-rex-blue group-hover:translate-x-0.5 transition-all" />
-                    </div>
-                    {doc.description ? (
-                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-rex-text-muted">
+                  <CardHeader>
+                    <CardTitle className="text-base font-semibold text-[var(--rw-ink)]">
+                      {doc.title}
+                    </CardTitle>
+                    {doc.description && (
+                      <CardDescription className="text-sm text-[var(--rw-muted)]">
                         {doc.description}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-[11px] text-rex-text-soft">
-                    <Clock className="h-3 w-3" />
-                    <span>
-                      {doc.readMinutes} {t.minRead}
-                    </span>
-                  </div>
-                </a>
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardFooter className="flex items-center justify-between pt-0">
+                    <Badge tone="neutral">
+                      <Clock className="mr-1 h-3 w-3" />
+                      {(doc as any).readingTime} min
+                    </Badge>
+                    <ArrowRight className="h-4 w-4 text-[var(--rw-accent)]" />
+                  </CardFooter>
+                </Card>
               ))}
             </div>
           </section>
-        ))}
-      </div>
-    </main>
+        );
+      })}
+    </div>
   );
 }

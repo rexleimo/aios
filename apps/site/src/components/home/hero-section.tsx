@@ -1,9 +1,12 @@
+'use client';
+
 import { ArrowRight, BookOpen, Terminal } from 'lucide-react';
+import { Badge, Button, Card, CardContent } from 'wild-ui';
 import { SUPPORTED_CLIENTS } from '../../lib/home-copy';
 import { localeHref } from '../../lib/site-config';
 import type { HomeLocaleCopy, Locale } from '../../lib/site-types';
 
-interface HeroSectionProps {
+export interface HeroSectionProps {
   locale: Locale;
   version: string;
   copy: HomeLocaleCopy;
@@ -11,110 +14,80 @@ interface HeroSectionProps {
 
 export function HeroSection({ locale, version, copy }: HeroSectionProps) {
   return (
-    <>
-      <section className="mx-auto max-w-7xl px-4 pt-12 pb-16 sm:px-6 lg:px-8 lg:pt-16">
-        <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-rex-border bg-rex-panel px-3 py-1 text-xs font-medium text-rex-text-muted">
-              <span>{copy.eyebrow}</span>
-              <span className="font-rex-mono font-semibold text-rex-blue">v{version}</span>
-            </div>
-
-            <h1 className="mt-5 font-rex-display text-3xl font-bold tracking-tight text-rex-text sm:text-5xl leading-[1.12]">
-              {copy.h1}
-            </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-rex-text-body sm:text-lg">
-              {copy.lede}
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="#install"
-                className="inline-flex items-center gap-2 rounded-rex-md bg-rex-blue px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
-              >
-                <Terminal className="h-4 w-4" aria-hidden="true" />
-                <span>{copy.ctaInstall}</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-
-              <a
-                href={localeHref(locale, 'docs/getting-started')}
-                className="inline-flex items-center gap-2 rounded-rex-md border border-rex-border bg-rex-panel px-5 py-2.5 text-sm font-semibold text-rex-text transition-colors hover:bg-rex-panel-soft"
-              >
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                <span>{copy.ctaDocs}</span>
-              </a>
-
-              <a
-                href={localeHref(locale, 'blog')}
-                className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium text-rex-text-muted hover:text-rex-blue transition-colors"
-              >
-                <span>{copy.ctaBlog}</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </div>
-
-            <div className="mt-8">
-              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-rex-text-soft">
-                {copy.clientsLabel}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SUPPORTED_CLIENTS.map((client) => (
-                  <span
-                    key={client.name}
-                    className="inline-flex items-center gap-1.5 rounded-rex-sm border border-rex-border bg-rex-panel px-2.5 py-1 text-xs font-medium text-rex-text-body"
-                  >
-                    {client.icon ? (
-                      <img src={client.icon} alt="" width={14} height={14} className="h-3.5 w-3.5" />
-                    ) : (
-                      <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-rex-panel-strong text-[9px] font-bold text-rex-text-muted">
-                        {client.code}
-                      </span>
-                    )}
-                    <span>{client.name}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
+    <section className="border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-2 lg:items-center lg:py-24">
+        <div className="flex flex-col gap-6">
+          <div className="flex items-center gap-3">
+            <Badge tone="danger">v{version}</Badge>
+            <span className="text-sm font-medium uppercase tracking-widest text-[var(--rw-muted)]">
+              {copy.eyebrow}
+            </span>
           </div>
 
-          <div className="rounded-rex-lg border border-rex-border bg-rex-panel p-2 shadow-sm">
+          <h1 className="font-serif text-5xl leading-tight tracking-tight lg:text-6xl">
+            {copy.h1}
+          </h1>
+
+          <p className="max-w-xl text-lg leading-relaxed text-[var(--rw-muted)]">
+            {copy.lede}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button render={<a href="#install" />}>
+              <Terminal className="mr-2 size-4" />
+              {copy.ctaInstall}
+              <ArrowRight className="ml-2 size-4" />
+            </Button>
+
+            <Button
+              variant="outline"
+              render={<a href={localeHref(locale, 'docs')} />}
+            >
+              <BookOpen className="mr-2 size-4" />
+              {copy.ctaDocs}
+            </Button>
+
+            <Button
+              variant="ghost"
+              render={<a href={localeHref(locale, 'blog')} />}
+            >
+              {copy.ctaBlog}
+              <ArrowRight className="ml-2 size-4" />
+            </Button>
+          </div>
+        </div>
+
+        <Card
+          density="flush"
+          className="overflow-hidden border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]"
+        >
+          <div className="flex items-center justify-between border-b-2 border-[var(--rw-grid)] bg-[var(--rw-recessed)] px-4 py-2 font-mono text-xs">
+            <span>AIOS CONSOLE</span>
+            <Badge tone="success">v{version}</Badge>
+          </div>
+          <CardContent className="p-0">
             <img
               src="/assets/media/aios/live-home.png"
-              alt="AIOS Console Home"
-              width={1440}
-              height={900}
-              className="w-full h-auto rounded-rex-md border border-rex-border"
+              alt="AIOS Console"
+              className="block w-full"
             />
-          </div>
-        </div>
-      </section>
+          </CardContent>
+        </Card>
+      </div>
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mb-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-rex-blue">
-            {copy.capabilitiesEyebrow}
-          </p>
-          <h2 className="mt-2 font-rex-display text-2xl sm:text-3xl font-bold text-rex-text">
-            {copy.capabilitiesTitle}
-          </h2>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {copy.capabilities.map((cap) => (
-            <div
-              key={cap.title}
-              className="rounded-rex-md border border-rex-border bg-rex-panel p-5"
-            >
-              <h3 className="font-rex-display text-base font-semibold text-rex-text">
-                {cap.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-rex-text-muted">{cap.desc}</p>
-            </div>
+      <div className="mx-auto max-w-7xl px-6 pb-10">
+        <p className="mb-3 text-xs font-medium uppercase tracking-widest text-[var(--rw-muted)]">
+          {copy.clientsLabel}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          {SUPPORTED_CLIENTS.map((client) => (
+            <span key={client.code} className="flex items-center gap-2 text-sm">
+              <img src={client.icon} alt={client.name} className="size-5" />
+              {client.name}
+            </span>
           ))}
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }

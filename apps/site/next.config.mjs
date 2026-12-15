@@ -8,6 +8,10 @@ const nextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  experimental: {
+    cpus: 1,
+    memoryBasedWorkersCount: true,
+  },
   turbopack: {
     root: fileURLToPath(new URL('.', import.meta.url)),
   },

@@ -1,15 +1,11 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import type { TocHeading } from '../../lib/site-types';
+import { useEffect, useState } from "react";
+import { Card, CardContent } from "wild-ui";
+import type { TocHeading } from "../../lib/site-types";
 
-interface TocRailProps {
-  title: string;
-  headings: TocHeading[];
-}
-
-export function TocRail({ title, headings }: TocRailProps) {
-  const [activeId, setActiveId] = useState<string | null>(headings[0]?.id ?? null);
+export function TocRail({ title, headings }: { title: string; headings: TocHeading[] }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
     if (headings.length === 0) return;
@@ -23,7 +19,7 @@ export function TocRail({ title, headings }: TocRailProps) {
           }
         }
       },
-      { rootMargin: '-88px 0px -68% 0px' },
+      { rootMargin: "0px 0px -80% 0px", threshold: 0.1 }
     );
 
     for (const heading of headings) {
@@ -37,28 +33,31 @@ export function TocRail({ title, headings }: TocRailProps) {
   if (headings.length === 0) return null;
 
   return (
-    <aside className="hidden xl:block sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
-      <nav aria-label={title}>
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-rex-text-muted">
-          {title}
-        </p>
-        <ul className="space-y-1 border-l border-rex-border">
-          {headings.map((heading) => (
-            <li key={heading.id} className={heading.level === 3 ? 'pl-3' : ''}>
-              <a
-                href={`#${heading.id}`}
-                className={`-ml-px block border-l-2 py-1 pl-3 text-xs leading-5 transition-colors ${
-                  activeId === heading.id
-                    ? 'border-rex-blue font-medium text-rex-blue'
-                    : 'border-transparent text-rex-text-muted hover:border-rex-text-soft hover:text-rex-text'
-                }`}
-              >
-                {heading.text}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <aside className="sticky top-24 hidden max-h-[calc(100vh-8rem)] w-64 shrink-0 overflow-y-auto lg:block">
+      <Card density="compact" className="border border-[var(--rw-outline)] bg-[var(--rw-paper)]">
+        <CardContent>
+          <p className="mb-3 text-sm font-semibold">{title}</p>
+          <nav>
+            <ul className="space-y-1">
+              {headings.map((heading) => (
+                <li key={heading.id}>
+                  <a
+                    href={`#${heading.id}`}
+                    className={`block truncate rounded px-2 py-1 text-sm transition-colors ${
+                      activeId === heading.id
+                        ? "text-[var(--rw-accent)] font-medium"
+                        : "text-[var(--rw-muted)] hover:text-[var(--rw-ink)]"
+                    }`}
+                    style={{ paddingLeft: `${(heading.level - 1) * 0.75 + 0.5}rem` }}
+                  >
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </CardContent>
+      </Card>
     </aside>
   );
 }

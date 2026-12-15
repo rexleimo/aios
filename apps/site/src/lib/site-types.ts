@@ -29,6 +29,8 @@ export interface BlogItem {
   plainText: string;
 }
 
+export type BlogSummary = Omit<BlogItem, 'html' | 'plainText' | 'headings'>;
+
 export interface SearchEntry {
   kind: 'doc' | 'blog';
   slug: string;
@@ -60,13 +62,7 @@ export interface HomeLocaleCopy {
   consoleEyebrow: string;
   consoleTitle: string;
   consoleDesc: string;
-  consoleTabs: Array<{
-    id: string;
-    label: string;
-    title: string;
-    desc: string;
-    img: string;
-  }>;
+  consoleTabs: Array<{ id: string; label: string; title: string; desc: string; img: string }>;
   workflowEyebrow: string;
   workflowTitle: string;
   workflowDesc: string;

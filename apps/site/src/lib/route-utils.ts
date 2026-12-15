@@ -1,36 +1,33 @@
 import { DOC_GROUPS, NON_DEFAULT_LOCALES } from './site-config';
-import type { BlogItem, DocItem, Locale } from './site-types';
+import type { BlogItem, BlogSummary, DocItem, Locale } from './site-types';
 
-export const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("rex-theme");var t=s==="dark"||s==="light"?s:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.rexTheme=t;}catch(_){document.documentElement.dataset.rexTheme="light";}})();`;
+export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;var t=localStorage.getItem('wild-theme');if(!t)t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';d.dataset.rwTheme=t;var w=localStorage.getItem('wild-wildness')||'wild';d.dataset.rwWildness=w})()`;
 
-export function parseNonDefaultLocale(raw: string): Exclude<Locale, 'en'> | null {
+export function parseNonDefaultLocale(
+  raw: string,
+): Exclude<Locale, "en"> | null {
   return (NON_DEFAULT_LOCALES as readonly string[]).includes(raw)
-    ? (raw as Exclude<Locale, 'en'>)
+    ? (raw as Exclude<Locale, "en">)
     : null;
 }
 
 export function getOrderedDocs(allDocs: DocItem[]): DocItem[] {
-  const list = allDocs.filter((d) => d.slug !== 'index');
-  const bySlug = new Map(list.map((d) => [d.slug, d]));
+  const filtered = allDocs.filter((d: DocItem) => d.slug !== "index");
+  const slugToDoc = new Map(filtered.map((d: DocItem) => [d.slug, d]));
   const ordered: DocItem[] = [];
-  const seen = new Set<string>();
 
   for (const group of DOC_GROUPS) {
     for (const slug of group.slugs) {
-      const item = bySlug.get(slug);
-      if (item && !seen.has(slug)) {
-        ordered.push(item);
-        seen.add(slug);
+      const doc = slugToDoc.get(slug);
+      if (doc) {
+        ordered.push(doc);
+        slugToDoc.delete(slug);
       }
     }
   }
-  for (const item of list) {
-    if (!seen.has(item.slug)) {
-      ordered.push(item);
-      seen.add(item.slug);
-    }
-  }
-  return ordered;
+
+  const remaining = filtered.filter((d: DocItem) => slugToDoc.has(d.slug));
+  return [...ordered, ...remaining];
 }
 
 export function getDocNeighbors(
@@ -38,11 +35,25 @@ export function getDocNeighbors(
   slug: string,
 ): { prevDoc: DocItem | null; nextDoc: DocItem | null } {
   const ordered = getOrderedDocs(allDocs);
-  const idx = ordered.findIndex((d) => d.slug === slug);
-  if (idx < 0) return { prevDoc: null, nextDoc: null };
+  const idx = ordered.findIndex((d: DocItem) => d.slug === slug);
+
+  if (idx === -1) return { prevDoc: null, nextDoc: null };
+
   return {
     prevDoc: idx > 0 ? ordered[idx - 1] : null,
-    nextDoc: idx + 1 < ordered.length ? ordered[idx + 1] : null,
+    nextDoc: idx < ordered.length - 1 ? ordered[idx + 1] : null,
+  };
+}
+
+export function toBlogSummary(post: BlogItem): BlogSummary {
+  return {
+    slug: post.slug,
+    title: post.title,
+    description: post.description,
+    date: post.date,
+    tags: post.tags,
+    category: post.category,
+    readMinutes: post.readMinutes,
   };
 }
 
@@ -51,15 +62,16 @@ export function getRelatedPosts(
   currentSlug: string,
   tags: string[],
   limit = 3,
-): BlogItem[] {
+): BlogSummary[] {
   const tagSet = new Set(tags);
+
   return allPosts
-    .filter((p) => p.slug !== currentSlug)
-    .map((post) => {
-      const overlap = post.tags.reduce((acc, t) => acc + (tagSet.has(t) ? 1 : 0), 0);
-      return { post, overlap };
-    })
-    .sort((a, b) => b.overlap - a.overlap || b.post.date.localeCompare(a.post.date))
+    .filter((p: BlogItem) => p.slug !== currentSlug)
+    .map((p: BlogItem) => ({
+      post: p,
+      overlap: p.tags.filter((t: string) => tagSet.has(t)).length,
+    }))
+    .sort((a: { post: BlogItem; overlap: number }, b: { post: BlogItem; overlap: number }) => b.overlap - a.overlap)
     .slice(0, limit)
-    .map((entry) => entry.post);
+    .map((entry: { post: BlogItem; overlap: number }): BlogSummary => toBlogSummary(entry.post));
 }

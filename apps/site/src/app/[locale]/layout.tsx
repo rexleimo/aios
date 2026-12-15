@@ -3,38 +3,37 @@ import { notFound } from 'next/navigation';
 import '../globals.css';
 import { NON_DEFAULT_LOCALES, SITE_URL } from '../../lib/site-config';
 import { THEME_INIT_SCRIPT, parseNonDefaultLocale } from '../../lib/route-utils';
+import { WildSiteProvider } from '../../components/chrome/wild-provider';
 
 export const dynamicParams = false;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  icons: {
-    icon: '/assets/media/aios/mark.png',
-  },
+  icons: { icon: '/assets/media/aios/mark.png' },
 };
 
-export function generateStaticParams(): Array<{ locale: string }> {
-  return NON_DEFAULT_LOCALES.map((locale) => ({ locale }));
-}
+export const generateStaticParams = () =>
+  NON_DEFAULT_LOCALES.map((locale) => ({ locale }));
 
-export default async function LocalizedRootLayout({
+export default async function LocaleLayout({
   children,
-  params,
+  params: promiseParams,
 }: {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
 }) {
-  const { locale: rawLocale } = await params;
+  const { locale: rawLocale } = await promiseParams;
+
   const locale = parseNonDefaultLocale(rawLocale);
   if (!locale) notFound();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={rawLocale} data-rw-theme="light" data-rw-wildness="wild" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-rex-bg text-rex-text antialiased">
-        {children}
+      <body className="min-h-screen antialiased">
+        <WildSiteProvider locale={locale}>{children}</WildSiteProvider>
       </body>
     </html>
   );

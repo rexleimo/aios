@@ -1,155 +1,78 @@
 'use client';
-
 import { useState } from 'react';
-import { Check, Copy, Terminal, ArrowRight } from 'lucide-react';
+import { Check, Copy, ArrowRight, Terminal } from 'lucide-react';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Segmented } from 'wild-ui';
 import { INSTALL_COMMANDS } from '../../lib/home-copy';
 import { localeHref } from '../../lib/site-config';
-import type { BlogItem, HomeLocaleCopy, Locale } from '../../lib/site-types';
+import type { BlogSummary, HomeLocaleCopy, Locale } from '../../lib/site-types';
 
-interface InstallSectionProps {
-  locale: Locale;
-  copy: HomeLocaleCopy;
-  latestPosts: BlogItem[];
-  copyLabel: string;
-  copiedLabel: string;
-  minReadLabel: string;
-}
+const CLI_SNIPPET = ['aios init --all', 'aios doctor', 'aios memo search "workflow"', 'aios team dispatch --dry-run'] as const;
 
-const CLI_SNIPPET = [
-  'aios init --all',
-  'aios doctor',
-  'aios memo search "workflow"',
-  'aios team dispatch --dry-run',
-];
-
-export function InstallSection({
-  locale,
-  copy,
-  latestPosts,
-  copyLabel,
-  copiedLabel,
-  minReadLabel,
-}: InstallSectionProps) {
+export function InstallSection({ locale, copy, latestPosts, copyLabel, copiedLabel, minReadLabel }: { locale: Locale; copy: HomeLocaleCopy; latestPosts: BlogSummary[]; copyLabel: string; copiedLabel: string; minReadLabel: string }) {
   const [tab, setTab] = useState<'unix' | 'windows'>('unix');
   const [copied, setCopied] = useState(false);
 
-  const cmd = INSTALL_COMMANDS[tab];
-
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(cmd).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(INSTALL_COMMANDS[tab]);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <section id="install" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="rounded-rex-lg border border-rex-border bg-rex-panel p-6 sm:p-10">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-rex-blue">
-            {copy.installEyebrow}
-          </p>
-          <h2 className="mt-2 font-rex-display text-2xl sm:text-3xl font-bold text-rex-text">
+    <section className="grid gap-8 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-[--rw-strong]">
+            <Terminal className="size-5" />
             {copy.installTitle}
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-rex-text-muted">{copy.installDesc}</p>
-        </div>
-
-        <div className="mt-8 flex justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('unix')}
-            className={`rounded-rex-sm border px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              tab === 'unix'
-                ? 'border-rex-blue bg-rex-blue text-white'
-                : 'border-rex-border bg-rex-bg-elevated text-rex-text-muted hover:text-rex-text'
-            }`}
-          >
-            macOS / Linux
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('windows')}
-            className={`rounded-rex-sm border px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              tab === 'windows'
-                ? 'border-rex-blue bg-rex-blue text-white'
-                : 'border-rex-border bg-rex-bg-elevated text-rex-text-muted hover:text-rex-text'
-            }`}
-          >
-            Windows PowerShell
-          </button>
-        </div>
-
-        <div className="mx-auto mt-5 max-w-3xl overflow-hidden rounded-rex-md border border-rex-border bg-rex-bg-elevated">
-          <div className="flex items-center justify-between border-b border-rex-border bg-rex-panel-soft px-4 py-2 text-xs text-rex-text-muted">
-            <span className="inline-flex items-center gap-1.5 font-rex-mono">
-              <Terminal className="h-3.5 w-3.5 text-rex-blue" />
-              {tab === 'unix' ? 'bash' : 'powershell'}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1 rounded border border-rex-border bg-rex-bg-elevated px-2 py-0.5 text-[11px] text-rex-text-muted hover:text-rex-text cursor-pointer"
-            >
-              {copied ? <Check className="h-3 w-3 text-rex-green" /> : <Copy className="h-3 w-3" />}
-              <span>{copied ? copiedLabel : copyLabel}</span>
-            </button>
+          </CardTitle>
+          <CardDescription className="text-[--rw-muted]">{copy.installDesc}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Segmented
+            label="OS"
+            options={[{ value: 'unix', label: 'macOS / Linux' }, { value: 'windows', label: 'Windows' }]}
+            value={tab}
+            onValueChange={(v) => setTab(v as 'unix' | 'windows')}
+          />
+          <div className="relative rounded-lg bg-[--rw-recessed] p-4">
+            <pre className="overflow-x-auto text-sm text-[--rw-ink]">{INSTALL_COMMANDS[tab]}</pre>
+            <Button size="sm" variant="ghost" className="absolute top-2 right-2" onClick={handleCopy}>
+              {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
+              <span className="sr-only">{copied ? copiedLabel : copyLabel}</span>
+            </Button>
           </div>
-          <pre className="overflow-x-auto px-4 py-3 font-rex-mono text-xs sm:text-sm text-rex-text">
-            <code>{cmd}</code>
-          </pre>
-          <div className="border-t border-rex-border bg-rex-panel px-4 py-3 font-rex-mono text-xs text-rex-text-muted space-y-1">
-            {CLI_SNIPPET.map((line) => (
-              <div key={line}>
-                <span className="text-rex-blue mr-2">$</span>
-                {line}
-              </div>
+          <ul className="space-y-1">
+            {CLI_SNIPPET.map((cmd) => (
+              <li key={cmd} className="rounded bg-[--rw-surface] px-3 py-1.5 font-mono text-xs text-[--rw-muted]">
+                $ {cmd}
+              </li>
             ))}
-          </div>
-        </div>
-      </div>
+          </ul>
+        </CardContent>
+      </Card>
 
-      {latestPosts.length > 0 && (
-        <div className="mt-16">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="font-rex-display text-2xl font-bold text-rex-text">
-              {copy.latestPostsTitle}
-            </h2>
-            <a
-              href={localeHref(locale, 'blog')}
-              className="inline-flex items-center gap-1 text-sm font-medium text-rex-blue hover:underline"
-            >
-              <span>{copy.ctaBlog}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            {latestPosts.map((post) => (
-              <a
-                key={post.slug}
-                href={localeHref(locale, `blog/${post.slug}`)}
-                className="group rounded-rex-md border border-rex-border bg-rex-panel p-5 transition-colors hover:border-rex-blue"
-              >
-                <div className="flex items-center gap-2 text-xs text-rex-text-muted">
-                  {post.date && <time dateTime={post.date}>{post.date}</time>}
-                  <span>·</span>
-                  <span>
-                    {post.readMinutes} {minReadLabel}
-                  </span>
+      <div className="space-y-4">
+        <h3 className="text-lg font-semibold text-[--rw-strong]">{copy.latestPostsTitle}</h3>
+        {latestPosts.map((post) => (
+          <a key={post.slug} href={localeHref(locale, `/blog/${post.slug}`)} className="block">
+            <Card className="transition-shadow hover:shadow-md">
+              <CardContent className="flex flex-col gap-2 p-4">
+                <div className="flex items-center gap-2">
+                  <Badge tone="danger">{post.category}</Badge>
+                  <span className="text-xs text-[--rw-muted]">{post.date}</span>
                 </div>
-                <h3 className="mt-2 font-rex-display text-base font-semibold text-rex-text group-hover:text-rex-blue">
-                  {post.title}
-                </h3>
-                {post.description && (
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-rex-text-muted">
-                    {post.description}
-                  </p>
-                )}
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+                <p className="font-medium text-[--rw-strong]">{post.title}</p>
+                <p className="text-sm text-[--rw-muted]">{post.description}</p>
+                <span className="flex items-center gap-1 text-xs text-[--rw-accent]">
+                  {post.readMinutes} {minReadLabel}
+                  <ArrowRight className="size-3" />
+                </span>
+              </CardContent>
+            </Card>
+          </a>
+        ))}
+      </div>
     </section>
   );
 }
