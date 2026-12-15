@@ -1,49 +1,39 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Badge, Card, CardContent, CardHeader, CardTitle, CardDescription, Segmented } from "wild-ui"
-import type { HomeLocaleCopy } from "../../lib/site-types"
-
-type WorkflowMode = HomeLocaleCopy["workflowModes"][number]
+import { useState } from "react";
+import { Badge, Card, CardContent, CardHeader, CardTitle, CardDescription, Segmented } from "wild-ui";
+import type { HomeLocaleCopy } from "../../lib/site-types";
 
 export function WorkflowSwitcher({ eyebrow, title, desc, modes }: { eyebrow: string; title: string; desc: string; modes: HomeLocaleCopy["workflowModes"] }) {
-  const [activeId, setActiveId] = useState<string>(modes[0].id)
-  const activeMode: WorkflowMode = modes.find((m: WorkflowMode) => m.id === activeId)!
+  const [activeId, setActiveId] = useState<string>(modes[0].id);
+  const currentMode = modes.find((m) => m.id === activeId)!;
 
   return (
-    <section id="workflow" className="py-20">
-      <p className="text-sm font-semibold uppercase tracking-widest text-[var(--rw-accent)]">{eyebrow}</p>
-      <h2 className="mt-2 font-serif text-3xl md:text-4xl lg:text-5xl">{title}</h2>
-      <p className="mt-4 max-w-2xl text-lg text-[var(--rw-muted)]">{desc}</p>
+    <section id="workflow" className="wild-section">
+      <div className="wild-container">
+        <p className="wild-eyebrow">{eyebrow}</p>
+        <h2 className="wild-h2 mt-2">{title}</h2>
+        <p className="mt-3 mb-6 max-w-2xl text-[var(--rw-muted)]">{desc}</p>
 
-      <Segmented
-        label={eyebrow}
-        options={modes.map((m: WorkflowMode) => ({ value: m.id, label: m.label }))}
-        value={activeId}
-        onValueChange={setActiveId}
-      />
+        <Segmented label={eyebrow} options={modes.map(m => ({ value: m.id, label: m.label }))} value={activeId} onValueChange={(v) => setActiveId(v)} />
 
-      <Card className="mt-6 border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Badge>{activeMode.badge}</Badge>
-            <CardTitle>{activeMode.label}</CardTitle>
-          </div>
-          <CardDescription>{activeMode.summary}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {activeMode.steps.map((step: string, i: number) => (
-              <li key={i} className="flex items-start gap-3 rounded-lg border border-[var(--rw-border)] p-4">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--rw-accent)] text-sm font-bold text-white">
-                  {i + 1}
-                </span>
-                <span className="text-sm leading-relaxed">{step}</span>
-              </li>
+        <Card className="mt-6 border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
+          <CardHeader>
+            <CardTitle>{currentMode.label}</CardTitle>
+            <CardDescription>{currentMode.summary}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {currentMode.steps.map((step, i) => (
+              <div key={i} className="border border-[var(--rw-outline)] bg-[var(--rw-surface)] p-4">
+                <div className="flex items-center gap-2">
+                  <Badge>{i + 1}</Badge>
+                  <span className="font-medium">{step}</span>
+                </div>
+              </div>
             ))}
-          </ol>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
     </section>
-  )
+  );
 }

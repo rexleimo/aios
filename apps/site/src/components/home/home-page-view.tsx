@@ -11,13 +11,7 @@ import { ConsoleShowcase } from './console-showcase';
 import { WorkflowSwitcher } from './workflow-switcher';
 import { InstallSection } from './install-section';
 
-interface HomePageViewProps {
-  locale: Locale;
-  version: string;
-  latestPosts: BlogSummary[];
-}
-
-export function HomePageView({ locale, version, latestPosts }: HomePageViewProps) {
+export function HomePageView({ locale, version, latestPosts }: { locale: Locale; version: string; latestPosts: BlogSummary[] }) {
   const copy = HOME_COPY[locale];
   const t = UI_STRINGS[locale];
 
@@ -26,34 +20,25 @@ export function HomePageView({ locale, version, latestPosts }: HomePageViewProps
       <SiteHeader locale={locale} version={version} />
       <main>
         <HeroSection locale={locale} version={version} copy={copy} />
-
-        <section className="mx-auto max-w-6xl px-4 py-16">
-          <p className="text-center text-sm font-semibold uppercase tracking-wide text-[var(--rw-muted)]">
-            {copy.capabilitiesEyebrow}
-          </p>
-          <h2 className="mb-10 text-center text-3xl font-bold text-[var(--rw-ink)]">
-            {copy.capabilitiesTitle}
-          </h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {copy.capabilities.map((cap, i) => (
-              <Card
-                key={i}
-                className="border border-[var(--rw-outline)] bg-[var(--rw-paper)]"
-              >
-                <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <Badge tone="neutral">{`0${i + 1}`}</Badge>
-                  </div>
-                  <CardTitle>{cap.title}</CardTitle>
-                  <CardDescription>{cap.desc}</CardDescription>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </section>
-
         <ConsoleShowcase eyebrow={copy.consoleEyebrow} title={copy.consoleTitle} desc={copy.consoleDesc} tabs={copy.consoleTabs} />
         <WorkflowSwitcher eyebrow={copy.workflowEyebrow} title={copy.workflowTitle} desc={copy.workflowDesc} modes={copy.workflowModes} />
+        <section className="wild-section">
+          <div className="wild-container">
+            <p className="wild-eyebrow text-center">{copy.capabilitiesEyebrow}</p>
+            <h2 className="wild-h2 mt-2 mb-10 text-center">{copy.capabilitiesTitle}</h2>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {copy.capabilities.map((cap, i) => (
+                <Card key={cap.title} className="border-2 border-[var(--rw-outline)] bg-[var(--rw-paper)]">
+                  <CardHeader>
+                    <Badge tone="neutral">0{i + 1}</Badge>
+                    <CardTitle>{cap.title}</CardTitle>
+                    <CardDescription>{cap.desc}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
         <InstallSection locale={locale} copy={copy} latestPosts={latestPosts} copyLabel={t.copy} copiedLabel={t.copied} minReadLabel={t.minRead} />
       </main>
       <SiteFooter locale={locale} version={version} />

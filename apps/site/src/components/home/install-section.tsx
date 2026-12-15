@@ -1,77 +1,117 @@
-'use client';
-import { useState } from 'react';
-import { Check, Copy, ArrowRight, Terminal } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Segmented } from 'wild-ui';
-import { INSTALL_COMMANDS } from '../../lib/home-copy';
-import { localeHref } from '../../lib/site-config';
-import type { BlogSummary, HomeLocaleCopy, Locale } from '../../lib/site-types';
+"use client";
 
-const CLI_SNIPPET = ['aios init --all', 'aios doctor', 'aios memo search "workflow"', 'aios team dispatch --dry-run'] as const;
+import { useState } from "react";
+import { Check, Copy, ArrowRight, Terminal } from "lucide-react";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Segmented } from "wild-ui";
+import { INSTALL_COMMANDS } from "../../lib/home-copy";
+import { localeHref } from "../../lib/site-config";
+import type { BlogSummary, HomeLocaleCopy, Locale } from "../../lib/site-types";
 
-export function InstallSection({ locale, copy, latestPosts, copyLabel, copiedLabel, minReadLabel }: { locale: Locale; copy: HomeLocaleCopy; latestPosts: BlogSummary[]; copyLabel: string; copiedLabel: string; minReadLabel: string }) {
-  const [tab, setTab] = useState<'unix' | 'windows'>('unix');
+const CLI_SNIPPET = [
+  "aios init --all",
+  "aios doctor",
+  'aios memo search "workflow"',
+  "aios team dispatch --dry-run",
+] as const;
+
+export function InstallSection({
+  locale,
+  copy,
+  latestPosts,
+  copyLabel,
+  copiedLabel,
+  minReadLabel,
+}: {
+  locale: Locale;
+  copy: HomeLocaleCopy;
+  latestPosts: BlogSummary[];
+  copyLabel: string;
+  copiedLabel: string;
+  minReadLabel: string;
+}) {
+  const [os, setOs] = useState<"unix" | "windows">("unix");
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(INSTALL_COMMANDS[tab]);
+  const handleCopy = () => {
+    navigator.clipboard.writeText(CLI_SNIPPET.join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <section className="grid gap-8 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-[--rw-strong]">
-            <Terminal className="size-5" />
-            {copy.installTitle}
-          </CardTitle>
-          <CardDescription className="text-[--rw-muted]">{copy.installDesc}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Segmented
-            label="OS"
-            options={[{ value: 'unix', label: 'macOS / Linux' }, { value: 'windows', label: 'Windows' }]}
-            value={tab}
-            onValueChange={(v) => setTab(v as 'unix' | 'windows')}
-          />
-          <div className="relative rounded-lg bg-[--rw-recessed] p-4">
-            <pre className="overflow-x-auto text-sm text-[--rw-ink]">{INSTALL_COMMANDS[tab]}</pre>
-            <Button size="sm" variant="ghost" className="absolute top-2 right-2" onClick={handleCopy}>
-              {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
-              <span className="sr-only">{copied ? copiedLabel : copyLabel}</span>
-            </Button>
-          </div>
-          <ul className="space-y-1">
-            {CLI_SNIPPET.map((cmd) => (
-              <li key={cmd} className="rounded bg-[--rw-surface] px-3 py-1.5 font-mono text-xs text-[--rw-muted]">
-                $ {cmd}
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+    <section id="install" className="wild-section border-b-0">
+      <div className="wild-container grid gap-8 lg:grid-cols-2 items-start">
+        <Card className="border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
+          <CardHeader>
+            <p className="wild-eyebrow">{copy.installEyebrow}</p>
+            <CardTitle as="h2" className="wild-h2">
+              {copy.installTitle}
+            </CardTitle>
+            <CardDescription>{copy.installDesc}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Segmented
+              value={os}
+              label="OS" onValueChange={(v: string) => setOs(v as "unix" | "windows")}
+              options={[
+                { value: "unix", label: "Unix / macOS" },
+                { value: "windows", label: "Windows" },
+              ]}
+            />
+            <div className="mt-4 relative">
+              <pre className="bg-[var(--rw-recessed)] border border-[var(--rw-outline)] p-4 rounded-lg text-sm overflow-x-auto font-mono leading-relaxed">
+                {CLI_SNIPPET.map((cmd) => (
+                  <div key={cmd} className="flex items-center gap-2">
+                    <Terminal size={14} className="shrink-0 opacity-50" />
+                    <span>{cmd}</span>
+                  </div>
+                ))}
+              </pre>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleCopy}
+                className="absolute top-2 right-2"
+              >
+                {copied ? (
+                  <>
+                    <Check size={14} /> {copiedLabel}
+                  </>
+                ) : (
+                  <>
+                    <Copy size={14} /> {copyLabel}
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-[--rw-strong]">{copy.latestPostsTitle}</h3>
-        {latestPosts.map((post) => (
-          <a key={post.slug} href={localeHref(locale, `/blog/${post.slug}`)} className="block">
-            <Card className="transition-shadow hover:shadow-md">
-              <CardContent className="flex flex-col gap-2 p-4">
-                <div className="flex items-center gap-2">
-                  <Badge tone="danger">{post.category}</Badge>
-                  <span className="text-xs text-[--rw-muted]">{post.date}</span>
-                </div>
-                <p className="font-medium text-[--rw-strong]">{post.title}</p>
-                <p className="text-sm text-[--rw-muted]">{post.description}</p>
-                <span className="flex items-center gap-1 text-xs text-[--rw-accent]">
-                  {post.readMinutes} {minReadLabel}
-                  <ArrowRight className="size-3" />
-                </span>
-              </CardContent>
-            </Card>
-          </a>
-        ))}
+        <div>
+          <h3 className="wild-h2 mb-4">{copy.latestPostsTitle}</h3>
+          <div className="grid gap-4">
+            {latestPosts.map((post) => (
+              <a
+                key={post.slug}
+                href={localeHref(locale, `blog/${post.slug}`)}
+                className="block"
+              >
+                <Card className="hover:border-[var(--rw-strong)] transition-colors">
+                  <CardContent className="flex items-start justify-between gap-4">
+                    <div>
+                      <Badge tone="danger">{post.category}</Badge>
+                      <p className="mt-2 font-semibold">{post.title}</p>
+                      <span className="wild-meta">
+                        {post.date} · {post.readMinutes} {minReadLabel}
+                      </span>
+                    </div>
+                    <ArrowRight size={16} className="shrink-0 mt-1 opacity-50" />
+                  </CardContent>
+                </Card>
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

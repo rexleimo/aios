@@ -1,4 +1,5 @@
 'use client';
+
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, CardTitle, CardDescription } from 'wild-ui';
@@ -9,42 +10,46 @@ import { TocRail } from './toc-rail';
 import { ProseContent } from './prose-content';
 
 export function BlogPostView({ locale, post, related }: { locale: Locale; post: BlogItem; related: BlogSummary[] }) {
-  const [focus, setFocus] = useState(false);
   const t = UI_STRINGS[locale];
+  const [focus, setFocus] = useState(false);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <nav className="mb-6 flex items-center gap-2 text-sm text-[var(--rw-muted)]">
-        <a href={localeHref(locale, 'home')} className="hover:text-[var(--rw-accent)]">{t.home}</a>
+    <main className="wild-container py-10">
+      <nav className="wild-meta mb-6 flex items-center gap-2">
+        <a href={localeHref(locale)}>{t.home}</a>
         <span>/</span>
-        <a href={localeHref(locale, 'blog')} className="hover:text-[var(--rw-accent)]">{t.blog}</a>
+        <a href={localeHref(locale, 'blog')}>{t.blog}</a>
         <span>/</span>
-        <span className="text-[var(--rw-ink)]">{post.title}</span>
+        <span>{post.title}</span>
       </nav>
 
-      <Button render={<a href={localeHref(locale, 'blog')} />} variant="ghost" className="mb-6 gap-2">
-        <ArrowLeft size={16} />
+      <Button variant="outline" size="sm" render={<a href={localeHref(locale, 'blog')} />}>
+        <ArrowLeft className="mr-1 h-4 w-4" />
         {t.backToBlog}
       </Button>
 
-      <div className={`grid gap-8 ${!focus ? 'lg:grid-cols-[1fr_240px]' : ''}`}>
-        <article className="rounded-lg border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)] p-6">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Badge tone="danger">{post.category}</Badge>
-            <time className="text-sm text-[var(--rw-muted)]">{post.date}</time>
-          </div>
+      <div className={focus ? 'mx-auto max-w-3xl' : 'grid gap-8 items-start lg:grid-cols-[minmax(0,1fr)_240px]'}>
+        <article className="wild-article min-w-0">
+          {post.category && (
+            <Badge tone="neutral">{post.category}</Badge>
+          )}
+          <time className="wild-meta">{post.date}</time>
+          <h1 className="wild-h1 mt-3 mb-4">{post.title}</h1>
 
-          <h1 className="mb-6 font-serif text-3xl font-bold text-[var(--rw-strong)]">
-            {post.title}
-          </h1>
+          {post.tags.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {post.tags.map((tag) => (
+                <Badge key={tag} tone="neutral">{tag}</Badge>
+              ))}
+            </div>
+          )}
 
-          <div className="mb-6 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <Badge key={tag} tone="neutral">{tag}</Badge>
-            ))}
-          </div>
-
-          <ReadingToolbar locale={locale} readMinutes={post.readMinutes} focus={focus} onToggleFocus={() => setFocus((v) => !v)} />
+          <ReadingToolbar
+            locale={locale}
+            readMinutes={post.readMinutes}
+            focus={focus}
+            onToggleFocus={() => setFocus((v) => !v)}
+          />
 
           <ProseContent html={post.html} copyLabel={t.copy} copiedLabel={t.copied} />
         </article>
@@ -56,23 +61,21 @@ export function BlogPostView({ locale, post, related }: { locale: Locale; post: 
 
       {related.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 text-xl font-semibold text-[var(--rw-strong)]">{t.relatedPosts}</h2>
+          <h2 className="wild-h2 mb-4">{t.relatedPosts}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((item) => (
-              <Card key={item.slug} className="border border-[var(--rw-outline)] bg-[var(--rw-paper)]">
+              <Card key={item.slug}>
                 <CardHeader>
-                  <CardTitle className="text-base text-[var(--rw-ink)]">
-                    <a href={localeHref(locale, `blog/${item.slug}`)} className="hover:text-[var(--rw-accent)]">
-                      {item.title}
-                    </a>
+                  <CardTitle>
+                    <a href={localeHref(locale, 'blog/' + item.slug)}>{item.title}</a>
                   </CardTitle>
-                  <CardDescription className="text-sm text-[var(--rw-muted)]">{item.date}</CardDescription>
+                  <CardDescription>{item.description}</CardDescription>
                 </CardHeader>
               </Card>
             ))}
           </div>
         </section>
       )}
-    </div>
+    </main>
   );
 }

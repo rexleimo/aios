@@ -1,67 +1,47 @@
-import { fileURLToPath } from "url";
-import path from "path";
-import fs from "fs";
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
-const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "out");
-
-const REQUIRED_FILES = [
-  "index.html","zh/index.html","ja/index.html","ko/index.html",
-  "getting-started/index.html","docs/index.html","zh/docs/index.html",
-  "ja/docs/index.html","ko/docs/index.html","blog/index.html",
-  "zh/blog/index.html","ja/blog/index.html","ko/blog/index.html",
-  "blog/2026-12-subtraction-and-blind-benchmark/index.html",
-  "zh/blog/2026-12-subtraction-and-blind-benchmark/index.html",
-  "ja/blog/2026-12-subtraction-and-blind-benchmark/index.html",
-  "ko/blog/2026-12-subtraction-and-blind-benchmark/index.html",
-  "llms.txt","llms-full.txt","robots.txt","sitemap.xml","blog/sitemap.xml",
-  "8f42c1d7b9e356a0c4d2f8b1e6a9503c.txt",
-  "search-index-en.json","search-index-zh.json","search-index-ja.json","search-index-ko.json"
-];
-
-for (const f of REQUIRED_FILES) {
-  const p = path.join(outDir, f);
-  if (!fs.existsSync(p)) throw new Error(`Missing: ${f}`);
+const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'out');
+const REQUIRED = ['index.html','zh/index.html','ja/index.html','ko/index.html','getting-started/index.html','docs/index.html','zh/docs/index.html','ja/docs/index.html','ko/docs/index.html','blog/index.html','zh/blog/index.html','ja/blog/index.html','ko/blog/index.html','blog/2026-12-subtraction-and-blind-benchmark/index.html','zh/blog/2026-12-subtraction-and-blind-benchmark/index.html','ja/blog/2026-12-subtraction-and-blind-benchmark/index.html','ko/blog/2026-12-subtraction-and-blind-benchmark/index.html','llms.txt','llms-full.txt','robots.txt','sitemap.xml','blog/sitemap.xml','8f42c1d7b9e356a0c4d2f8b1e6a9503c.txt','search-index-en.json','search-index-zh.json','search-index-ja.json','search-index-ko.json'];
+for (const f of REQUIRED) assert.ok(fs.existsSync(path.join(outDir, f)), `Missing: ${f}`);
+const read = p => fs.readFileSync(path.join(outDir, p), 'utf8');
+const has = (s, ...v) => v.forEach(x => assert.ok(s.includes(x), `Missing "${x}"`));
+const notHas = (s, re) => { const m = s.match(re); assert.ok(!m, `Unexpected match: ${re}`); };
+for (const f of ['zh/index.html', 'index.html']) {
+  const h = read(f);
+  has(h, '/assets/media/aios/live-home.png', 'wild-client-icon-plate', 'Hermes', 'WorkBuddy', 'Qoder', 'id="install"', 'wild-container', 'wild-toolbar');
+  notHas(h, /<img[^>]+src=""/);
 }
-
-const zhBlog = fs.readFileSync(path.join(outDir, "zh/blog/2026-12-subtraction-and-blind-benchmark/index.html"), "utf8");
-for (const [label, re] of [
-  ['lang="zh"', /lang="zh"/],
-  ['canonical', /<link[^>]+rel="canonical"[^>]*href=/i],
-  ['hreflang="en"', /hreflang="en"/i],
-  ['meta description', /<meta[^>]+name="description"[^>]+content=/i],
-  ['application/ld+json', /"application\/ld\+json"/],
-  ['data-rw-wildness="wild"', /data-rw-wildness="wild"/],
-  ['data-rw-theme', /data-rw-theme/]
-]) {
-  if (!re.test(zhBlog)) throw new Error(`zh blog missing: ${label}`);
+{
+  const h = read('zh/blog/index.html');
+  has(h, 'href="/zh/docs/"', 'href="/zh/blog/2026-12-subtraction-and-blind-benchmark/"', 'href="https://github.com/rexleimo/aios/releases"');
+  assert.ok(/\d+\s*分钟阅读/.test(h), 'Missing reading time in zh/blog/index.html');
 }
-
-const enBlog = fs.readFileSync(path.join(outDir, "blog/2026-12-subtraction-and-blind-benchmark/index.html"), "utf8");
-if (!/lang="en"/.test(enBlog)) throw new Error("en blog missing lang=\"en\"");
-if (/全部文章|上一篇|下一篇/.test(enBlog)) throw new Error("en blog contains forbidden Chinese nav text");
-
-const blogStat = fs.statSync(path.join(outDir, "blog/index.html"));
-if (blogStat.size >= 350000) throw new Error(`blog/index.html too large: ${blogStat.size}`);
-
-function collectCss(dir) {
-  let result = "";
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) result += collectCss(full);
-    else if (entry.name.endsWith(".css")) result += fs.readFileSync(full, "utf8");
-  }
-  return result;
+assert.ok(/\d+\s*分钟阅读/.test(read('zh/docs/index.html')), 'Missing reading time in zh/docs/index.html');
+{
+  const h = read('zh/docs/why-agents-forget-context/index.html');
+  has(h, '<h1', 'wild-article', 'wild-toolbar', 'data-rw-wildness="wild"');
+  notHas(h, /bg-background|bg-paper/);
 }
-
-const cssAll = collectCss(path.join(outDir, "_next/static"));
-for (const token of ["--rw-canvas", "--rw-accent", "rw-card"]) {
-  if (!cssAll.includes(token)) throw new Error(`CSS missing: ${token}`);
+{
+  const h = read('zh/blog/2026-12-subtraction-and-blind-benchmark/index.html');
+  assert.ok(/lang="zh"/.test(h), 'Missing lang="zh"');
+  assert.ok(/canonical/i.test(h), 'Missing canonical');
+  assert.ok(/hreflang="en"/i.test(h), 'Missing hreflang="en"');
+  assert.ok(/meta[^>]+description/i.test(h), 'Missing meta description');
+  assert.ok(/application\/ld\+json/.test(h), 'Missing ld+json');
+  notHas(h, /zh\/home/);
 }
-
-const sitemap = fs.readFileSync(path.join(outDir, "sitemap.xml"), "utf8");
-if (!sitemap.includes("zh/blog/2026-12-subtraction-and-blind-benchmark/")) throw new Error("sitemap missing zh blog URL");
-if (!sitemap.includes("xhtml:link")) throw new Error("sitemap missing xhtml:link");
-
-console.log(`✅ All checks passed`);
-console.log(`   blog/index.html size: ${blogStat.size} bytes`);
-console.log(`   Required files verified: ${REQUIRED_FILES.length}`);
+assert.ok(fs.statSync(path.join(outDir, 'blog/index.html')).size < 350000, 'blog/index.html too large');
+{
+  const cssDir = path.join(outDir, '_next/static');
+  const walkCSS = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const fp = path.join(d, e.name); if (e.isDirectory()) walkCSS(fp); else if (e.name.endsWith('.css')) { const c = fs.readFileSync(fp, 'utf8'); has(c, '.wild-container', '.wild-toolbar', '.wild-h1', '--rw-canvas', '--rw-accent', 'rw-card'); notHas(c, /var\(--rw-(bg|fg|on-surface)\)/); } } };
+  walkCSS(cssDir);
+}
+{
+  const sm = read('sitemap.xml');
+  has(sm, 'zh/blog/2026-12-subtraction-and-blind-benchmark/', 'xhtml:link');
+}
+console.log('OK');

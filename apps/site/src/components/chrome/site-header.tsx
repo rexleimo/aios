@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Menu, Github } from "lucide-react";
-import { Badge, Button, Drawer, IconButton } from "wild-ui";
+import { Badge, Drawer, IconButton } from "wild-ui";
 import { ThemeToggle } from "./theme-toggle";
 import { LangSwitcher } from "./lang-switcher";
 import { SearchDialog } from "./search-dialog";
@@ -31,63 +31,89 @@ export function SiteHeader({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-        <a href={localeHref(locale)} className="flex items-center gap-2 font-bold text-lg">
-          <img src="/assets/media/aios/mark.png" alt="AIOS" className="h-8 w-8" />
-          AIOS
-          <Badge tone="danger">v{version}</Badge>
-        </a>
-
-        <nav className="hidden md:flex items-center gap-6">
-          {navLinks.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              className="text-sm font-medium hover:underline"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <SearchDialog locale={locale} />
-          <LangSwitcher locale={locale} suffix={suffix} availableLocales={availableLocales} />
-          <ThemeToggle locale={locale} />
-          <IconButton
-            aria-label="GitHub"
-            render={
-              <a href="https://github.com/rexleimo/aios" target="_blank" rel="noreferrer" />
-            }
+    <>
+      <header className="sticky top-0 z-40 border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
+        <div className="wild-container flex min-h-16 items-center justify-between gap-4 py-2">
+          <a
+            href={localeHref(locale)}
+            className="flex items-center gap-2.5 font-bold text-lg text-[var(--rw-strong)]"
           >
-            <Github size={20} />
-          </IconButton>
-          <IconButton aria-label="Open menu" className="md:hidden" onClick={() => setOpen(true)}>
-            <Menu size={20} />
-          </IconButton>
-        </div>
-      </div>
+            <img
+              src="/assets/media/aios/mark.png"
+              alt="AIOS"
+              className="h-7 w-7 border border-[var(--rw-strong)]"
+            />
+            <span>AIOS</span>
+            <Badge tone="danger">v{version}</Badge>
+          </a>
 
-      <Drawer.Root open={open} onOpenChange={setOpen}>
-        <Drawer.Content>
-          <Drawer.Header>
-            <Drawer.Title>Navigation</Drawer.Title>
-          </Drawer.Header>
-          <nav className="flex flex-col gap-4 p-4">
+          <nav className="hidden md:flex items-center gap-6">
             {navLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
-                className="text-base font-medium hover:underline"
-                onClick={() => setOpen(false)}
+                className="font-mono text-xs uppercase tracking-wider text-[var(--rw-ink)] hover:text-[var(--rw-accent)]"
               >
                 {link.label}
               </a>
             ))}
           </nav>
+
+          <div className="wild-toolbar">
+            <SearchDialog locale={locale} />
+            <LangSwitcher
+              locale={locale}
+              suffix={suffix}
+              availableLocales={availableLocales}
+            />
+            <ThemeToggle locale={locale} />
+            <IconButton
+              variant="outline"
+              size="icon"
+              aria-label="GitHub"
+              render={
+                <a
+                  href="https://github.com/rexleimo/aios"
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              }
+            >
+              <Github className="h-4 w-4" />
+            </IconButton>
+            <IconButton
+              variant="outline"
+              size="icon"
+              aria-label="Menu"
+              className="md:hidden"
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="h-4 w-4" />
+            </IconButton>
+          </div>
+        </div>
+      </header>
+
+      <Drawer.Root open={open} onOpenChange={setOpen}>
+        <Drawer.Content>
+          <Drawer.Header>
+            <Drawer.Title>{t.docs}</Drawer.Title>
+          </Drawer.Header>
+          <Drawer.Body>
+            <nav className="flex flex-col gap-3">
+              {navLinks.map((link) => (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+          </Drawer.Body>
         </Drawer.Content>
       </Drawer.Root>
-    </header>
+    </>
   );
 }
