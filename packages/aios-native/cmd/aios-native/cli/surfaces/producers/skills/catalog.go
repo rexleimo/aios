@@ -24,9 +24,9 @@ type CatalogEntry struct {
 }
 
 type entry struct {
-	name, relative, source, generated          string
-	clients, scopes                            []string
-	targets                                    map[string]string
+	name, relative, source, generated                string
+	clients, scopes                                  []string
+	targets                                          map[string]string
 	hasDefaultInstall, defaultGlobal, defaultProject bool
 }
 type catalog struct {

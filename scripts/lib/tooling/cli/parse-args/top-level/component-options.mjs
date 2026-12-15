@@ -7,7 +7,6 @@ import {
   normalizeSkillNames,
   normalizeSkillScope,
   normalizeTokenProfile,
-  normalizeRexProjectionMode,
   normalizeWrapMode,
   takeValue,
 } from '../shared.mjs';
