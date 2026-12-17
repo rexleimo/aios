@@ -48,8 +48,8 @@ export function normalizeTokenProfile(raw = 'balanced') {
   return normalizeEnum(raw, 'balanced', TOKEN_PROFILE_NAMES, '--token-profile');
 }
 
-export function normalizeRexProjectionMode(raw = 'entry-only') {
-  return normalizeEnum(raw, 'entry-only', REX_PROJECTION_MODE_NAMES, '--rex-projection-mode');
+export function normalizeRexProjectionMode(raw = 'full') {
+  return normalizeEnum(raw, 'full', REX_PROJECTION_MODE_NAMES, '--rex-projection-mode');
 }
 
 // 纯函数：支持数组或逗号分隔输入，去重后保留用户声明的技能顺序。

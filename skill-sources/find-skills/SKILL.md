@@ -6,7 +6,7 @@ installCatalogName: find-skills
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: false
+  global: true
   project: false
 tags: [general, discovery]
 repoTargets: [codex, claude, gemini, opencode, hermes, agents, workbuddy, pi, zcode, qoder]

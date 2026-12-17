@@ -21,6 +21,15 @@ const CLIENT_SKILL_ROOTS = Object.freeze(Object.fromEntries(
   ALL_CLIENTS.map((client) => [client, CLIENT_DEFINITIONS[client].projectSkillRoot]),
 ));
 
+async function assertDefaultWorkflow(root, client) {
+  const workflow = await readFile(path.join(root, 'rex-workflow', 'SKILL.md'), 'utf8');
+  assert.match(workflow, /rex-harness CLI/u, `${client} should receive rex-workflow`);
+  for (const name of ['rex-planning', 'rex-debug', 'rex-implement', 'rex-tdd', 'rex-code-review']) {
+    const content = await readFile(path.join(root, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes(`name: ${name}`), `${client} missing provider ${name}`);
+  }
+}
+
 test('Rex projection selection matches every supported AIOS client', () => {
   assert.deepEqual(resolveRexProjectionClients('all'), [...ALL_CLIENTS]);
   assert.deepEqual(resolveRexProjectionClients('grok'), ['grok']);
@@ -30,7 +39,7 @@ test('Rex projection selection matches every supported AIOS client', () => {
   }
 });
 
-test('Rex projects its workflow entry into every requested native client skill root', async () => {
+test('Rex projects its workflow entry and providers into every requested native client skill root', async () => {
   const rootDir = path.resolve('.');
   const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'aios-rex-projection-'));
   try {
@@ -44,9 +53,7 @@ test('Rex projects its workflow entry into every requested native client skill r
     assert.equal(result.status, 'installed');
     assert.deepEqual(result.clients, Object.keys(CLIENT_SKILL_ROOTS));
     for (const [client, skillRoot] of Object.entries(CLIENT_SKILL_ROOTS)) {
-      const workflowPath = path.join(projectRoot, skillRoot, 'rex-workflow', 'SKILL.md');
-      const workflow = await readFile(workflowPath, 'utf8');
-      assert.match(workflow, /rex-harness CLI/u, `${client} should receive rex-workflow`);
+      await assertDefaultWorkflow(path.join(projectRoot, skillRoot), client);
     }
   } finally {
     await rm(projectRoot, { recursive: true, force: true });
@@ -72,9 +79,7 @@ test('Rex projects to every client global discovery root when global scope is se
 
     assert.equal(result.status, 'installed');
     for (const client of Object.keys(CLIENT_SKILL_ROOTS)) {
-      const workflowPath = path.join(homeMap[client], 'skills', 'rex-workflow', 'SKILL.md');
-      const workflow = await readFile(workflowPath, 'utf8');
-      assert.match(workflow, /rex-harness CLI/u, `${client} should receive a global Rex workflow projection`);
+      await assertDefaultWorkflow(path.join(homeMap[client], 'skills'), client);
     }
   } finally {
     await rm(fixtureRoot, { recursive: true, force: true });

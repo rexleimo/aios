@@ -114,7 +114,7 @@ type Plan struct {
 
 func buildPreview(command string, o Options) string {
 	args := []string{"aios " + command + " --components", strings.Join(o.Components, ","), "--mode", o.WrapMode, "--client", o.Client, "--scope", o.Scope, "--install-mode", o.InstallMode, "--token-profile", o.TokenProfile}
-	defaultRexMode := "entry-only"
+	defaultRexMode := "full"
 	if command == "update" {
 		defaultRexMode = "auto"
 	}

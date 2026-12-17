@@ -7,7 +7,7 @@ export function createDefaultSetupOptions() {
     installMode: 'copy',
     skills: [],
     tokenProfile: 'balanced',
-    rexProjectionMode: 'entry-only',
+    rexProjectionMode: 'full',
     adoptLegacySuperpowers: false,
     applyClientCostSettings: false,
     skipPlaywrightInstall: false,

@@ -151,7 +151,7 @@ func TestRuntimeAuthenticationAndPreviewHaveNoProjectionSideEffects(t *testing.T
 func TestEntryOnlyModeProjectsOnlyRexWorkflowAndPrunesSecondaries(t *testing.T) {
 	service, roots := fixture(t)
 	ctx := context.Background()
-	full, err := service.InstallSelected(ctx, l.Options{Client: "codex", Scope: "project", RexProjectionMode: "full"}, []string{"codex"})
+	full, err := service.InstallSelected(ctx, l.Options{Client: "codex", Scope: "project"}, []string{"codex"})
 	if err != nil {
 		t.Fatal(err)
 	}

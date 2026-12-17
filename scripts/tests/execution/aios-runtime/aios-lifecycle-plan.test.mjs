@@ -490,7 +490,7 @@ test('runUpdate browser flow does not block lifecycle when browser-use runtime i
   assert.match(logs.join('\n'), /aios internal browser doctor --fix/);
 });
 
-test('runSetup defaults Rex projection mode to entry-only and honors explicit full', async (t) => {
+test('runSetup defaults Rex projection mode to full and honors explicit entry-only', async (t) => {
   const rootDir = await setupRoot(t);
   const projectRoot = path.join(rootDir, 'project');
   const calls = [];
@@ -509,12 +509,12 @@ test('runSetup defaults Rex projection mode to entry-only and honors explicit fu
       installRexClientProjections: async (options) => { calls.push(options); },
     },
   });
-  assert.equal(calls[0].mode, 'entry-only');
+  assert.equal(calls[0].mode, 'full');
 
   await runSetup({
     components: ['skills'],
     client: 'codex',
-    rexProjectionMode: 'full',
+    rexProjectionMode: 'entry-only',
     skipDoctor: true,
     force: true,
   }, {
@@ -526,8 +526,8 @@ test('runSetup defaults Rex projection mode to entry-only and honors explicit fu
       installRexClientProjections: async (options) => { calls.push(options); },
     },
   });
-  assert.equal(calls[1].mode, 'full');
-  assert.match(planSetup({ rexProjectionMode: 'full' }).preview, /--rex-projection-mode full/);
+  assert.equal(calls[1].mode, 'entry-only');
+  assert.match(planSetup({ rexProjectionMode: 'entry-only' }).preview, /--rex-projection-mode entry-only/);
 });
 
 test('runUpdate defaults Rex projection mode to auto and honors explicit entry-only', async () => {

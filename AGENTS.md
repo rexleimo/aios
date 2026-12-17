@@ -297,8 +297,10 @@ earlier task. Do not inject a fixed skill chain at startup.
 
 ## Explicit Declaration Protocol
 
-The workflow core never guesses semantics from keywords; declare what you want
-so the policy, routing, and work-item machinery can act on it:
+For ordinary requests, use the task and project rules to select the relevant
+skill and declare intent yourself. Do not require users to name a skill or
+type a slash command. Respect explicit overrides. The workflow core never
+guesses semantics from keywords.
 
 - Workflow commands: prefix a request with `/plan`, `/implement`, `/single`,
   `/review`, `/debug`, `/spec`, `/grill`, `/tickets`, `/team`, or `/harness`
@@ -313,16 +315,12 @@ so the policy, routing, and work-item machinery can act on it:
 - Model routing: declare `task-type` explicitly; without a declaration the
   router returns the neutral `general` default instead of guessing.
 
-**How to trigger:** when you (the model) judge that a turn needs a specific
-disposition, do not describe it in prose and expect the harness to infer it —
-the harness only reads declarations. Two concrete channels:
-
-1. Reply with a workflow command prefix (`/plan`, `/single`, `/read-only`,
-   `/review`, `/debug`, `/team`, `/harness`, ...) so the next policy evaluation
-   picks it up, or
-2. Call the AIOS MCP tool `aios_plan_auto_gate` with the `explicitIntent`
-   field set (e.g. `read-only`, `implement`, `plan`, `review`, `debug`,
-   `team`, `harness`) to declare the disposition for the current turn.
+When a workflow decision is needed, reuse the current decision or declare
+intent for this turn. Use `aios_plan_auto_gate` with `explicitIntent`
+(e.g. `implement`, `plan`, `review`, `debug`). If MCP is unavailable, run
+`aios plan auto-gate --task "<task>" --explicit-intent <intent> --json`
+from the project root. Follow the returned decision and current Command.
+A slash command in your reply does not run the gate.
 
 For review, declare `explicitIntent: review` and `reviewDeclaration` with
 `scope: worktree`, `commit` + `target`, or `range` + `base` and `target`.
@@ -347,7 +345,8 @@ a new global phase or an extra approval step.
   Provider named by the current Command.
 - Before a cohesive code, workflow, or migration batch, use
   `pre-edit-safety-gate`. Before claiming changed behavior is complete, use
-  `verification-before-completion` and preserve concrete evidence.
+  `verification-before-completion` (or `verification-loop` when unavailable)
+  and preserve concrete evidence.
 - Proceed autonomously only with read-only inspection and reversible
   project-local work. Ask before destructive or hard-to-reverse operations,
   external side effects, publication, credential or permission changes, costs,
@@ -358,6 +357,18 @@ a new global phase or an extra approval step.
 Runtime context is pull-based: do not inject session history, handoffs, memory
 packets, personas, or router guides into ordinary startup prompts. Load only the
 specific state required by an explicit continuation or current task.
+
+At the start of project work or on resume, check project rules in
+`AGENTS.md` if not already loaded. Read the relevant local `skills/<name>/SKILL.md`
+when present, even if absent from the client catalog. Follow the project's
+workflow and approval steps. Keep simple inquiries direct.
+
+Recall prior decisions with a short project term via `memory_recall` or
+`aios memo search` from the project root. If missing or unrelated, verify
+the workspace and retry with a different term. On explicit resume, also
+check `aios session start --json`. Current instructions override old notes.
+Save verified corrections with `memory_write` or `aios memo add` and record
+milestones with `memory_checkpoint` when available. Omit private data.
 
 Treat prompts, code, logs, screenshots, tool output, and browser data as
 potentially outbound. Never expose secrets, credentials, cookies, private keys,

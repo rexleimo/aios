@@ -1280,7 +1280,22 @@ test('agents install fails on unmanaged conflicts before writing other targets',
   await assert.rejects(() => readFile(path.join(codexDir, 'rex-planner.toml'), 'utf8'));
 });
 
-test('default global skill install filters by defaultInstall, prunes stale managed non-defaults, and keeps user-owned skills', async () => {
+test('default global skill install delivers workflow skills from the real catalog', async () => {
+  for (const client of ['codex', 'claude', 'gemini', 'opencode']) {
+    const home = await makeTemp('aios-workflow-home-');
+    await installContextDbSkills({
+      rootDir: process.cwd(), client, homeMap: { [client]: home }, io: { log() {} },
+    });
+    for (const name of ['aios-project-system', 'aios-harness', 'aios-offload-recall', 'contextdb-autopilot',
+      'memo', 'find-skills', 'skill-constraints', 'pre-edit-safety-gate',
+      'implement-spec', 'retro', 'search-first', 'verification-loop', 'versioning-by-impact']) {
+      assert.ok(existsSync(path.join(home, 'skills', name, 'SKILL.md')), `${client} missing ${name}`);
+    }
+    assert.ok(!existsSync(path.join(home, 'skills', 'portrait-916')));
+  }
+});
+
+test('default global skill install filters by defaultInstall, retains opted-in managed skills, and keeps user-owned skills', async () => {
   const rootDir = await makeTemp('aios-skills-default-filter-');
   const codexHome = await makeTemp('aios-skills-default-home-');
   for (const name of ['core-skill', 'optin-skill', 'user-optin-skill']) {
@@ -1330,7 +1345,7 @@ test('default global skill install filters by defaultInstall, prunes stale manag
   await mkdir(userOwnedPath, { recursive: true });
   await writeFile(path.join(userOwnedPath, 'SKILL.md'), '# user custom\n', 'utf8');
 
-  // 2. Default global install installs core-skill, prunes AIOS-managed optin-skill, and keeps user-owned dir.
+  // 2. Default global install installs core-skill, retains AIOS-managed optin-skill, and keeps user-owned dir.
   const installLogs = [];
   await installContextDbSkills({
     rootDir,
@@ -1340,9 +1355,9 @@ test('default global skill install filters by defaultInstall, prunes stale manag
   });
 
   assert.equal(existsSync(path.join(codexHome, 'skills', 'core-skill', 'SKILL.md')), true);
-  assert.equal(existsSync(managedOptinPath), false);
+  assert.ok(existsSync(path.join(managedOptinPath, 'SKILL.md')));
   assert.equal(await readFile(path.join(userOwnedPath, 'SKILL.md'), 'utf8'), '# user custom\n');
-  assert.ok(installLogs.some((line) => line.includes('[prune] codex non-default skill removed (global): optin-skill')));
+  assert.ok(!installLogs.some((line) => line.includes('[prune]')));
 
   // 3. Doctor with default selection does not warn about uninstalled opt-in skills.
   const doctorLogs = [];

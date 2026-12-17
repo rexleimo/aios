@@ -284,12 +284,12 @@ func TestRexProjectionModeFlagAndDefaults(t *testing.T) {
 	}
 
 	setupDefault := runJSON("setup", "--dry-run", "--json")
-	if setupDefault.Options.RexProjectionMode != "entry-only" || strings.Contains(setupDefault.Preview, "--rex-projection-mode") {
+	if setupDefault.Options.RexProjectionMode != "full" || strings.Contains(setupDefault.Preview, "--rex-projection-mode") {
 		t.Fatalf("unexpected default setup plan: %+v", setupDefault)
 	}
-	setupFull := runJSON("setup", "--dry-run", "--json", "--rex-projection-mode", "full")
-	if setupFull.Options.RexProjectionMode != "full" || !strings.Contains(setupFull.Preview, "--rex-projection-mode full") {
-		t.Fatalf("unexpected full setup plan: %+v", setupFull)
+	setupEntry := runJSON("setup", "--dry-run", "--json", "--rex-projection-mode", "entry-only")
+	if setupEntry.Options.RexProjectionMode != "entry-only" || !strings.Contains(setupEntry.Preview, "--rex-projection-mode entry-only") {
+		t.Fatalf("unexpected entry-only setup plan: %+v", setupEntry)
 	}
 	updateDefault := runJSON("update", "--dry-run", "--json")
 	if updateDefault.Options.RexProjectionMode != "auto" || strings.Contains(updateDefault.Preview, "--rex-projection-mode") {

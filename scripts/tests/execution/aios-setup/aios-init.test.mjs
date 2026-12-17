@@ -66,7 +66,7 @@ test('init projects Rex workflow skills for the agents it initialized', async ()
   assert.equal(calls[0].projectRoot, '/tmp/aios-init-project');
   assert.deepEqual(calls[0].client, ['grok', 'hermes']);
   assert.equal(calls[0].scope, 'global');
-  assert.equal(calls[0].mode, 'entry-only');
+  assert.equal(calls[0].mode, 'full');
   assert.equal(calls[0].io, io);
   assert.equal(result.status, 'installed');
 });

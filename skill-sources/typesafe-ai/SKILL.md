@@ -3,7 +3,7 @@ installCatalogName: typesafe-ai
 clients: [claude, codex, opencode, hermes, grok, pi, gemini, workbuddy, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: false
+  global: true
   project: false
 tags: [aios, integration, typesafe-ai]
 repoTargets: [claude, codex, opencode, hermes, grok, pi, gemini, workbuddy, zcode, qoder, agents]

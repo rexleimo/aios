@@ -151,7 +151,7 @@ func TestDryRunAndCancellationCannotWrite(t *testing.T) {
 		t.Fatal("cancellation mutated")
 	}
 }
-func TestDefaultInstallFiltersNonDefaultSkillsAndPrunesManaged(t *testing.T) {
+func TestDefaultInstallFiltersNonDefaultSkillsAndPreservesManaged(t *testing.T) {
 	root := t.TempDir()
 	install := filepath.Join(root, "source")
 	project := filepath.Join(root, "project")
@@ -177,15 +177,15 @@ func TestDefaultInstallFiltersNonDefaultSkillsAndPrunesManaged(t *testing.T) {
 	userOptin := filepath.Join(codexHome, "skills/user-optin")
 	put(t, filepath.Join(userOptin, "SKILL.md"), "user custom\n")
 
-	// Default install should install core, prune managed optin, and keep unmanaged user-optin.
+	// Default install should install core, preserve managed optin, and keep unmanaged user-optin.
 	if err := service.Install(ctx, l.Options{Client: "codex", Scope: "global", InstallMode: "copy"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(codexHome, "skills/core/SKILL.md")); err != nil {
 		t.Fatalf("expected core skill installed: %v", err)
 	}
-	if _, err := os.Stat(managedOptin); !os.IsNotExist(err) {
-		t.Fatalf("expected managed non-default skill pruned, got err=%v", err)
+	if _, err := os.Stat(filepath.Join(managedOptin, "SKILL.md")); err != nil {
+		t.Fatalf("expected managed non-default skill preserved, got err=%v", err)
 	}
 	if got := read(t, filepath.Join(userOptin, "SKILL.md")); got != "user custom\n" {
 		t.Fatalf("unmanaged user skill altered: %q", got)

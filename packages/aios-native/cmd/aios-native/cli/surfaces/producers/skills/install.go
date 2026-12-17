@@ -106,14 +106,11 @@ func (s Service) run(ctx context.Context, o l.Options, remove, doctor bool) erro
 			return err
 		}
 		active := entries
-		var nonDefault []entry
 		if !remove && isDefaultSelection {
 			active = make([]entry, 0, len(entries))
 			for _, e := range entries {
 				if e.isDefault(o.Scope) {
 					active = append(active, e)
-				} else {
-					nonDefault = append(nonDefault, e)
 				}
 			}
 		}
@@ -128,14 +125,6 @@ func (s Service) run(ctx context.Context, o l.Options, remove, doctor bool) erro
 		if !remove && !doctor {
 			for _, e := range active {
 				if err = s.archiveRenamed(ctx, c, e, client, targetRoot, o); err != nil {
-					return err
-				}
-			}
-			for _, e := range nonDefault {
-				if err = ctx.Err(); err != nil {
-					return err
-				}
-				if err = s.pruneNonDefault(ctx, c, e, client, targetRoot, o); err != nil {
 					return err
 				}
 			}
@@ -233,21 +222,6 @@ func (s Service) inspectTargetOwnership(c catalog, e entry, client, target strin
 		}
 	}
 	return exists, owned, linked, legacyLinked, source, generated, nil
-}
-func (s Service) pruneNonDefault(ctx context.Context, c catalog, e entry, client, targetRoot string, o l.Options) error {
-	target := filepath.Join(targetRoot, e.name)
-	exists, owned, linked, legacyLinked, _, _, err := s.inspectTargetOwnership(c, e, client, target, o)
-	if err != nil || !exists {
-		return err
-	}
-	if owned || linked || legacyLinked {
-		store := files.Store{}
-		if err = store.RemoveTree(ctx, target); err != nil {
-			return err
-		}
-		s.log("[prune] %s non-default skill removed (%s): %s", client, o.Scope, e.name)
-	}
-	return nil
 }
 func (s Service) one(ctx context.Context, c catalog, e entry, client, targetRoot string, o l.Options, remove, doctor bool) error {
 	store := files.Store{}

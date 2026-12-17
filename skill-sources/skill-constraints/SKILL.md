@@ -6,7 +6,7 @@ installCatalogName: skill-constraints
 clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
-  global: false
+  global: true
   project: false
 tags: [general, safety]
 repoTargets: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]

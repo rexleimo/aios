@@ -1,10 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { removeManagedDirectory, removeManagedLink } from '../../../../foundation/platform/fs.mjs';
 import { resolveClientSelection } from '../../../../foundation/clients/registry.mjs';
 
-import { analyzeCatalogEntries, loadSkillsCatalog, resolveCatalogEntries, resolveTargetRoot, tryLoadSkillsSyncManifest } from '../catalog.mjs';
+import { loadSkillsCatalog, resolveCatalogEntries, resolveTargetRoot, tryLoadSkillsSyncManifest } from '../catalog.mjs';
 import {
   buildExpectedInstallMetadata,
   ensureLinkSourceAvailable,
@@ -53,19 +52,8 @@ export async function installContextDbSkills({
       manifest,
       defaultOnly: isDefaultSelection,
     });
-    const nonDefaultEntries = isDefaultSelection
-      ? analyzeCatalogEntries({
-        rootDir,
-        catalog,
-        clientName,
-        scope: normalizedScope,
-        selectedSkills: [],
-        manifest,
-        defaultOnly: false,
-      }).entries.filter((entry) => entry.defaultInstall?.[normalizedScope] !== true)
-      : [];
 
-    if (entries.length === 0 && nonDefaultEntries.length === 0) {
+    if (entries.length === 0) {
       io.log(`[warn] ${clientName} no catalog skills matched scope=${normalizedScope}.`);
       continue;
     }
@@ -74,7 +62,6 @@ export async function installContextDbSkills({
     let reused = 0;
     let replaced = 0;
     let skipped = 0;
-    let pruned = 0;
 
     for (const entry of entries) {
       const targetPath = path.join(targetRoot, entry.name);
@@ -165,32 +152,6 @@ export async function installContextDbSkills({
       });
     }
 
-    for (const entry of nonDefaultEntries) {
-      const targetPath = path.join(targetRoot, entry.name);
-      let exists = false;
-      try {
-        fs.lstatSync(targetPath);
-        exists = true;
-      } catch {
-        exists = false;
-      }
-      if (!exists) continue;
-      const removedManagedCopy = removeManagedDirectory(
-        targetPath,
-        (dir) => matchesManagedInstall(dir, entry, clientName, normalizedScope),
-      );
-      const removedManagedLink = !removedManagedCopy && removeManagedLink(targetPath, entry.linkSourcePath);
-      const removedLegacyLink = !removedManagedCopy && !removedManagedLink && isLegacyManagedLinkInstall(targetPath, entry);
-      if (removedLegacyLink) {
-        fs.rmSync(targetPath, { recursive: true, force: true });
-      }
-      if (removedManagedCopy || removedManagedLink || removedLegacyLink) {
-        io.log(`[prune] ${clientName} non-default skill removed (${normalizedScope}): ${entry.name}`);
-        pruned += 1;
-      }
-    }
-
-    const prunedSuffix = pruned > 0 ? ` pruned=${pruned}` : '';
-    io.log(`[done] ${clientName} skills scope=${normalizedScope} mode=${normalizedInstallMode} -> installed=${installed} reused=${reused} replaced=${replaced} skipped=${skipped}${prunedSuffix}`);
+    io.log(`[done] ${clientName} skills scope=${normalizedScope} mode=${normalizedInstallMode} -> installed=${installed} reused=${reused} replaced=${replaced} skipped=${skipped}`);
   }
 }

@@ -40,7 +40,7 @@ func (s Service) Apply(ctx context.Context, r initialization.Request) error {
 	o := r.Options
 	o.Scope = "global"
 	if strings.TrimSpace(o.RexProjectionMode) == "" {
-		o.RexProjectionMode = "entry-only"
+		o.RexProjectionMode = "full"
 	}
 	_, err := s.InstallSelected(ctx, o, r.Agents)
 	return err

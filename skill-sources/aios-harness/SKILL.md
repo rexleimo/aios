@@ -3,7 +3,7 @@ name: aios-harness
 description: Design the operating contract for a planned long-running or recurring workflow, then host execution, evidence, checkpoints, and recovery through AIOS and the current Rex Command. Use only for an explicit resumable objective. Without AIOS, use harness-init-runner.
 
 installCatalogName: aios-harness
-clients: [codex, claude, hermes, workbuddy, pi, zcode, qoder]
+clients: [codex, claude, gemini, opencode, hermes, workbuddy, pi, zcode, qoder]
 scopes: [global, project]
 defaultInstall:
   global: true
