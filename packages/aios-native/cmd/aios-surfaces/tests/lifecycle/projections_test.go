@@ -31,6 +31,23 @@ func TestOriginalRepairMissingBackupCompatibility(t *testing.T) {
 	}
 }
 
+func TestContinuityHookOwnership(t *testing.T) {
+	const old = `{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"node E:/aios/scripts/aios.mjs plan hook-user-prompt --client codex"}]},{"hooks":[{"type":"command","command":"custom"}]}]},"other":true}`
+	content, err := v.Parse([]byte(`{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"node \"E:/aios/scripts/aios.mjs\" client-hook codex"}]}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := p.Operation{Kind: "json-top-level-merge", TargetPath: ".codex/hooks.json", Content: content}
+	installed, err := p.Render(old, true, op, false, p.Repair{})
+	if err != nil || strings.Contains(installed.Text, "hook-user-prompt") || !strings.Contains(installed.Text, "client-hook") {
+		t.Fatalf("upgrade: %v %+v", err, installed)
+	}
+	removed, err := p.Render(installed.Text, true, op, true, p.Repair{})
+	if err != nil || strings.Contains(removed.Text, "client-hook") || !strings.Contains(removed.Text, "custom") || !strings.Contains(removed.Text, "other") {
+		t.Fatalf("uninstall: %v %+v", err, removed)
+	}
+}
+
 func TestProjectionLifecycle(t *testing.T) {
 	t.Run("PROJECTION-SHARED-AGENTS", func(t *testing.T) {
 		root := t.TempDir()

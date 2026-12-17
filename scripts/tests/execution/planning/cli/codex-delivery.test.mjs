@@ -195,6 +195,21 @@ test('delivery diagnostics distinguish Git, advertised tools, loaded hooks and t
   const ready = await probe('available', [hook]);
   assert.equal(ready.status, 'ok', ready.note);
   assert.ok(ready.note.includes('exec-approval=unverified'));
+  const sourcePath = path.join(projectRoot, '.codex', 'hooks.json');
+  const config = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
+  const command = 'node "' + rootDir.replaceAll('\\', '/') + '/scripts/aios.mjs" client-hook codex';
+  const continuity = ['userPromptSubmit', 'preToolUse', 'postToolUse', 'stop'].map(eventName => {
+    const event = eventName[0].toUpperCase() + eventName.slice(1);
+    (config.hooks[event] ??= []).push({ hooks: [{ type: 'command', command }] });
+    return { eventName, sourcePath, command, source: 'project', enabled: true, trustStatus: 'trusted' };
+  });
+  fs.writeFileSync(sourcePath, JSON.stringify(config));
+  assert.match((await probe('available', [hook])).note, /continuity=not-loaded/);
+  assert.equal((await probe('available', [hook, ...continuity])).status, 'ok');
+  continuity.at(-1).trustStatus = 'untrusted';
+  const partial = await probe('available', [hook, ...continuity]);
+  assert.equal(partial.status, 'warn');
+  assert.match(partial.note, /continuity=untrusted/);
   const broken = path.join(cwd, '.aios', 'broken');
   fs.mkdirSync(broken);
   fs.copyFileSync(path.join(cwd, 'AGENTS.md'), path.join(broken, 'AGENTS.md'));

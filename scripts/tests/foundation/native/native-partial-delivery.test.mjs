@@ -22,6 +22,217 @@ import test from 'node:test';
 
 const PARTIALS_REL_DIR = path.join('client-sources', 'native-base', 'shared', 'partials');
 
+test('continuity binds desktop delegation only to its own project, session and turn', async t => {
+  const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
+  const cwd = fs.realpathSync(await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-desktop-')));
+  const home = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = path.join(cwd, 'home');
+  t.after(async () => {
+    if (home == null) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = home;
+    await fsp.rm(cwd, { recursive: true, force: true });
+  });
+  fs.mkdirSync(path.join(cwd, '.aios'));
+  const skill = path.join(cwd, 'skills/dialogue');
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, 'SKILL.md'), '校对对白实测时间线');
+  const session_id = '01020304-0000-7000-8000-000000000000';
+  const transcript_path = path.join(process.env.CODEX_HOME, 'sessions', 'rollout-test-' + session_id + '.jsonl');
+  fs.mkdirSync(path.dirname(transcript_path), { recursive: true });
+  const input = '<codex_delegation>\n  <source_thread_id>' + session_id + '</source_thread_id>\n  <input>校对对白实测时间线</input>\n</codex_delegation>';
+  const write = (root, name, namespace = 'codex_app') => fs.writeFileSync(transcript_path, [
+    { type: 'session_meta', payload: { id: session_id, cwd: root, originator: 'Codex Desktop' } },
+    { type: 'event_msg', payload: { type: 'item_completed', turn_id: 'a', thread_id: session_id,
+      item: { type: 'FunctionCallOutput', namespace, name, output: input } } },
+  ].map(e => JSON.stringify(e)).join('\n') + '\n');
+  const pre = extra => handle({ cwd, transcript_path, session_id, turn_id: 'a', hook_event_name: 'PreToolUse', tool_name: 'Bash', ...extra }, 'codex');
+  write(os.tmpdir(), 'create_thread');
+  assert.deepEqual(await pre(), {});
+  write(cwd, 'create_thread', 'unrelated');
+  assert.deepEqual(await pre(), {});
+  write(cwd, 'create_thread');
+  assert.deepEqual(await pre({ turn_id: 'b' }), {});
+  assert.deepEqual(await pre({ session_id: 'foreign' }), {});
+  const output = await pre();
+  assert.equal(output.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.match(output.hookSpecificOutput.additionalContext, /skills\/dialogue/);
+  assert.deepEqual(await pre(), {});
+  assert.deepEqual(await pre({ turn_id: 'b' }), {});
+  const dir = path.join(cwd, '.aios/continuity');
+  const raw = fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]), 'utf8');
+  assert.equal(JSON.parse(raw).attempts, 2);
+  assert.doesNotMatch(raw, /校对对白|codex_delegation/);
+});
+
+test('continuity hooks are visible to both clients outside the AIOS ledger', async () => {
+  const { renderClaudeNativeOutputs } = await import('../../../lib/clients/native/distribution/emitters/claude.mjs');
+  const { renderCodexNativeOutputs } = await import('../../../lib/clients/native/distribution/emitters/codex.mjs');
+  for (const render of [renderClaudeNativeOutputs, renderCodexNativeOutputs]) {
+    const ops = render({ rootDir: process.cwd() }).operations;
+    assert.equal(ops.find(op => op.kind === 'json-merge')?.content.hooks, undefined);
+    const hooks = ops.find(op => op.kind === 'json-top-level-merge' && op.content.hooks)?.content.hooks;
+    for (const name of ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']) {
+      assert.ok(hooks?.[name]?.some(g => g.hooks.some(h => h.command.includes('client-hook'))), name);
+    }
+  }
+});
+
+test('continuity scopes recall, verifies skill artifacts, bounds stalls and resets on new turns', async t => {
+  const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
+  const cwd = await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-continuity-'));
+  t.after(() => fsp.rm(cwd, { recursive: true, force: true }));
+  const put = async (name, data) => {
+    const file = path.join(cwd, name);
+    await fsp.mkdir(path.dirname(file), { recursive: true });
+    await fsp.writeFile(file, data);
+  };
+  await put('skills/scene/SKILL.md', '---\nname: scene\ndescription: 校对场景实测时间线\n---\n验收场景实测时间线');
+  await put('facts.json', '[{"id":1}]');
+  await put('.aios/skill-evidence.json', JSON.stringify({ scene: [{ file: 'facts.json', type: 'json', minRows: 1 }] }));
+  const { createMemoEvent } = await import('../../../lib/memory/memo/storage/events/events-write.mjs');
+  const events = ['场景实测时间线 注意间隔', '场景实测时间线 private-note'].map((text, i) =>
+    createMemoEvent({ storage: 'file', space: 'default', text, seq: i + 1, agent: 'other', scope: i ? 'agent_private' : 'project_shared' }));
+  await put('.aios/memo/file/events.jsonl', events.map(e => JSON.stringify(e)).join('\n')+'\n');
+  const run = (hook_event_name, extra = {}) => handle({ cwd, session_id: '../unsafe', hook_event_name, ...extra }, 'claude');
+  const prompt = '请校对场景实测时间线';
+  const start = await run('UserPromptSubmit', { prompt });
+  assert.match(start.hookSpecificOutput.additionalContext, /注意间隔/);
+  assert.match(start.hookSpecificOutput.additionalContext, /验收场景实测时间线/);
+  assert.doesNotMatch(JSON.stringify(start), /private-note/);
+  const tool = { tool_name: 'Read', tool_input: { file_path: 'facts.json' } };
+  for (let i = 0; i < 3; i++) {
+    await run('PreToolUse', tool);
+    await run('PostToolUse', { ...tool, tool_response: 'unchanged' });
+  }
+  assert.equal((await run('PreToolUse', tool)).hookSpecificOutput.permissionDecision, 'deny');
+  await run('UserPromptSubmit', { prompt });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  for (let i = 0; i < 6; i++) {
+    assert.deepEqual(await run('PreToolUse', { tool_name: 'Bash', tool_input: { command: String(i) } }), {});
+  }
+  t.mock.timers.tick(2100);
+  const denied = await run('PreToolUse', { tool_name: 'PowerShell', tool_input: { command: 'version' } });
+  assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(denied.hookSpecificOutput.permissionDecisionReason, /"rows":1/);
+  assert.deepEqual(await run('PreToolUse', tool), {});
+  await run('UserPromptSubmit', { prompt });
+  assert.deepEqual(await run('PreToolUse', tool), {});
+  await put('facts.json', '[]');
+  assert.equal((await run('Stop')).decision, 'block');
+  assert.deepEqual(await run('Stop', { stop_hook_active: true }), {});
+  const root = path.join(cwd, '.aios/continuity');
+  const audit = await fsp.readFile(path.join(root, (await fsp.readdir(root))[0]), 'utf8');
+  assert.doesNotMatch(audit, /注意间隔|private-note|unchanged|请校对/);
+  assert.equal(JSON.parse(audit).status, 'incomplete');
+});
+
+test('continuity bounds missing shell results without locking out independent reads or a new turn', async t => {
+  const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
+  const cwd = await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-retry-'));
+  t.after(() => fsp.rm(cwd, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cwd, '.aios'));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const run = (hook_event_name, args) => handle({ cwd, session_id: 'recovery', hook_event_name, ...args }, 'claude');
+  const shell = i => ({ tool_name: 'Bash', tool_input: { command: String(i) }, tool_use_id: String(i) });
+  await run('UserPromptSubmit', { prompt: 'input' });
+  for (let i = 0; i < 6; i++) await run('PreToolUse', shell(i));
+  t.mock.timers.tick(2100);
+  for (let i = 6; i < 15; i++) {
+    assert.deepEqual(await run('PreToolUse', shell(i)), {});
+    const response = await run('PostToolUse', { ...shell(i), tool_response: String(i) });
+    if (i === 11) assert.ok(response.hookSpecificOutput.additionalContext);
+  }
+  assert.equal((await run('PreToolUse', shell(15))).hookSpecificOutput.permissionDecision, 'deny');
+  assert.deepEqual(await run('PreToolUse', { tool_name: 'Read', tool_input: {} }), {});
+  t.mock.timers.tick(31000);
+  assert.deepEqual(await run('PreToolUse', shell(16)), {});
+  await run('UserPromptSubmit', { prompt: 'next' });
+  assert.deepEqual(await run('PreToolUse', shell(15)), {});
+});
+
+test('continuity upgrades one legacy hook and uninstalls only unchanged groups', async () => {
+  const { applyJsonTopLevelMergeOperation, removeOperation } = await import('../../../lib/clients/native/synchronize/sync/operations.mjs');
+  const group = command => ({ hooks: [{ type: 'command', command }] });
+  const user = group('custom');
+  const legacy = group('node E:/aios/scripts/aios.mjs plan hook-user-prompt --client codex');
+  const current = group('node "E:/aios/scripts/aios.mjs" client-hook codex');
+  const content = { hooks: { UserPromptSubmit: [current], Stop: [current] } };
+  let value = JSON.stringify({ hooks: { UserPromptSubmit: [user, legacy] }, permissions: {} });
+  const ops = { readTextTarget: async () => value, writeTextTarget: async (_, text) => { value = text; } };
+  const args = ['test-hooks.json', content, ops, new Map(), {}];
+  await applyJsonTopLevelMergeOperation(...args);
+  assert.equal(await applyJsonTopLevelMergeOperation(...args), 'reused');
+  assert.deepEqual(JSON.parse(value).hooks.UserPromptSubmit, [user, current]);
+  await removeOperation(args[0], 'json-top-level-merge', ops, args[3], content);
+  assert.deepEqual(JSON.parse(value), { hooks: { UserPromptSubmit: [user] }, permissions: {} });
+});
+
+test('continuity managed checks keep project context on stdin and require a completed turn', async t => {
+  const { checkCodex } = await import('../../../lib/clients/continuity/codex-check.mjs');
+  const { spawn } = await import('node:child_process');
+  const cwd = await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-managed-'));
+  t.after(() => fsp.rm(cwd, { recursive: true, force: true }));
+  await fsp.mkdir(path.join(cwd, '.aios'));
+  const launch = complete => (_, args, options) => {
+    assert.deepEqual(args, ['exec', '--json', '--sandbox', 'read-only', '-']);
+    const script = `
+      const input = require('fs').readFileSync(0, 'utf8');
+      if (!input.endsWith('test task') || !input.includes('AIOS project references')) process.exit(1);
+      const item = { type: 'command_execution', id: 'run', command: 'local task' };
+      for (const event of [
+        {type:'thread.started',thread_id:'abc'},
+        {type:'item.started',item}, {type:'item.completed',item},
+        {type:'item.completed',item:{type:'agent_message',text:'checked'}},
+        {type:${JSON.stringify(complete ? 'turn.completed' : 'turn.failed')}},
+      ]) console.log(JSON.stringify(event));
+    `;
+    return spawn(process.execPath, ['-e', script], options);
+  };
+  const result = await checkCodex(cwd, 'test task', launch(true));
+  assert.equal(result.answer, 'checked');
+  const dir = path.join(cwd, '.aios/continuity');
+  const state = JSON.parse(await fsp.readFile(path.join(dir, (await fsp.readdir(dir))[0])));
+  assert.equal(state.source, 'managed');
+  assert.equal(state.completed, 1);
+  await assert.rejects(checkCodex(cwd, 'test task', launch(false)), /did not complete/);
+});
+
+test('continuity validates chat rows at Stop and keeps project boundaries across subdirectories', async t => {
+  const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-table-'));
+  t.after(() => fsp.rm(dir, { recursive: true, force: true }));
+  const put = (relative, data) => {
+    const file = path.join(dir, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, data);
+  };
+  put('AGENTS.md', 'project');
+  put('skills/dialogue/SKILL.md', '校对对白实测时间线');
+  put('.workspace/测试短片/facts.json', '[[15,500,"甲","你好"],[510,870,"乙","再见"]]');
+  put('.workspace/测试短片/facts.srt', '1\n00:00:00,015 --> 00:00:00,500\n你好\n\n2\n00:00:00,510 --> 00:00:00,870\n再见\n');
+  put('.aios/skill-evidence.json', JSON.stringify({ dialogue: [
+    { type: 'json', file: '.workspace/{asset}/facts.json', columns: [0, 1, 3], tableColumns: [0, 1, 2, 3] },
+    { type: 'srt', file: '.workspace/{asset}/facts.srt', columns: [0, 1, 2] },
+  ] }));
+  const cwd = path.join(dir, '.workspace/测试短片');
+  const call = (hook_event_name, extra) => handle({ session_id: 'sample', cwd, hook_event_name, ...extra }, 'codex');
+  const request = { prompt: '《测试短片》校对对白实测时间线' };
+  const start = await call('UserPromptSubmit', request);
+  assert.match(start.hookSpecificOutput.additionalContext, /你好/);
+  const first = '| 01 | 15–500 | 甲 | 你好 |';
+  assert.equal((await call('Stop', { last_assistant_message: first })).decision, 'block');
+  const last_assistant_message = first + '\n| 2 | 0.510–0.870 | 乙 | 再见 |';
+  assert.deepEqual(await call('Stop', { last_assistant_message, stop_hook_active: true }), {});
+  const audit = path.join(dir, '.aios/continuity');
+  const raw = fs.readFileSync(path.join(audit, fs.readdirSync(audit)[0]), 'utf8');
+  assert.equal(JSON.parse(raw).delivery.matched, 2);
+  assert.doesNotMatch(raw, /你好|再见/);
+  put('.workspace/测试短片/facts.json', '[[15,499,"甲","你好"],[510,870,"乙","再见"]]');
+  assert.match((await call('UserPromptSubmit', request)).hookSpecificOutput.additionalContext, /incomplete/);
+  fs.mkdirSync(path.join(cwd, '.git'));
+  assert.deepEqual(await call('UserPromptSubmit', request), {});
+});
+
 // 唯一 owner：哪些 partial 走“送达”，哪些走“人类文档”，新增必须在这里表态。
 const PARTIAL_DISPOSITIONS = Object.freeze({
   'core/core-instructions.md': 'composed',

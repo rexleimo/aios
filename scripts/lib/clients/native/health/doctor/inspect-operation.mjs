@@ -96,6 +96,9 @@ export async function inspectOperation({ targetRootDir, client, operation, fixCo
       return;
     }
     for (const [key, expected] of Object.entries(operation.content || {})) {
+      if (key === 'hooks' && Object.entries(expected).every(([event, groups]) =>
+        Array.isArray(groups) && groups.every(g => Array.isArray(parsed.hooks?.[event])
+          && parsed.hooks[event].some(x => JSON.stringify(x) === JSON.stringify(g))))) continue;
       if (JSON.stringify(parsed[key]) !== JSON.stringify(expected)) {
         issues.push(withIssueTarget(buildIssue({ client, message: `[drift] ${operation.targetPath}#${key}`, fix: fixCommand }), operationTarget));
         return;

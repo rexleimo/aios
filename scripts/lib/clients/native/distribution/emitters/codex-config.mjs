@@ -1,9 +1,7 @@
 /* 中文注释：codex 用户级 config.toml 同步（trust 持久化 + 五大 MCP 注册）。
  *
- * 背景：codex 0.148+ 引入 hooks 信任机制，信任状态持久化在 ~/.codex/config.toml
- * 的 [projects.'路径'] 段；文件缺失时项目永远 untrusted，每次启动都弹 hook 信任
- * 提示（0.150 "Untrusted projects" 行为）。同时 codex 此前没有任何 MCP 注册写入
- * 逻辑（CLIENT_MCP_TARGETS 只有读取方），形成"MCP 荒漠"。
+ * [projects.'路径'] 只记录项目信任。Codex 在 hooks.state 中单独记录逐项审核的
+ * 定义哈希。同步只管理项目段和 MCP 注册，保留用户已有的钩子审批记录。
  *
  * 策略：管理区标记（# >>> aios-managed ... <<<）+ 按表名剥离历史遗留段，保证幂等；
  * 用户自有内容全部保留；原子写（tmp+rename）。TOML 用区段文本处理，不引依赖。

@@ -35,6 +35,12 @@ If old docs, scripts, or user requests mention these as ways to preload memory, 
 
 Script path: `scripts/ctx-agent.sh`
 
+## Check automatic project recall
+
+Codex and Claude Code project hooks can supply verified shared memo excerpts and a local skill for the current task. Keep ContextDB session history pull-based. Check the matching session and turn in `.aios/continuity/` for native execution, memo references, the skill hash and the Stop result. A managed `aios client-check codex` run verifies only the CLI runner.
+
+If Codex misses context, check project hook approvals separately from project trust. For Desktop delegations without `UserPromptSubmit`, check for `desktop-delegation` on the first tool event. Only the matching project, session and turn qualify.
+
 ## When to Use
 - You want cross-CLI memory continuity (`codex`, `claude`, `gemini`, `opencode`) in the same project.
 - You need automatic session creation, event logging, checkpoints, and continuity/handoff artifact writes.

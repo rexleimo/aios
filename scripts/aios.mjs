@@ -20,6 +20,19 @@ function isUsageError(message) {
 
 async function main(argv = process.argv) {
   const args = argv.slice(2);
+  if (args[0] === 'client-check' && args[1] === 'codex' && args.length === 2) {
+    const { checkCodex } = await import('./lib/clients/continuity/codex-check.mjs');
+    const result = await checkCodex(projectRoot, readFileSync(0, 'utf8'));
+    process.stdout.write(JSON.stringify(result) + '\n');
+    if (result.incomplete) process.exitCode = 1;
+    return;
+  }
+  if (args[0] === 'client-hook') {
+    const { run } = await import('./lib/clients/continuity/hook.mjs');
+    const response = await run(args[1], readFileSync(0, 'utf8'));
+    process.stdout.write(JSON.stringify(response) + '\n');
+    return;
+  }
   let stdinText;
   // UserPromptSubmit 的共同入口：零命令补装 codemap。hook payload 的 cwd 才是
   // 权威工作区；先缓冲 stdin 再原样转给 Go，避免 process.cwd() 不等于工作区时装错项目。

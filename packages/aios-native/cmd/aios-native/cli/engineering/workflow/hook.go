@@ -57,7 +57,6 @@ func hookEnvironment() p.Value {
 	return env
 }
 func hookView(ctx context.Context, root, installation string, options, payload p.Value, includeRecall bool) (p.Value, error) {
-	recallRoot := root
 	if cwd := p.S(payload.Get("cwd")); filepath.IsAbs(cwd) {
 		root = cwd
 	}
@@ -88,7 +87,7 @@ func hookView(ctx context.Context, root, installation string, options, payload p
 	additional := p.S(value.Get("injection"))
 	recalled := recall.Result{}
 	if includeRecall {
-		recalled = recall.Collect(ctx, recall.Request{Root: recallRoot, Message: p.S(p.First(payload.Get("prompt"), payload.Get("message"))), Decision: value.Get("decision")})
+		recalled = recall.Collect(ctx, recall.Request{Root: root, Agent: client, SessionID: p.S(params.Get("sessionId")), Message: p.S(p.First(payload.Get("prompt"), payload.Get("message"))), Decision: value.Get("decision")})
 	}
 	if recalled.Block != "" {
 		if additional != "" {

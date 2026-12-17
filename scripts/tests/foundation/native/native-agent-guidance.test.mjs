@@ -169,9 +169,9 @@ test('Claude, Codex, and Grok declare UserPromptSubmit workflow hooks', () => {
   assert.match(claude, /UserPromptSubmit.*workflow-policy adapter/i);
   assert.match(grok, /Native sync writes `\.grok\/hooks\/aios-workflow\.json`/i);
   assert.doesNotMatch(gemini, /SessionStart|UserPromptSubmit/u);
-  assert.deepEqual(claudeSettings.hooks.SessionStart, ['node scripts/aios.mjs plan status --client claude']);
-  assert.equal(claudeSettings.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs plan hook-user-prompt');
-  assert.equal(codexHooks.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs plan hook-user-prompt --client codex');
+  assert.equal(claudeSettings.hooks.SessionStart[0].hooks[0].command, 'node scripts/aios.mjs client-hook claude');
+  assert.equal(claudeSettings.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs client-hook claude');
+  assert.equal(codexHooks.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs client-hook codex');
   assert.equal(grokHooks.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs plan hook-user-prompt --client grok');
 });
 
@@ -206,7 +206,7 @@ test('readClientJsonSource parses every native-base hook JSON at the real root',
   const codexHooks = readClientJsonSource(process.cwd(), 'codex', 'hooks.json');
   assert.match(
     codexHooks.hooks.UserPromptSubmit[0].hooks[0].command,
-    /node .+scripts\/aios\.mjs plan hook-user-prompt --client codex$/u,
+    /node ".+scripts\/aios\.mjs" client-hook codex$/u,
   );
   const claudeSettings = readClientJsonSource(process.cwd(), 'claude', 'settings.local.json');
   assert.ok(Array.isArray(claudeSettings.hooks.SessionStart));

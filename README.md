@@ -73,6 +73,32 @@ Token intelligence comes with the same command: AIOS detects and installs **RTK*
 - `.aios/context-db/index.json` exists in your project root
 - `aios memo search "anything"` answers without an error
 
+### Check project continuity
+
+Claude Code reads the top-level `hooks` in `.claude/settings.local.json`. In Codex, review the four project commands in `/hooks` before trusting them. Check that they point to your AIOS installation. A disabled or untrusted command cannot supply automatic context.
+
+Project trust and hook approval are separate. If a command still shows as untrusted, check its project path, event, and current definition hash with Codex `hooks/list`. AIOS sync leaves user hook approvals to Codex. Review changed definitions again.
+
+Codex Desktop may deliver a delegated task without `UserPromptSubmit`. In that case AIOS checks the first tool event for a matching Desktop delegation in the current session transcript. This requires the same project, session and turn. The receipt records `source: native`, `trigger: desktop-delegation` and the actual context event. A delegation with no tool call or no matching transcript cannot use this fallback.
+
+For a real test, open a new session and ask a normal project question. Check the latest local receipt under `.aios/continuity/` for the client, source, memo references, skill hash, tool counts and Stop result. Each session keeps its latest turn. The client receives relevant verified shared notes and local skill excerpts. These can reach your configured model provider. Keep private material out of shared notes and skill files.
+
+For an independent read-only Codex CLI check, pipe the task to `aios client-check codex`. AIOS supplies project references through stdin, observes Codex JSON events and returns the answer and identifiers. A managed receipt documents this runner only. It cannot attest to native desktop hook execution.
+
+Projects can declare local input checks in `.aios/skill-evidence.json`. A key names a skill under `skills/`. In this example the workspace asset name is taken from the request. JSON columns hold start and end in milliseconds, speaker and text.
+
+```json
+{
+  "dialogue": [
+    { "type": "json", "file": ".workspace/{asset}/timing.json", "columns": [0, 1, 3], "tableColumns": [0, 1, 2, 3] },
+    { "type": "srt", "file": ".workspace/{asset}/measured.srt", "columns": [0, 1, 2] },
+    { "type": "wav", "file": ".workspace/{asset}/voice.wav" }
+  ]
+}
+```
+
+Declare `tableColumns` only for data you want sent to the model. The runtime compares JSON with subtitles, checks audio duration and repeats the checks at Stop. A numbered Markdown timeline can be checked against the selected columns when the host provides the answer. `inputs-verified` covers source files only. `delivery.matched` counts rows. Neither check establishes audio quality or production readiness.
+
 ## Extend AIOS with plugins
 
 Install a community plugin directly from GitHub, pinned to the commit AIOS resolved:

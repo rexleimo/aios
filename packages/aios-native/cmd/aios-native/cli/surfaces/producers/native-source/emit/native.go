@@ -61,6 +61,9 @@ func bake(value *v.Value, root string) *v.Value {
 	value = value.Clone()
 	switch value.Kind {
 	case v.String:
+		if strings.HasPrefix(value.CoerceString(), "node scripts/aios.mjs client-hook ") {
+			return v.NewString(strings.Replace(value.CoerceString(), "scripts/aios.mjs", `"`+strings.ReplaceAll(root, `\`, "/")+`/scripts/aios.mjs"`, 1))
+		}
 		return v.NewString(strings.ReplaceAll(value.CoerceString(), "node scripts/aios.mjs", "node "+root+"/scripts/aios.mjs"))
 	case v.Array:
 		for i, item := range value.Items {
@@ -122,7 +125,16 @@ func Render(root string, client catalog.Client, selected []catalog.Client, env m
 		if err != nil {
 			return nil, nil, err
 		}
-		operations = append(operations, p.Operation{Kind: "json-merge", TargetPath: ".claude/settings.local.json", Content: settings})
+		ledger := settings.Clone()
+		first := settings.Get("hooks").Get("SessionStart").Get("0")
+		active := first == nil || first.Kind != v.String
+		if active {
+			ledger.Delete("hooks")
+		}
+		operations = append(operations, p.Operation{Kind: "json-merge", TargetPath: ".claude/settings.local.json", Content: ledger})
+		if hooks := settings.Get("hooks"); hooks != nil && active {
+			operations = append(operations, p.Operation{Kind: "json-top-level-merge", TargetPath: ".claude/settings.local.json", Content: v.NewObject(v.Field("hooks", hooks.Clone()))})
+		}
 		if line := settings.Get("statusLine"); line != nil && line.Truthy() {
 			operations = append(operations, p.Operation{Kind: "json-default-merge", TargetPath: ".claude/settings.local.json", Content: v.NewObject(v.Field("statusLine", line.Clone()))})
 		}

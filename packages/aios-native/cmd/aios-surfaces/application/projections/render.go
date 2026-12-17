@@ -104,6 +104,53 @@ func merge(existing, fragment *v.Value, defaults bool) *v.Value {
 	return next
 }
 
+func ownedHook(event string, group, source *v.Value, uninstall bool) bool {
+	if uninstall && equivalent(group, source) {
+		return true
+	}
+	cmd := source.Get("hooks").Get("0").Get("command")
+	if event != "UserPromptSubmit" || cmd == nil || !strings.HasSuffix(cmd.Text, `" client-hook codex`) {
+		return false
+	}
+	legacy := group.Get("hooks").Get("0").Get("command")
+	if legacy == nil || legacy.Kind != v.String {
+		return false
+	}
+	expect := strings.Replace(strings.Replace(cmd.Text, `node "`, "node ", 1), `" client-hook codex`, " plan hook-user-prompt --client codex", 1)
+	return strings.ReplaceAll(legacy.Text, `\`, "/") == expect && equivalent(group, v.NewObject(v.Field("hooks", v.NewArray(
+		v.NewObject(v.Field("type", v.NewString("command")), v.Field("command", legacy.Clone()))))))
+}
+
+func stripHookGroups(next, content *v.Value, uninstall bool) {
+	hooks, wanted := next.Get("hooks"), content.Get("hooks")
+	if hooks == nil || wanted == nil || len(hooks.Keys()) == 0 {
+		return
+	}
+	for _, event := range wanted.Keys() {
+		arr := hooks.Get(event)
+		if arr == nil || arr.Kind != v.Array || len(arr.Items) == 0 {
+			continue
+		}
+		keep := arr.Items[:0]
+		for _, group := range arr.Items {
+			owned := false
+			for _, src := range wanted.Get(event).Items {
+				owned = owned || ownedHook(event, group, src, uninstall)
+			}
+			if !owned {
+				keep = append(keep, group)
+			}
+		}
+		arr.Items = keep
+		if len(keep) == 0 {
+			hooks.Delete(event)
+		}
+	}
+	if len(hooks.Keys()) == 0 {
+		next.Delete("hooks")
+	}
+}
+
 func Render(previous string, exists bool, operation Operation, uninstall bool, repair Repair) (Rendered, error) {
 	if result, handled, err := renderCanonical(previous, exists, operation, uninstall); handled {
 		return result, err
@@ -147,7 +194,12 @@ func Render(previous string, exists bool, operation Operation, uninstall bool, r
 				return result, err
 			}
 			next := parsed.Clone()
-			if kind == "json-default-merge" {
+			if kind == "json-top-level-merge" {
+				stripHookGroups(next, content, true)
+				if equivalent(next, parsed) {
+					return result, nil
+				}
+			} else if kind == "json-default-merge" {
 				for _, key := range content.Keys() {
 					if equivalent(next.Get(key), content.Get(key)) {
 						next.Delete(key)
@@ -213,6 +265,9 @@ func Render(previous string, exists bool, operation Operation, uninstall bool, r
 		if kind == "json-merge" {
 			parsed.Set("aiosNative", content.Clone())
 		} else {
+			if kind == "json-top-level-merge" {
+				stripHookGroups(parsed, content, false)
+			}
 			parsed = merge(parsed, content, kind == "json-default-merge")
 		}
 		raw, err := parsed.Encode("  ", false)

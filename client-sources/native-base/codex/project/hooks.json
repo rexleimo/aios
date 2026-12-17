@@ -5,7 +5,41 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node scripts/aios.mjs plan hook-user-prompt --client codex"
+            "command": "node scripts/aios.mjs client-hook codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/aios.mjs client-hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/aios.mjs client-hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/aios.mjs client-hook codex",
+            "timeout": 5
           }
         ]
       }

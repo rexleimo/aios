@@ -142,6 +142,9 @@ export function readClientMarkdownSource(rootDir, client, fileName, { optional =
 // 环节崩溃（POSIX 路径无反斜杠，因此该缺陷只在 Windows 暴露）。
 export function bakeRuntimeCliValues(value, rootDir) {
   if (typeof value === 'string') {
+    if (value.startsWith('node scripts/aios.mjs client-hook ')) {
+      return value.replace('scripts/aios.mjs', '"' + rootDir.replaceAll('\\', '/') + '/scripts/aios.mjs"');
+    }
     return value.replaceAll('node scripts/aios.mjs', `node ${rootDir}/scripts/aios.mjs`);
   }
   if (Array.isArray(value)) {

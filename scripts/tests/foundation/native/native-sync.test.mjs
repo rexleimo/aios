@@ -86,7 +86,7 @@ For browser tasks, use this operating pattern unless the user explicitly asks ot
   await writeFile(path.join(rootDir, 'client-sources', 'native-base', 'claude', 'project', 'CLAUDE.md'), 'Claude native block.\n', 'utf8');
   await writeJson(path.join(rootDir, 'client-sources', 'native-base', 'claude', 'project', 'settings.local.json'), {
     hooks: {
-      SessionStart: ['node omc-hook.mjs'],
+      SessionStart: [{ hooks: [{ type: 'command', command: 'node omc-hook.mjs' }] }],
     },
     statusLine: {
       type: 'command',
@@ -208,7 +208,7 @@ test('native sync merges claude settings.local.json without clobbering non-AIOS 
 
   assert.deepEqual(settings.permissions.allow, ['Bash(git:*)']);
   assert.deepEqual(settings.hooks.PreToolUse, ['existing-hook']);
-  assert.equal(Array.isArray(settings.aiosNative.hooks.SessionStart), true);
+  assert.equal(Array.isArray(settings.hooks.SessionStart), true);
   assert.match(claudeDoc, /Local intro/);
   assert.match(claudeDoc, /AIOS NATIVE BEGIN/);
 });
@@ -436,7 +436,7 @@ test('native sync repair mode can recover invalid claude settings.local.json', a
 
   const repaired = JSON.parse(await readFile(path.join(rootDir, '.claude', 'settings.local.json'), 'utf8'));
   assert.equal(typeof repaired.aiosNative, 'object');
-  assert.equal(Array.isArray(repaired.aiosNative.hooks.SessionStart), true);
+  assert.equal(Array.isArray(repaired.hooks.SessionStart), true);
 });
 
 test('native sync rolls back managed writes when a later target write fails', async () => {

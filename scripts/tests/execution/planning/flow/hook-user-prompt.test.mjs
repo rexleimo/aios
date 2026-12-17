@@ -51,10 +51,10 @@ test('XAI_API_KEY alone does not identify the hook client as grok', () => {
   assert.equal(detectHookClient({ client: 'codex' }, { XAI_API_KEY: 'xai-test' }), 'codex');
 });
 
-test('Codex and Grok hook sources pass --client on the UserPromptSubmit command', () => {
+test('Codex and Grok hook sources identify their client on the UserPromptSubmit command', () => {
   const codexHooks = JSON.parse(readFileSync('client-sources/native-base/codex/project/hooks.json', 'utf8'));
   const grokHooks = JSON.parse(readFileSync('client-sources/native-base/grok/project/hooks/aios-workflow.json', 'utf8'));
-  assert.match(codexHooks.hooks.UserPromptSubmit[0].hooks[0].command, /--client\s+codex/u);
+  assert.equal(codexHooks.hooks.UserPromptSubmit[0].hooks[0].command, 'node scripts/aios.mjs client-hook codex');
   assert.match(grokHooks.hooks.UserPromptSubmit[0].hooks[0].command, /--client\s+grok/u);
 });
 

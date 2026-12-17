@@ -157,6 +157,20 @@ test('syncCodexHomeConfig: 保留用户自有内容，剥离无标记的历史 A
   assert.equal(raw.match(new RegExp(`\\[projects\\.'${ROOT.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}'\\]`, 'gu'))?.length, 1);
 });
 
+test('syncCodexHomeConfig: 保留已有的钩子审核记录，不因项目信任添加新授权', async () => {
+  const home = path.join(ROOT, 'hook-home');
+  const key = path.join(ROOT, '.codex', 'hooks.json') + ':stop:0:0';
+  const approval = `[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "sha256:${'a'.repeat(64)}"\n`;
+  const previous = `[projects.'${ROOT}']\ntrust_level = "trusted"\n${approval}`;
+  const file = path.join(home, 'config.toml');
+  const { impl, files } = memoryFs({ [file]: previous });
+  const options = { rootDir: ROOT, env: { CODEX_HOME: home }, fsImpl: impl };
+  assert.equal((await syncCodexHomeConfig(options)).status, 'updated');
+  assert.equal((await syncCodexHomeConfig(options)).status, 'reused');
+  assert.equal(stripManagedTables(files.get(file), { rootDir: ROOT }), approval.trimEnd());
+  assert.equal(files.get(file).match(/trusted_hash/gu)?.length, 1);
+});
+
 test('stripManagedTables: 管理区整体移除，区外内容保留', () => {
   const raw = [
     'keep_me = true',

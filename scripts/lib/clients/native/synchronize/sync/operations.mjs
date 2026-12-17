@@ -27,6 +27,32 @@ function mergeArrayValues(existing, incoming) {
   return merged;
 }
 
+function stripHookGroups(parsed, content, uninstall) {
+  if (!isPlainObject(parsed.hooks) || !isPlainObject(content.hooks)) return parsed;
+  const hooks = { ...parsed.hooks };
+  for (const [event, groups] of Object.entries(content.hooks)) {
+    if (!Array.isArray(hooks[event]) || !Array.isArray(groups)) continue;
+    const owned = uninstall ? [...groups] : [];
+    if (event === 'UserPromptSubmit') {
+      for (const group of groups) {
+        const cmd = group.hooks?.[0]?.command;
+        if (!cmd?.endsWith('" client-hook codex')) continue;
+        const command = cmd.replace('node "', 'node ').replace('" client-hook codex', ' plan hook-user-prompt --client codex');
+        owned.push({ hooks: [{ type: 'command', command }] });
+      }
+    }
+    const remain = hooks[event].filter(g => !owned.some(x =>
+      JSON.stringify(g) === JSON.stringify(x) || (x.hooks?.[0]?.command?.endsWith('--client codex')
+        && JSON.stringify(g).replaceAll('\\\\', '/') === JSON.stringify(x))));
+    if (remain.length === hooks[event].length) continue;
+    if (remain.length) hooks[event] = remain;
+    else delete hooks[event];
+  }
+  const next = { ...parsed, hooks };
+  if (!Object.keys(hooks).length && Object.keys(parsed.hooks).length) delete next.hooks;
+  return next;
+}
+
 function deepMergeJsonObject(existing, fragment) {
   const next = { ...existing };
   for (const [key, value] of Object.entries(fragment || {})) {
@@ -141,7 +167,7 @@ export async function applyJsonTopLevelMergeOperation(targetPath, fragment, fsOp
     }
     parsed = {};
   }
-  const next = stringifyJsonObject(deepMergeJsonObject(parsed, fragment));
+  const next = stringifyJsonObject(deepMergeJsonObject(stripHookGroups(parsed, fragment, false), fragment));
   if (normalizeText(previous) === normalizeText(next)) {
     return 'reused';
   }
@@ -231,9 +257,10 @@ export async function removeOperation(targetPath, kind, fsOps, backups, content 
     return 'removed';
   }
 
-  if (kind === 'json-default-merge') {
+  if (kind === 'json-default-merge' || kind === 'json-top-level-merge') {
     const owned = parseJsonObject(previous, targetPath);
-    const nextObject = stripOwnedJsonDefaults(owned, content);
+    const nextObject = kind === 'json-top-level-merge'
+      ? stripHookGroups(owned, content, true) : stripOwnedJsonDefaults(owned, content);
     if (JSON.stringify(nextObject) === JSON.stringify(owned)) {
       return 'reused';
     }

@@ -47,6 +47,29 @@ function hookStatus(root, hooks) {
   return hook.trustStatus === 'trusted' ? 'trusted' : 'untrusted';
 }
 
+export function continuityStatus(root, rootDir, hooks) {
+  const file = path.join(root, '.codex', 'hooks.json');
+  let declared;
+  try { declared = JSON.parse(fs.readFileSync(file, 'utf8')).hooks; }
+  catch { return 'absent'; }
+  if (!JSON.stringify(declared || {}).includes('client-hook codex')) return 'absent';
+  const command = 'node "' + rootDir.replaceAll('\\', '/') + '/scripts/aios.mjs" client-hook codex';
+  const events = ['userPromptSubmit', 'preToolUse', 'postToolUse', 'stop'];
+  for (const event of events) {
+    const name = event[0].toUpperCase() + event.slice(1);
+    const groups = declared[name];
+    if (!Array.isArray(groups) || !groups.some(g => !g?.matcher && Array.isArray(g?.hooks)
+      && g.hooks.some(h => h?.type === 'command' && h.command === command))) return 'missing-or-modified';
+    if (!hooks) return 'unknown';
+    const loaded = hooks.find(h => h.eventName === event && h.source === 'project'
+      && h.sourcePath === file && h.command === command && !h.matcher);
+    if (!loaded) return 'not-loaded';
+    if (!loaded.enabled) return 'disabled';
+    if (loaded.trustStatus !== 'trusted') return 'untrusted';
+  }
+  return 'trusted';
+}
+
 export async function codexDeliveryCheck({ projectRoot, rootDir, env = process.env, client = 'all', probe = inspectCodexClient }) {
   if (!['all', 'codex'].includes(client)) return null;
   if (!hasMarker(projectRoot, 'AGENTS.md') && client !== 'codex') return null;
@@ -60,14 +83,16 @@ export async function codexDeliveryCheck({ projectRoot, rootDir, env = process.e
   const live = setup === 'configured' ? await probe(root, env, others).catch(() => null) : null;
   const review = live?.review || (setup === 'configured' ? 'unknown' : setup);
   const hook = hookStatus(root, live?.hooks);
+  const continuity = continuityStatus(root, rootDir, live?.hooks);
   const fixes = [];
+  if (!['trusted', 'absent'].includes(continuity)) fixes.push('Review all four AIOS client-hook commands under Project in Codex /hooks. Check the installation path before trusting.');
   if (git !== 'ready') fixes.push('Run git status at the repository root and check Git ownership, permissions and PATH.');
   if (!hasMarker(root, 'AGENTS.md') || setup === 'missing' || hook === 'missing') fixes.push('Run aios init --agent codex at the Git root.');
   if (review !== 'available') fixes.push('Check the aios-workflow server and aios_delivery in Codex /mcp.');
   if (hook === 'not-loaded') fixes.push('Check project trust and enable Codex hooks.');
   if (hook !== 'trusted') fixes.push('Inspect the project Stop hook with /hooks and trust only the verified definition.');
   const ready = !fixes.length;
-  const detail = ['Git=' + git, 'review=' + review, 'Stop=' + hook,
+  const detail = ['Git=' + git, 'review=' + review, 'Stop=' + hook, 'continuity=' + continuity,
     'fallback=' + (ready ? 'ready' : 'not-confirmed'), 'exec-approval=unverified'];
   if (live?.problem) detail.push('probe=' + live.problem);
   fixes.push('Non-interactive Codex requires tool approval. Verify your approval policy before automation.');
