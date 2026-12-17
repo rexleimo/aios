@@ -25,8 +25,8 @@ export function Heading({
   return (
     <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="mb-2 text-[11px] font-medium tracking-[.1em] text-rex-text-muted">{eyebrow}</p>
-        <h1 className="font-rex-display text-[30px] leading-tight font-semibold tracking-tight text-rex-text">
+        <p className="mb-2 font-rex-mono text-[11px] font-bold uppercase tracking-[.12em] text-rex-text underline decoration-[var(--rw-accent,#ffd43b)] decoration-[3px] underline-offset-4">{eyebrow}</p>
+        <h1 className="font-rex-display text-[30px] leading-tight font-black tracking-tight text-rex-text">
           {title}
         </h1>
         <p className="mt-2 text-sm leading-6 text-rex-text-muted">{description}</p>
@@ -38,7 +38,7 @@ export function Heading({
 export function SmallTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-[15px] font-semibold">{children}</h2>
+      <h2 className="text-[15px] font-bold">{children}</h2>
       {action}
     </div>
   );
@@ -47,7 +47,7 @@ export function TextLink({ children, onClick }: { children: ReactNode; onClick: 
   return (
     <button
       onClick={onClick}
-      className="inline-flex items-center gap-1 text-xs font-medium text-rex-cyan hover:underline focus-visible:outline-2 focus-visible:outline-rex-cyan"
+      className="inline-flex items-center gap-1 text-xs font-semibold text-rex-cyan underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rex-cyan"
     >
       {children}
       <ArrowUpRight size={13} />
@@ -103,16 +103,16 @@ export function Modal({
               }
             });
           }}
-          className={`fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%_-_32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto scroll-pt-6 scroll-pb-24 rounded-2xl border border-rex-border bg-rex-bg p-6 shadow-xl ${wide ? 'max-w-[680px]' : 'max-w-[480px]'}`}
+          className={`fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%_-_32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto scroll-pt-6 scroll-pb-24 rounded-none border-2 border-t-4 border-[var(--rw-strong,var(--color-rex-border))] border-t-[var(--rw-accent,#ffd43b)] bg-[var(--rw-paper,var(--color-rex-bg))] p-6 shadow-[var(--rw-overlay-shadow,none)] ${wide ? 'max-w-[680px]' : 'max-w-[480px]'}`}
         >
-          <Dialog.Title className="pr-8 text-xl font-semibold tracking-tight">{title}</Dialog.Title>
+          <Dialog.Title className="pr-8 text-xl font-bold tracking-tight">{title}</Dialog.Title>
           <Dialog.Description className="mt-2 mb-6 text-sm leading-6 text-rex-text-muted">
             {description}
           </Dialog.Description>
           <Dialog.Close asChild>
             <button
               aria-label={t("关闭弹窗")}
-              className="absolute top-5 right-5 rounded-lg p-1.5 text-rex-text-muted hover:bg-rex-panel focus-visible:outline-2 focus-visible:outline-rex-cyan"
+              className="absolute top-5 right-5 rounded-none border-2 border-transparent p-1.5 text-rex-text-muted hover:border-[var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-selection,var(--color-rex-panel-strong))] hover:text-rex-text focus-visible:outline-2 focus-visible:outline-rex-cyan"
             >
               <X size={18} />
             </button>
@@ -134,8 +134,8 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 export function Empty({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-60 flex-col items-center justify-center px-5 py-10 text-center">
-      <div className="mb-4 rounded-2xl bg-rex-panel p-3 text-rex-text-muted">
+    <div className="flex min-h-60 flex-col items-center justify-center rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-5 py-10 text-center">
+      <div className="mb-4 rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] p-3 text-rex-text">
         <Icon size={24} strokeWidth={1.5} />
       </div>
       <h3 className="text-base font-semibold">{title}</h3>

@@ -56,7 +56,7 @@ export function WildSiteProvider({ locale, children }: WildSiteProviderProps) {
   return (
     <WildContext.Provider value={{ scheme, wildness, toggleScheme, setWildness }}>
       <LocaleProvider locale={locale === 'zh' ? 'zh-CN' : 'en-US'}>
-        <Theme scheme={scheme} wildness={wildness} lang={locale} className="min-h-screen">
+        <Theme scheme={scheme} wildness={wildness} recipe="product" lang={locale} className="min-h-screen">
           {children}
         </Theme>
       </LocaleProvider>

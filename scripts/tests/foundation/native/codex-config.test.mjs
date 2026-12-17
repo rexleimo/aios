@@ -1,8 +1,9 @@
 /* 中文注释：codex 用户级 config.toml 同步（trust + MCP）行为测试。 */
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,6 +14,7 @@ import {
   syncCodexHomeConfig,
 } from '../../../lib/clients/native/distribution/emitters/codex-config.mjs';
 import { installSelectorArtifact, temporaryRoot } from '../platform/native/compat/auth/fixtures/artifact.mjs';
+import { readTomlEntries } from '../../../lib/clients/mcp/formats/toml-editor.mjs';
 
 const ROOT = mkdtempSync(path.join(temporaryRoot(), 'aios-codex-auth-precondition-'));
 installSelectorArtifact(ROOT);
@@ -53,36 +55,65 @@ test('buildManagedCodexConfig: trust 段 + 五大 MCP 表 + 管理区标记', ()
 
 /* 中文注释：安装树里的 CWD 是升级杀手——Windows 上目录改名只被“某进程 CWD 在该子树内”拦住
  * （实测：文件句柄/watch 句柄/Chrome profile 句柄都不拦），而 `aios update` 换入正是把旧安装目录
- * 改名让位。所以 AIOS 自己起的 MCP 服务一律不钉 cwd；工作区语义由显式契约变量承担。
- * code-review-graph 不在名单里：它是外部工具，cwd 就是它要索引的工作区，属于它的参数不是我们的布局。 */
-test('buildManagedCodexConfig: AIOS 自己起的 MCP 表不钉 cwd，工作区语义靠契约变量', () => {
+ * 改名让位。用户级配置不能把任一项目的工作区固定成安装目录。 */
+test('buildManagedCodexConfig: 项目服务使用 Codex 当前工作区', () => {
   const config = buildManagedCodexConfig({ rootDir: ROOT });
-  const tables = new Map();
-  let current = null;
-  for (const line of config.split('\n')) {
-    const header = line.match(/^\[([^\]]+)\]\s*$/u);
-    if (header) {
-      current = header[1];
-      tables.set(current, []);
-      continue;
-    }
-    if (current) tables.get(current).push(line);
+  const { entries } = readTomlEntries(config, ['mcp_servers']);
+  for (const name of ['mcp-browser-use', 'aios-memory', 'aios-shell', 'aios-auth-tools', 'code-review-graph']) {
+    assert.ok(entries[name], `Missing registration for ${name}`);
+    assert.equal(entries[name].cwd, undefined, `${name} must inherit the project cwd`);
   }
+  assert.equal(entries['aios-memory'].env?.AIOS_WORKSPACE_ROOT, undefined);
+});
 
-  for (const name of ['mcp-browser-use', 'aios-memory', 'aios-shell', 'aios-auth-tools']) {
-    const body = tables.get(`mcp_servers.${name}`) || [];
-    assert.ok(
-      !body.some((line) => /^\s*cwd\s*=/u.test(line)),
-      `mcp_servers.${name} 不得钉 cwd（会把安装树锁住）`,
-    );
+test('one Codex registration keeps two projects’ writes, pins and searches separate', () => {
+  // Run the real Node fallback from a temporary install, including its generated args.
+  const entry = new URL('../../../memory-mcp-server.mjs', import.meta.url);
+  mkdirSync(path.join(ROOT, 'scripts'), { recursive: true });
+  writeFileSync(path.join(ROOT, 'scripts/memory-mcp-server.mjs'), `import ${JSON.stringify(entry.href)};`);
+  const config = buildManagedCodexConfig({ rootDir: ROOT });
+  const server = readTomlEntries(config, ['mcp_servers']).entries['aios-memory'];
+  const env = { ...process.env, AIOS_HOME: ROOT, AIOS_PROJECT_STATE_DIR: '', AIOS_NO_WORKSPACE_REGISTRY: '1' };
+  delete env.AIOS_WORKSPACE_ROOT;
+  function call(project, name, args) {
+    const cwd = path.join(ROOT, project);
+    mkdirSync(path.join(cwd, '.aios'), { recursive: true });
+    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } };
+    const result = spawnSync(server.command, server.args, {
+      cwd: server.cwd ?? cwd, env: { ...env, ...server.env }, windowsHide: true,
+      input: JSON.stringify(request) + '\n', encoding: 'utf8', timeout: 15_000,
+    });
+    assert.equal(result.status, 0, result.error?.message || result.stderr);
+    const { result: reply } = JSON.parse(result.stdout);
+    assert.ok(!reply.isError, reply.content[0].text);
+    return reply.content[0].text;
   }
+  call('videos', 'memory_write', { text: 'draftneedle 合并草稿' });
+  call('videos', 'memory_checkpoint', { text: 'scriptneedle 先审文案' });
+  for (const query of ['draftneedle', 'scriptneedle']) {
+    assert.ok(call('videos', 'memory_recall', { query }).includes(query));
+    assert.equal(call('other', 'memory_recall', { query }), 'No memory hits for this query.');
+  }
+});
 
-  // 去掉了冗余的 cwd，但记忆服务的工作区根必须仍由 AIOS_WORKSPACE_ROOT 显式给出，不能漂回客户端 cwd。
-  const memoryEnv = tables.get('mcp_servers.aios-memory.env') || [];
-  assert.ok(
-    memoryEnv.some((line) => line.includes('AIOS_WORKSPACE_ROOT') && line.includes(ROOT)),
-    `aios-memory 缺 AIOS_WORKSPACE_ROOT 契约行：${memoryEnv.join(' | ')}`,
-  );
+test('syncCodexHomeConfig: 旧版安装目录绑定在重新同步后解除', async () => {
+  const home = path.join(ROOT, 'legacy-home');
+  const target = configPath(home);
+  const old = [
+    '# >>> aios-managed-begin (AIOS codex trust + MCP; do not edit inside) >>>',
+    '[mcp_servers.aios-memory]',
+    'command = "node"',
+    '[mcp_servers.aios-memory.env]',
+    `AIOS_WORKSPACE_ROOT = '${ROOT}'`,
+    '# <<< aios-managed-end <<<',
+  ].join('\n');
+  const { impl, files } = memoryFs({ [target]: `[mcp_servers.personal]\ncommand = "keep"\n${old}` });
+  const options = { rootDir: ROOT, env: {}, homeDir: home, fsImpl: impl };
+  assert.equal((await syncCodexHomeConfig(options)).status, 'updated');
+  assert.match(files.get(target), /\[mcp_servers\.aios-memory\]/u);
+  assert.doesNotMatch(files.get(target), /AIOS_WORKSPACE_ROOT/u);
+  assert.match(files.get(target), /command = "keep"/u);
+  assert.equal((await syncCodexHomeConfig(options)).status, 'reused');
 });
 
 test('syncCodexHomeConfig: 空目录 → created 且只含一个管理区', async () => {

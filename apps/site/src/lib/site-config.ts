@@ -1,6 +1,7 @@
 import type { Locale, DocGroup } from './site-types';
 
 export const SITE_URL = 'https://cli.rexai.top';
+export const AIOS_PRO_URL = 'https://aios-pro.rexai.top';
 
 export const LOCALES: readonly Locale[] = ['en', 'zh', 'ja', 'ko'];
 export const NON_DEFAULT_LOCALES: readonly Exclude<Locale, 'en'>[] = ['zh', 'ja', 'ko'];
@@ -117,6 +118,9 @@ export const UI_STRINGS: Record<Locale, Record<string, string>> = {
     home: 'Home',
     docs: 'Docs',
     blog: 'Blog',
+    pro: 'AIOS Pro',
+    proBadge: 'Cloud & Team',
+    launchPro: 'Open aios-pro.rexai.top',
     releases: 'Releases',
     allDocs: 'All Docs',
     docsTitle: 'Documentation',
@@ -153,6 +157,9 @@ export const UI_STRINGS: Record<Locale, Record<string, string>> = {
     home: '首页',
     docs: '文档',
     blog: '博客',
+    pro: 'AIOS Pro',
+    proBadge: '团队与云端',
+    launchPro: '访问 aios-pro.rexai.top',
     releases: '版本发布',
     allDocs: '全部文档',
     docsTitle: '完整文档',
@@ -189,6 +196,9 @@ export const UI_STRINGS: Record<Locale, Record<string, string>> = {
     home: 'ホーム',
     docs: 'ドキュメント',
     blog: 'ブログ',
+    pro: 'AIOS Pro',
+    proBadge: 'チーム・クラウド',
+    launchPro: 'aios-pro.rexai.top を開く',
     releases: 'リリース',
     allDocs: 'すべてのドキュメント',
     docsTitle: 'ドキュメント',
@@ -225,6 +235,9 @@ export const UI_STRINGS: Record<Locale, Record<string, string>> = {
     home: '홈',
     docs: '문서',
     blog: '블로그',
+    pro: 'AIOS Pro',
+    proBadge: '팀 & 클라우드',
+    launchPro: 'aios-pro.rexai.top 열기',
     releases: '릴리스',
     allDocs: '모든 문서',
     docsTitle: '전체 문서',

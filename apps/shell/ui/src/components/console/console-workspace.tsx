@@ -16,11 +16,13 @@ import {
   Route,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Sun,
   Terminal,
 } from 'lucide-react';
+import { LocaleProvider as WildLocaleProvider, Theme as WildTheme, type ColorScheme } from 'wild-ui';
 import { CONSOLE_VIEWS, CONSOLE_SUBVIEWS, PRIMARY_VIEWS, consoleSubHref, resolveConsoleRoute, viewForPath } from '../../lib/console-navigation';
-import { useT } from '../../i18n/provider';
+import { useLocale, useT } from '../../i18n/provider';
 import { LocaleSwitcher } from '../../i18n/switcher';
 import type { ConsoleFacts } from '../../lib/console-facts';
 import { HomeWorkspace, ToolsWorkspace } from './home-workspace';
@@ -31,6 +33,8 @@ import { GatewayWorkspace } from './gateway-workspace';
 import { PluginPanelView, type PluginPanelItem } from './plugin-panel-view';
 import { CommandPalette } from './flows/home/command-palette';
 import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
+
+const AIOS_PRO_URL = 'https://aios-pro.rexai.top';
 
 const ICONS: Record<string, typeof Home> = { home: Home, tools: Terminal, routing: Route, routingConfig: Route, mcp: Plug, memory: BookOpen, activity: Activity, settings: Settings2 };
 const BASE_NAV = PRIMARY_VIEWS.map(item => ({ ...item, icon: ICONS[item.id] as typeof Home }));
@@ -93,6 +97,8 @@ export function ConsoleWorkspace({
   selection?: WorkspaceSelection;
 }) {
   const t = useT();
+  const { locale } = useLocale();
+  const wildLocale = locale === 'zh-CN' ? 'zh-CN' : 'en-US';
   const [view, setView] = useState<string>(initialView);
   const [sub, setSub] = useState<string>(initialSub ?? 'overview');
   const pluginViews = facts.pluginViews ?? [];
@@ -129,7 +135,6 @@ export function ConsoleWorkspace({
     const route = resolveConsoleRoute(path, params);
     setSub(nextSub ?? (route && !('redirect' in route) ? route.sub : 'overview'));
   }
-
 
   useEffect(() => {
     const onBackForward = () => {
@@ -171,203 +176,240 @@ export function ConsoleWorkspace({
     if (stored === 'light' || stored === 'dark') {
       setTheme(stored);
       document.documentElement.dataset.rexTheme = stored;
+      document.documentElement.dataset.rwTheme = stored;
     }
   }, []);
   function changeTheme(value: string) {
     setTheme(value);
     window.localStorage.setItem('rex-theme', value);
     document.documentElement.dataset.rexTheme = value;
+    document.documentElement.dataset.rwTheme = value;
   }
   // 还没接线的视图：如实标注，不靠全局横幅把所有面板一起说成假的——首屏已经是真实数据。
   const navView = view === 'routingConfig' ? 'routing' : view;
+  const scheme: ColorScheme = theme === 'dark' ? 'dark' : 'light';
   return (
-    <div data-aios-app-root className="min-h-dvh bg-rex-bg font-rex-body text-rex-text">
-      <a
-        href="#console-content"
-        className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-lg bg-rex-cyan px-4 py-2 text-white focus:translate-y-0"
-      >
-        {t('shell.skipToContent')}
-      </a>
-      <aside className="fixed inset-y-0 left-0 z-20 flex w-[68px] flex-col border-r border-rex-border bg-rex-panel/60 md:w-[212px]">
-        <div className="flex h-[78px] items-center gap-2.5 px-[18px] md:px-6">
-          <span className="grid size-9 shrink-0 place-items-center rounded-rex-md border border-rex-border bg-rex-panel">
-            <img src="/aios-mark.png" alt="AIOS" width={30} height={30} className="size-[30px] object-contain" />
-          </span>
-          <span className="hidden md:block">
-            <span className="block font-rex-display text-lg leading-5 font-semibold tracking-tight">AIOS</span>
-            <span className="text-[10px] tracking-wide text-rex-text-muted">{t('shell.tagline')}</span>
-          </span>
-        </div>
-        <div className="mx-3 hidden rounded-lg border border-rex-border bg-rex-bg px-3 py-2.5 md:block">
-          <div className="flex items-center gap-2 text-xs font-medium">
-            <Box size={14} className="text-rex-text-muted" />
-            {project?.name ?? t('shell.localWorkspace')}
-          </div>
-        </div>
-        <nav aria-label={t('shell.navAria')} className="mt-7 space-y-1 px-3">
-          {nav.map((item) => (
+    <WildLocaleProvider locale={wildLocale}>
+      <WildTheme scheme={scheme} wildness="wild" recipe="product" className="min-h-dvh">
+        <div data-aios-app-root className="min-h-dvh bg-[var(--rw-canvas,var(--color-rex-bg))] font-rex-body text-[var(--rw-ink,var(--color-rex-text))]">
+          <a
+            href="#console-content"
+            className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] px-4 py-2 font-bold text-[var(--rw-on-accent,#111111)] focus:translate-y-0"
+          >
+            {t('shell.skipToContent')}
+          </a>
+          <aside className="fixed inset-y-0 left-0 z-20 flex w-[68px] flex-col overflow-y-auto border-r-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-sidebar,var(--color-rex-panel))] md:w-[212px]">
+            <div className="flex h-[74px] shrink-0 items-center gap-2.5 px-[18px] md:px-6">
+              <span className="grid size-9 shrink-0 place-items-center rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))]">
+                <img src="/aios-mark.png" alt="AIOS" width={30} height={30} className="size-[30px] object-contain" />
+              </span>
+              <span className="hidden md:block">
+                <span className="block font-rex-display text-lg leading-5 font-black tracking-tight">AIOS</span>
+                <span className="text-[10px] tracking-wide text-rex-text-muted">{t('shell.tagline')}</span>
+              </span>
+            </div>
+            <div className="mx-3 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] px-3 py-2 md:block">
+              <div className="flex items-center gap-2 text-xs font-bold">
+                <Box size={14} className="shrink-0 text-rex-text" />
+                <span className="truncate">{project?.name ?? t('shell.localWorkspace')}</span>
+              </div>
+            </div>
+            <nav aria-label={t('shell.navAria')} className="mt-5 space-y-1 px-3">
+              {nav.map((item) => (
+                  <button
+                    key={item.id}
+                    title={labelOf(item).label}
+                    aria-label={labelOf(item).label}
+                    onClick={() => navigate(item.id)}
+                    aria-current={navView === item.id ? 'page' : undefined}
+                    className={`flex w-full items-center gap-3 rounded-none border-2 px-3 py-2 text-[13px] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-rex-cyan ${navView === item.id ? 'border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-selection,var(--color-rex-panel-strong))] font-bold text-[var(--rw-selection-ink,var(--color-rex-text))] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))]' : 'border-transparent text-rex-text-muted hover:border-[var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-paper,var(--color-rex-bg))] hover:text-rex-text'}`}
+                  >
+                    <item.icon
+                      size={17}
+                      strokeWidth={1.9}
+                      className="shrink-0"
+                    />
+                    <span className="hidden md:inline">{labelOf(item).label}</span>
+                    {item.id === 'mcp' && facts.issues.length > 0 && (
+                      <span className="ml-auto hidden size-4 items-center justify-center border border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] text-[10px] font-bold text-[var(--rw-on-accent,#111111)] md:flex">
+                        {facts.issues.length}
+                      </span>
+                    )}
+                  </button>
+              ))}
+            </nav>
+            <div className="mx-3 mt-auto mb-2.5 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] p-3 md:block">
+              <div className="flex items-center gap-2">
+                <BookOpen size={15} className="shrink-0 text-rex-text" />
+                <p className="text-xs font-bold">{t('shell.knowledgeTitle')}</p>
+              </div>
+              <p className="mt-1 text-[11px] leading-4 text-rex-text-muted">
+                {t('shell.knowledgeBody', { count: facts.memories.length })}
+              </p>
               <button
-                key={item.id}
-                title={labelOf(item).label}
-                aria-label={labelOf(item).label}
-                onClick={() => navigate(item.id)}
-                aria-current={navView === item.id ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-rex-cyan ${navView === item.id ? 'bg-rex-bg font-medium text-rex-text shadow-sm ring-1 ring-rex-border' : 'text-rex-text-muted hover:bg-rex-panel-strong/60 hover:text-rex-text'}`}
+                onClick={() => navigate('memory')}
+                className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-rex-cyan hover:underline focus-visible:outline-2 focus-visible:outline-rex-cyan"
               >
-                <item.icon
-                  size={17}
-                  strokeWidth={1.7}
-                  className={`shrink-0 ${navView === item.id ? 'text-rex-cyan' : ''}`}
-                />
-                <span className="hidden md:inline">{labelOf(item).label}</span>
-                {item.id === 'mcp' && facts.issues.length > 0 && (
-                  <span className="ml-auto hidden size-4 items-center justify-center rounded bg-rex-orange/10 text-[10px] text-rex-text-body md:flex">
-                    {facts.issues.length}
+                {t('shell.openMemory')}
+                <ArrowUpRight size={12} />
+              </button>
+            </div>
+            <div className="mx-3 mb-3 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] p-3 text-[var(--rw-on-accent,#111111)] shadow-[3px_3px_0_var(--rw-strong,var(--color-rex-border))] md:block">
+              <div className="flex items-center gap-1.5">
+                <Sparkles size={14} className="shrink-0" />
+                <p className="text-xs font-black tracking-tight">{t('shell.proTitle')}</p>
+              </div>
+              <p className="mt-1 text-[11px] leading-4 opacity-90">
+                {t('shell.proBody')}
+              </p>
+              <a
+                href={AIOS_PRO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-1 border-b-2 border-[var(--rw-on-accent,#111111)] text-[11px] font-bold hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rex-cyan"
+              >
+                {t('shell.openPro')}
+                <ArrowUpRight size={12} />
+              </a>
+            </div>
+            <div className="mt-auto border-t-2 border-[var(--rw-strong,var(--color-rex-border))] px-3 py-2.5 md:mt-0">
+              <a
+                href={AIOS_PRO_URL}
+                target="_blank"
+                rel="noreferrer"
+                title={t('shell.proTitle')}
+                aria-label={t('shell.proTitle')}
+                className="mb-1.5 flex w-full items-center justify-center rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] p-2 text-[var(--rw-on-accent,#111111)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))] focus-visible:outline-2 focus-visible:outline-rex-cyan md:hidden"
+              >
+                <Sparkles size={16} className="shrink-0" />
+              </a>
+              <button
+                title={t('shell.settings')}
+                onClick={() => navigate('settings')}
+                className="flex w-full items-center gap-3 rounded-none border-2 border-transparent px-3 py-2 text-xs font-medium text-rex-text-muted hover:border-[var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-paper,var(--color-rex-bg))] hover:text-rex-text focus-visible:outline-2 focus-visible:outline-rex-cyan"
+              >
+                <Settings2 size={17} className="shrink-0" />
+                <span className="hidden md:inline">{t('shell.settings')}</span>
+              </button>
+            </div>
+          </aside>
+          <div className="ml-[68px] min-w-0 md:ml-[212px]">
+            <div className="sticky top-0 z-10 border-b-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))]">
+              <div className="flex min-h-[60px] flex-wrap items-center gap-3 px-4 lg:px-8">
+                <span className="hidden text-xs text-rex-text-muted sm:inline">{t('shell.localWorkspace')}</span>
+                <span className="hidden text-rex-text-muted sm:inline">/</span>
+                <span className="text-xs font-bold">{labelOf(findView(view)).title}</span>
+                <div className="ml-auto flex min-w-0 max-w-full items-center gap-2 text-xs">
+                  <Folder size={14} className="hidden text-rex-text-muted sm:block" />
+                  <label htmlFor="console-workspace" className="sr-only">
+                    {t('shell.selectWorkspace')}
+                  </label>
+                  {/* 中文注释：选完直接换 URL 让**服务端重新采集**。旧版只 setProjectId，
+                      而没有任何东西读它：切项目后下面所有数字还是服务自己那个根，
+                      界面在暗示它在按选择过滤。现在 key 是唯一回传量，路径不由页面交出。 */}
+                  <Select
+                    size="sm"
+                    aria-label={t('shell.selectWorkspace')}
+                    value={selectedWorkspaceKey}
+                    onValueChange={selectWorkspace}
+                    className="max-w-[170px] sm:max-w-[220px]"
+                    options={facts.projects.map((item) => ({
+                      value: item.key,
+                      label: `${item.name}${item.current ? t('shell.workspaceSelectCurrent') : item.missing ? t('shell.workspaceSelectMissing') : ''}${t('shell.workspaceSelectMemos', { count: item.memos })}`,
+                    }))}
+                  />
+                  <LocaleSwitcher />
+                  <ChevronDown size={12} className="hidden" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-4 py-2 text-[11px] leading-5 text-rex-text-muted lg:px-8">
+                <span className="inline-flex items-center gap-1.5 font-medium text-rex-text-body">
+                  <Clock size={13} />
+                  <CollectionAge generatedAt={facts.generatedAt} />
+                </span>
+                <span>
+                  {t('shell.workspace')} <strong className="font-medium text-rex-text-body">{project?.name ?? facts.rootDir}</strong>
+                </span>
+                {!selection.ok && (
+                  <span className="inline-flex items-center gap-1.5 text-rex-danger">
+                    <AlertTriangle size={13} />
+                    {t('shell.workspaceNotApplied', { reason: selection.reason, detail: selection.detail })}
                   </span>
                 )}
-              </button>
-          ))}
-        </nav>
-        <div className="mx-4 mt-auto mb-5 hidden rounded-xl border border-rex-border p-3.5 md:block">
-          <BookOpen size={17} className="mb-2 text-rex-cyan" />
-          <p className="text-xs font-medium">{t('shell.knowledgeTitle')}</p>
-          <p className="mt-1 text-[11px] leading-5 text-rex-text-muted">
-            {t('shell.knowledgeBody', { count: facts.memories.length })}
-          </p>
-          <button
-            onClick={() => navigate('memory')}
-            className="mt-3 flex items-center gap-1 rounded text-[11px] font-medium text-rex-cyan focus-visible:outline-2 focus-visible:outline-rex-cyan"
-          >
-            {t('shell.openMemory')}
-            <ArrowUpRight size={12} />
-          </button>
-        </div>
-        <div className="mt-auto border-t border-rex-border px-3 py-3 md:mt-0">
-          <button
-            title={t('shell.settings')}
-            onClick={() => navigate('settings')}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-rex-text-muted hover:bg-rex-panel focus-visible:outline-2 focus-visible:outline-rex-cyan"
-          >
-            <Settings2 size={17} className="shrink-0" />
-            <span className="hidden md:inline">{t('shell.settings')}</span>
-          </button>
-        </div>
-      </aside>
-      <div className="ml-[68px] min-w-0 md:ml-[212px]">
-        <div className="sticky top-0 z-10 border-b border-rex-border bg-rex-bg/95 backdrop-blur-sm">
-          <div className="flex min-h-[60px] flex-wrap items-center gap-3 px-4 lg:px-8">
-            <span className="hidden text-xs text-rex-text-muted sm:inline">{t('shell.localWorkspace')}</span>
-            <span className="hidden text-rex-text-muted sm:inline">/</span>
-            <span className="text-xs font-medium">{labelOf(findView(view)).title}</span>
-            <div className="ml-auto flex min-w-0 max-w-full items-center gap-2 text-xs">
-              <Folder size={14} className="hidden text-rex-text-muted sm:block" />
-              <label htmlFor="console-workspace" className="sr-only">
-                {t('shell.selectWorkspace')}
-              </label>
-              {/* 中文注释：选完直接换 URL 让**服务端重新采集**。旧版只 setProjectId，
-                  而没有任何东西读它：切项目后下面所有数字还是服务自己那个根，
-                  界面在暗示它在按选择过滤。现在 key 是唯一回传量，路径不由页面交出。 */}
-              <Select
-                size="sm"
-                aria-label={t('shell.selectWorkspace')}
-                value={selectedWorkspaceKey}
-                onValueChange={selectWorkspace}
-                className="max-w-[170px] sm:max-w-[220px]"
-                options={facts.projects.map((item) => ({
-                  value: item.key,
-                  label: `${item.name}${item.current ? t('shell.workspaceSelectCurrent') : item.missing ? t('shell.workspaceSelectMissing') : ''}${t('shell.workspaceSelectMemos', { count: item.memos })}`,
-                }))}
-              />
-              <LocaleSwitcher />
-              <ChevronDown size={12} className="hidden" />
+                {facts.degraded.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-rex-danger">
+                    <AlertTriangle size={13} />
+                    {t('shell.unread', { count: facts.degraded.length })}
+                  </span>
+                )}
+                <a className="ml-auto text-rex-cyan hover:underline" href={withWorkspace('/settings/diagnostics', selection.requested)}>{t('shell.diagnostics')}</a>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rex-border bg-rex-panel/70 px-4 py-2 text-[11px] leading-5 text-rex-text-muted lg:px-8">
-            <span className="inline-flex items-center gap-1.5 font-medium text-rex-text-body">
-              <Clock size={13} />
-              <CollectionAge generatedAt={facts.generatedAt} />
-            </span>
-            <span>
-              {t('shell.workspace')} <strong className="font-medium text-rex-text-body">{project?.name ?? facts.rootDir}</strong>
-            </span>
-            {!selection.ok && (
-              <span className="inline-flex items-center gap-1.5 text-rex-danger">
-                <AlertTriangle size={13} />
-                {t('shell.workspaceNotApplied', { reason: selection.reason, detail: selection.detail })}
-              </span>
-            )}
-            {facts.degraded.length > 0 && (
-              <span className="inline-flex items-center gap-1.5 text-rex-danger">
-                <AlertTriangle size={13} />
-                {t('shell.unread', { count: facts.degraded.length })}
-              </span>
-            )}
-            <a className="ml-auto text-rex-cyan hover:underline" href={withWorkspace('/settings/diagnostics', selection.requested)}>{t('shell.diagnostics')}</a>
-          </div>
-        </div>
-        <main id="console-content" className="mx-auto max-w-[1440px] px-4 py-7 lg:px-8 lg:py-9" tabIndex={-1}>
-          <div hidden={view !== 'home'}>
-            <HomeWorkspace facts={facts} navigate={navigate} active={view === 'home'} />
-          </div>
-          {mounted.has('tools') && (
-            <div hidden={view !== 'tools'}>
-              <ToolsWorkspace facts={facts} onMcp={() => navigate('mcp')} navigate={navigate} sub={sub} />
-            </div>
-          )}
-          {(mounted.has('routing') || mounted.has('routingConfig')) && (
-            <div hidden={view !== 'routing' && view !== 'routingConfig'}>
-              <GatewayWorkspace facts={facts} active={view === 'routing' || view === 'routingConfig'} view={view} sub={sub} navigate={navigate} />
-            </div>
-          )}
-          {mounted.has('mcp') && (
-            <div hidden={view !== 'mcp'}>
-              <ResourcesWorkspace facts={facts} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
-            </div>
-          )}
-          <div hidden={view !== 'memory'}>
-            <MemoryWorkspace facts={facts} target={memoryTarget} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
-          </div>
-          <div hidden={view !== 'activity'}>
-            <Heading
-              eyebrow={t('console.eyebrow.activity')}
-              title={t('shell.activityTitle')}
-              description={t('shell.activityDesc')}
-            />
-            <Panel className="divide-y divide-rex-border px-5">
-              {facts.sessions.map((session) => (
-                <div key={session.sessionId} className="flex gap-3 py-5">
-                  <span className="mt-0.5 size-2 shrink-0 rounded-full bg-rex-text-muted" />
-                  <div>
-                    <h2 className="text-sm font-medium">{session.goal || session.sessionId}</h2>
-                    <p className="mt-2 text-xs leading-5 text-rex-text-muted">
-                      {session.project} · {session.agent} · {session.status} · {session.events} {t('shell.events')}
-                    </p>
-                  </div>
-                  <span className="ml-auto shrink-0 text-[10px] text-rex-text-muted">{session.updatedAt}</span>
+            <main id="console-content" className="mx-auto max-w-[1440px] px-4 py-7 lg:px-8 lg:py-9" tabIndex={-1}>
+              <div hidden={view !== 'home'}>
+                <HomeWorkspace facts={facts} navigate={navigate} active={view === 'home'} />
+              </div>
+              {mounted.has('tools') && (
+                <div hidden={view !== 'tools'}>
+                  <ToolsWorkspace facts={facts} onMcp={() => navigate('mcp')} navigate={navigate} sub={sub} />
                 </div>
-              ))}
-              {facts.sessions.length === 0 && (
-                <p className="py-6 text-sm text-rex-text-muted">{t('shell.noSessions')}</p>
               )}
-            </Panel>
-            <SectionDetails>
-              {facts.sessionsAudit?.ok === true && facts.sessionsAudit.withoutMeta.length > 0 ? <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p> : <p>{t('shell.activityAuditClear')}</p>}
-            </SectionDetails>
+              {(mounted.has('routing') || mounted.has('routingConfig')) && (
+                <div hidden={view !== 'routing' && view !== 'routingConfig'}>
+                  <GatewayWorkspace facts={facts} active={view === 'routing' || view === 'routingConfig'} view={view} sub={sub} navigate={navigate} />
+                </div>
+              )}
+              {mounted.has('mcp') && (
+                <div hidden={view !== 'mcp'}>
+                  <ResourcesWorkspace facts={facts} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
+                </div>
+              )}
+              <div hidden={view !== 'memory'}>
+                <MemoryWorkspace facts={facts} target={memoryTarget} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
+              </div>
+              <div hidden={view !== 'activity'}>
+                <Heading
+                  eyebrow={t('console.eyebrow.activity')}
+                  title={t('shell.activityTitle')}
+                  description={t('shell.activityDesc')}
+                />
+                <Panel className="divide-y divide-rex-border px-5">
+                  {facts.sessions.map((session) => (
+                    <div key={session.sessionId} className="flex gap-3 py-5">
+                      <span className="mt-0.5 size-2 shrink-0 rounded-full bg-rex-text-muted" />
+                      <div>
+                        <h2 className="text-sm font-medium">{session.goal || session.sessionId}</h2>
+                        <p className="mt-2 text-xs leading-5 text-rex-text-muted">
+                          {session.project} · {session.agent} · {session.status} · {session.events} {t('shell.events')}
+                        </p>
+                      </div>
+                      <span className="ml-auto shrink-0 text-[10px] text-rex-text-muted">{session.updatedAt}</span>
+                    </div>
+                  ))}
+                  {facts.sessions.length === 0 && (
+                    <p className="py-6 text-sm text-rex-text-muted">{t('shell.noSessions')}</p>
+                  )}
+                </Panel>
+                <SectionDetails>
+                  {facts.sessionsAudit?.ok === true && facts.sessionsAudit.withoutMeta.length > 0 ? <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p> : <p>{t('shell.activityAuditClear')}</p>}
+                </SectionDetails>
+              </div>
+              {pluginViews.map((item) => (
+                <PluginPanelView key={item.id} item={item} active={view === item.id} />
+              ))}
+              <div hidden={view !== 'settings'}><SettingsWorkspace facts={facts} project={project} sub={sub} navigate={(next) => navigate('settings', next)} theme={theme} onThemeChange={changeTheme} /></div>
+            </main>
+            <CommandPalette
+              items={paletteItems}
+              navigate={navigate}
+            />
+            <footer className="mx-4 mt-2 flex flex-wrap items-center gap-2 border-t-2 border-[var(--rw-strong,var(--color-rex-border))] py-4 text-[10px] leading-5 text-rex-text-muted lg:mx-8">
+              <LockHint />
+            </footer>
           </div>
-          {pluginViews.map((item) => (
-            <PluginPanelView key={item.id} item={item} active={view === item.id} />
-          ))}
-          <div hidden={view !== 'settings'}><SettingsWorkspace facts={facts} project={project} sub={sub} navigate={(next) => navigate('settings', next)} theme={theme} onThemeChange={changeTheme} /></div>
-        </main>
-        <CommandPalette
-          items={paletteItems}
-          navigate={navigate}
-        />
-        <footer className="mx-4 mt-2 flex flex-wrap items-center gap-2 border-t border-rex-border py-4 text-[10px] leading-5 text-rex-text-muted lg:mx-8">
-          <LockHint />
-        </footer>
-      </div>
-    </div>
+        </div>
+      </WildTheme>
+    </WildLocaleProvider>
   );
 }
 
@@ -415,7 +457,7 @@ function SettingsWorkspace({
         <h2 className="mb-4 text-sm font-semibold">{t('shell.theme')}</h2>
         <div className="grid grid-cols-2 gap-3">
           {[{ id: 'light', name: t('shell.themeLight'), icon: Sun }, { id: 'dark', name: t('shell.themeDark'), icon: Moon }].map((item) => (
-            <button key={item.id} onClick={() => onThemeChange(item.id)} aria-pressed={theme === item.id} className={`flex items-center gap-3 rounded-xl border p-4 text-sm focus-visible:outline-2 focus-visible:outline-rex-cyan ${theme === item.id ? 'border-rex-cyan bg-rex-cyan/5' : 'border-rex-border'}`}>
+            <button key={item.id} onClick={() => onThemeChange(item.id)} aria-pressed={theme === item.id} className={`flex items-center gap-3 rounded-none border-2 p-4 text-sm focus-visible:outline-2 focus-visible:outline-rex-cyan ${theme === item.id ? 'border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-selection,var(--color-rex-panel-strong))] font-bold text-[var(--rw-selection-ink,var(--color-rex-text))] shadow-[3px_3px_0_var(--rw-strong,var(--color-rex-border))]' : 'border-[var(--rw-grid,var(--color-rex-border))] hover:border-[var(--rw-strong,var(--color-rex-border))]'}`}>
               <item.icon size={18} />{item.name}
             </button>
           ))}
@@ -447,8 +489,14 @@ function AboutSettings({ facts }: { facts: ConsoleFacts }) {
   const version = typeof (facts as unknown as { version?: unknown }).version === 'string' ? (facts as unknown as { version: string }).version : null;
   return (
     <Panel className="max-w-2xl p-6">
-      <h2 className="text-sm font-semibold">AIOS</h2>
-      <a className="mt-4 inline-flex text-sm text-rex-cyan hover:underline" href="https://cli.rexai.top/zh/" target="_blank" rel="noreferrer">{t('settings.documentation')}</a>
+      <h2 className="text-sm font-bold">AIOS</h2>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <a className="inline-flex items-center gap-1 text-sm font-medium text-rex-cyan hover:underline" href="https://cli.rexai.top/zh/" target="_blank" rel="noreferrer">{t('settings.documentation')}</a>
+        <a className="inline-flex items-center gap-1 border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] px-3 py-1 text-xs font-bold text-[var(--rw-on-accent,#111111)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-selection,var(--color-rex-panel-strong))]" href={AIOS_PRO_URL} target="_blank" rel="noreferrer">
+          {t('settings.aiosPro')}
+          <ArrowUpRight size={13} />
+        </a>
+      </div>
       {version && <p className="mt-3 text-xs text-rex-text-muted">{t('settings.version')}: {version}</p>}
     </Panel>
   );

@@ -24,10 +24,11 @@ export function SiteHeader({
   const t = UI_STRINGS[locale];
 
   const navLinks = [
-    { label: t.home, href: localeHref(locale) },
-    { label: t.docs, href: localeHref(locale, "docs") },
-    { label: t.blog, href: localeHref(locale, "blog") },
-    { label: t.releases, href: "https://github.com/rexleimo/aios/releases" },
+    { label: t.home, href: localeHref(locale), highlight: false },
+    { label: t.docs, href: localeHref(locale, "docs"), highlight: false },
+    { label: t.blog, href: localeHref(locale, "blog"), highlight: false },
+    { label: t.pro, href: localeHref(locale, "pro"), highlight: true },
+    { label: t.releases, href: "https://github.com/rexleimo/aios/releases", highlight: false },
   ];
 
   return (
@@ -47,12 +48,16 @@ export function SiteHeader({
             <Badge tone="danger">v{version}</Badge>
           </a>
 
-          <nav className="hidden md:flex items-center gap-6">
+          <nav className="hidden md:flex items-center gap-5">
             {navLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
-                className="font-mono text-xs uppercase tracking-wider text-[var(--rw-ink)] hover:text-[var(--rw-accent)]"
+                className={
+                  link.highlight
+                    ? "border-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)] shadow-[2px_2px_0_var(--rw-strong)] hover:bg-[var(--rw-selection)]"
+                    : "px-1.5 py-0.5 font-mono text-xs uppercase tracking-wider text-[var(--rw-ink)] hover:bg-[var(--rw-selection)] hover:text-[var(--rw-selection-ink)]"
+                }
               >
                 {link.label}
               </a>
@@ -106,6 +111,11 @@ export function SiteHeader({
                   key={link.label}
                   href={link.href}
                   onClick={() => setOpen(false)}
+                  className={
+                    link.highlight
+                      ? "inline-flex w-fit border-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)] shadow-[2px_2px_0_var(--rw-strong)]"
+                      : "py-1 font-mono text-sm text-[var(--rw-ink)] hover:bg-[var(--rw-selection)]"
+                  }
                 >
                   {link.label}
                 </a>

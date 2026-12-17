@@ -15,7 +15,7 @@
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "wild-ui": "^2.1.0",
+    "wild-ui": "^2.2.0",
     "yaml": "^2.8.0"
   },
   "devDependencies": {

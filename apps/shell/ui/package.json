@@ -31,7 +31,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.3.1",
-    "ts-pattern": "^5.9.2"
+    "ts-pattern": "^5.9.2",
+    "wild-ui": "^2.2.0"
   },
   "devDependencies": {
     "@lingui/cli": "6.6.0",

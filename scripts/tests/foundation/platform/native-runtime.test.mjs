@@ -82,7 +82,7 @@ test('memory configuration selects only a binary that declares the service with 
     const section = codex.slice(codex.indexOf('[mcp_servers.aios-memory]'));
     assert.ok(section.includes(`command = ${JSON.stringify(binary)}`));
     assert.match(section, /args = \["memory"\]/u);
-    assert.ok(section.includes('AIOS_WORKSPACE_ROOT'), 'native selection preserves the workspace contract');
+    assert.doesNotMatch(section, /AIOS_WORKSPACE_ROOT/u, 'native memory must follow the Codex workspace');
     assert.doesNotMatch(section, /^cwd\s*=/mu);
 
     writeFileSync(binary, `${content} replaced`);

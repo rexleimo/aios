@@ -43,7 +43,7 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
                 <li key={heading.id}>
                   <a
                     href={`#${heading.id}`}
-                    className={`block border-l-2 -ml-px py-1 pr-2 text-xs leading-snug transition-colors ${activeId === heading.id ? "border-[var(--rw-accent)] text-[var(--rw-accent)] font-semibold" : "border-transparent text-[var(--rw-muted)] hover:text-[var(--rw-ink)] hover:border-[var(--rw-outline)]"}`}
+                    className={`block border-l-2 -ml-px py-1 pr-2 text-xs leading-snug transition-colors ${activeId === heading.id ? "border-[var(--rw-strong)] bg-[var(--rw-selection)] text-[var(--rw-selection-ink)] font-semibold pl-2" : "border-transparent text-[var(--rw-muted)] hover:text-[var(--rw-ink)] hover:border-[var(--rw-outline)]"}`}
                     style={{ paddingLeft: `${Math.max(0, heading.level - 2) * 0.75 + 0.75}rem` }}
                   >
                     {heading.text}

@@ -63,11 +63,12 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {}, workflow =
   lines.push(`[projects.${tomlLiteral(root)}]`);
   lines.push('trust_level = "trusted"');
   lines.push('');
+  // User-level services inherit the Codex session cwd. The install root locates
+  // executables only. Pinning cwd or AIOS_WORKSPACE_ROOT mixes project data.
   lines.push('[mcp_servers.code-review-graph]');
   lines.push('type = "stdio"');
   lines.push('command = "uvx"');
   lines.push('args = ["code-review-graph", "serve"]');
-  lines.push(`cwd = ${tomlLiteral(root)}`);
   lines.push('');
   lines.push('[mcp_servers.mcp-browser-use]');
   lines.push('type = "stdio"');
@@ -107,13 +108,7 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {}, workflow =
   lines.push('type = "stdio"');
   lines.push(`command = ${tomlBasic(memory.command)}`);
   lines.push(`args = ${tomlBasicArray(memory.args)}`);
-  // 中文注释：不钉 cwd。memory-mcp-server 的工作区根由 AIOS_WORKSPACE_ROOT 决定（下一行已经显式给出），
-  // `cwd` 对它的语义是冗余的；但在 Windows 上这个冗余代价是整次升级：安装器要把安装目录改名让位，
-  // 而目录改名只被“某进程 CWD 在该子树内”拦住。实测同类钉法已在安装树里留下 9 个长驻进程。
   lines.push('startup_timeout_sec = 30');
-  lines.push('');
-  lines.push('[mcp_servers.aios-memory.env]');
-  lines.push(`AIOS_WORKSPACE_ROOT = ${tomlLiteral(root)}`);
   lines.push('');
   if (workflow) lines.push(workflowTable(root));
   lines.push(MANAGED_END);

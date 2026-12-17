@@ -28,7 +28,7 @@ export default async function LocaleLayout({
   if (!locale) notFound();
 
   return (
-    <html lang={rawLocale} data-rw-theme="light" data-rw-wildness="wild" suppressHydrationWarning>
+    <html lang={rawLocale} data-rw-theme="light" data-rw-wildness="wild" data-rw-recipe="product" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

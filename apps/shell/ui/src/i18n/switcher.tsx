@@ -18,7 +18,7 @@ export function LocaleSwitcher() {
         aria-label={t('shell.language')}
         value={locale}
         onChange={(event) => setLocale(event.target.value)}
-        className="rounded-md border border-rex-border bg-rex-panel px-2 py-1 text-[11px] text-rex-text focus-visible:outline-2 focus-visible:outline-rex-cyan"
+        className="rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-field-face,var(--color-rex-bg))] px-2 py-1 text-[11px] font-medium text-[var(--rw-ink,var(--color-rex-text))] focus-visible:outline-2 focus-visible:outline-rex-cyan"
       >
         {locales.map((item) => (
           <option key={item} value={item}>{LABELS[item] ?? item}</option>

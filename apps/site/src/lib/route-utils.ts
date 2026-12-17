@@ -1,7 +1,7 @@
 import { DOC_GROUPS, NON_DEFAULT_LOCALES } from './site-config';
 import type { BlogItem, BlogSummary, DocItem, Locale } from './site-types';
 
-export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;var t=localStorage.getItem('wild-theme');if(!t)t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';d.dataset.rwTheme=t;var w=localStorage.getItem('wild-wildness')||'wild';d.dataset.rwWildness=w})()`;
+export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;var t=localStorage.getItem('wild-theme');if(!t)t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';d.dataset.rwTheme=t;var w=localStorage.getItem('wild-wildness')||'wild';d.dataset.rwWildness=w;d.dataset.rwRecipe='product'})()`;
 
 export function parseNonDefaultLocale(
   raw: string,

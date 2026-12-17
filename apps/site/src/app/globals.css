@@ -7,13 +7,13 @@
 body { background: var(--rw-canvas); color: var(--rw-ink); font-family: var(--rw-font); background-image: var(--rw-drafting-grid); background-size: 28px 28px; }
 .wild-container { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2rem); }
 .wild-section { padding-block: clamp(2.75rem, 5vw, 4.25rem); border-bottom: 2px solid var(--rw-grid); }
-.wild-article { background: var(--rw-paper); border: 2px solid var(--rw-strong); border-radius: var(--rw-radius, 4px); padding: clamp(1.25rem, 3vw, 2.5rem); }
+.wild-article { background: var(--rw-paper); border: 2px solid var(--rw-strong); border-radius: var(--rw-radius, 0px); box-shadow: var(--rw-card-shadow); padding: clamp(1.25rem, 3vw, 2.5rem); }
 .wild-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; --rw-control-height: 36px; }
 .wild-toolbar .rw-button { min-block-size: 36px; height: 36px; }
 .wild-toolbar .rw-button:is([data-size="icon"], [data-size="icon-sm"]) { min-inline-size: 36px; inline-size: 36px; min-block-size: 36px; height: 36px; padding: 0; }
 .wild-toolbar .rw-segmented { min-block-size: 36px; }
 .wild-h1 { font-family: var(--rw-serif); font-weight: 900; letter-spacing: -0.025em; line-height: 1.1; color: var(--rw-strong); font-size: clamp(2rem, 4.2vw, 3.25rem); }
 .wild-h2 { font-family: var(--rw-serif); font-weight: 800; letter-spacing: -0.02em; line-height: 1.18; color: var(--rw-strong); font-size: clamp(1.5rem, 2.6vw, 2.15rem); }
-.wild-eyebrow { font-family: var(--rw-mono); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rw-accent); }
+.wild-eyebrow { font-family: var(--rw-mono); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rw-strong); text-decoration: underline; text-decoration-color: var(--rw-accent); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .wild-meta { font-family: var(--rw-mono); font-size: 0.75rem; color: var(--rw-muted); font-variant-numeric: tabular-nums; }
-.wild-client-icon-plate { background: #fffdf9; border: 1px solid var(--rw-grid); border-radius: 3px; padding: 2px; display: inline-flex; align-items: center; justify-content: center; }
+.wild-client-icon-plate { background: #fffdf9; border: 1.5px solid var(--rw-strong); border-radius: var(--rw-radius, 0px); padding: 2px; display: inline-flex; align-items: center; justify-content: center; }

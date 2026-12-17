@@ -79,6 +79,14 @@ Runtime context is pull-based: do not inject session history, handoffs, memory
 packets, personas, or router guides into ordinary startup prompts. Load only the
 specific state required by an explicit continuation or current task.
 
+Before starting or resuming project work, use `memory_recall` with a short
+task term in the active workspace (fallback: `aios memo search` there).
+If results are empty or unrelated, check the workspace and retry with a
+specific term. Check relevant project rules and local `skills/` before
+acting. Current instructions override old notes. Save verified corrections
+with `memory_write` and milestones with `memory_checkpoint` when available.
+Keep secrets and private data out of memory.
+
 Treat prompts, code, logs, screenshots, tool output, and browser data as
 potentially outbound. Never expose secrets, credentials, cookies, private keys,
 customer data, or unredacted authorization logs. Warn before using a custom

@@ -101,8 +101,7 @@ apps/shell/                 ← 5 项
    `shell-labels.test.mjs` 断言 fixture 文件不存在且无源文件 import 它。
    真实 API 的读取由 `lib/data/` 拥有，不把 `scripts/lib/**` 直接拖进客户端打包图。
    配置已写入、落点已验证与当前连接测试结果是三条不同事实，界面不得互推。
-2. **token 只有一个所有者。** `@theme` 里的每个值必须等于 `docs-site/assets/redesign/tokens.css` 的对应
-   `--rex-*`，由 `shell-tokens.test.mjs` 逐条比对。globals.css 里允许的选择器只有 `:root[data-rex-theme="dark"]` 和 `body`。
+2. **token 只有一个所有者。** `@theme` 与 `:root[data-rex-theme="dark"]` 里的每个 `--rex-*` 值必须等于 `wild-ui@2.2.0` (`recipe="product"`) `dist/tokens.css` 的对应 `--rw-*`，由 `shell-tokens.test.mjs` 逐条比对。globals.css 里允许的选择器只有 `:root[data-rex-theme="dark"]` 和 `body`。
 3. **选择必须驱动其声明的数据范围。** 工作区切换走 `?ws=<key>` → 服务端按该根重采集本机事实；模型目录与请求筛选在已读取的快照内过滤，界面明确最近 100 条的范围，不冒充全日志查询。
 4. **服务端组件不从 `'use client'` 模块取数据。** 路由传递视图 ID 与服务端采集的 `ConsoleFacts`；路径、可读标签和旧链接迁移由 `lib/console-navigation.ts` 共享。网关运行态、配置与日志由客户端通过受 token 门保护的 API 读取。
 5. **浮层共用一个焦点与遮罩注册表。** Dialog、Select 与 DropdownMenu 对齐 Radix 版本；`react-dismissable-layer` 和 `react-focus-scope` 显式固定为单份依赖。相同版本的嵌套副本也会割裂注册表，导致 Esc 误关父弹窗、关闭后页面仍被 `pointer-events: none` 锁住；开发浏览器测试同时检查锁文件拓扑与真实退出交互。

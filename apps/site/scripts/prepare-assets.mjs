@@ -125,6 +125,7 @@ function addEntry(suffix, availableLocales, isBlog = false, lastmod = '') {
 addEntry('', LOCALES, false);
 addEntry('docs', LOCALES, false);
 addEntry('blog', LOCALES, true);
+addEntry('pro', LOCALES, false);
 
 const docSlugMap = new Map();
 for (const locale of LOCALES) {

@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, BookOpen, Terminal } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Terminal } from "lucide-react";
 import { Badge, Button, Card, CardContent } from "wild-ui";
 import { SUPPORTED_CLIENTS } from "../../lib/home-copy";
-import { localeHref } from "../../lib/site-config";
+import { UI_STRINGS, localeHref } from "../../lib/site-config";
 import type { HomeLocaleCopy, Locale } from "../../lib/site-types";
 
 export interface HeroSectionProps {
@@ -13,6 +13,7 @@ export interface HeroSectionProps {
 }
 
 export function HeroSection({ locale, version, copy }: HeroSectionProps) {
+  const ui = UI_STRINGS[locale];
   return (
     <section className="border-b-2 border-[var(--rw-grid)] bg-[var(--rw-paper)]">
       <div className="wild-container py-14 lg:py-20">
@@ -45,6 +46,14 @@ export function HeroSection({ locale, version, copy }: HeroSectionProps) {
                 size="lg"
               >
                 {copy.ctaBlog}
+              </Button>
+              <Button
+                variant="secondary"
+                render={<a href={localeHref(locale, "pro")} />}
+                size="lg"
+              >
+                {ui.pro}
+                <ArrowUpRight className="ml-1.5 h-4 w-4" />
               </Button>
             </div>
           </div>

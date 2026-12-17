@@ -94,6 +94,10 @@ test('the delivery gate runs the real projection and trusts behavior over grep',
   }
 
   assert.ok(emitted.size >= 6, `projection must run for the registered clients, got ${emitted.size}`);
+  const codex = emitted.get('codex');
+  for (const entry of ['memory_recall', 'memo search', 'skills/', 'memory_write', 'memory_checkpoint']) {
+    assert.ok(codex.includes(entry), `Missing project continuity guidance in Codex: ${entry}`);
+  }
   for (const [rel, disposition] of Object.entries(PARTIAL_DISPOSITIONS)) {
     const wasRead = readFiles.has(rel);
     if (disposition === 'composed') {
