@@ -100,7 +100,11 @@ func TestLifecycleOwnedChildFixture(t *testing.T) {
 			continue
 		}
 		root, nonce := os.Args[i+1], os.Args[i+2]
-		if err := os.WriteFile(filepath.Join(root, "ready"), []byte(nonce), 0600); err != nil {
+		staged := filepath.Join(root, "ready.tmp")
+		if err := os.WriteFile(staged, []byte(nonce), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(staged, filepath.Join(root, "ready")); err != nil {
 			t.Fatal(err)
 		}
 		for {
