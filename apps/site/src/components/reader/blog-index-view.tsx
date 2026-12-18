@@ -97,7 +97,7 @@ export function BlogIndexView({
                 onClick={() => setActiveTopic(topicId)}
               >
                 <span>{topicLabel(topicId)}</span>
-                <span className="ml-1.5 font-mono text-[11px] opacity-75">{count}</span>
+                <span className="font-mono text-[11px] opacity-75">{count}</span>
               </Button>
             );
           })}

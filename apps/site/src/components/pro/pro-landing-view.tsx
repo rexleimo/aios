@@ -33,14 +33,14 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                     render={<a href={AIOS_PRO_URL} target="_blank" rel="noreferrer" />}
                   >
                     {copy.ctaPrimary}
-                    <ArrowUpRight className="ml-2 h-4 w-4" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0" />
                   </Button>
                   <Button
                     variant="outline"
                     size="md"
                     render={<a href={localeHref(locale, 'docs')} />}
                   >
-                    <BookOpen className="mr-2 h-4 w-4" />
+                    <BookOpen className="h-4 w-4 shrink-0" />
                     {copy.ctaSecondary}
                   </Button>
                 </div>
@@ -96,8 +96,8 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                 >
                   <CardHeader className="p-0">
                     <Badge tone="neutral">{item.tag}</Badge>
-                    <CardTitle className="wild-h3 mt-2">{item.title}</CardTitle>
-                    <CardDescription className="mt-1.5 leading-relaxed">{item.desc}</CardDescription>
+                    <CardTitle className="wild-h3 mt-1">{item.title}</CardTitle>
+                    <CardDescription className="text-sm leading-relaxed">{item.desc}</CardDescription>
                   </CardHeader>
                 </Card>
               ))}
@@ -162,7 +162,7 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                   render={<a href={AIOS_PRO_URL} target="_blank" rel="noreferrer" />}
                 >
                   {copy.bottomCta}
-                  <ArrowUpRight className="ml-2 h-4 w-4" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0" />
                 </Button>
               </CardContent>
             </Card>

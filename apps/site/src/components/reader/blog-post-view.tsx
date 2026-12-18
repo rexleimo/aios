@@ -37,7 +37,7 @@ export function BlogPostView({
       </nav>
 
       <Button variant="outline" size="sm" className="mb-6" render={<a href={localeHref(locale, 'blog')} />}>
-        <ArrowLeft className="mr-1.5 h-4 w-4" />
+        <ArrowLeft className="h-4 w-4 shrink-0" />
         {t.backToBlog}
       </Button>
 

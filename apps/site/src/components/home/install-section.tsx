@@ -63,10 +63,10 @@ export function InstallSection({
         <Card className="border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)] p-6">
           <CardHeader className="p-0 pb-5">
             <p className="wild-eyebrow">{copy.installEyebrow}</p>
-            <CardTitle as="h2" className="wild-h2 mt-2">
+            <CardTitle as="h2" className="wild-h2">
               {copy.installTitle}
             </CardTitle>
-            <CardDescription className="mt-2 leading-relaxed">{renderInlineCode(copy.installDesc)}</CardDescription>
+            <CardDescription className="text-sm leading-relaxed">{renderInlineCode(copy.installDesc)}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <Segmented

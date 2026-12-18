@@ -38,7 +38,7 @@ export function WorkflowSwitcher({
               <CardTitle className="wild-h3">{currentMode.label}</CardTitle>
               <Badge tone="neutral">{currentMode.badge}</Badge>
             </div>
-            <CardDescription className="mt-2 leading-relaxed">{currentMode.summary}</CardDescription>
+            <CardDescription className="text-sm leading-relaxed">{currentMode.summary}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-0">
             {currentMode.steps.map((step, i) => (
@@ -47,7 +47,7 @@ export function WorkflowSwitcher({
                 className="border-2 border-[var(--rw-grid)] bg-[var(--rw-surface)] p-4"
               >
                 <div className="flex items-center gap-3">
-                  <Badge tone="neutral">{i + 1}</Badge>
+                  <Badge tone="neutral" className="shrink-0">{i + 1}</Badge>
                   <span className="text-sm font-medium text-[var(--rw-ink)]">{step}</span>
                 </div>
               </div>

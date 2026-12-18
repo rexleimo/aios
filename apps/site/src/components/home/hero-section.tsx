@@ -28,14 +28,14 @@ export function HeroSection({ locale, version, copy }: HeroSectionProps) {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button variant="primary" size="md" render={<a href="#install" />}>
                 {copy.ctaInstall}
-                <ArrowRight className="ml-2 h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Button>
               <Button
                 variant="outline"
                 size="md"
                 render={<a href={localeHref(locale, "docs")} />}
               >
-                <BookOpen className="mr-2 h-4 w-4" />
+                <BookOpen className="h-4 w-4 shrink-0" />
                 {copy.ctaDocs}
               </Button>
               <Button
@@ -44,7 +44,7 @@ export function HeroSection({ locale, version, copy }: HeroSectionProps) {
                 render={<a href={localeHref(locale, "pro")} />}
               >
                 {ui.pro}
-                <ArrowUpRight className="ml-1.5 h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4 shrink-0" />
               </Button>
             </div>
           </div>

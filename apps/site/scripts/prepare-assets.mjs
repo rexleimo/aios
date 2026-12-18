@@ -30,6 +30,16 @@ copyDir(path.join(repoRoot, 'landing', 'assets', 'media'), path.join(publicDir, 
 copyDir(path.join(repoRoot, 'docs-site', 'assets'), path.join(publicDir, 'assets', 'docs'));
 copyDir(path.join(repoRoot, 'blog-site', 'assets'), path.join(publicDir, 'assets', 'blog'));
 
+const AIOS_MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" role="img" aria-label="AIOS">
+  <rect width="36" height="36" fill="#111111"/>
+  <path d="M9.5 27.5 18 9l8.5 18.5" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M13 21.5h10" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="square"/>
+  <rect x="16" y="6.5" width="4" height="4" fill="#ffd43b"/>
+</svg>
+`;
+fs.mkdirSync(path.join(publicDir, 'assets', 'media', 'aios'), { recursive: true });
+fs.writeFileSync(path.join(publicDir, 'assets', 'media', 'aios', 'mark.svg'), AIOS_MARK_SVG, 'utf8');
+
 for (const rootFile of ['llms.txt', 'llms-full.txt', 'robots.txt', '8f42c1d7b9e356a0c4d2f8b1e6a9503c.txt']) {
   const src = path.join(repoRoot, 'docs-site', rootFile);
   if (fs.existsSync(src)) {

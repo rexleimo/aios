@@ -45,6 +45,7 @@ body {
 .wild-toolbar .rw-button {
   min-block-size: 36px;
   height: 36px;
+  padding: 0 0.75rem;
 }
 
 .wild-toolbar .rw-button:is([data-size="icon"], [data-size="icon-sm"]) {
@@ -57,6 +58,76 @@ body {
 
 .wild-toolbar .rw-segmented {
   min-block-size: 36px;
+}
+
+.rw-button:not(.rw-tab) {
+  gap: 0.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  border-radius: var(--rw-radius, 0px);
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease;
+}
+
+.rw-button:not([data-variant="ghost"]):not([data-variant="link"]):not(.rw-tab) {
+  border: 2px solid var(--rw-strong);
+  box-shadow: 2px 2px 0 var(--rw-strong);
+}
+
+.rw-button:not([data-variant="ghost"]):not([data-variant="link"]):not(.rw-tab):hover:not(:disabled, [aria-disabled="true"], :active, [data-rw-contact]) {
+  box-shadow: 2px 2px 0 var(--rw-strong);
+  transform: none;
+  text-decoration: none;
+}
+
+.rw-button[data-variant="primary"]:not(.rw-tab):hover:not(:disabled, [aria-disabled="true"], :active, [data-rw-contact]) {
+  background: color-mix(in srgb, var(--rw-accent) 90%, #111);
+  color: var(--rw-on-accent);
+}
+
+.rw-button:is([data-variant="outline"], [data-variant="secondary"]):not(.rw-tab):hover:not(:disabled, [aria-disabled="true"], :active, [data-rw-contact]) {
+  background: var(--rw-selection);
+  color: var(--rw-selection-ink);
+}
+
+.rw-button:not([data-variant="ghost"]):not([data-variant="link"]):not(.rw-tab):is(:active, [data-rw-contact]):not(:disabled, [aria-disabled="true"]) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.rw-button[data-size="xs"]:not(.rw-tab) {
+  min-block-size: 30px;
+  height: 30px;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+}
+
+.rw-button[data-size="sm"]:not(.rw-tab) {
+  min-block-size: 36px;
+  height: 36px;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.rw-button:is([data-size="md"], :not([data-size])):not(.rw-tab):not(.wild-toolbar *) {
+  min-block-size: 42px;
+  height: 42px;
+  padding: 0 1.125rem;
+  font-size: 0.875rem;
+}
+
+.rw-button[data-size="lg"]:not(.rw-tab) {
+  min-block-size: 46px;
+  height: 46px;
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.rw-button:is([data-size="icon"], [data-size="icon-sm"]) {
+  min-inline-size: 36px;
+  inline-size: 36px;
+  min-block-size: 36px;
+  height: 36px;
+  padding: 0;
 }
 
 .wild-h1 {
@@ -174,7 +245,9 @@ body {
 }
 
 .rw-card-header {
-  gap: 0.625rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
 .wild-client-icon-plate {
@@ -188,6 +261,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rw-button,
   .wild-nav-link,
   .wild-card-link {
     transition: none;

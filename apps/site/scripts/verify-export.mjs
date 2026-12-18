@@ -78,6 +78,9 @@ const zhBench = read('zh/blog/2026-12-subtraction-and-blind-benchmark/index.html
 has(zhBench, 'lang="zh"', /canonical/i, /hreflang="en"/i, /meta[^>]+description/i, /application\/ld\+json/);
 notHas(zhBench, /zh\/home/);
 
+const tempBlog = read('blog/2026-10-v680-test-runner-owns-the-temp-directory/index.html');
+has(tempBlog, 'rex-table-wrap');
+
 assert.ok(fs.statSync(path.join(outDir, 'blog/index.html')).size < 450000, 'blog/index.html too large');
 
 const cssDir = path.join(outDir, '_next/static');
@@ -89,7 +92,7 @@ if (fs.existsSync(cssDir)) {
   });
   walkCSS(cssDir);
 }
-has(cssAll, '.wild-container', '.wild-toolbar', '.wild-h1', '.wild-nav-link', '.wild-card-link', '--rw-canvas', '--rw-accent', 'rw-card', '.rex-code-block', '.rex-code-head', '.rex-copy-btn', '.wild-prose');
+has(cssAll, '.wild-container', '.wild-toolbar', '.wild-h1', '.wild-nav-link', '.wild-card-link', '--rw-canvas', '--rw-accent', 'rw-card', '.rex-code-block', '.rex-code-head', '.rex-copy-btn', '.rex-table-wrap', '.wild-prose');
 notHas(cssAll, /var\(--rw-(bg|fg|on-surface)\)/);
 
 const sitemap = read('sitemap.xml');
