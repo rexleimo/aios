@@ -136,7 +136,7 @@ export function ModelSourceModelDialog({
           available={initialValue?.protocols}
           onChange={(protocols) => setModel({ ...model, protocols })}
         />
-        <details className="rounded-lg border border-rex-border p-3 text-xs" open={!!initialValue?.pricingUsdPerMillion || !!error}>
+        <details className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-surface,var(--color-rex-bg))] p-3 text-xs" open={!!initialValue?.pricingUsdPerMillion || !!error}>
           <summary className="cursor-pointer font-medium">{t("计价设置 · 美元 / 百万 Token")}</summary>
           <p className="my-3 leading-5 text-rex-text-muted">{t("全部留空不计价。缓存单价留空时按输入单价计算。保存后重启网关生效。")}</p>
           <div className="grid grid-cols-2 gap-3">

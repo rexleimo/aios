@@ -33,7 +33,7 @@ export function PluginPanelView({ item, active }: { item: PluginPanelItem; activ
           srcDoc={ui.html}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
-          className="h-[calc(100dvh-13rem)] min-h-[480px] w-full rounded-xl border border-rex-border bg-rex-panel"
+          className="h-[calc(100dvh-13rem)] min-h-[480px] w-full rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))]"
         />
       ) : (
         <Panel className="max-w-2xl p-6">
@@ -41,7 +41,7 @@ export function PluginPanelView({ item, active }: { item: PluginPanelItem; activ
           <p className="mt-2 text-xs leading-6 text-rex-text-muted">
             {t('shell.pluginDeclared', { source: item.source, href: item.href })}
           </p>
-          <div className="mt-4 rounded-xl border border-rex-border bg-rex-panel/40 p-4 text-xs leading-6">
+          <div className="mt-4 rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] p-4 text-xs leading-6">
             <p className="font-medium">{t('shell.pluginContribution')}</p>
             <p className="mt-1 text-rex-text-muted">
               {t('shell.pluginEvidence')}

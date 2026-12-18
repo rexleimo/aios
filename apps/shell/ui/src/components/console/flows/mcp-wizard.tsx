@@ -106,7 +106,7 @@ export function McpWizard({
       title={t("添加 MCP 服务")}
       description={t("第三步跑真实 `aios mcp add --dry-run`：它不改文件，只告诉你打算写什么。真正写入需要你单独授权。")}
     >
-      <ol className="mb-7 flex items-center justify-between gap-2 border-b border-rex-border pb-5">
+      <ol className="mb-7 flex items-center justify-between gap-2 border-b border-[var(--rw-grid,var(--color-rex-border))] pb-5">
         {STEP_LABELS.map((label, index) => (
           <li
             key={label}
@@ -136,7 +136,7 @@ export function McpWizard({
                 {landingOptions.map((option) => (
                   <label
                     key={option.key}
-                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${option.key === landingKey ? 'border-rex-cyan bg-rex-cyan/5' : 'border-rex-border'}`}
+                    className={`flex cursor-pointer items-start gap-2 rounded-none border-2 p-3 text-sm ${option.key === landingKey ? 'border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-selection,var(--color-rex-panel-strong))]' : 'border-[var(--rw-grid,var(--color-rex-border))]'}`}
                   >
                     <input
                       type="radio"
@@ -219,7 +219,7 @@ export function McpWizard({
             </div>
             <button
               onClick={() => setArgs((previous) => [...previous, ''])}
-              className="mt-2 rounded-md text-xs text-rex-cyan focus-visible:outline-2 focus-visible:outline-rex-cyan"
+              className="mt-2 rounded-none text-xs text-rex-cyan focus-visible:outline-2 focus-visible:outline-rex-cyan"
             >
               
               {t("＋ 添加参数")}
@@ -254,12 +254,12 @@ export function McpWizard({
 
       {step === 2 && (
         <div className="space-y-4">
-          <div className="flex gap-2 rounded-lg bg-rex-cyan/5 p-3 text-xs leading-5 text-rex-text-body">
+          <div className="flex gap-2 rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] p-3 text-xs leading-5 text-rex-text-body">
             <ShieldCheck size={16} className="shrink-0 text-rex-cyan" />
             
             {t("预览只读；只有安全预览后单独授权才会写入。预览和安装都不调用付费接口。")}
           </div>
-          <dl className="grid grid-cols-[90px_1fr] gap-x-3 gap-y-3 rounded-xl border border-rex-border p-4 text-sm">
+          <dl className="grid grid-cols-[90px_1fr] gap-x-3 gap-y-3 rounded-none border border-[var(--rw-grid,var(--color-rex-border))] p-4 text-sm">
             <dt className="text-rex-text-muted">{t("命令")}</dt>
             <dd className="break-all font-rex-mono text-[11px]">{preview?.argv?.join(' ') ?? t("未执行")}</dd>
             <dt className="text-rex-text-muted">{t("退出码")}</dt>
@@ -282,7 +282,7 @@ export function McpWizard({
             <dt className="text-rex-text-muted">{t("参数")}</dt>
             <dd className="space-y-1">
               {args.filter((arg) => arg !== '').map((arg, index) => (
-                <code key={index} className="block break-all rounded bg-rex-panel px-2 py-1 text-xs">
+                <code key={index} className="block break-all rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-2 py-1 text-xs">
                   {JSON.stringify(arg)}
                 </code>
               ))}
@@ -298,7 +298,7 @@ export function McpWizard({
             )}
           </dl>
           {failure && (
-            <div role="alert" className="flex gap-2 rounded-xl border border-rex-danger/40 p-4 text-xs leading-5 text-rex-danger">
+            <div role="alert" className="flex gap-2 rounded-none border-2 border-rex-danger p-4 text-xs leading-5 text-rex-danger">
               <AlertTriangle size={15} className="mt-0.5 shrink-0" />
               <span>{failure}</span>
             </div>
@@ -306,7 +306,7 @@ export function McpWizard({
           {payload?.reason && payload.reason !== failure && (
             <p className="text-xs leading-5 text-rex-text-muted">{t("命令给出的原因：")}{payload.reason}</p>
           )}
-          <div className="rounded-xl border border-rex-border p-4 text-xs leading-6 text-rex-text-muted">
+          <div className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] p-4 text-xs leading-6 text-rex-text-muted">
             <h3 className="mb-2 flex items-center gap-2 font-medium text-rex-text-body">
               <FileCode2 size={15} />
               {state.phase === 'done' ? t("安装完成") : state.phase === 'installing' ? t("正在安装，请等待结果") : t("写入授权与结果")}

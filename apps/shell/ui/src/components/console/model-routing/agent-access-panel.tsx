@@ -212,7 +212,7 @@ function CopyRow({ label, value, copied, onCopy }: { label: string; value: strin
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="w-20 shrink-0 break-all">{label}</span>
-      <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-rex-bg px-2.5 py-1.5 font-rex-mono text-[11px] whitespace-nowrap text-rex-text-body ring-1 ring-rex-border">{value || '—'}</code>
+      <code className="min-w-0 flex-1 overflow-x-auto rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-2.5 py-1.5 font-rex-mono text-[11px] whitespace-nowrap text-rex-text-body">{value || '—'}</code>
       <Button variant="ghost" size="icon" aria-label={copied ? t("已复制") : t("复制 {label}", { label: label })} onClick={onCopy}>
         {copied ? <Check size={15} className="text-rex-green" /> : <Copy size={15} />}
       </Button>

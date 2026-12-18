@@ -66,7 +66,7 @@ export function CommandPalette({
                 navigate(item.view ?? item.id, item.sub);
                 close();
               }}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-rex-panel focus-visible:outline-2 focus-visible:outline-rex-cyan"
+              className="flex w-full items-center gap-3 rounded-none px-3 py-3 text-left text-sm hover:bg-[var(--rw-recessed,var(--color-rex-panel))] focus-visible:outline-2 focus-visible:outline-rex-cyan"
             >
               <item.icon size={16} className="text-rex-cyan" />
               <span>{item.label}</span>

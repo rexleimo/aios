@@ -285,7 +285,7 @@ export function RoutingGraph({ models }: { models: ModelOption[] }) {
 
 function Stat({ icon: Icon, label, value, tone }: { icon: typeof Zap; label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-xl border border-rex-border bg-rex-panel/40 px-3 py-2.5">
+    <div className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-3 py-2.5">
       <div className={`flex items-center gap-1.5 font-rex-display text-2xl font-semibold tabular-nums ${tone || 'text-rex-text'}`}>
         <Icon size={15} className="opacity-70" />{value}
       </div>

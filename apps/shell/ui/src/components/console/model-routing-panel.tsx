@@ -115,7 +115,7 @@ export function ModelRoutingPanel({ onConfigure, active = true }: { onConfigure:
 
 function Feature({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <li className="flex gap-2.5 rounded-xl border border-rex-border bg-rex-panel/40 p-3">
+    <li className="flex gap-2.5 rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] p-3">
       <Icon size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-rex-cyan" />
       <span className="text-xs leading-5">
         <span className="block font-medium text-rex-text">{title}</span>

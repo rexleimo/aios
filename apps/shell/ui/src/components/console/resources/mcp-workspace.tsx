@@ -269,7 +269,7 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-md px-2 py-1 text-[11px] focus-visible:outline-2 focus-visible:outline-rex-cyan ${active ? 'bg-rex-panel-strong font-medium text-rex-text' : 'text-rex-text-muted hover:bg-rex-panel'}`}
+      className={`rounded-none border px-2.5 py-1 text-[11px] focus-visible:outline-2 focus-visible:outline-rex-cyan ${active ? 'border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-selection,var(--color-rex-panel-strong))] font-bold text-[var(--rw-selection-ink,var(--color-rex-text))]' : 'border-transparent text-rex-text-muted hover:border-[var(--rw-grid,var(--color-rex-border))] hover:bg-[var(--rw-recessed,var(--color-rex-panel))] hover:text-rex-text'}`}
     >
       {label}
     </button>

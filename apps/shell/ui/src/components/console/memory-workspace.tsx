@@ -177,9 +177,9 @@ function MemoryList({
 
   return (
     <>
-      <div className="grid min-h-[570px] overflow-hidden rounded-2xl border border-rex-border bg-rex-bg lg:grid-cols-[minmax(0,1fr)_minmax(320px,1.05fr)]">
-        <section aria-label={t("记忆列表")} className="min-w-0 border-b border-rex-border lg:border-r lg:border-b-0">
-          <div className="border-b border-rex-border p-4">
+      <div className="grid overflow-hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] shadow-[var(--rw-card-shadow,none)] lg:h-[min(740px,calc(100dvh-230px))] lg:min-h-[580px] lg:grid-cols-[minmax(0,1fr)_minmax(340px,1.1fr)]">
+        <section aria-label={t("记忆列表")} className="flex min-h-0 min-w-0 flex-col border-b-2 border-[var(--rw-strong,var(--color-rex-border))] lg:border-r-2 lg:border-b-0">
+          <div className="shrink-0 border-b border-[var(--rw-grid,var(--color-rex-border))] p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="truncate text-sm font-semibold">
                 {space === 'all' ? t("全部记忆") : `space · ${space}`}
@@ -187,7 +187,7 @@ function MemoryList({
               <span className="shrink-0 text-xs text-rex-text-muted">{rows.length}  {t("条")}</span>
             </div>
             <div className="relative">
-              <Search size={15} className="absolute top-3 left-3 text-rex-text-muted" />
+              <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-rex-text-muted" />
               <Input
                 aria-label={t("搜索记忆内容")}
                 value={query}
@@ -205,7 +205,7 @@ function MemoryList({
                   key={id}
                   onClick={() => setFacet(id)}
                   aria-pressed={facet === id}
-                  className={`rounded-md px-2 py-1 text-[11px] focus-visible:outline-2 focus-visible:outline-rex-cyan ${facet === id ? 'bg-rex-panel-strong font-medium text-rex-text' : 'text-rex-text-muted hover:bg-rex-panel'}`}
+                  className={`rounded-none border px-2.5 py-1 text-[11px] focus-visible:outline-2 focus-visible:outline-rex-cyan ${facet === id ? 'border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-selection,var(--color-rex-panel-strong))] font-bold text-[var(--rw-selection-ink,var(--color-rex-text))]' : 'border-transparent text-rex-text-muted hover:border-[var(--rw-grid,var(--color-rex-border))] hover:bg-[var(--rw-recessed,var(--color-rex-panel))] hover:text-rex-text'}`}
                 >
                   {label}
                 </button>
@@ -220,8 +220,8 @@ function MemoryList({
               </Empty>
             </div>
           ) : serverSearch ? (
-            <div className="max-h-[540px] overflow-y-auto">
-              <p className="border-b border-rex-border px-5 py-3 text-[11px] text-rex-text-muted">
+            <div className="max-h-[420px] overflow-y-auto lg:min-h-0 lg:max-h-none lg:flex-1">
+              <p className="border-b border-[var(--rw-grid,var(--color-rex-border))] px-5 py-3 text-[11px] text-rex-text-muted">
                 `memo search “{serverSearch.query}{t("”` 命中")} {serverSearch.entries.length}  {t("条")}
                 {serverSearch.truncated ? t("（已到上限，可能还有）") : ''}
                 {serverSearch.error ? t(" · 失败原文：{value0}", { value0: serverSearch.error }) : ''}
@@ -230,7 +230,7 @@ function MemoryList({
                 <button
                   key={entry.id}
                   onClick={() => setSelectedId(entry.id)}
-                  className={`relative w-full border-b border-rex-border px-5 py-4 text-left last:border-0 focus-visible:outline-2 focus-visible:outline-rex-cyan ${entry.id === selectedId ? 'bg-rex-cyan/5 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-rex-cyan' : 'hover:bg-rex-panel/60'}`}
+                  className={`relative w-full border-b border-[var(--rw-grid,var(--color-rex-border))] px-5 py-4 text-left last:border-0 focus-visible:outline-2 focus-visible:outline-rex-cyan ${entry.id === selectedId ? 'bg-[var(--rw-selection,var(--color-rex-panel-strong))] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-[var(--rw-strong,var(--color-rex-border))]' : 'hover:bg-[var(--rw-recessed,var(--color-rex-panel))]'}`}
                 >
                   <p className="mb-1 text-[10px] text-rex-text-muted">{entry.at}</p>
                   <p className="line-clamp-3 text-xs leading-5 text-rex-text-body">{entry.text}</p>
@@ -267,13 +267,13 @@ function MemoryList({
               )}
             </Empty>
           ) : (
-            <ul className="max-h-[540px] overflow-y-auto">
+            <ul className="max-h-[420px] overflow-y-auto lg:min-h-0 lg:max-h-none lg:flex-1">
               {rows.map((memory) => (
                 <li key={memory.id}>
                   <button
                     onClick={() => setSelectedId(memory.id)}
                     aria-pressed={selected?.id === memory.id}
-                    className={`relative w-full border-b border-rex-border px-5 py-4 text-left transition-colors duration-150 last:border-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-rex-cyan ${selected?.id === memory.id ? 'bg-rex-cyan/5 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-rex-cyan' : 'hover:bg-rex-panel/60'}`}
+                    className={`relative w-full border-b border-[var(--rw-grid,var(--color-rex-border))] px-5 py-4 text-left transition-colors duration-150 last:border-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-rex-cyan ${selected?.id === memory.id ? 'bg-[var(--rw-selection,var(--color-rex-panel-strong))] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-[var(--rw-strong,var(--color-rex-border))]' : 'hover:bg-[var(--rw-recessed,var(--color-rex-panel))]'}`}
                   >
                     <div className="mb-2 flex items-center gap-2 text-[10px] text-rex-text-muted">
                       <span>{memory.space}</span>
@@ -292,7 +292,7 @@ function MemoryList({
             </ul>
           )}
         </section>
-        <section aria-label={t("记忆详情")} className="min-w-0 p-6">
+        <section aria-label={t("记忆详情")} className="min-h-0 min-w-0 overflow-y-auto p-6">
           {!selected ? (
             <Empty icon={FileText} title={t("让记忆有来有回")}>
               
@@ -325,7 +325,7 @@ function MemoryList({
         title={t("更新这条事实")}
         description={t("新增一条并取代它：旧记录保留但退出召回，历史可追溯。这一步会真的写入本机记忆文件。")}
       >
-        <div className="mb-4 rounded-lg bg-rex-panel p-3 text-sm leading-6 text-rex-text-muted">
+        <div className="mb-4 rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] p-3 text-sm leading-6 text-rex-text-muted">
           
           {t("原记录：")}{selected?.excerpt.slice(0, 80)}
         </div>
@@ -360,7 +360,7 @@ function MemoryStorage({ facts }: { facts: ConsoleFacts }) {
         <h2 className="text-sm font-semibold">{t('memory.storageSpaces')}</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {facts.memorySpaces.map((entry) => (
-            <div key={entry.spaceKey} className="rounded-lg border border-rex-border bg-rex-panel/40 p-4">
+            <div key={entry.spaceKey} className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] p-4">
               <p className="font-medium">{entry.space}</p>
               <p className="mt-2 text-xs text-rex-text-muted">{entry.events} {t('条')} · {Math.round(Number(entry.chars ?? 0) / 1024)} KB</p>
             </div>
