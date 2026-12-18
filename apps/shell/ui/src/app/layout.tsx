@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('rex-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.rexTheme=t;document.documentElement.dataset.rwTheme=t;}}catch(e){}})()`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('rex-theme');if(t==='light'||t==='dark'){var d=document.documentElement;d.dataset.rexTheme=t;d.dataset.rwTheme=t;if(t==='dark'){new MutationObserver(function(m,o){var r=document.querySelector('[data-aios-app-root][data-rw-theme]');if(r){r.dataset.rwTheme='dark';o.disconnect();}}).observe(d,{childList:true,subtree:true});}}}catch(e){}})()`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getServerLocale();

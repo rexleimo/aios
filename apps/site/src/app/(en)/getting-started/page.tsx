@@ -13,9 +13,9 @@ export default function GettingStartedRedirectPage() {
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
       <meta httpEquiv="refresh" content="0;url=/docs/getting-started/" />
-      <p className="text-sm text-rex-text-muted">
+      <p className="text-sm text-[var(--rw-muted)]">
         Redirecting to{' '}
-        <a href="/docs/getting-started/" className="font-medium text-rex-blue underline">
+        <a href="/docs/getting-started/" className="font-semibold text-[var(--rw-strong)] underline">
           /docs/getting-started/
         </a>
         ...

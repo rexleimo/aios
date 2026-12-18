@@ -9,7 +9,7 @@ export const dynamicParams = false;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  icons: { icon: '/assets/media/aios/mark.png' },
+  icons: { icon: '/assets/media/aios/mark.svg' },
 };
 
 export const generateStaticParams = () =>

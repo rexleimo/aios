@@ -1,0 +1,20 @@
+{
+  "kind": "behavior-delta",
+  "decisionRef": "artifact:docs/plans/2026-12-18-personal-local-bot-testability.json",
+  "redCandidate": {
+    "publicEntry": "node scripts/aios-bot.mjs start --host 127.0.0.1 --port 0 --state-dir <tmp> --project <git-repo> --worker-config <fixture> 的本地服务与浏览器聊天入口",
+    "setup": "临时状态目录、临时 git 仓库、本地 OpenAI-compatible mock 端点、已验证夹具 worker 子进程；测试文件 scripts/tests/bot/bot-first-slice.test.mjs 在实现前运行",
+    "command": {
+      "executable": "node",
+      "args": [
+        "--test",
+        "scripts/tests/bot/bot-first-slice.test.mjs"
+      ],
+      "cwd": "E:\\coding\\harness-cli"
+    },
+    "expected": "服务在 127.0.0.1 启动并打印 token 化聊天 URL；未授权请求被拒；onboarding/流式聊天/记忆持久化通过；已验证 worker 在隔离 worktree 执行并让越界动作进入 Needs you；批准后新轮完成；用户创建的提醒触发收件箱。",
+    "observed": "运行 receipt:d0d633d0-a410-419e-a976-e520c993cf5a，exitCode=1；scripts/aios-bot.mjs 尚不存在，所有首版公共入口行为不可观察。",
+    "failureReason": "个人本地 bot 首版入口、服务与 worker 执行尚未实现，测试真实失败而非断言跳过或 mock 通过。",
+    "receiptRef": "receipt:d0d633d0-a410-419e-a976-e520c993cf5a"
+  }
+}

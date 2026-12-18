@@ -98,7 +98,7 @@ export function Modal({
             // controlled close re-render. Restore it once no dialog remains.
             queueMicrotask(() => {
               if (!document.querySelector('[role="dialog"]')) {
-                document.querySelectorAll('[data-aios-app-root][aria-hidden="true"]')
+                document.querySelectorAll('[data-aios-app-root][aria-hidden="true"], [data-rw-theme][aria-hidden="true"]')
                   .forEach(element => element.removeAttribute('aria-hidden'));
               }
             });

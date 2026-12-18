@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -171,7 +171,7 @@ export function ConsoleWorkspace({
     setMounted((previous) => (previous.has(view) ? previous : new Set([...previous, view])));
   }, [view]);
   const project = facts.projects.find((item) => item.key === selectedWorkspaceKey) ?? facts.projects[0];
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stored = window.localStorage.getItem('rex-theme');
     if (stored === 'light' || stored === 'dark') {
       setTheme(stored);
@@ -190,8 +190,8 @@ export function ConsoleWorkspace({
   const scheme: ColorScheme = theme === 'dark' ? 'dark' : 'light';
   return (
     <WildLocaleProvider locale={wildLocale}>
-      <WildTheme scheme={scheme} wildness="wild" recipe="product" className="min-h-dvh">
-        <div data-aios-app-root className="min-h-dvh bg-[var(--rw-canvas,var(--color-rex-bg))] font-rex-body text-[var(--rw-ink,var(--color-rex-text))]">
+      <WildTheme data-aios-app-root lang={locale} scheme={scheme} wildness="wild" recipe="product" className="min-h-dvh" suppressHydrationWarning>
+        <div className="min-h-dvh bg-[var(--rw-canvas,var(--color-rex-bg))] font-rex-body text-[var(--rw-ink,var(--color-rex-text))]">
           <a
             href="#console-content"
             className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] px-4 py-2 font-bold text-[var(--rw-on-accent,#111111)] focus:translate-y-0"
@@ -492,7 +492,7 @@ function AboutSettings({ facts }: { facts: ConsoleFacts }) {
       <h2 className="text-sm font-bold">AIOS</h2>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <a className="inline-flex items-center gap-1 text-sm font-medium text-rex-cyan hover:underline" href="https://cli.rexai.top/zh/" target="_blank" rel="noreferrer">{t('settings.documentation')}</a>
-        <a className="inline-flex items-center gap-1 border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] px-3 py-1 text-xs font-bold text-[var(--rw-on-accent,#111111)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-selection,var(--color-rex-panel-strong))]" href={AIOS_PRO_URL} target="_blank" rel="noreferrer">
+        <a className="inline-flex items-center gap-1 border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] px-3 py-1 text-xs font-bold text-[var(--rw-on-accent,#111111)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))] hover:bg-[var(--rw-selection,var(--color-rex-panel-strong))] hover:text-[var(--rw-selection-ink,var(--color-rex-text))]" href={AIOS_PRO_URL} target="_blank" rel="noreferrer">
           {t('settings.aiosPro')}
           <ArrowUpRight size={13} />
         </a>

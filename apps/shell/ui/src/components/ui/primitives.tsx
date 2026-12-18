@@ -76,7 +76,7 @@ export function Badge({ className, tone = 'neutral', ...props }: BadgeProps) {
 // Input and Select share one field shape so a form reads the same everywhere; `size`
 // is the only axis of variation (compact table rows vs full-width forms).
 const fieldVariants = cva(
-  'w-full min-w-0 rounded-rex-sm border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-field-face,var(--color-rex-bg))] text-[var(--rw-ink,var(--color-rex-text))] placeholder:text-rex-text-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rex-cyan disabled:pointer-events-none disabled:opacity-50',
+  'min-h-0 w-full min-w-0 rounded-rex-sm border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-field-face,var(--color-rex-bg))] text-[var(--rw-ink,var(--color-rex-text))] placeholder:text-rex-text-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rex-cyan disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       size: {

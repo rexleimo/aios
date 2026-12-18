@@ -1,18 +1,43 @@
 import { DOC_GROUPS, NON_DEFAULT_LOCALES } from './site-config';
 import type { BlogItem, BlogSummary, DocItem, Locale } from './site-types';
 
-export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;var t=localStorage.getItem('wild-theme');if(!t)t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';d.dataset.rwTheme=t;var w=localStorage.getItem('wild-wildness')||'wild';d.dataset.rwWildness=w;d.dataset.rwRecipe='product'})()`;
+export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;d.dataset.rwTheme='light';d.dataset.rwWildness='wild';d.dataset.rwRecipe='product'})()`;
+
+export type BlogTopicId = 'all' | 'releases' | 'workflow' | 'memory' | 'clients' | 'quality';
+
+export const BLOG_TOPIC_IDS: readonly BlogTopicId[] = [
+  'all',
+  'releases',
+  'workflow',
+  'memory',
+  'clients',
+  'quality',
+];
+
+export function classifyBlogTopic(
+  post: Pick<BlogSummary, 'title' | 'tags' | 'category' | 'slug'>,
+): Exclude<BlogTopicId, 'all'> {
+  const haystack = [post.slug, post.title, post.category, ...post.tags]
+    .join(' ')
+    .toLowerCase();
+
+  if (/\brelease\b|v\d+\.\d+|changelog|发布/.test(haystack)) return 'releases';
+  if (/contextdb|memory|memo|compression|token|压缩|记忆/.test(haystack)) return 'memory';
+  if (/\bmcp\b|client|codex|claude|gemini|opencode|hermes|windows|tui|shell|客户端|multi-client/.test(haystack)) return 'clients';
+  if (/benchmark|security|test|smoke|verify|guard|audit|quality|稳定|安全|基准|测试|验证/.test(haystack)) return 'quality';
+  return 'workflow';
+}
 
 export function parseNonDefaultLocale(
   raw: string,
-): Exclude<Locale, "en"> | null {
+): Exclude<Locale, 'en'> | null {
   return (NON_DEFAULT_LOCALES as readonly string[]).includes(raw)
-    ? (raw as Exclude<Locale, "en">)
+    ? (raw as Exclude<Locale, 'en'>)
     : null;
 }
 
 export function getOrderedDocs(allDocs: DocItem[]): DocItem[] {
-  const filtered = allDocs.filter((d: DocItem) => d.slug !== "index");
+  const filtered = allDocs.filter((d: DocItem) => d.slug !== 'index');
   const slugToDoc = new Map(filtered.map((d: DocItem) => [d.slug, d]));
   const ordered: DocItem[] = [];
 

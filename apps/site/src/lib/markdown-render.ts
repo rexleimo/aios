@@ -66,7 +66,15 @@ function createMarkdownRenderer(headings: TocHeading[], usedSlugs: Set<string>):
       let textContent = '';
       for (let i = idx + 1; i < tokens.length; i += 1) {
         if (tokens[i].type === 'heading_close') break;
-        if (tokens[i].type === 'text' || tokens[i].type === 'code_inline') {
+        if (tokens[i].type === 'inline' && tokens[i].children) {
+          for (const child of tokens[i].children ?? []) {
+            if (child.type === 'text' || child.type === 'code_inline') {
+              textContent += child.content;
+            } else if (child.type === 'softbreak' || child.type === 'hardbreak') {
+              textContent += ' ';
+            }
+          }
+        } else if (tokens[i].type === 'text' || tokens[i].type === 'code_inline') {
           textContent += tokens[i].content;
         } else if (tokens[i].type === 'softbreak' || tokens[i].type === 'hardbreak') {
           textContent += ' ';
@@ -85,6 +93,62 @@ function createMarkdownRenderer(headings: TocHeading[], usedSlugs: Set<string>):
   };
 
   return md;
+}
+
+function preprocessMkDocsTabs(rawMarkdown: string): string {
+  const lines = rawMarkdown.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  let inFence = false;
+  let fenceChar = '';
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const ch = fenceMatch[1][0];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = ch;
+      } else if (ch === fenceChar) {
+        inFence = false;
+        fenceChar = '';
+      }
+      out.push(line);
+      continue;
+    }
+
+    const tabMatch = !inFence ? line.match(/^===\s+"([^"]+)"\s*$/) : null;
+    if (!tabMatch) {
+      out.push(line);
+      continue;
+    }
+
+    out.push(`**${tabMatch[1]}**`, '');
+    let j = i + 1;
+    while (j < lines.length) {
+      const next = lines[j];
+      if (next.trim() === '') {
+        let lookahead = j + 1;
+        while (lookahead < lines.length && lines[lookahead].trim() === '') lookahead += 1;
+        if (lookahead < lines.length && /^(?: {4}|\t)/.test(lines[lookahead])) {
+          out.push('');
+          j += 1;
+          continue;
+        }
+        break;
+      }
+      if (/^(?: {4}|\t)/.test(next)) {
+        out.push(next.replace(/^(?: {4}|\t)/, ''));
+        j += 1;
+        continue;
+      }
+      break;
+    }
+    out.push('');
+    i = j - 1;
+  }
+
+  return out.join('\n');
 }
 
 function stripLeadingH1(htmlText: string): string {
@@ -147,7 +211,7 @@ export function renderMarkdownDocument(
   const usedSlugs = new Set<string>();
   const md = createMarkdownRenderer(headings, usedSlugs);
 
-  const rendered = md.render(rawMarkdown);
+  const rendered = md.render(preprocessMkDocsTabs(rawMarkdown));
   const withoutH1 = stripLeadingH1(rendered);
   const html = rewriteAssetAndDocLinks(withoutH1, opts.locale, opts.docSlugs, opts.blogSlugs, opts.section);
 

@@ -48,7 +48,7 @@ const WILD_SIZE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
   default: 'min-h-0 h-9 px-3.5 text-sm',
   sm: 'min-h-0 h-7 px-2.5 text-xs',
   lg: 'min-h-0 h-10 px-5',
-  icon: 'min-h-0 size-8 p-0',
+  icon: 'min-h-0 min-w-0 size-8 p-0',
 };
 
 export interface ButtonProps

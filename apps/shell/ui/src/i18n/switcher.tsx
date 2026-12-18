@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '../components/ui/primitives';
 import { useLocale, useT } from './provider';
 
 const LABELS: Record<string, string> = Object.freeze({
@@ -12,18 +13,16 @@ export function LocaleSwitcher() {
   const { locale, setLocale, locales } = useLocale();
   const t = useT();
   return (
-    <label className="inline-flex items-center gap-1.5 text-rex-text-muted">
+    <div className="shrink-0">
       <span className="sr-only">{t('shell.language')}</span>
-      <select
+      <Select
+        size="sm"
         aria-label={t('shell.language')}
         value={locale}
-        onChange={(event) => setLocale(event.target.value)}
-        className="rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-field-face,var(--color-rex-bg))] px-2 py-1 text-[11px] font-medium text-[var(--rw-ink,var(--color-rex-text))] focus-visible:outline-2 focus-visible:outline-rex-cyan"
-      >
-        {locales.map((item) => (
-          <option key={item} value={item}>{LABELS[item] ?? item}</option>
-        ))}
-      </select>
-    </label>
+        onValueChange={setLocale}
+        className="w-auto min-w-[104px]"
+        options={locales.map((item) => ({ value: item, label: LABELS[item] ?? item }))}
+      />
+    </div>
   );
 }

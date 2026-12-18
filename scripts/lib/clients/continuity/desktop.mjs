@@ -26,19 +26,25 @@ export function desktopTask(event) {
     const head = readAt(fd, 0, Math.min(128 * 1024, stat.size));
     const first = JSON.parse(head.split('\n', 1)[0]);
     const meta = first.payload;
+    const eventCwdRel = event.cwd && path.isAbsolute(event.cwd)
+      ? path.relative(fs.realpathSync(meta.cwd), fs.realpathSync(event.cwd))
+      : '';
     if (first.type !== 'session_meta' || meta.id !== id || meta.originator !== 'Codex Desktop'
-      || !path.isAbsolute(meta.cwd) || path.relative(fs.realpathSync(meta.cwd), fs.realpathSync(event.cwd))) return;
+      || !path.isAbsolute(meta.cwd) || eventCwdRel.startsWith('..') || path.isAbsolute(eventCwdRel)) return;
     const size = Math.min(512 * 1024, stat.size);
     const tail = readAt(fd, stat.size - size, size);
     for (const line of tail.split('\n').reverse()) {
       if (!line.includes('"FunctionCallOutput"') || !line.includes('"codex_app"') || !line.includes(turn)) continue;
-      const { type, payload } = JSON.parse(line);
+      let parsed;
+      try { parsed = JSON.parse(line); } catch { continue; }
+      const { type, payload } = parsed || {};
       const item = payload?.item;
       if (type !== 'event_msg' || payload.type !== 'item_completed' || payload.thread_id !== id || payload.turn_id !== turn
         || item?.type !== 'FunctionCallOutput' || item.namespace !== 'codex_app'
-        || !['create_thread', 'send_message_to_thread'].includes(item.name)) continue;
+        || !['create_thread', 'send_message_to_thread'].includes(item.name)
+        || typeof item.output !== 'string') continue;
       const match = /^<codex_delegation>\s*<source_thread_id>[\da-f-]+<\/source_thread_id>\s*<input>([\s\S]+)<\/input>\s*<\/codex_delegation>$/iu.exec(item.output);
-      return match?.[1]?.trim();
+      if (match) return match[1].trim();
     }
   } catch { /* Missing or incomplete transcripts leave native submission untouched. */ }
   finally { if (fd !== undefined) fs.closeSync(fd); }

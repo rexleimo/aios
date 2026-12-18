@@ -19,7 +19,7 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
           }
         }
       },
-      { rootMargin: "-80px 0px -60% 0px", threshold: 0.1 }
+      { rootMargin: "-96px 0px -60% 0px", threshold: 0.1 }
     );
 
     for (const heading of headings) {
@@ -33,8 +33,8 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
   if (headings.length === 0) return null;
 
   return (
-    <aside className="sticky top-20 hidden max-h-[calc(100vh-6.5rem)] w-full min-w-0 overflow-y-auto xl:block">
-      <Card density="compact" className="border-2 border-[var(--rw-outline)] bg-[var(--rw-paper)]">
+    <aside className="sticky top-24 hidden max-h-[calc(100vh-7rem)] w-full min-w-0 overflow-y-auto xl:block">
+      <Card density="compact" className="border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
         <CardContent className="p-4">
           <p className="wild-eyebrow mb-3">{title}</p>
           <nav aria-label={title}>
@@ -43,7 +43,11 @@ export function TocRail({ title, headings }: { title: string; headings: TocHeadi
                 <li key={heading.id}>
                   <a
                     href={`#${heading.id}`}
-                    className={`block border-l-2 -ml-px py-1 pr-2 text-xs leading-snug transition-colors ${activeId === heading.id ? "border-[var(--rw-strong)] bg-[var(--rw-selection)] text-[var(--rw-selection-ink)] font-semibold pl-2" : "border-transparent text-[var(--rw-muted)] hover:text-[var(--rw-ink)] hover:border-[var(--rw-outline)]"}`}
+                    className={`-ml-px block border-l-2 py-1.5 pr-2 text-xs leading-snug transition-colors ${
+                      activeId === heading.id
+                        ? "border-[var(--rw-strong)] bg-[var(--rw-selection)] font-semibold text-[var(--rw-selection-ink)]"
+                        : "border-transparent text-[var(--rw-muted)] hover:border-[var(--rw-outline)] hover:text-[var(--rw-ink)]"
+                    }`}
                     style={{ paddingLeft: `${Math.max(0, heading.level - 2) * 0.75 + 0.75}rem` }}
                   >
                     {heading.text}

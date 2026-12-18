@@ -1,13 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Menu, Github } from "lucide-react";
+import { ArrowUpRight, Menu, Github } from "lucide-react";
 import { Badge, Drawer, IconButton } from "wild-ui";
-import { ThemeToggle } from "./theme-toggle";
+import { AiosLogo } from "./aios-logo";
 import { LangSwitcher } from "./lang-switcher";
 import { SearchDialog } from "./search-dialog";
 import { UI_STRINGS, localeHref } from "../../lib/site-config";
 import type { Locale } from "../../lib/site-types";
+
+function resolveActiveKey(suffix: string): "home" | "docs" | "blog" | "pro" | null {
+  const clean = suffix.replace(/^\/+|\/+$/g, "");
+  if (clean === "") return "home";
+  if (clean === "docs" || clean.startsWith("docs/")) return "docs";
+  if (clean === "blog" || clean.startsWith("blog/")) return "blog";
+  if (clean === "pro" || clean.startsWith("pro/")) return "pro";
+  return null;
+}
 
 export function SiteHeader({
   locale,
@@ -22,56 +31,55 @@ export function SiteHeader({
 }) {
   const [open, setOpen] = useState(false);
   const t = UI_STRINGS[locale];
+  const activeKey = resolveActiveKey(suffix);
 
   const navLinks = [
-    { label: t.home, href: localeHref(locale), highlight: false },
-    { label: t.docs, href: localeHref(locale, "docs"), highlight: false },
-    { label: t.blog, href: localeHref(locale, "blog"), highlight: false },
-    { label: t.pro, href: localeHref(locale, "pro"), highlight: true },
-    { label: t.releases, href: "https://github.com/rexleimo/aios/releases", highlight: false },
+    { key: "home" as const, label: t.home, href: localeHref(locale), external: false },
+    { key: "docs" as const, label: t.docs, href: localeHref(locale, "docs"), external: false },
+    { key: "blog" as const, label: t.blog, href: localeHref(locale, "blog"), external: false },
+    { key: "pro" as const, label: t.pro, href: localeHref(locale, "pro"), external: false },
+    { key: "releases" as const, label: t.releases, href: "https://github.com/rexleimo/aios/releases", external: true },
   ];
 
   return (
     <>
       <header className="sticky top-0 z-40 border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
-        <div className="wild-container flex min-h-16 items-center justify-between gap-4 py-2">
+        <div className="wild-container flex min-h-16 items-center justify-between gap-2 py-2.5 sm:gap-4">
           <a
             href={localeHref(locale)}
-            className="flex items-center gap-2.5 font-bold text-lg text-[var(--rw-strong)]"
+            className="flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight text-[var(--rw-strong)] sm:gap-2.5"
           >
-            <img
-              src="/assets/media/aios/mark.png"
-              alt="AIOS"
-              className="h-7 w-7 border border-[var(--rw-strong)]"
-            />
+            <AiosLogo size={28} />
             <span>AIOS</span>
-            <Badge tone="danger">v{version}</Badge>
+            <Badge tone="neutral" className="hidden sm:inline-flex">v{version}</Badge>
           </a>
 
-          <nav className="hidden md:flex items-center gap-5">
-            {navLinks.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                className={
-                  link.highlight
-                    ? "border-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)] shadow-[2px_2px_0_var(--rw-strong)] hover:bg-[var(--rw-selection)]"
-                    : "px-1.5 py-0.5 font-mono text-xs uppercase tracking-wider text-[var(--rw-ink)] hover:bg-[var(--rw-selection)] hover:text-[var(--rw-selection-ink)]"
-                }
-              >
-                {link.label}
-              </a>
-            ))}
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-3">
+            {navLinks.map((link) => {
+              const isActive = activeKey === link.key;
+              return (
+                <a
+                  key={link.key}
+                  href={link.href}
+                  aria-current={isActive ? "page" : undefined}
+                  target={link.external ? "_blank" : undefined}
+                  rel={link.external ? "noreferrer" : undefined}
+                  className="wild-nav-link"
+                >
+                  <span>{link.label}</span>
+                  {link.external ? <ArrowUpRight className="h-3.5 w-3.5 opacity-70" /> : null}
+                </a>
+              );
+            })}
           </nav>
 
-          <div className="wild-toolbar">
+          <div className="wild-toolbar shrink-0">
             <SearchDialog locale={locale} />
             <LangSwitcher
               locale={locale}
               suffix={suffix}
               availableLocales={availableLocales}
             />
-            <ThemeToggle locale={locale} />
             <IconButton
               variant="outline"
               size="icon"
@@ -102,24 +110,31 @@ export function SiteHeader({
       <Drawer.Root open={open} onOpenChange={setOpen}>
         <Drawer.Content>
           <Drawer.Header>
-            <Drawer.Title>{t.docs}</Drawer.Title>
+            <Drawer.Title>AIOS</Drawer.Title>
           </Drawer.Header>
           <Drawer.Body>
-            <nav className="flex flex-col gap-3">
-              {navLinks.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  className={
-                    link.highlight
-                      ? "inline-flex w-fit border-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)] shadow-[2px_2px_0_var(--rw-strong)]"
-                      : "py-1 font-mono text-sm text-[var(--rw-ink)] hover:bg-[var(--rw-selection)]"
-                  }
-                >
-                  {link.label}
-                </a>
-              ))}
+            <nav className="flex flex-col gap-2">
+              {navLinks.map((link) => {
+                const isActive = activeKey === link.key;
+                return (
+                  <a
+                    key={link.key}
+                    href={link.href}
+                    aria-current={isActive ? "page" : undefined}
+                    target={link.external ? "_blank" : undefined}
+                    rel={link.external ? "noreferrer" : undefined}
+                    onClick={() => setOpen(false)}
+                    className={`flex items-center justify-between border-2 px-3 py-2 font-mono text-sm ${
+                      isActive
+                        ? "border-[var(--rw-strong)] bg-[var(--rw-selection)] font-bold text-[var(--rw-strong)]"
+                        : "border-transparent text-[var(--rw-ink)] hover:border-[var(--rw-grid)] hover:bg-[var(--rw-selection)]"
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    {link.external ? <ArrowUpRight className="h-3.5 w-3.5 opacity-70" /> : null}
+                  </a>
+                );
+              })}
             </nav>
           </Drawer.Body>
         </Drawer.Content>

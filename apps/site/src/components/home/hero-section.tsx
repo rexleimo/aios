@@ -15,55 +15,47 @@ export interface HeroSectionProps {
 export function HeroSection({ locale, version, copy }: HeroSectionProps) {
   const ui = UI_STRINGS[locale];
   return (
-    <section className="border-b-2 border-[var(--rw-grid)] bg-[var(--rw-paper)]">
-      <div className="wild-container py-14 lg:py-20">
-        <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
+    <section className="border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
+      <div className="wild-container py-16 lg:py-24">
+        <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
           <div>
-            <div className="flex items-center gap-3">
-              <Badge tone="danger">v{version}</Badge>
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone="neutral">v{version}</Badge>
               <span className="wild-eyebrow">{copy.eyebrow}</span>
             </div>
-            <h1 className="wild-h1 mt-4">{copy.h1}</h1>
-            <p className="mt-4 text-lg leading-relaxed text-[var(--rw-muted)]">
-              {copy.lede}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button render={<a href="#install" />} size="lg">
+            <h1 className="wild-h1 mt-5">{copy.h1}</h1>
+            <p className="wild-lede mt-5">{copy.lede}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button variant="primary" size="md" render={<a href="#install" />}>
                 {copy.ctaInstall}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Button
                 variant="outline"
+                size="md"
                 render={<a href={localeHref(locale, "docs")} />}
-                size="lg"
               >
                 <BookOpen className="mr-2 h-4 w-4" />
                 {copy.ctaDocs}
               </Button>
               <Button
-                variant="ghost"
-                render={<a href={localeHref(locale, "blog")} />}
-                size="lg"
-              >
-                {copy.ctaBlog}
-              </Button>
-              <Button
-                variant="secondary"
+                variant="outline"
+                size="md"
                 render={<a href={localeHref(locale, "pro")} />}
-                size="lg"
               >
                 {ui.pro}
                 <ArrowUpRight className="ml-1.5 h-4 w-4" />
               </Button>
             </div>
           </div>
+
           <Card
             density="flush"
             className="overflow-hidden border-2 border-[var(--rw-strong)] bg-[var(--rw-surface)]"
           >
-            <div className="flex items-center gap-2 border-b-2 border-[var(--rw-grid)] bg-[var(--rw-recessed)] px-4 py-2.5">
-              <Terminal className="h-4 w-4 text-[var(--rw-muted)]" />
-              <span className="font-mono text-xs font-semibold text-[var(--rw-strong)]">
+            <div className="flex items-center gap-2 border-b-2 border-[var(--rw-strong)] bg-[var(--rw-recessed)] px-4 py-3">
+              <Terminal className="h-4 w-4 text-[var(--rw-strong)]" />
+              <span className="font-mono text-xs font-bold text-[var(--rw-strong)]">
                 {copy.consoleTitle}
               </span>
             </div>
@@ -77,13 +69,14 @@ export function HeroSection({ locale, version, copy }: HeroSectionProps) {
           </Card>
         </div>
       </div>
-      <div className="wild-container pb-12">
-        <p className="wild-eyebrow mb-3">{copy.clientsLabel}</p>
+
+      <div className="wild-container pb-14">
+        <p className="wild-eyebrow mb-4">{copy.clientsLabel}</p>
         <div className="flex flex-wrap gap-2.5">
           {SUPPORTED_CLIENTS.map((client) => (
             <span
               key={client.code}
-              className="inline-flex items-center gap-2 border border-[var(--rw-outline)] bg-[var(--rw-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--rw-ink)]"
+              className="inline-flex items-center gap-2 border-2 border-[var(--rw-grid)] bg-[var(--rw-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rw-ink)]"
             >
               {client.icon ? (
                 <span className="wild-client-icon-plate">
@@ -96,7 +89,7 @@ export function HeroSection({ locale, version, copy }: HeroSectionProps) {
                   />
                 </span>
               ) : (
-                <span className="inline-flex h-5 w-5 items-center justify-center border border-[var(--rw-outline)] bg-[var(--rw-recessed)] font-mono text-[10px] font-bold text-[var(--rw-strong)]">
+                <span className="inline-flex h-5 w-5 items-center justify-center border border-[var(--rw-strong)] bg-[var(--rw-recessed)] font-mono text-[10px] font-bold text-[var(--rw-strong)]">
                   {client.code}
                 </span>
               )}

@@ -6,7 +6,7 @@ import { WildSiteProvider } from '../../components/chrome/wild-provider';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  icons: { icon: '/assets/media/aios/mark.png' },
+  icons: { icon: '/assets/media/aios/mark.svg' },
 };
 
 export default function RootLayout({

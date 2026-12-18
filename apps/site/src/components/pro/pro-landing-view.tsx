@@ -17,20 +17,19 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
       <SiteHeader locale={locale} version={version} suffix="pro" />
       <main>
         <section className="border-b-2 border-[var(--rw-strong)] bg-[var(--rw-paper)]">
-          <div className="wild-container py-14 lg:py-20">
-            <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+          <div className="wild-container py-16 lg:py-24">
+            <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <Badge tone="warning">{t.proBadge}</Badge>
+                  <Badge tone="neutral">{t.proBadge}</Badge>
                   <span className="wild-eyebrow">{copy.eyebrow}</span>
                 </div>
-                <h1 className="wild-h1 mt-4">{copy.h1}</h1>
-                <p className="mt-4 text-lg leading-relaxed text-[var(--rw-muted)]">
-                  {copy.lede}
-                </p>
-                <div className="mt-7 flex flex-wrap items-center gap-3">
+                <h1 className="wild-h1 mt-5">{copy.h1}</h1>
+                <p className="wild-lede mt-5">{copy.lede}</p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
                   <Button
-                    size="lg"
+                    variant="primary"
+                    size="md"
                     render={<a href={AIOS_PRO_URL} target="_blank" rel="noreferrer" />}
                   >
                     {copy.ctaPrimary}
@@ -38,7 +37,7 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                   </Button>
                   <Button
                     variant="outline"
-                    size="lg"
+                    size="md"
                     render={<a href={localeHref(locale, 'docs')} />}
                   >
                     <BookOpen className="mr-2 h-4 w-4" />
@@ -48,7 +47,7 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
               </div>
 
               <Card className="border-2 border-[var(--rw-strong)] bg-[var(--rw-surface)] shadow-[var(--rw-card-shadow)]">
-                <div className="flex items-center justify-between border-b-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-4 py-2.5 text-[var(--rw-on-accent)]">
+                <div className="flex items-center justify-between border-b-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-4 py-3 text-[var(--rw-on-accent)]">
                   <span className="font-mono text-xs font-bold uppercase tracking-wider">
                     {copy.domainHint}
                   </span>
@@ -88,17 +87,17 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
         <section className="wild-section">
           <div className="wild-container">
             <p className="wild-eyebrow text-center">{copy.highlightsEyebrow}</p>
-            <h2 className="wild-h2 mt-2 mb-10 text-center">{copy.highlightsTitle}</h2>
+            <h2 className="wild-h2 mt-3 mb-12 text-center">{copy.highlightsTitle}</h2>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {copy.highlights.map((item) => (
                 <Card
                   key={item.tag}
-                  className="border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)] shadow-[var(--rw-card-shadow)]"
+                  className="border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)] p-6 shadow-[var(--rw-card-shadow)]"
                 >
-                  <CardHeader>
+                  <CardHeader className="p-0">
                     <Badge tone="neutral">{item.tag}</Badge>
-                    <CardTitle>{item.title}</CardTitle>
-                    <CardDescription>{item.desc}</CardDescription>
+                    <CardTitle className="wild-h3 mt-2">{item.title}</CardTitle>
+                    <CardDescription className="mt-1.5 leading-relaxed">{item.desc}</CardDescription>
                   </CardHeader>
                 </Card>
               ))}
@@ -109,18 +108,18 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
         <section className="wild-section">
           <div className="wild-container">
             <p className="wild-eyebrow text-center">{copy.compareEyebrow}</p>
-            <h2 className="wild-h2 mt-2 mb-8 text-center">{copy.compareTitle}</h2>
+            <h2 className="wild-h2 mt-3 mb-10 text-center">{copy.compareTitle}</h2>
             <div className="overflow-x-auto border-2 border-[var(--rw-strong)] bg-[var(--rw-paper)] shadow-[var(--rw-card-shadow)]">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b-2 border-[var(--rw-strong)]">
-                    <th className="bg-[var(--rw-recessed)] px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-strong)]">
+                    <th className="bg-[var(--rw-recessed)] px-5 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-strong)]">
                       {copy.compareHeaders[0]}
                     </th>
-                    <th className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-recessed)] px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-strong)]">
+                    <th className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-recessed)] px-5 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-strong)]">
                       {copy.compareHeaders[1]}
                     </th>
-                    <th className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)]">
+                    <th className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-accent)] px-5 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--rw-on-accent)]">
                       {copy.compareHeaders[2]}
                     </th>
                   </tr>
@@ -128,11 +127,11 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                 <tbody className="divide-y divide-[var(--rw-grid)]">
                   {copy.compareRows.map((row) => (
                     <tr key={row.feature}>
-                      <td className="px-4 py-3 font-medium text-[var(--rw-strong)]">{row.feature}</td>
-                      <td className="border-l-2 border-[var(--rw-strong)] px-4 py-3 text-[var(--rw-muted)]">
+                      <td className="px-5 py-3.5 font-semibold text-[var(--rw-strong)]">{row.feature}</td>
+                      <td className="border-l-2 border-[var(--rw-strong)] px-5 py-3.5 text-[var(--rw-muted)]">
                         {row.core}
                       </td>
-                      <td className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-selection)]/40 px-4 py-3 font-medium text-[var(--rw-ink)]">
+                      <td className="border-l-2 border-[var(--rw-strong)] bg-[var(--rw-selection)]/40 px-5 py-3.5 font-medium text-[var(--rw-ink)]">
                         {row.pro}
                       </td>
                     </tr>
@@ -152,13 +151,14 @@ export function ProLandingView({ locale, version }: { locale: Locale; version: s
                     <Layers className="h-4 w-4 text-[var(--rw-strong)]" />
                     <span className="wild-eyebrow">{copy.bottomEyebrow}</span>
                   </div>
-                  <h2 className="wild-h2 mt-2">{copy.bottomTitle}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--rw-muted)]">
+                  <h2 className="wild-h2 mt-3">{copy.bottomTitle}</h2>
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--rw-muted)]">
                     {copy.bottomDesc}
                   </p>
                 </div>
                 <Button
-                  size="lg"
+                  variant="primary"
+                  size="md"
                   render={<a href={AIOS_PRO_URL} target="_blank" rel="noreferrer" />}
                 >
                   {copy.bottomCta}

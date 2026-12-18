@@ -98,11 +98,45 @@
 
 ### 定位口径
 
-**定义**：AIOS 是**本地优先的 coding client 编排控制面**（`docs/reports/competitor-watchlist.json` → `coreValue.product`）。
+**定义**：AIOS 是本地优先的 coding client 编排控制面，并作为**个人本地 bot** 的本地内核。面向用户的第一产品是个人本地 bot：本地常驻服务 + 浏览器聊天，持有持久身份、记忆、任务、计划与审批，把重活派给已安装的 coding client worker；coding client 编排是内核能力，不是要求用户理解的产品界面（`docs/adr/0016-personal-local-bot-product.md`）。
 
-**为什么**：它是判断一个项目是否在参照范围内的依据。2026-10-12 据它移除了 OpenClaw（`portfolio.remove.openclaw.reason`）——面向终端用户的多渠道 agent 产品在范围外。
+**为什么**：2026-12-18 `/grill` 用户裁定「我们想打造一个 bot」是产品主体；旧口径把 AIOS 仅定义为编排控制面，并把面向终端用户的多渠道 agent 产品置于范围外，导致用户感知不到产品收益、外部开发者缺少共同插件宿主。新定位取代旧口径；2026-10-12 据旧口径移除 OpenClaw 等历史记录不自动回滚，竞品组合需按新定位另评。
 
-> **口径的外延尚未裁决。** 同属范围外的 archive 条目（Hermes / OpenViking / mem0 / OpenHarness）是否一并移除，是 `docs/reports/2026-10-12-competitor-refresh.md` §6.1 的待裁决项；在 operator 拍板前，本条术语只记录**已确立**的定义与一次**已发生**的适用，不代表口径已一致适用于全部条目。
+> **旧口径的外延待裁决项仍在。** 同属范围外的 archive 条目（Hermes / OpenViking / mem0 / OpenHarness）是否一并移除，是 `docs/reports/2026-10-12-competitor-refresh.md` §6.1 的待裁决项；在 operator 拍板前，本条术语只记录定义与历史适用，不代表口径已一致适用于全部条目。
+
+---
+
+## 个人本地 bot（2026-12-18）
+
+### 个人本地 bot（personal local bot）
+
+**定义**：单个用户在自有机器上运行的常驻 AI 助手产品，承担身份、对话、持久记忆、任务、计划/触发、审批收件箱与 worker 派发；第一入口是本地服务 + 浏览器聊天。AIOS 是其本地内核；Console/workbench 如保留只作管理/诊断面。v1 不做多用户/SaaS、桌面安装器、核心内置 IM/移动端或托管插件市场（`docs/adr/0016-personal-local-bot-product.md`）。
+
+**为什么**：用户裁定产品主体是 bot 而不是工作台/IDE/控制台；把已有运行时变成用户直接使用的个人助手，并让插件有明确宿主。
+
+### Bot 大脑后端（brain backend）
+
+**定义**：为 bot 推理调用提供统一适配器接口的模型来源。契约同时允许 AIOS Gateway/API（含 OpenAI-compatible 本地端点）与已安装客户端订阅；v1 先实现 Gateway/API，客户端订阅作为后续适配器；已安装 coding client 默认作为 worker（`docs/plans/2026-12-18-personal-local-bot-requirements.md`）。
+
+**为什么**：先以稳定协议接口分离大脑与 worker，避免把某个 CLI 的订阅行为写成内核前提。
+
+### 受控自治与 worker 准入（controlled autonomy / worker admission）
+
+**定义**：受控自治 = 声明工作区内操作默认可自动执行；工作区外、外部副作用、不可逆删除、凭据/支付、超预算一律进入 Needs you；后台任务只在显式可撤销授权下运行。worker 准入 = 只有权限衔接（预工具/受控 shell/可验证沙箱/审批拦截）经过验证的客户端才能进入自动 worker 池；未验证客户端不自动调度，也不宣称受控自治；带 `--dangerously-*`/`--yolo` 类绕过参数的默认调用不得启用。
+
+**为什么**：进程隔离不是 OS 安全沙箱，且现有一次性 worker 默认会绕过审批（`scripts/lib/execution/harness/team/subagent-runtime/context/client-args.mjs:34-55`）；不设准入就会把“受控”变成宣传词。
+
+### 主动触发与 Needs you 收件箱（proactive triggers / Needs you inbox）
+
+**定义**：核心 v1 原生触发源 = 用户创建的一次性提醒、cron/间隔计划、任务完成/失败事件与主动回报；条件监控 = 周期任务调用技能/工具检查；文件变化、Webhook、IM 等事件触发由插件贡献；不自主设定目标。所有待决策/等待事件进入持久化收件箱；服务进程尽力发 Windows/macOS 桌面通知（无敏感正文，点击打开本地聊天），不可用时退回收件箱；远程推送由插件渠道扩展。
+
+**为什么**：先给核心最小但可用的主动性，保持核心薄并把事件源/远程渠道留给插件生态。
+
+### 插件可信执行边界与分发（plugin trust boundary / distribution）
+
+**定义**：插件是可执行扩展，可贡献聊天面板、工具、频道、触发器、hooks、模型供应商与 workers。信任基线 = 子进程隔离 + 宿主能力代理（scoped host handles）+ 显式权限 manifest + pinned 来源/哈希 + 显式信任标签；本地开发插件默认 untrusted；UI 用无 `allow-same-origin` 的 sandboxed iframe。分发 = Git + npm + 本地开发目录、官方静态目录 JSON、安装不自动跑 lifecycle 脚本、开发 CLI（`init/dev/validate/pack/inspect`）、显式 update/rollback；托管市场延后。沙箱后端可插拔：Windows/macOS v1 默认进程隔离+broker；Linux/WSL 可选 Microsoft LiteBox（仅 Linux ELF worker）；不宣称 LiteBox 跨平台；未来可接 microVM。隔离边界诚实声明为容错/权限边界，不是跨平台 OS 安全沙箱（`docs/adr/0017-bot-plugin-runtime-trust-and-distribution.md`）。
+
+**为什么**：插件生态需要可发现、可发布、可回滚且有明确权限边界的运行时；把尚未成立的隔离能力说成安全沙箱会制造错误信任。
 
 ---
 

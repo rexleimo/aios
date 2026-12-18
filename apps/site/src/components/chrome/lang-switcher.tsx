@@ -19,9 +19,9 @@ export function LangSwitcher({
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger render={<Button variant="outline" size="sm" />}>
+      <DropdownMenu.Trigger render={<Button variant="outline" size="sm" aria-label={LANG_NAMES[locale]} />}>
         <Globe className="h-3.5 w-3.5" />
-        <span>{LANG_NAMES[locale]}</span>
+        <span className="hidden sm:inline">{LANG_NAMES[locale]}</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
         {LOCALES.map((loc) => {
