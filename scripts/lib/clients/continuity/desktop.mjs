@@ -11,7 +11,12 @@ function readAt(fd, position, limit) {
   return bytes.toString('utf8', 0, n);
 }
 
-export function desktopTask(event) {
+function inside(parent, child) {
+  const rel = path.relative(parent, child);
+  return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
+export function desktopTask(event, projectRoot = event?.cwd) {
   const { session_id: id, turn_id: turn, transcript_path: file } = event;
   if (!id || !turn || !file || !path.isAbsolute(file) || event.agent_id) return;
   let fd;
@@ -26,11 +31,12 @@ export function desktopTask(event) {
     const head = readAt(fd, 0, Math.min(128 * 1024, stat.size));
     const first = JSON.parse(head.split('\n', 1)[0]);
     const meta = first.payload;
-    const eventCwdRel = event.cwd && path.isAbsolute(event.cwd)
-      ? path.relative(fs.realpathSync(meta.cwd), fs.realpathSync(event.cwd))
-      : '';
     if (first.type !== 'session_meta' || meta.id !== id || meta.originator !== 'Codex Desktop'
-      || !path.isAbsolute(meta.cwd) || eventCwdRel.startsWith('..') || path.isAbsolute(eventCwdRel)) return;
+      || !path.isAbsolute(meta.cwd) || !path.isAbsolute(event.cwd || '') || !path.isAbsolute(projectRoot || '')) return;
+    const realMeta = fs.realpathSync(meta.cwd);
+    const realRoot = fs.realpathSync(projectRoot);
+    const realEvent = fs.realpathSync(event.cwd);
+    if (!inside(realRoot, realMeta) || !inside(realMeta, realEvent)) return;
     const size = Math.min(512 * 1024, stat.size);
     const tail = readAt(fd, stat.size - size, size);
     for (const line of tail.split('\n').reverse()) {

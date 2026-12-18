@@ -140,7 +140,7 @@ export async function handle(event, client, policy = null, source = 'native') {
     }
     if (!state) {
       const prompt = submitted ? event.prompt ?? event.message :
-        client === 'codex' && ['PreToolUse', 'PostToolUse'].includes(kind) ? desktopTask(event) : null;
+        client === 'codex' && ['PreToolUse', 'PostToolUse'].includes(kind) ? desktopTask(event, root) : null;
       if (typeof prompt !== 'string' || !prompt.trim()) return {};
       const data = await recall(root, prompt);
       const tables = [];

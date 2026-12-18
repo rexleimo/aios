@@ -43,6 +43,7 @@
   "regression": {
     "concurrency": 4,
     "files": [
+      "scripts/tests/bot/bot-first-slice.test.mjs",
       "scripts/tests/client-capability-scorecard.test.mjs",
       "scripts/tests/clients/adapters/headroom-install.test.mjs",
       "scripts/tests/clients/adapters/headroom-mcp-config.test.mjs",
