@@ -220,3 +220,47 @@ local 30）和 `cta`（分层 34/50/88）上也存在，已全部提前。拉长
 
 横版 60 秒的第一版已作废并归档在 `out/archive-landscape-60s.mp4`（gitignore，不入库）；被删掉的横版
 场景源码留在 `out/landscape-src-archive/`，同样不入库。
+
+---
+
+## 16:9 个人本地 Bot 概念发布片（`AiosBotPromo` · v4）
+
+面向官网首页 / GitHub / B站 / YouTube / X 的 **1920×1080 @ 30fps（68.97s / 2069 帧）** 带人声中英双语横版概念发布片（ADR 0019）。v4 采用与 `apps/shell/ui/src/app/globals.css` 1:1 对齐的 **Wild-UI 2.2.0 Neo-Brutalist** 视觉体系（纯白 `#FFFFFF` / 暖灰面板 `#F4F3EE` / 亮黄 `#FFD43B` / 黑墨硬阴影）、内嵌真实 `apps/shell/ui` 桌面端与 Bot 截图（`src/components/bot-promo/ui/shots/`）以及官方 `A` 字标（`ui/brand-mark.tsx`，源自 `apps/site/public/assets/media/aios/mark.svg`）。音频先行使用剪映超拟真音色「真人播客女」（`zh_female_mizai_saturn_bigtts`，`sami` 后端），源码隔离在 `src/components/bot-promo/` 以遵守仓库每目录 ≤ 8 条目的预算，并与既有 9:16 `AiosPromo` 并存。
+
+### 声音先行制作命令面
+
+```bash
+# 1. 先由 script.json 合成 13 句剪映 SAMI 超拟真配音（真人播客女 zh_female_mizai_saturn_bigtts），ffprobe 实测时长后生成精确 .srt、voiceover-full.wav 与 timeline.json
+python video/scripts/bot-audio-pipeline.py --speaker zh_female_mizai_saturn_bigtts --backend sami
+
+# 2. 类型检查与双时间线测试（既有 11 项 + bot-promo 10 项 = 21 项）
+cd video && npm run typecheck && npm test
+
+# 3. 渲染静帧验收（输出至 out/bot-promo/still-*.png）
+node video/scripts/render-bot.mjs --still --frame "14,225,450,820,1302,1520,1989"
+
+# 4. 整片 1080p 渲染并自动合流 voiceover-full.wav 为 AAC 192kbps 有声 MP4
+node video/scripts/render-bot.mjs --concurrency 2
+```
+
+### 6 幕分镜表（实测总长 2069 帧 / 68.97s）
+
+| 帧区间 | 时长(s) | 场景 id | 画面主体（Wild-UI Neo-Brutalist + 真实截图） | 实测口播字幕（中文主行） |
+| --- | --- | --- | --- | --- |
+| 0–301 | 10.03s | `hook` | Codex / Claude Code / Gemini CLI 三张订阅卡并列，切换时触发「失忆」印章与重讲警告 | 你同时订阅了 Codex、Claude Code 和 Gemini CLI。 / 可每次换一个工具，它就像失忆一样，所有上下文全得重讲一遍。 |
+| 301–638 | 11.23s | `relay` | 真实 `tools.png` 与 `memory.png` 裁剪视窗（去除侧栏），展示跨工具接力条与本地共享上下文 | 装上 AIOS，你完全不用放弃手头的工具。 / 在 Codex 做到一半，直接切到 Claude Code 或 Gemini CLI 继续聊， / 本地项目记忆会自动接住上一步的全部上下文。 |
+| 638–1027 | 12.97s | `desktop` | 真实 `bot-home.png` 全幅入场后平滑推进至输入框与派发区，右侧配三步任务流卡片 | 当你不想自己来回切窗口，直接打开全新的 AIOS 桌面端和本地 Bot。 / 一个工作台统一调度全部编码助手，挂上文件、选中执行器，直接派发真实任务。 |
+| 1027–1369 | 11.40s | `approval` | 真实 `bot-approval.png` 裁剪聚焦单次审批卡与红绿 Diff 审阅区，配合隔离工作树三卡说明 | 它不会乱改你的主分支，而是自动拉起独立 Git 工作树来写代码。 / 遇到检查命令会停下来等你单次审批；看清每一行 Diff，确认后才写回工作区。 |
+| 1369–1730 | 12.03s | `stack` | 真实 `resources.png` 裁剪展示本地 MCP / Skills / 扩展管控面板 + 本机磁盘隐私卡 | 同一套本地桌面还管起了 MCP、Skills、定时提醒和权限可查的插件扩展。 / 记忆、日志、密钥全部留在你的本机磁盘，不上传、不锁死任何厂商。 |
+| 1730–2069 | 11.30s | `close` | 官方 `A` 字标（`BrandMark`）+ 亮黄硬阴影收尾卡，开源免费声明与 `cli.rexai.top` CTA | 不管你是单用老工具，还是交给 AIOS 桌面统一调度，现在就能免费上手。 / 开源本地优先，立刻访问 cli.rexai.top 体验 AIOS。 |
+
+### 画面主张与代码证据映射
+
+| 场景 | 屏上主张 | 代码 / ADR 证据 |
+| --- | --- | --- |
+| `hook` | 多工具并行时新会话上下文清零，跨工具切换需重复交代背景 | `scripts/lib/memory/contextdb/registry` · `scripts/lib/memory/contextdb/index.mjs` |
+| `relay` | 不用放弃 Codex / Claude Code / Gemini CLI，决策与进度落入本机共享 ContextDB 供直接接手 | `scripts/lib/memory/contextdb/` · `scripts/lib/memory/contextdb/runtime` |
+| `desktop` | AIOS 桌面端与本地 Bot 提供统一工作台调度编码助手、挂文件与派发任务 | `apps/desktop` · `scripts/aios-bot.mjs` · `docs/adr/0016-personal-local-bot-product.md` · `docs/adr/0018-bot-default-entry.md` |
+| `approval` | 独立 `git worktree` 隔离运行，风险命令暂停单次审批，Diff 审阅确认后写回 | `scripts/lib/bot/worker.mjs` · `scripts/lib/bot/policy.mjs` · `scripts/lib/bot/service.mjs` |
+| `stack` | 统一管理 MCP、Skills、定时提醒与权限可查插件；数据与密钥留在本机磁盘 | `scripts/lib/bot/triggers.mjs` · `scripts/lib/bot/store.mjs` · `docs/adr/0017-bot-plugin-runtime-trust-and-distribution.md` |
+| `close` | MIT 开源、`v10.1.3`、免费上手，官网入口 `cli.rexai.top` | `VERSION` · `LICENSE` · `apps/site` |

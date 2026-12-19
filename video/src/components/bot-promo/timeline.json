@@ -1,0 +1,175 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "compositionId": "AiosBotPromo",
+  "totalFrames": 2069,
+  "totalSeconds": 68.967,
+  "scenes": [
+    {
+      "id": "hook",
+      "label": "切换工具丢失上下文",
+      "preview": false,
+      "frames": 301,
+      "captions": [
+        {
+          "from": 0,
+          "to": 138,
+          "text": "你同时订阅了 Codex、Claude Code 和 Gemini CLI。",
+          "en": "You pay for Codex, Claude Code, and Gemini CLI —",
+          "audioStartSec": 0.267,
+          "audioSeconds": 4.217,
+          "audioFile": "out/bot-promo/audio/clips/01-hook-1.ogg"
+        },
+        {
+          "from": 138,
+          "to": 301,
+          "text": "可每次换一个工具，它就像失忆一样，所有上下文全得重讲一遍。",
+          "en": "yet switching tools wipes context and forces you to repeat everything.",
+          "audioStartSec": 4.733,
+          "audioSeconds": 4.947,
+          "audioFile": "out/bot-promo/audio/clips/02-hook-2.ogg"
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "label": "跨工具共享上下文接力",
+      "preview": false,
+      "frames": 337,
+      "captions": [
+        {
+          "from": 0,
+          "to": 102,
+          "text": "装上 AIOS，你完全不用放弃手头的工具。",
+          "en": "With AIOS, keep every CLI you already love.",
+          "audioStartSec": 10.233,
+          "audioSeconds": 3.074,
+          "audioFile": "out/bot-promo/audio/clips/03-relay-1.ogg"
+        },
+        {
+          "from": 102,
+          "to": 238,
+          "text": "在 Codex 做到一半，直接切到 Claude Code 或 Gemini CLI 继续聊，",
+          "en": "Finish half a task in Codex, jump straight to Claude Code or Gemini CLI,",
+          "audioStartSec": 13.567,
+          "audioSeconds": 4.295,
+          "audioFile": "out/bot-promo/audio/clips/04-relay-2.ogg"
+        },
+        {
+          "from": 238,
+          "to": 337,
+          "text": "本地项目记忆会自动接住上一步的全部上下文。",
+          "en": "and shared local ContextDB memory picks up right where you left off.",
+          "audioStartSec": 18.1,
+          "audioSeconds": 2.821,
+          "audioFile": "out/bot-promo/audio/clips/05-relay-3.ogg"
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "label": "AIOS 桌面端与本地 Bot",
+      "preview": false,
+      "frames": 389,
+      "captions": [
+        {
+          "from": 0,
+          "to": 164,
+          "text": "当你不想自己来回切窗口，直接打开全新的 AIOS 桌面端和本地 Bot。",
+          "en": "Don't want to babysit tabs? Open the new AIOS Desktop & Local Bot.",
+          "audioStartSec": 21.467,
+          "audioSeconds": 5.145,
+          "audioFile": "out/bot-promo/audio/clips/06-desktop-1.ogg"
+        },
+        {
+          "from": 164,
+          "to": 389,
+          "text": "一个工作台统一调度全部编码助手，挂上文件、选中执行器，直接派发真实任务。",
+          "en": "One workspace dispatches all your agents — attach files, pick a worker, ship real tasks.",
+          "audioStartSec": 26.867,
+          "audioSeconds": 7.021,
+          "audioFile": "out/bot-promo/audio/clips/07-desktop-2.ogg"
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "label": "隔离工作树与单次审批",
+      "preview": false,
+      "frames": 342,
+      "captions": [
+        {
+          "from": 0,
+          "to": 153,
+          "text": "它不会乱改你的主分支，而是自动拉起独立 Git 工作树来写代码。",
+          "en": "It never touches main blindly — every task runs in an isolated Git worktree.",
+          "audioStartSec": 34.433,
+          "audioSeconds": 4.784,
+          "audioFile": "out/bot-promo/audio/clips/08-approval-1.ogg"
+        },
+        {
+          "from": 153,
+          "to": 342,
+          "text": "遇到检查命令会停下来等你单次审批；看清每一行 Diff，确认后才写回工作区。",
+          "en": "Risky checks pause for one-time approval, and edits only land after you review the diff.",
+          "audioStartSec": 39.467,
+          "audioSeconds": 5.801,
+          "audioFile": "out/bot-promo/audio/clips/09-approval-2.ogg"
+        }
+      ]
+    },
+    {
+      "id": "stack",
+      "label": "本地统一扩展与隐私主权",
+      "preview": false,
+      "frames": 361,
+      "captions": [
+        {
+          "from": 0,
+          "to": 177,
+          "text": "同一套本地桌面还管起了 MCP、Skills、定时提醒和权限可查的插件扩展。",
+          "en": "One local desk unifies MCPs, Skills, reminders, and permission-checked plugins.",
+          "audioStartSec": 45.833,
+          "audioSeconds": 5.596,
+          "audioFile": "out/bot-promo/audio/clips/10-stack-1.ogg"
+        },
+        {
+          "from": 177,
+          "to": 361,
+          "text": "记忆、日志、密钥全部留在你的本机磁盘，不上传、不锁死任何厂商。",
+          "en": "Memory, logs, and keys stay 100% on your disk — zero vendor lock-in.",
+          "audioStartSec": 51.667,
+          "audioSeconds": 5.641,
+          "audioFile": "out/bot-promo/audio/clips/11-stack-2.ogg"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "label": "开源免费上手",
+      "preview": false,
+      "frames": 339,
+      "captions": [
+        {
+          "from": 0,
+          "to": 174,
+          "text": "不管你是单用老工具，还是交给 AIOS 桌面统一调度，现在就能免费上手。",
+          "en": "Keep your own CLIs or dispatch them all from AIOS Desktop — start free today.",
+          "audioStartSec": 57.867,
+          "audioSeconds": 5.492,
+          "audioFile": "out/bot-promo/audio/clips/12-close-1.ogg"
+        },
+        {
+          "from": 174,
+          "to": 339,
+          "text": "开源本地优先，立刻访问 cli.rexai.top 体验 AIOS。",
+          "en": "Open source & local-first. Try AIOS at cli.rexai.top.",
+          "audioStartSec": 63.6,
+          "audioSeconds": 5.024,
+          "audioFile": "out/bot-promo/audio/clips/13-close-2.ogg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "compositionId": "AiosBotPromo",
+  "scenes": [
+    {
+      "id": "hook",
+      "label": "切换工具丢失上下文",
+      "evidence": [
+        "scripts/lib/memory/contextdb/registry",
+        "scripts/lib/memory/contextdb/index.mjs"
+      ],
+      "captions": [
+        {
+          "text": "你同时订阅了 Codex、Claude Code 和 Gemini CLI。",
+          "en": "You pay for Codex, Claude Code, and Gemini CLI —",
+          "spoken": "你同时订阅了 Codex，Claude Code 和 Gemini CLI。"
+        },
+        {
+          "text": "可每次换一个工具，它就像失忆一样，所有上下文全得重讲一遍。",
+          "en": "yet switching tools wipes context and forces you to repeat everything.",
+          "spoken": "可每次换一个工具，它就像失忆一样，所有上下文全得重讲一遍。"
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "label": "跨工具共享上下文接力",
+      "evidence": [
+        "scripts/lib/memory/contextdb/",
+        "scripts/lib/memory/contextdb/runtime"
+      ],
+      "captions": [
+        {
+          "text": "装上 AIOS，你完全不用放弃手头的工具。",
+          "en": "With AIOS, keep every CLI you already love.",
+          "spoken": "装上 AIOS，你完全不用放弃手头的工具。"
+        },
+        {
+          "text": "在 Codex 做到一半，直接切到 Claude Code 或 Gemini CLI 继续聊，",
+          "en": "Finish half a task in Codex, jump straight to Claude Code or Gemini CLI,",
+          "spoken": "在 Codex 做到一半，直接切到 Claude Code 或 Gemini CLI 继续聊，"
+        },
+        {
+          "text": "本地项目记忆会自动接住上一步的全部上下文。",
+          "en": "and shared local ContextDB memory picks up right where you left off.",
+          "spoken": "本地项目记忆会自动接住上一步的全部上下文。"
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "label": "AIOS 桌面端与本地 Bot",
+      "evidence": [
+        "apps/desktop",
+        "scripts/aios-bot.mjs",
+        "docs/adr/0016-personal-local-bot-product.md",
+        "docs/adr/0018-bot-default-entry.md"
+      ],
+      "captions": [
+        {
+          "text": "当你不想自己来回切窗口，直接打开全新的 AIOS 桌面端和本地 Bot。",
+          "en": "Don't want to babysit tabs? Open the new AIOS Desktop & Local Bot.",
+          "spoken": "当你不想自己来回切窗口，直接打开全新的 AIOS 桌面端和本地 Bot。"
+        },
+        {
+          "text": "一个工作台统一调度全部编码助手，挂上文件、选中执行器，直接派发真实任务。",
+          "en": "One workspace dispatches all your agents — attach files, pick a worker, ship real tasks.",
+          "spoken": "一个工作台统一调度全部编码助手，挂上文件、选中执行器，直接派发真实任务。"
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "label": "隔离工作树与单次审批",
+      "evidence": [
+        "scripts/lib/bot/worker.mjs",
+        "scripts/lib/bot/policy.mjs",
+        "scripts/lib/bot/service.mjs"
+      ],
+      "captions": [
+        {
+          "text": "它不会乱改你的主分支，而是自动拉起独立 Git 工作树来写代码。",
+          "en": "It never touches main blindly — every task runs in an isolated Git worktree.",
+          "spoken": "它不会乱改你的主分支，而是自动拉起独立 Git 工作树来写代码。"
+        },
+        {
+          "text": "遇到检查命令会停下来等你单次审批；看清每一行 Diff，确认后才写回工作区。",
+          "en": "Risky checks pause for one-time approval, and edits only land after you review the diff.",
+          "spoken": "遇到检查命令会停下来等你单次审批，看清每一行 Diff，确认后才写回工作区。"
+        }
+      ]
+    },
+    {
+      "id": "stack",
+      "label": "本地统一扩展与隐私主权",
+      "evidence": [
+        "scripts/lib/bot/triggers.mjs",
+        "scripts/lib/bot/store.mjs",
+        "docs/adr/0017-bot-plugin-runtime-trust-and-distribution.md"
+      ],
+      "captions": [
+        {
+          "text": "同一套本地桌面还管起了 MCP、Skills、定时提醒和权限可查的插件扩展。",
+          "en": "One local desk unifies MCPs, Skills, reminders, and permission-checked plugins.",
+          "spoken": "同一套本地桌面还管起了 MCP，Skills，定时提醒和权限可查的插件扩展。"
+        },
+        {
+          "text": "记忆、日志、密钥全部留在你的本机磁盘，不上传、不锁死任何厂商。",
+          "en": "Memory, logs, and keys stay 100% on your disk — zero vendor lock-in.",
+          "spoken": "记忆、日志、密钥全部留在你的本机磁盘，不上传、不锁死任何厂商。"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "label": "开源免费上手",
+      "evidence": [
+        "VERSION",
+        "LICENSE",
+        "apps/site"
+      ],
+      "captions": [
+        {
+          "text": "不管你是单用老工具，还是交给 AIOS 桌面统一调度，现在就能免费上手。",
+          "en": "Keep your own CLIs or dispatch them all from AIOS Desktop — start free today.",
+          "spoken": "不管你是单用老工具，还是交给 AIOS 桌面统一调度，现在就能免费上手。"
+        },
+        {
+          "text": "开源本地优先，立刻访问 cli.rexai.top 体验 AIOS。",
+          "en": "Open source & local-first. Try AIOS at cli.rexai.top.",
+          "spoken": "开源本地优先，立刻访问 cli 点 rexai 点 top 体验 AIOS。"
+        }
+      ]
+    }
+  ]
+}
