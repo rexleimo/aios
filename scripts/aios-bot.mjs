@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { discoverClients, publicWorkers } from './lib/bot/runtime/clients.mjs';
+import { autostart } from './lib/bot/runtime/autostart.mjs';
+import { pluginCommand } from './lib/bot/runtime/plugins.mjs';
 
 import { createBotService } from './lib/bot/service.mjs';
 
@@ -134,7 +138,16 @@ async function runStart(flags) {
   const stateDir = path.resolve(String(flags['state-dir'] || defaultStateDir()));
   const pidFile = pidFileFor(stateDir);
   const existing = readPidFile(pidFile);
+  if (flags.host !== undefined && flags.host !== '127.0.0.1') {
+    throw new Error('AIOS Bot only supports 127.0.0.1');
+  }
   if (existing && isProcessAlive(existing.pid) && await healthCheck(existing.host, existing.port)) {
+    if (existing.host === '127.0.0.1' && Number.isInteger(existing.port) && !flags['no-open'] && !flags.json) {
+      const token = fs.readFileSync(path.join(stateDir, 'auth-token'), 'utf8').trim();
+      openBrowser(`http://127.0.0.1:${existing.port}/?token=${encodeURIComponent(token)}`);
+      process.stdout.write(`AIOS Bot already running on 127.0.0.1:${existing.port}\n`);
+      return;
+    }
     throw new Error(`aios-bot already running (pid ${existing.pid} on ${existing.host}:${existing.port})`);
   }
   const projectDir = path.resolve(String(flags.project || process.cwd()));
@@ -155,7 +168,7 @@ async function runStart(flags) {
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(info)}\n`);
   } else {
-    process.stdout.write(`AIOS Bot listening at ${info.url}\n`);
+    process.stdout.write(`AIOS Bot listening on ${info.host}:${info.port}\n`);
   }
   let stopping = false;
   const shutdown = async () => {
@@ -230,11 +243,14 @@ async function runStop(flags) {
 }
 
 function usage() {
-  process.stdout.write('Usage: aios-bot <start|status|stop> [--state-dir DIR] [--project DIR] [--host HOST] [--port PORT] [--worker-config FILE] [--no-open] [--json]\n');
+  process.stdout.write('aios bot desktop-start [--project DIR] [--state-dir DIR]  Start the desktop background service without opening a window\n');
+  process.stdout.write('aios bot plugin pack --runtime node-v1|wasm-v1|litebox-v1 --id ID --file SOURCE --out BUNDLE [--inbox]\n');
+  process.stdout.write('aios bot workers | autostart [status|enable|disable] [--dry-run] | plugin [runtimes|list|inspect|install|run|remove] [--file FILE] [--trust SHA256] [--id ID] [--input TEXT]\n');
+  process.stdout.write('Usage: aios bot [start|status|stop] [--state-dir DIR] [--project DIR] [--host 127.0.0.1] [--port PORT] [--worker-config FILE] [--no-open] [--json]\n');
 }
 
-async function main() {
-  const { command, flags } = parseArgs(process.argv.slice(2));
+export async function runBot(argv) {
+  const { command, flags } = parseArgs(argv);
   if (flags.help || command === 'help') {
     usage();
     return;
@@ -242,12 +258,31 @@ async function main() {
   if (command === 'start') return runStart(flags);
   if (command === 'status') return runStatus(flags);
   if (command === 'stop') return runStop(flags);
+  const stateDir = path.resolve(String(flags['state-dir'] || defaultStateDir()));
+  if (command === 'desktop-start') {
+    const { startAtLogin } = await import('./lib/bot/runtime/desk/startup.mjs');
+    const projectDir = path.resolve(String(flags.project || process.cwd()));
+    const result = await startAtLogin({ projectDir, stateDir });
+    process.stdout.write(JSON.stringify(result) + '\n');
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  const action = argv[1] && !argv[1].startsWith('--') ? argv[1] : undefined;
+  if (command === 'workers') return console.log(JSON.stringify({ workers: publicWorkers(discoverClients()) }));
+  if (command === 'plugin') return console.log(JSON.stringify(await pluginCommand(action, flags, stateDir)));
+  if (command === 'autostart') {
+    const result = autostart(action || 'status', {
+      entry: fileURLToPath(import.meta.url), stateDir, projectDir: path.resolve(String(flags.project || process.cwd())),
+      dryRun: Boolean(flags['dry-run']),
+    });
+    return console.log(JSON.stringify(result));
+  }
   process.stderr.write(`Unknown command: ${command}\n`);
   usage();
   process.exitCode = 1;
 }
 
-main().catch((error) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) runBot(process.argv.slice(2)).catch((error) => {
   process.stderr.write(`${error?.message || error}\n`);
   process.exitCode = 1;
 });

@@ -14,6 +14,7 @@ export function createTriggerService({ store, notify }) {
       title: store.redact(title.slice(0, 160)),
       prompt: store.redact(String(input.prompt || title)),
       dueAt: new Date(dueMs).toISOString(),
+      repeat: input.repeat === 'daily' ? 'daily' : 'once',
       enabled: true,
       createdBy: 'user',
       firedAt: null,
@@ -54,7 +55,15 @@ export function createTriggerService({ store, notify }) {
     const dueMs = Date.parse(trigger.dueAt);
     if (!Number.isFinite(dueMs) || dueMs > nowMs) return null;
     trigger.firedAt = nowIso();
-    trigger.enabled = false;
+    trigger.lastFiredAt = trigger.firedAt;
+    if (trigger.repeat === 'daily') {
+      const next = new Date(dueMs);
+      do { next.setDate(next.getDate()+1); } while (next.getTime() <= nowMs);
+      trigger.dueAt = next.toISOString();
+      trigger.firedAt = null;
+    } else {
+      trigger.enabled = false;
+    }
     trigger.updatedAt = nowIso();
     const item = {
       id: newId('inbox'),

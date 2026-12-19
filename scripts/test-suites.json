@@ -44,6 +44,10 @@
     "concurrency": 4,
     "files": [
       "scripts/tests/bot/bot-first-slice.test.mjs",
+      "scripts/tests/bot/desk.test.mjs",
+      "scripts/tests/bot/desktop-login.test.mjs",
+      "scripts/tests/bot/regression.test.mjs",
+      "scripts/tests/bot/runtime.test.mjs",
       "scripts/tests/client-capability-scorecard.test.mjs",
       "scripts/tests/clients/adapters/headroom-install.test.mjs",
       "scripts/tests/clients/adapters/headroom-mcp-config.test.mjs",

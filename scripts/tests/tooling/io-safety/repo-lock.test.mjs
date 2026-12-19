@@ -7,31 +7,42 @@ import test from 'node:test';
 
 import { resolveRepoLockPath, withRepoLock } from '../../../lib/environment/fs/repo-lock.mjs';
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function makeTemp(prefix) {
   return mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
-test('withRepoLock serializes concurrent callers for the same repo lock', async () => {
+test('withRepoLock serializes concurrent callers for the same repo lock', { timeout: 2000 }, async () => {
   const rootDir = await makeTemp('aios-repo-lock-serialize-');
   const events = [];
-  const io = { log() {} };
+  const options = { rootDir, timeoutMs: 2000, pollMs: 20 };
+  const secondWaiting = Promise.withResolvers();
+  let second;
 
-  const first = withRepoLock({ rootDir, timeoutMs: 2000, pollMs: 20, io }, async () => {
+  await withRepoLock({ ...options, io: { log() {} } }, async () => {
     events.push('first:start');
-    await sleep(120);
+    second = withRepoLock({
+      ...options,
+      io: {
+        log(line) {
+          if (String(line).startsWith('[wait] sync lock busy:')) {
+            secondWaiting.resolve();
+          }
+        },
+      },
+    }, async () => {
+      events.push('second:start');
+      events.push('second:end');
+    });
+
+    await Promise.race([
+      secondWaiting.promise,
+      second.then(() => assert.fail('Second caller completed without waiting for the lock')),
+    ]);
+    assert.deepEqual(events, ['first:start']);
     events.push('first:end');
   });
-  await sleep(10);
-  const second = withRepoLock({ rootDir, timeoutMs: 2000, pollMs: 20, io }, async () => {
-    events.push('second:start');
-    events.push('second:end');
-  });
 
-  await Promise.all([first, second]);
+  await second;
   assert.deepEqual(events, ['first:start', 'first:end', 'second:start', 'second:end']);
 });
 

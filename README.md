@@ -99,6 +99,32 @@ Projects can declare local input checks in `.aios/skill-evidence.json`. A key na
 
 Declare `tableColumns` only for data you want sent to the model. The runtime compares JSON with subtitles, checks audio duration and repeats the checks at Stop. A numbered Markdown timeline can be checked against the selected columns when the host provides the answer. `inputs-verified` covers source files only. `delivery.matched` counts rows. Neither check establishes audio quality or production readiness.
 
+## Open your personal Bot
+
+In this version with desktop components installed, interactive `aios` and `aios bot` open the AIOS desktop window. From this checkout, run `npm run ui:build` followed by `npm run app`. Select a project and start a conversation. Each project has its own threads, inbox, reminders and saved notes.
+
+### Dispatch a task
+
+Check the Git project in the top bar. Switch the composer to task mode and use **+** to select up to eight text files of at most 64,000 bytes each. Use `aios bot workers --json` to check local Claude Code and Codex support. Each client needs its own login. Instructions, recent conversation context, selected file contents and referenced notes go to the client and its model provider. Usage charges may apply.
+
+The host prepares a Git worktree with the current contents of the attached files. Review the proposed diff. Approve or decline any requested check in the thread or inbox. Applying changes to your project requires a separate confirmation. If the original files have changed, AIOS stops the write. It does not commit or push.
+
+### Standalone service compatibility
+
+Explicit `aios bot start` runs the older standalone service. The `status` and `stop` subcommands manage that service. The desktop stores sessions separately.
+
+Use `aios bot autostart enable --dry-run` to preview registration, then `aios bot autostart enable`, `status`, or `disable` on Windows or macOS. Login runs `aios bot desktop-start` for the registered desktop workspace and resumes enabled reminders in other available projects. It reuses existing hosts without opening a window, replaying tasks or granting approvals. Re-run `enable` to update an older entry.
+
+The Bot plugin runner supports pinned `wasm-v1` bundles in isolated child processes with scoped imports and a three-second timeout. See the [working plugin example](README-zh.md#试用隔离插件) for the manifest and commands. This boundary does not apply to arbitrary native or Node plugins.
+
+### Node and LiteBox plugins
+
+Check `aios bot plugin runtimes --json`. Pack trusted single-file ESM with `aios bot plugin pack --runtime node-v1 --id greet --file greet.mjs --out greet.json`. The default export receives input text and a host handle and returns text. Review the digest and permissions before installation. Node uses a separate permission-limited process and can still access the network. Native binary add-ons are disabled.
+
+For `litebox-v1`, install a trusted Microsoft LiteBox runner under `~/.aios/litebox/v0.1.0/` or set `AIOS_LITEBOX_RUNNER` to its absolute path. Use a Linux x86-64 ELF on Linux or WSL, or a pre-rewritten USTAR image with the first entry named `plugin` on Windows. Guests use one JSON-RPC 2.0 `run` request and response over standard I/O. Missing runners do not trigger host execution. See the [plugin walkthrough](README-zh.md#node-与-litebox-插件).
+
+Completed tasks offer one-time approval for Git status, diff statistics, whitespace checks, or Node syntax checks. The Bot displays the working directory and arguments before execution. Raw shell strings are rejected.
+
 ## Extend AIOS with plugins
 
 Install a community plugin directly from GitHub, pinned to the commit AIOS resolved:

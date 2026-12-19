@@ -72,6 +72,75 @@ Token 智能随同一条命令装好：AIOS 会检测并安装 **RTK**（https:/
 - 项目根目录出现 `.aios/context-db/index.json`
 - `aios memo search "任意词"` 能正常返回
 
+## 打开个人 Bot
+
+在包含桌面组件的本版本中，交互式 `aios` 或 `aios bot` 打开 AIOS 主窗口。使用源码时，在仓库根目录运行 `npm run ui:build` 和 `npm run app`。选择当前项目后，可直接在「新对话」提问，或从左侧切换项目会话、收件箱、自动化和插件中心。
+
+### 派发真实任务
+
+1. 运行 `aios bot workers --json` 检查本机 Claude Code 和 Codex 的命令与参数。客户端需要各自完成登录。此检查不验证账号额度或模型服务。
+2. 核对右上角的 Git 项目。将输入框下方的「对话」切换到「派发任务」，点「+」选择已有文件，输入修改要求。最多选择 8 个文本文件，每个不超过 64,000 字节。可选客户端和已配置的模型。发送后，指令、最近的会话上下文、选中的文件内容及引用的记忆会发送给客户端及其模型服务，可能消耗额度。请勿提交敏感信息。
+3. AIOS 基于 Git HEAD 建立独立工作树，放入所选文件的当前内容，校验模型返回的修改。打开「改动」审阅差异。如有检查请求，在会话或收件箱中单次批准或拒绝。批准检查不会改写项目。确认写入后，AIOS 才把改动写回当前工作区。原文件有变化时会停止写入。
+4. 桌面会话和提醒按项目保存。显式执行 `aios bot start` 仍可运行旧版独立服务，`aios bot status` 和 `aios bot stop` 只管理该服务。
+
+### 管理登录自启
+
+在目标项目中运行 `aios bot autostart enable --dry-run` 预览，再用 `aios bot autostart enable` 登记当前用户登录项。使用 `aios bot autostart status` 核对当前路径是否匹配，`aios bot autostart disable` 取消后续登录启动。Windows 使用启动文件夹快捷方式，macOS 使用 LaunchAgent。
+
+登录时执行 `aios bot desktop-start`，在后台启动与 AIOS 桌面共用的工作区服务，并恢复其他可用项目中已启用的提醒。已运行的服务会复用。不会自动开窗、重放任务或批准命令。取消登记不终止当前进程。旧版登录项需要重新运行一次 `enable` 才会更新。
+
+### 试用隔离插件
+
+将下面的示例保存为 UTF-8 文件 `sample.json`。它只输出 `OK`。
+
+```json
+{"id":"sample","runtime":"wasm-v1","permissions":[],"module":"AGFzbQEAAAABCAJgAX8AYAAAAhQBBGFpb3MLb3V0cHV0X2J5dGUAAAMCAQEHBwEDcnVuAAEKDgEMAEHPABAAQcsAEAAL"}
+```
+
+运行 `aios bot plugin inspect --file sample.json` 查看权限与 SHA-256。核对来源和内容后，将下列 `SHA256` 替换为实际摘要。摘要只能固定版本，不能证明发布者身份。
+
+```shell
+aios bot plugin install --file sample.json --trust SHA256
+aios bot plugin list
+aios bot plugin run --id sample --input hello
+aios bot plugin remove --id sample
+```
+
+安装后可在聊天页点击「刷新」并运行插件。移除会撤销信任，已缓存的文件仍保留。插件采用独立 Node 子进程运行 Base64 编码的 WebAssembly 模块，导出无参数 `run`。仅提供 `aios.input_size()`、`input_byte(i)`、`output_byte(b)` 和经授权的 `inbox_byte(b)`。输入输出均为 UTF-8，收件箱写入需要声明 `inbox.write` 并从 Bot 页面调用。运行限时 3 秒，不提供 WASI、文件或网络接口。这套限制仅适用于 `wasm-v1`，不覆盖任意 Node 或原生插件，也不提供操作系统级隔离。
+
+### Node 与 LiteBox 插件
+
+运行 `aios bot plugin runtimes --json` 查看后端。用下面的内容创建 `greet.mjs`。
+
+```js
+export default async function greet(input) {
+  return '你好，' + input;
+}
+```
+
+```shell
+aios bot plugin pack --runtime node-v1 --id greet --file greet.mjs --out greet.json
+aios bot plugin inspect --file greet.json
+aios bot plugin install --file greet.json --trust SHA256
+aios bot plugin run --id greet --input AIOS
+```
+
+安装前用核对过的摘要替换 `SHA256`。Node 插件是单文件 UTF-8 ESM，可用 Node 内置模块。默认导出接收文本和能力对象，返回文本。打包加 `--inbox` 后，页面运行时可通过 `host.notify(text)` 写一条收件箱消息。独立 Node 进程开启权限模型，不继承宿主环境变量，不加载二进制扩展。**只安装可信代码，Node 进程仍可联网。** Node 插件和 LiteBox 调用限时 5 秒，文本输出上限 64 KiB。
+
+Bot 默认在 `~/.aios/litebox/v0.1.0/` 查找可信的微软 LiteBox 运行器。也可在启动 Bot 前用 `AIOS_LITEBOX_RUNNER` 指定运行器的绝对路径。运行器探测只检查参数支持，不能验证其来源。格式取决于运行 Bot 的系统。
+
+- Linux 或 WSL 内运行的 Bot 使用 `litebox_runner_linux_userland`，输入是 x86-64 Linux ELF，运行器使用 `--unstable --rewrite-syscalls`。建议静态链接。
+- Windows Bot 使用 `litebox_runner_linux_on_windows_userland.exe`，输入是已由 LiteBox 工具链重写的未压缩 USTAR 归档。首个文件必须是名为 `plugin` 的可执行 ELF，入口为 `/plugin`。打包命令不会重写系统调用。
+- 使用 `aios bot plugin pack --runtime litebox-v1 --id demo --file guest.tar --out demo.json` 打包。Linux 将文件名换成对应 ELF。检查摘要、安装及调用方式与上例一致。缺少后端或格式不匹配会拒绝执行。
+
+LiteBox 客体从标准输入读取一行 JSON-RPC 2.0 请求。方法为 `run`，参数是 `{input, permissions}`。标准输出只能写一条带相同请求 ID 的响应，`result.output` 是文本，`result.inbox` 可选并要求授权。诊断信息写入标准错误。
+
+### 批准工作区命令
+
+在「最近任务」中为已完成任务选择检查，点「预览命令」，核对工作区和参数后批准或拒绝。客户端也可在结果中提出一项待批检查。每次批准只执行一次，拒绝或服务中断不会自动重试。结果显示退出码和输出。
+
+允许的命令为 `git status --short`、`git diff --stat`、`git diff --check` 和 `node --check <工作区相对路径>`。最后一项只检查普通的 JS、MJS 或 CJS 文件。宿主用独立参数启动程序，禁用 Shell 字符串解释，限时 10 秒。自定义 worker 的 `run-command` 事件必须提供字符串数组，例如 `"command":["git","status","--short"]`。
+
 ## 用插件扩展 AIOS
 
 直接从 GitHub 安装社区插件，并固定到 AIOS 解析出的 commit：

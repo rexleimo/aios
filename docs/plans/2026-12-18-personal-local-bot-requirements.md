@@ -1,8 +1,45 @@
 # 需求决定：个人本地 bot（AIOS 为本地内核）
 
 日期：2026-12-18　来源：`/grill`（用户显式声明 requirements）
-状态：**ready**（见文末 `readiness`）
-落为决定：`docs/adr/0016-personal-local-bot-product.md`、`docs/adr/0017-bot-plugin-runtime-trust-and-distribution.md`
+状态：原需求决定保留。最新入口与验收补充见 [GUI host](#gui-host) 和 [GUI readiness](#gui-readiness)。需求就绪不表示功能已交付。
+落为决定：ADR 0016、0017、0018 和 [0020](../adr/0020-bot-existing-gui.md)。
+
+## GUI host
+
+### 当天的决定如何连起来
+
+以下按 2026-12-18 本地时间核对本项目 Claude Code 和 Codex 的用户原话、每个选项对应的问题及当时打开的程序。后续明确纠正优先于早先的建议。
+
+| 时间 | 用户选择及其含义 |
+|---|---|
+| 12:22 至 13:28 | 从 Orca 为什么好用、T3 Code 为什么吸引用户，追问 AIOS 如何让人感知价值。选择拥有自己的前台，用户能看到工作进展、哪里需要自己、究竟做成了什么。 |
+| 13:42 至 13:57 | 用户中止了把任务驾驶舱当首页的讨论，明确「我们想打造一个bot」。先选个人本地助手，再选 C + D，即通用个人核心和跨客户端调度。选择常驻服务与本地聊天，关窗后继续。 |
+| 14:04 至 14:35 | 用户创建提醒和触发条件。后台派活可指定或接管，执行结果和证据回到对话。敏感动作等待人决定。个人、项目、任务记忆有来源，可管理，只按需提供给执行者。 |
+| 14:44、14:51、15:34 | 大脑接口预留两种来源，先用 AIOS Gateway/API。已安装客户端先承担执行角色。D 解决 npm/CLI 优先分发及浏览器访问，推迟 GUI 安装器。 |
+| 15:01 至 15:15 | 纯核心可扩展，用户明确希望更多开发者能贡献插件。选择完整可执行插件、能力授权、LiteBox 可选适配、Git/npm 和本地开发、版本固定及回滚。 |
+| 15:36 至 16:06 | 触发器、客户端准入、动作开始后的失败处理、收件箱和桌面通知逐项确认。不能自动重放已经可能造成副作用的动作。 |
+| 17:21 至 19:15 | 首次实现报告只覆盖独立 HTTP 服务和夹具测试。用户于 19:05 要求启动 GUI，实际启动 `npm run app`，接着检查了工作区顶栏和「活动记录」为何不更新。 |
+| 21:18 起及本次纠正 | A 回答的是交互执行 `aios` 直达 Bot 聊天，保留原终端菜单。用户随后明确纠正另开新地址的问题，并重申目标是 AIOS 产品化。 |
+
+### 入口判断与现状
+
+**由上述事实得出的判断**：沿用当前 AIOS 的 `apps/shell/ui`，桌面由 `scripts/aios-app.mjs` 启动，浏览器使用同一 GUI。13:50 助手把「Bot 为主体」解释成独立新产品线，这句话没有相应的用户选项。当天对 T3 的讨论提供了项目、会话与差异的交互参照，Orca 提供了后台执行与待处理提醒的参照。采用这些可见的工作步骤，不照搬 IDE 或另一个项目的执行约束。
+
+已有 GUI 的 `ConsoleHomePage`、`ConsoleWorkspace`、`HomeWorkspace` 和 `TaskWorkbench` 控制「开始」。工作区由 `console-facts-request.mjs` 在服务端解析。已有模型路由页提供配置入口，`proxy.ts` 保护页面和 API。现有活动记录读取 ContextDB，Bot 执行记录另存。需要能从同一工作区找到对应的真实事件，不能仅凭页面刷新推断数据已连通。
+
+当前反例是 `scripts/aios.mjs` 直接调用 `runBot`，`scripts/aios-bot.mjs` 打开独立服务，`scripts/lib/bot/service.mjs` 在根路径返回另一份 HTML。聊天调用 `/api/chat/stream`，派发依赖另一个表单的 `/api/tasks`。这绕过了原 GUI。后台可以保留独立生命周期，但用户侧共用界面、权限检查和工作区身份。GUI 关闭时不能连带杀掉常驻任务。应用端口可配置，不能只替换端口号。
+
+### GUI journey
+
+在已有 GUI 选定项目，直接交代目标。Bot 使用当前项目获准的上下文，告知由谁处理，显示真实进度。用户可以切换项目或关窗。需要决定时，从收件箱回到原会话，检查具体动作及影响范围，批准后看到文件差异、检查结果与失败原因。跟进或接管仍指向原工作区。用户安装扩展后可在这条过程中使用它。首个验证场景及多会话检查见[验收表](2026-12-18-personal-local-bot-test-contract.md#gui-acceptance)。
+
+### GUI failure
+
+模型不可用时显示原 GUI 的配置入口并保留草稿。工作区失效时停止派发，不能悄悄换到其他项目。执行中断要保留现场并标记待处理。用户切换项目后响应审批，必须核对动作所属会话、工作区和执行。拒绝或过期不会执行。没有检查结果时不能声称检查通过。
+
+### 验证范围
+
+本次只核对需求。原 GUI 有服务端工作区解析、受保护的 API、网关设置和桌面入口。Bot 有独立执行与审批能力。这些事实支持复用现有界面的方向。现有会话 API 只读，桌面壳可能随关窗回收自启子进程，分发版本也需验证是否包含可用 GUI。原窗口内的跨会话回流、关窗继续和安装版首启均需实测。以下保留先前的选择与原始决定供追溯，入口解释以 ADR 0020 为准。
 
 ## 触发原话（对齐依据）
 
@@ -200,6 +237,79 @@
         "intent:grill-2026-12-18-bot-decisions",
         "artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#触发原话（对齐依据）"
       ]
+    }
+  }
+}
+```
+
+## GUI readiness
+
+这份补充只对本次 AIOS 产品入口和验收范围声明需求就绪。保留上面的历史决定，不据此宣称功能已经实现。只读探针调用 `scripts/aios-app.mjs` 的 `missingUiDependencies` 和 `resolveShellBinary`。源码树和本机已安装目录的 Next 启动依赖缺失数均为 0，前者有桌面调试二进制，后者未带该位置的二进制。因此 CLI 分发须支持以浏览器进入同一 GUI，不能以本机已编译桌面壳为前提。
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "rex.requirements-decision.v1",
+  "decisionRef": "artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host",
+  "acceptanceCriteria": ["从现有 AIOS GUI 和交互式 aios 进入同一工作区的 Bot 会话，保留原有导航、认证和模型设置，无须另开独立站点。", "用户能在对话里交代目标、发现其他会话的待处理事项、回到正确执行进行审批、查看差异和检查结果并跟进。", "常驻任务在关窗后仍可继续，重开能核对原工作区的执行与活动。拒绝、失败或失效的操作不自动重放。", "同一助手可接收用户授权的提醒和插件扩展。保留原需求对权限、执行者、记忆与插件的约束。"],
+  "nonGoals": ["不迁移到 AIOS Pro，不另建任务网站或 IDE。", "不因入口调整而放宽权限、删除状态、改为订阅优先或要求新桌面安装器。"],
+  "firstSlice": {
+    "outcome": "在已有 AIOS 窗口从一句话发起一项真实任务，待用户决定后在原会话查到差异和检查结果。",
+    "verification": "按 GUI acceptance 从 npm run app 和安装版 aios 核对同一会话。覆盖切换项目、关窗重开、批准成功、拒绝及失败。不得用接口或独立任务表代替用户操作。"
+  },
+  "observations": [
+    {
+      "kind": "change.behavior-requested",
+      "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "artifact:docs/adr/0020-bot-existing-gui.md", "artifact:docs/plans/2026-12-18-personal-local-bot-test-contract.md#gui-acceptance"]
+    }
+  ],
+  "readiness": {
+    "status": "ready",
+    "decisions": [
+      {
+        "id": "aios-product",
+        "dependsOn": [],
+        "status": "resolved",
+        "impact": "critical",
+        "rationale": "个人本地助手是 AIOS 的日常入口，通用核心与跨客户端调度并存。",
+        "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "artifact:docs/adr/0016-personal-local-bot-product.md"]
+      },
+      {
+        "id": "gui-host",
+        "dependsOn": ["aios-product"],
+        "status": "resolved",
+        "impact": "critical",
+        "rationale": "复用当天实际启动的 AIOS GUI，沿用 CLI 优先分发，后台服务独立于窗口。",
+        "evidenceRefs": ["artifact:docs/adr/0020-bot-existing-gui.md", "artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "file:scripts/aios-app.mjs"]
+      },
+      {
+        "id": "conversation-execution",
+        "dependsOn": ["gui-host"],
+        "status": "resolved",
+        "impact": "critical",
+        "rationale": "会话关联项目与真实执行。通过已有网关和获准执行者派活，在发起会话处理例外、验证与接管。",
+        "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "artifact:docs/plans/2026-12-18-personal-local-bot-test-contract.md#gui-acceptance"]
+      },
+      {
+        "id": "gui-verification",
+        "dependsOn": ["conversation-execution"],
+        "status": "resolved",
+        "impact": "critical",
+        "rationale": "测试从真实用户入口开始，覆盖成功、失败、重开和跨会话边界。",
+        "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-test-contract.md#gui-acceptance"]
+      }
+    ],
+    "walkthroughs": {
+      "happyPath": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-journey", "artifact:docs/plans/2026-12-18-personal-local-bot-test-contract.md#gui-acceptance"],
+      "failurePath": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-failure", "artifact:docs/plans/2026-12-18-personal-local-bot-test-contract.md#gui-acceptance"]
+    },
+    "feasibility": {
+      "status": "supported",
+      "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "file:scripts/aios-app.mjs", "file:scripts/aios-ui.mjs", "file:apps/shell/ui/src/components/console/console-workspace.tsx", "file:apps/shell/ui/src/lib/console-facts-request.mjs", "file:apps/shell/ui/src/proxy.ts", "file:scripts/lib/bot/worker.mjs"]
+    },
+    "alignment": {
+      "status": "confirmed",
+      "evidenceRefs": ["artifact:docs/plans/2026-12-18-personal-local-bot-requirements.md#gui-host", "artifact:docs/adr/0020-bot-existing-gui.md", "intent:aios-productization-existing-gui"]
     }
   }
 }

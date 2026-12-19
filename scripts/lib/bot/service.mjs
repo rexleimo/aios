@@ -9,6 +9,10 @@ import { loadWorkerConfig } from './policy.mjs';
 import { createWorkerRunner } from './worker.mjs';
 import { createTriggerService } from './triggers.mjs';
 import { BOT_PAGE_HTML } from './ui.mjs';
+import { discoverClients, publicWorkers } from './runtime/clients.mjs';
+import { listPlugins, runPlugin } from './runtime/plugins.mjs';
+import { requestCheck } from './runtime/backends/approval.mjs';
+import { createDesk } from './runtime/desk/sessions.mjs';
 
 const MAX_BODY = 2 * 1024 * 1024;
 
@@ -103,7 +107,8 @@ export function bestEffortNotify(title, body) {
   }
 }
 
-export function createBotService({ stateDir, projectDir, workerConfigPath = '', host = '127.0.0.1', port = 17890, notifier } = {}) {
+export function createBotService({ stateDir, projectDir, workerConfigPath = '', host = '127.0.0.1', port = 17890, notifier,
+  desktopOnly = false, pluginRoot = stateDir } = {}) {
   const store = createStore({ stateDir });
   const project = projectDir || process.cwd();
   const workerLoad = loadWorkers(workerConfigPath);
@@ -111,11 +116,21 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
   for (const rejected of workerLoad.rejected) {
     store.audit('worker-config-rejected', rejected);
   }
-  const workers = workerLoad.workers;
+  const workers = workerConfigPath ? workerLoad.workers : discoverClients();
+  for (const task of store.state.tasks) {
+    if (['running', 'queued', 'checkpoint'].includes(task.status)) {
+      task.status = 'failed';
+      task.error = 'bot-restarted';
+      if (task.check?.status === 'executing') task.check.status = 'interrupted';
+      store.save();
+    }
+  }
   const runner = createWorkerRunner({ store, projectDir: project, workers, notify });
   const triggers = createTriggerService({ store, notify });
+  const desk = createDesk({store,project,workers,runner,triggers,pluginRoot});
   let server = null;
   let info = null;
+  let lastRequest = Date.now();
 
   function authorized(req, url) {
     const header = String(req.headers.authorization || '');
@@ -138,7 +153,8 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
     let baseUrl;
     try { baseUrl = normalizeBaseUrl(baseUrlRaw); } catch { return sendJson(res, 400, { error: 'invalid-base-url' }); }
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
-    const effectiveKey = apiKey || store.getSecret('providerApiKey');
+    const sameEndpoint = store.state.config?.baseUrl === baseUrl;
+    const effectiveKey = apiKey || (sameEndpoint ? store.getSecret('providerApiKey') : '');
     try {
       await verifyProvider({ config: { provider, model, baseUrl }, apiKey: effectiveKey });
     } catch (error) {
@@ -146,7 +162,7 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
       store.save();
       return sendJson(res, 502, { error: 'provider-verification-failed' });
     }
-    if (apiKey) store.setSecrets({ providerApiKey: apiKey });
+    if (apiKey || !sameEndpoint) store.setSecrets({ providerApiKey: apiKey });
     const existing = store.state.identity;
     store.state.identity = {
       id: existing?.id || newId('identity'),
@@ -292,18 +308,25 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
         title: body.title,
         prompt: body.prompt,
         workerId: body.workerId,
+        files: body.files,
       });
       if (!result.ok) return sendJson(res, result.status || 400, { error: result.error });
       return sendJson(res, 202, redacted({ task: result.task }));
+    }
+    const checkMatch = /^\/api\/tasks\/([^/]+)\/check$/.exec(pathname);
+    if (checkMatch && method === 'POST') {
+      const { command } = await readBody(req);
+      const result = requestCheck(store, runner.getTask(checkMatch[1]), command);
+      return sendJson(res, result.status, result.ok ? redacted({ task: result.task }) : { error: result.error });
     }
     const approveMatch = /^\/api\/tasks\/([^/]+)\/approve$/.exec(pathname);
     if (approveMatch && method === 'POST') {
       const decoded = safeDecodeParam(approveMatch[1]);
       if (!decoded.ok) return sendJson(res, 400, { error: decoded.error });
       const body = await readBody(req);
-      const result = runner.approveTask(decoded.value, {
+      const result = await runner.approveTask(decoded.value, {
         approvalId: body.approvalId,
-        decision: body.decision || 'approve',
+        decision: body.decision,
       });
       if (!result.ok) return sendJson(res, result.status || 400, { error: result.error });
       return sendJson(res, result.status || 200, redacted({ task: result.task }));
@@ -374,6 +397,10 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
       const method = String(req.method || 'GET').toUpperCase();
       const pathname = url.pathname;
       if (pathname === '/health' && method === 'GET') {
+        const nonce = url.searchParams.get('challenge');
+        if (desktopOnly && /^[0-9a-f]{36}$/.test(nonce || '')) {
+          return sendJson(res, 200, { proof:crypto.createHmac('sha256',store.token).update(nonce).digest('hex') });
+        }
         return sendJson(res, 200, { ok: true });
       }
       if (!authorized(req, url)) {
@@ -381,12 +408,36 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
         res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
         return res.end('Unauthorized');
       }
+      if (pathname === '/api/desk' && method === 'POST') {
+        if (!String(req.headers.authorization || '').startsWith('Bearer ') || req.headers.origin ||
+          !safeEqual(String(req.headers.authorization).slice(7),store.token)) return sendJson(res,403,{error:'desktop-only'});
+        try {
+          const body = await readBody(req);
+          lastRequest = Date.now();
+          return sendJson(res, 200, await desk.handle(body));
+        } catch (error) {
+          return sendJson(res, error.status || 400, {error: /^[a-z][a-z0-9-]+$/.test(error.message) ? error.message : 'desk-operation-failed'});
+        }
+      }
+      if (desktopOnly) return sendJson(res,404,{error:'not-found'});
       if (pathname === '/' && method === 'GET') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(BOT_PAGE_HTML);
       }
       if (pathname === '/api/state' && method === 'GET') {
         return sendJson(res, 200, redacted(store.cleanView()));
+      }
+      if (pathname === '/api/runtime' && method === 'GET') {
+        return sendJson(res, 200, { projectDir: project, workers: publicWorkers(workers), plugins: listPlugins(stateDir) });
+      }
+      if (pathname === '/api/plugins/run' && method === 'POST') {
+        const { id, input } = await readBody(req);
+        try {
+          const output = await runPlugin(stateDir, id, input, store);
+          return sendJson(res, 200, { output: store.redact(output) });
+        } catch (error) {
+          return sendJson(res, 400, { error: error.message });
+        }
       }
       if (pathname === '/api/shutdown' && method === 'POST') {
         sendJson(res, 200, { stopping: true });
@@ -450,6 +501,7 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
   }
 
   async function stop() {
+    desk.close();
     triggers.stop();
     runner.shutdown();
     if (!server) return;
@@ -458,5 +510,5 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
     server = null;
   }
 
-  return { start, stop, getInfo: () => info, store, runner, triggers, workers };
+  return { start, stop, getInfo: () => info, lastUse: () => lastRequest, store, runner, triggers, workers };
 }

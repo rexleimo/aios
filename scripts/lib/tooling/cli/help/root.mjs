@@ -3,7 +3,11 @@ export function getRootHelpText() {
   return `AIOS unified entry (Node-first CLI + TUI)
 
 Usage:
-  aios
+  aios                         Open the AIOS desktop Bot from an interactive terminal
+  aios bot                     Open the same desktop workspace
+  aios bot autostart           Manage desktop background startup at login
+  aios bot [start|status|stop] Manage the standalone chat service
+  aios tui                     Open the original management interface
   aios --version
   aios <command> [options]
 

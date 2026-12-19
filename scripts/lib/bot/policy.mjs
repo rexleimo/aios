@@ -9,7 +9,7 @@ export const DANGEROUS_WORKER_ARGS = [
   '--yolo',
 ];
 
-const SAFE_ACTIONS = new Set(['write-file', 'read-file', 'run-command', 'delete-file', 'noop']);
+const SAFE_ACTIONS = new Set(['write-file', 'read-file', 'delete-file', 'noop']);
 
 function canonicalNearest(targetPath) {
   const parts = [];
@@ -88,17 +88,6 @@ export function evaluateAction(action, workspace, { approved = false } = {}) {
   }
   if (kind === 'write-file' && typeof action.content !== 'string') {
     return { decision: 'blocked', reason: 'missing-content' };
-  }
-  if (kind === 'run-command') {
-    if (typeof action.command !== 'string' || !action.command.trim()) {
-      return { decision: 'blocked', reason: 'missing-command' };
-    }
-    const cwdInside = resolveInsideWorkspace(workspace, action.path ?? '.', { allowRoot: true });
-    if (!approved) {
-      return { decision: 'blocked', reason: cwdInside ? 'command-requires-approval' : 'path-outside-workspace' };
-    }
-    const resolvedCwd = cwdInside ?? path.resolve(workspace, String(action.path || '.'));
-    return { decision: 'allowed', resolvedPath: resolvedCwd, approvedOutside: !cwdInside };
   }
   const target = action.path;
   const inside = resolveInsideWorkspace(workspace, target, { allowRoot: false });

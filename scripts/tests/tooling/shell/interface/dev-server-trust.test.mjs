@@ -151,14 +151,24 @@ test('the development server serves the current Console through the token gate',
   // 首屏必须是**本机真实事实**，不是被批准的口号或全局示例横幅
   // （docs/plans/2026-11-07-product-landing-roadmap.md 问题 1/7；契约改动记录于
   //  docs/plans/2026-11-07-stage0-real-data-measurement.md）。
-  // 页头说的是「哪个工作区 + 本次采集耗时」：选中项与数据必须同源，不能再出现
-  // 「显示 10-27 但记忆是 11-07」那种两个面不同新鲜度的并排。
-  assert.match(page.body, /工作区(?:<!-- -->)?\s*<strong/u, 'the header must name the workspace it collected for');
+  // 首页以当前项目选择器和 Bot 会话为主，采集时间保留在诊断页面。
+  assert.match(page.body, /aria-label="选择工作区"/u, 'home must expose the active project picker');
+  // The selector's chosen option is populated on hydration. Check the project
+  // printed in the server-rendered conversation itself, before JavaScript runs.
+  const welcome = page.body.split('aria-label="Bot 对话"')[1]?.split('</section>')[0];
+  assert.ok(welcome?.replaceAll('<!-- -->', '').includes('/ ' + path.basename(ROOT) + '</span>'),
+    'the project in the conversation must match the collection root');
+  assert.match(page.body, /aria-label="给 AIOS 发消息"/u, 'the Bot composer is the home entry point');
+  assert.match(page.body, /aria-label="交互方式"/u);
+  // Serialized project history can mention the old prototype. Check the
+  // rendered page, including its rail and title, independently of that data.
+  const markup = page.body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, '');
+  assert.doesNotMatch(markup, /交互原型|修复主题偏好丢失/u, 'never render example sessions on the live home page');
   const diagnostics = await request(port, '/settings/diagnostics', { cookie });
   assert.equal(diagnostics.status, 200);
   assert.match(diagnostics.body, /一次采集/u);
-  // 首页是任务工作台；AgentOverview 只属于模型路由总览。
-  assert.match(page.body, /从下一步开始，让 Agent 继续工作/u, 'home must render the task workbench');
+  // 原工作台通过指南入口打开；AgentOverview 只属于模型路由总览。
+  assert.match(page.body, /从下一步开始，让 Agent 继续工作/u, 'home must retain access to the workbench guide');
   const routingOverview = await request(port, '/routing', { cookie });
   assert.equal(routingOverview.status, 200);
   assert.match(routingOverview.body, /客户端与模型|决策日志/u, 'the routing overview must render AgentOverview');

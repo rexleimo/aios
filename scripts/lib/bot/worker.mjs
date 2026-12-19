@@ -6,8 +6,11 @@ import path from 'node:path';
 import { prepareSoloWorktree } from '../execution/harness/solo/solo-worktree.mjs';
 import { appendConversation, newId, nowIso } from './store.mjs';
 import { evaluateAction, validateTaskWorker } from './policy.mjs';
+import { runClient } from './runtime/clients.mjs';
+import { requestCheck, decideCheck } from './runtime/backends/approval.mjs';
+import { prepareInputs, proposal } from './runtime/desk/changes.mjs';
 
-const APPROVABLE_REASONS = new Set(['path-outside-workspace', 'command-requires-approval']);
+const APPROVABLE_REASONS = new Set(['path-outside-workspace']);
 
 function digestText(value) {
   return typeof value === 'string' ? crypto.createHash('sha256').update(value).digest('hex') : '';
@@ -49,22 +52,13 @@ function performAction(action, resolvedPath, workspace) {
   if (action.kind === 'read-file') {
     return { ok: true };
   }
-  if (action.kind === 'run-command') {
-    const result = spawnSync(String(action.command), {
-      cwd: workspace,
-      shell: true,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 15000,
-    });
-    return { ok: result.status === 0, status: result.status };
-  }
   return { ok: true };
 }
 
 export function createWorkerRunner({ store, projectDir, workers, notify }) {
   const byId = new Map((workers || []).map((worker) => [worker.id, worker]));
   const running = new Map();
+  const regressions = new Map();
   const journalDir = path.join(store.root, 'journals');
 
   function getTask(taskId) {
@@ -84,13 +78,22 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     if (task.events.length > 400) task.events = task.events.slice(-400);
   }
 
-  async function createTask({ title, prompt, workerId }) {
-    const worker = byId.get(workerId);
+  async function createTask({ title, prompt, workerId, files = [], desk }) {
+    const worker = workerId ? byId.get(workerId) : workers.find(item => item.admitted);
     const admission = validateTaskWorker(worker);
     if (!admission.ok) return { ok: false, status: 400, error: admission.reason };
+    if (!Array.isArray(files) || files.length > 8 || files.some(f => typeof f !== 'string') ||
+        (worker.source === 'builtin' && (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 32000))) {
+      return { ok: false, status: 400, error: 'invalid-task-input' };
+    }
+    if (store.state.tasks.filter(item => ['queued', 'running', 'checkpoint'].includes(item.status)).length >= 2) {
+      return { ok: false, status: 429, error: 'workers-busy' };
+    }
     const task = {
       id: newId('task'),
-      title: String(title || '未命名任务').slice(0, 160),
+      ...(desk && { threadId: desk.threadId, model: desk.model, context:desk.context, proposals:[] }),
+      title: String(title || prompt || '未命名任务').slice(0, 160),
+      files,
       prompt: String(prompt || ''),
       workerId: worker.id,
       status: 'queued',
@@ -139,6 +142,18 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     if (turnState.settled) return;
     const actionId = String(action?.id || newId('action'));
     const kind = String(action?.kind || '');
+    if (kind === 'run-command') {
+      turnState.settled = true;
+      turnState.child?.kill();
+      const requested = action.path && action.path !== '.' ? null : requestCheck(store, task, action.command, true);
+      if (!requested?.ok) {
+        task.status = 'failed';
+        task.error = 'command-not-allowed';
+        store.audit('command-rejected', { taskId: task.id });
+        store.save();
+      }
+      return;
+    }
     const binding = (task.approvedActionBindings || []).find((entry) => entry.actionId === actionId);
     const hasApprovalId = (task.approvedActions || []).includes(actionId);
     const isApproved = hasApprovalId && actionBindingMatches(binding, action, kind);
@@ -161,7 +176,9 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
         task.approvedActionBindings = (task.approvedActionBindings || []).filter((item) => item.actionId !== actionId);
       }
       try {
+        const proposed = task.threadId && kind === 'write-file' ? proposal(task, action.path, action.content) : null;
         const outcome = performAction({ ...action, kind }, verdict.resolvedPath, turnState.workspace);
+        if (proposed && outcome.ok) task.proposals.push(proposed);
         actionRecord.outcome = outcome;
         recordEvent(task, journalPath, { type: 'action-executed', actionId, ok: outcome.ok !== false });
       } catch (error) {
@@ -234,7 +251,7 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
   }
 
   async function handleLine(task, journalPath, line, turnState) {
-    if (turnState.settled) return;
+    if (turnState.settled || task.interrupted) return;
     const text = line.trim();
     if (!text) return;
     let message;
@@ -255,7 +272,23 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
       return;
     }
     if (message.type === 'result') {
-      await handleResult(task, journalPath, message);
+      if (message.command == null) {
+        await handleResult(task, journalPath, message);
+      } else {
+        task.diff = computeDiff(task.workspace);
+        task.pendingSummary = store.redact(String(message.summary || message.message || ''));
+        const check = requestCheck(store, task, message.command, true,
+          byId.get(task.workerId)?.source === 'builtin' ? projectDir : undefined);
+        if (!check.ok) {
+          task.status = 'failed';
+          delete task.pendingSummary;
+          task.error = check.error;
+          store.audit('command-rejected', { taskId: task.id });
+          store.save();
+        } else {
+          notify?.('AIOS Bot 需要你批准检查', task.title);
+        }
+      }
       turnState.settled = true;
       return;
     }
@@ -281,8 +314,10 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
           enabled: true,
         });
         task.workspace = worktree.path;
+        if (task.threadId) prepareInputs(task,projectDir);
         task.journalPath = path.join(journalDir, `${task.id}-turn-${turn}.ndjson`);
       } catch (error) {
+        if (task.interrupted) return;
         task.status = 'failed';
         task.error = `worktree-failed:${error.message || error}`;
         task.updatedAt = nowIso();
@@ -299,11 +334,32 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]);
     }
+    if (task.interrupted) return;
     task.turn = turn;
     task.status = 'running';
     task.updatedAt = nowIso();
     store.save();
     const turnState = { settled: false, child: null, turn, workspace: task.workspace };
+    if (worker.source === 'builtin') {
+      recordEvent(task, task.journalPath, { type: 'turn-started', turn, workerId: worker.id });
+      try {
+        await runClient(worker, task, running, event =>
+          handleLine(task, task.journalPath, JSON.stringify(event), turnState));
+      } catch (error) {
+        if (task.interrupted) return;
+        task.status = 'failed';
+        task.error = error.code || error.message;
+        task.updatedAt = nowIso();
+        task.diff = computeDiff(task.workspace);
+        recordEvent(task, task.journalPath, { type: 'turn-failed', error: task.error });
+        store.audit('task-failed', { taskId: task.id, error: task.error });
+        store.state.inbox.push({ id: newId('inbox'), kind: 'needs_you', taskId: task.id,
+          title: '任务未完成：' + task.title, body: task.error, read: false, status: 'open', createdAt: nowIso() });
+        store.save();
+        notify?.('AIOS Bot 任务失败', task.title);
+      }
+      return;
+    }
     const child = spawn(worker.command, worker.args, {
       cwd: task.workspace,
       env: {
@@ -361,7 +417,7 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     }
     await chain;
     if (running.get(task.id) === child) running.delete(task.id);
-    if (turnState.settled) return;
+    if (turnState.settled || task.interrupted) return;
     task.status = 'failed';
     task.error = `worker-exited:${code}${stderr.trim() ? `:${stderr.trim().slice(0, 300)}` : ''}`;
     task.diff = computeDiff(task.workspace);
@@ -372,9 +428,37 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     notify?.('AIOS Bot 任务失败', task.title);
   }
 
-  function approveTask(taskId, { approvalId, decision = 'approve' } = {}) {
+  async function approveTask(taskId, { approvalId, decision } = {}) {
     const task = getTask(taskId);
     if (!task) return { ok: false, status: 404, error: 'task-not-found' };
+    if (task.check && task.check.id === approvalId) {
+      const controller = new AbortController();
+      const result = await decideCheck(store, task, approvalId, decision, {
+        projectDir, signal: controller.signal,
+        onFinish() {
+          regressions.delete(task.id);
+          notify?.('AIOS · test:regression', task.result?.summary || task.error);
+        },
+      });
+      if (result.ok && result.status === 202) {
+        if (task.check.status === 'executing') regressions.set(task.id, controller);
+        return result;
+      }
+      if (result.ok && task.check.fromWorker) {
+        const summary = task.pendingSummary;
+        delete task.pendingSummary;
+        if (task.check.status === 'passed') {
+          await handleResult(task, task.journalPath, {
+            summary: [summary, '已通过检查 ' + task.check.command.join(' ')].filter(Boolean).join('\n'),
+          });
+        } else {
+          task.error = task.check.status === 'denied' ? 'approval-denied' : 'command-failed';
+          store.save();
+        }
+      }
+      return result;
+    }
+    if (!['approve', 'deny'].includes(decision)) return { ok: false, status: 400, error: 'explicit-decision-required' };
     if (task.status !== 'needs_you' || !task.blockedAction) {
       return { ok: false, status: 409, error: 'task-not-waiting-approval' };
     }
@@ -412,11 +496,27 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
   }
 
   function shutdown() {
+    for (const controller of regressions.values()) controller.abort();
     for (const child of running.values()) {
       try { child.kill(); } catch {}
     }
     running.clear();
   }
 
-  return { createTask, approveTask, getTask, startTaskTurn, shutdown };
+  function interrupt(task) {
+    if (regressions.has(task.id)) {
+      regressions.get(task.id).abort();
+      return true;
+    }
+    if (!['running','queued','checkpoint'].includes(task.status) || task.check?.status === 'executing') return false;
+    task.interrupted = true;
+    task.status = 'paused';
+    task.updatedAt = nowIso();
+    running.get(task.id)?.kill();
+    recordEvent(task, task.journalPath, { type:'interrupted' });
+    store.save();
+    return true;
+  }
+
+  return { createTask, approveTask, getTask, startTaskTurn, interrupt, shutdown };
 }

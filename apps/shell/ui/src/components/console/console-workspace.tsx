@@ -1,5 +1,9 @@
 'use client';
 
+import { BotProvider } from './flows/home/bot/provider';
+import { BotActivity, BotRail, BotTitle } from './flows/home/bot/rail';
+import { Conversation } from './flows/home/bot/conversation';
+import { Dialogs } from './flows/home/bot/dialogs';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Activity,
@@ -157,7 +161,9 @@ export function ConsoleWorkspace({
   const [memoryTarget] = useState({ id: '', nonce: 0 });
   // 当前选中的工作区以**服务端事实**为准（facts 就是按哪个根采集的），不是界面本地的一个选择状态：
   // 这样 URL、数据、下拉框三者不可能相互说不同的话。
-  const selectedWorkspaceKey = facts.projects.find((item) => item.current)?.key ?? facts.projects[0]?.key ?? '';
+  const activeProject = facts.projects.find((item) => item.current);
+  const selectedWorkspaceKey = activeProject?.key || 'current';
+  const projectName = activeProject?.name || facts.rootDir.split(/[\\/]/).filter(Boolean).at(-1) || facts.rootDir;
   function selectWorkspace(key: string) {
     if (!key || key === selectedWorkspaceKey) return;
     // 真实换 URL 并让服务端重采集——这是「选择能改数据」与「选择只是饰品」的分界。
@@ -170,7 +176,7 @@ export function ConsoleWorkspace({
   useEffect(() => {
     setMounted((previous) => (previous.has(view) ? previous : new Set([...previous, view])));
   }, [view]);
-  const project = facts.projects.find((item) => item.key === selectedWorkspaceKey) ?? facts.projects[0];
+  const project = activeProject;
   useLayoutEffect(() => {
     const stored = window.localStorage.getItem('rex-theme');
     if (stored === 'light' || stored === 'dark') {
@@ -185,12 +191,15 @@ export function ConsoleWorkspace({
     document.documentElement.dataset.rexTheme = value;
     document.documentElement.dataset.rwTheme = value;
   }
-  // 还没接线的视图：如实标注，不靠全局横幅把所有面板一起说成假的——首屏已经是真实数据。
+  const home = view === 'home';
+  const deskKey = selection.ok ? selectedWorkspaceKey : 'invalid';
   const navView = view === 'routingConfig' ? 'routing' : view;
   const scheme: ColorScheme = theme === 'dark' ? 'dark' : 'light';
   return (
     <WildLocaleProvider locale={wildLocale}>
       <WildTheme data-aios-app-root lang={locale} scheme={scheme} wildness="wild" recipe="product" className="min-h-dvh" suppressHydrationWarning>
+        <BotProvider key={facts.rootDir} workspace={deskKey} storageId={facts.rootDir}
+          active={home} activity={view === 'activity'} navigate={navigate}>
         <div className="min-h-dvh bg-[var(--rw-canvas,var(--color-rex-bg))] font-rex-body text-[var(--rw-ink,var(--color-rex-text))]">
           <a
             href="#console-content"
@@ -198,24 +207,23 @@ export function ConsoleWorkspace({
           >
             {t('shell.skipToContent')}
           </a>
-          <aside className="fixed inset-y-0 left-0 z-20 flex w-[68px] flex-col overflow-y-auto border-r-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-sidebar,var(--color-rex-panel))] md:w-[212px]">
-            <div className="flex h-[74px] shrink-0 items-center gap-2.5 px-[18px] md:px-6">
-              <span className="grid size-9 shrink-0 place-items-center rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-accent,#ffd43b)] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))]">
-                <img src="/aios-mark.png" alt="AIOS" width={30} height={30} className="size-[30px] object-contain" />
-              </span>
+          <aside className={'fixed inset-y-0 left-0 z-20 flex w-[68px] flex-col overflow-y-auto border-r-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-sidebar,var(--color-rex-panel))] ' + (home ? 'max-md:hidden md:w-[222px]' : 'md:w-[212px]')}>
+            <div className={'flex shrink-0 items-center gap-2.5 px-[18px] md:px-6 ' + (home ? 'h-[clamp(52px,8.6dvh,74px)]' : 'h-[74px]')}>
+              <img src="/aios-mark.png" alt="AIOS" width={36} height={36}
+                className="size-9 shrink-0 border-2 border-[var(--rw-strong,var(--color-rex-border))] shadow-[2px_2px_0_var(--rw-strong,var(--color-rex-border))]" />
               <span className="hidden md:block">
                 <span className="block font-rex-display text-lg leading-5 font-black tracking-tight">AIOS</span>
                 <span className="text-[10px] tracking-wide text-rex-text-muted">{t('shell.tagline')}</span>
               </span>
             </div>
-            <div className="mx-3 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] px-3 py-2 md:block">
+            {home ? <BotRail /> : <div className="mx-3 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] px-3 py-2 md:block">
               <div className="flex items-center gap-2 text-xs font-bold">
                 <Box size={14} className="shrink-0 text-rex-text" />
-                <span className="truncate">{project?.name ?? t('shell.localWorkspace')}</span>
+                <span className="truncate">{projectName}</span>
               </div>
-            </div>
-            <nav aria-label={t('shell.navAria')} className="mt-5 space-y-1 px-3">
-              {nav.map((item) => (
+            </div>}
+            <nav aria-label={t('shell.navAria')} className={home ? 'px-3 [&>button]:cursor-pointer [&>button]:py-[clamp(3px,calc(1.5dvh-6px),6px)]' : 'mt-5 space-y-1 px-3'}>
+              {nav.filter(item => !home || item.id !== 'home').map((item) => (
                   <button
                     key={item.id}
                     title={labelOf(item).label}
@@ -238,7 +246,7 @@ export function ConsoleWorkspace({
                   </button>
               ))}
             </nav>
-            <div className="mx-3 mt-auto mb-2.5 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] p-3 md:block">
+            {!home && <><div className="mx-3 mt-auto mb-2.5 hidden rounded-none border-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))] p-3 md:block">
               <div className="flex items-center gap-2">
                 <BookOpen size={15} className="shrink-0 text-rex-text" />
                 <p className="text-xs font-bold">{t('shell.knowledgeTitle')}</p>
@@ -272,6 +280,7 @@ export function ConsoleWorkspace({
                 <ArrowUpRight size={12} />
               </a>
             </div>
+            </>}
             <div className="mt-auto border-t-2 border-[var(--rw-strong,var(--color-rex-border))] px-3 py-2.5 md:mt-0">
               <a
                 href={AIOS_PRO_URL}
@@ -293,13 +302,14 @@ export function ConsoleWorkspace({
               </button>
             </div>
           </aside>
-          <div className="ml-[68px] min-w-0 md:ml-[212px]">
+          <div className={home ? 'flex h-dvh min-w-0 flex-col overflow-hidden md:ml-[222px]' : 'ml-[68px] min-w-0 md:ml-[212px]'}>
             <div className="sticky top-0 z-10 border-b-2 border-[var(--rw-strong,var(--color-rex-border))] bg-[var(--rw-paper,var(--color-rex-bg))]">
-              <div className="flex min-h-[60px] flex-wrap items-center gap-3 px-4 lg:px-8">
+              <div className={home ? 'flex min-h-[60px] flex-wrap items-center gap-2 px-3 py-2 md:px-5' : 'flex min-h-[60px] flex-wrap items-center gap-3 px-4 lg:px-8'}>
+                {home ? <BotTitle /> : <>
                 <span className="hidden text-xs text-rex-text-muted sm:inline">{t('shell.localWorkspace')}</span>
                 <span className="hidden text-rex-text-muted sm:inline">/</span>
-                <span className="text-xs font-bold">{labelOf(findView(view)).title}</span>
-                <div className="ml-auto flex min-w-0 max-w-full items-center gap-2 text-xs">
+                <span className="text-xs font-bold">{labelOf(findView(view)).title}</span></>}
+                <div className={home ? 'ml-auto flex min-w-0 max-w-full items-center gap-2 text-xs max-sm:w-full max-sm:justify-between' : 'ml-auto flex min-w-0 max-w-full items-center gap-2 text-xs'}>
                   <Folder size={14} className="hidden text-rex-text-muted sm:block" />
                   <label htmlFor="console-workspace" className="sr-only">
                     {t('shell.selectWorkspace')}
@@ -313,16 +323,16 @@ export function ConsoleWorkspace({
                     value={selectedWorkspaceKey}
                     onValueChange={selectWorkspace}
                     className="max-w-[170px] sm:max-w-[220px]"
-                    options={facts.projects.map((item) => ({
+                    options={[...(activeProject ? [] : [{ value:'current', label:projectName + t('shell.workspaceSelectCurrent') }]), ...facts.projects.map((item) => ({
                       value: item.key,
                       label: `${item.name}${item.current ? t('shell.workspaceSelectCurrent') : item.missing ? t('shell.workspaceSelectMissing') : ''}${t('shell.workspaceSelectMemos', { count: item.memos })}`,
-                    }))}
+                    }))]}
                   />
                   <LocaleSwitcher />
                   <ChevronDown size={12} className="hidden" />
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-4 py-2 text-[11px] leading-5 text-rex-text-muted lg:px-8">
+              {(!home || !selection.ok) && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-4 py-2 text-[11px] leading-5 text-rex-text-muted lg:px-8">
                 <span className="inline-flex items-center gap-1.5 font-medium text-rex-text-body">
                   <Clock size={13} />
                   <CollectionAge generatedAt={facts.generatedAt} />
@@ -343,12 +353,13 @@ export function ConsoleWorkspace({
                   </span>
                 )}
                 <a className="ml-auto text-rex-cyan hover:underline" href={withWorkspace('/settings/diagnostics', selection.requested)}>{t('shell.diagnostics')}</a>
-              </div>
+              </div>}
             </div>
-            <main id="console-content" className="mx-auto max-w-[1440px] px-4 py-7 lg:px-8 lg:py-9" tabIndex={-1}>
-              <div hidden={view !== 'home'}>
-                <HomeWorkspace facts={facts} navigate={navigate} active={view === 'home'} />
-              </div>
+            <main id="console-content" className={home ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto max-w-[1440px] px-4 py-7 lg:px-8 lg:py-9'} tabIndex={-1}>
+              {home && <>
+                <Conversation project={projectName} />
+                <Dialogs guide={<HomeWorkspace facts={facts} navigate={navigate} active={home} />} />
+              </>}
               {mounted.has('tools') && (
                 <div hidden={view !== 'tools'}>
                   <ToolsWorkspace facts={facts} onMcp={() => navigate('mcp')} navigate={navigate} sub={sub} />
@@ -364,15 +375,18 @@ export function ConsoleWorkspace({
                   <ResourcesWorkspace facts={facts} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
                 </div>
               )}
-              <div hidden={view !== 'memory'}>
-                <MemoryWorkspace facts={facts} target={memoryTarget} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
-              </div>
+              {mounted.has('memory') && (
+                <div hidden={view !== 'memory'}>
+                  <MemoryWorkspace facts={facts} target={memoryTarget} sub={sub} navigate={(next, nextSub) => navigate(next, nextSub)} />
+                </div>
+              )}
               <div hidden={view !== 'activity'}>
                 <Heading
                   eyebrow={t('console.eyebrow.activity')}
                   title={t('shell.activityTitle')}
                   description={t('shell.activityDesc')}
                 />
+                {view === 'activity' && <BotActivity />}
                 <Panel className="divide-y divide-rex-border px-5">
                   {facts.sessions.map((session) => (
                     <div key={session.sessionId} className="flex gap-3 py-5">
@@ -403,11 +417,12 @@ export function ConsoleWorkspace({
               items={paletteItems}
               navigate={navigate}
             />
-            <footer className="mx-4 mt-2 flex flex-wrap items-center gap-2 border-t-2 border-[var(--rw-strong,var(--color-rex-border))] py-4 text-[10px] leading-5 text-rex-text-muted lg:mx-8">
+            {!home && <footer className="mx-4 mt-2 flex flex-wrap items-center gap-2 border-t-2 border-[var(--rw-strong,var(--color-rex-border))] py-4 text-[10px] leading-5 text-rex-text-muted lg:mx-8">
               <LockHint />
-            </footer>
+            </footer>}
           </div>
         </div>
+        </BotProvider>
       </WildTheme>
     </WildLocaleProvider>
   );

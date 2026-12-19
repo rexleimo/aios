@@ -24,13 +24,18 @@ async function* walk(directory) {
 
 const suiteName = process.argv[2] || 'regression';
 const suite = suiteSpec(suiteName);
+const desktop = suiteName === 'regression' && process.argv[3] === '--desktop';
+if (desktop) suite.concurrency = Math.min(2, suite.concurrency);
+const reporting = desktop
+  ? ['--test-reporter=' + new URL('./lib/bot/runtime/backends/regression/reporter.mjs', import.meta.url).href]
+  : [];
 const files = suite.files || await testFiles(suite.roots);
 if (files.length === 0) throw new Error(`No test files found for suite: ${suiteName}`);
 
 const startedAt = performance.now();
 // 中文注释：本轮运行的临时沙箱由 runner 创建并在退出时删除；测试文件无需自觉回收。
 const sandbox = createTempSandbox();
-const child = spawn(process.execPath, ['--test', `--test-concurrency=${suite.concurrency}`, ...files], {
+const child = spawn(process.execPath, ['--test', `--test-concurrency=${suite.concurrency}`, ...reporting, ...files], {
   windowsHide: true,
   stdio: 'inherit',
   env: sandbox.env,

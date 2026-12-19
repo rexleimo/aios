@@ -20,6 +20,21 @@ function isUsageError(message) {
 
 async function main(argv = process.argv) {
   const args = argv.slice(2);
+  if ((!args.length && process.stdin.isTTY && process.stdout.isTTY) || (args.length === 1 && args[0] === 'bot')) {
+    const { runApp } = await import('./aios-app.mjs');
+    process.env.AIOS_PROJECT_ROOT = projectRoot;
+    const app = await runApp({ rootDir });
+    process.exitCode = app.exitCode;
+    return;
+  }
+  if (args[0] === 'bot') {
+    const { runBot } = await import('./aios-bot.mjs');
+    return runBot(args.slice(1));
+  }
+  if (args.length === 1 && args[0] === 'tui') {
+    const { createAiosDispatch } = await import('./lib/tooling/cli/dispatch/dispatch.mjs');
+    return createAiosDispatch({ rootDir, projectRoot })({ mode: 'interactive', command: 'tui', options: {} });
+  }
   if (args[0] === 'client-check' && args[1] === 'codex' && args.length === 2) {
     const { checkCodex } = await import('./lib/clients/continuity/codex-check.mjs');
     const result = await checkCodex(projectRoot, readFileSync(0, 'utf8'));

@@ -8,6 +8,74 @@ import test from 'node:test';
 
 const ROOT = process.cwd();
 const BOT_ENTRY = path.join(ROOT, 'scripts', 'aios-bot.mjs');
+const CLI = path.join(ROOT, 'scripts', 'aios.mjs');
+
+test('统一入口提供 Bot 帮助和管理界面入口', () => {
+  const options = { encoding: 'utf8', windowsHide: true };
+  const bot = spawnSync(process.execPath, [CLI, 'bot', '--help'], options);
+  assert.equal(bot.status, 0, bot.stderr.split('\n')[0]);
+  assert.match(bot.stdout, /start.*status.*stop/s);
+  const help = spawnSync(process.execPath, [CLI, '--help'], options);
+  assert.match(help.stdout, /aios bot/);
+  assert.match(help.stdout, /aios tui/);
+});
+
+test('交互式 aios 和 aios bot 复用原有桌面启动器，不打开独立地址', () => {
+  for (const args of [[], ['bot']]) {
+    const launch = `
+      import { registerHooks } from 'node:module';
+      for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, 'isTTY', {value:true});
+      process.argv = [process.execPath, 'scripts/aios.mjs', ...${JSON.stringify(args)}];
+      registerHooks({resolve(id,ctx,next) {
+        if (id !== './aios-app.mjs') return next(id,ctx);
+        const body = 'export async function runApp() { console.log("native-shell"); return {exitCode:0}; }';
+        return {url:'data:text/javascript,'+encodeURIComponent(body),shortCircuit:true};
+      }});
+      await import('./scripts/aios.mjs');
+    `;
+    const result = spawnSync(process.execPath, ['--input-type=module','-e',launch], {encoding:'utf8',windowsHide:true,timeout:8000});
+    assert.equal(result.status,0);
+    assert.equal(result.stdout.trim(),'native-shell');
+    assert.doesNotMatch(result.stderr,/token=|17890/);
+  }
+});
+
+test('显式 aios bot start 重新打开同一本地 Bot，管道输入不会启动浏览器', async (t) => {
+  const home = await tempDir('aios-bot-home-');
+  const stateDir = path.join(home, '.aios', 'bot');
+  const proc = startBotProcess({ stateDir, projectDir: home });
+  t.after(async () => {
+    await stopProcess(proc.child);
+    await fs.rm(home, { recursive: true, force: true });
+  });
+  const ready = await proc.ready;
+  // 仅替代终端标志和系统打开浏览器的动作，实际走 CLI、状态文件与回环服务。
+  const probe = `
+    import cp from 'node:child_process';
+    import { syncBuiltinESMExports } from 'node:module';
+    for (const stream of [process.stdin, process.stdout]) {
+      Object.defineProperty(stream, 'isTTY', { value: true });
+    }
+    cp.spawn = (command, args) => {
+      const url = new URL(args.at(-1));
+      if (url.searchParams.has('token')) console.log(url.origin);
+      return { on() {}, unref() {} };
+    };
+    syncBuiltinESMExports();
+    process.argv = [process.execPath, 'scripts/aios.mjs', 'bot', 'start'];
+    await import('./scripts/aios.mjs');
+  `;
+  const options = {
+    env: { ...process.env, HOME: home, USERPROFILE: home },
+    encoding: 'utf8', windowsHide: true, timeout: 8000,
+  };
+  const tty = spawnSync(process.execPath, ['--input-type=module', '-e', probe], options);
+  assert.equal(tty.status, 0);
+  assert.equal(tty.stdout.split(/\r?\n/)[0], new URL(ready.url).origin);
+  const piped = spawnSync(process.execPath, [CLI], options);
+  assert.match(piped.stdout, /Usage:/);
+  assert.doesNotMatch(piped.stdout, /already running|token=/);
+});
 
 async function tempDir(prefix) {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -38,7 +106,7 @@ async function startMockModel() {
     req.on('end', () => {
       let body = {};
       try { body = JSON.parse(raw || '{}'); } catch {}
-      requests.push({ method: req.method, url: req.url, body });
+      requests.push({ method: req.method, url: req.url, body, authenticated: Boolean(req.headers.authorization) });
       if (!String(req.url || '').endsWith('/chat/completions')) {
         res.writeHead(404, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'not found' }));
@@ -67,7 +135,7 @@ async function startMockModel() {
 
 function startBotProcess({ stateDir, projectDir, workerConfigPath, extraArgs = [] }) {
   const args = [
-    BOT_ENTRY, 'start',
+    CLI, 'bot', 'start',
     '--host', '127.0.0.1',
     '--port', '0',
     '--state-dir', stateDir,
@@ -166,10 +234,17 @@ test('本地 bot 服务：认证、onboarding、流式聊天、记忆持久化�
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /AIOS Bot/);
+  assert.match(html, /name="baseUrl"/);
+  assert.match(html, /name="model"/);
+  assert.match(html, /type="password"/);
 
   const unauthorizedApi = await botFetch(ready.url, '', '/api/state');
   assert.equal(unauthorizedApi.status, 401);
 
+  const invalid = await botFetch(ready.url, ready.token, '/api/onboarding', {
+    method: 'POST', body: { model: 'test', baseUrl: 'invalid' },
+  });
+  assert.equal(invalid.status, 400);
   const onboarding = await botFetch(ready.url, ready.token, '/api/onboarding', {
     method: 'POST',
     body: {
@@ -207,7 +282,7 @@ test('本地 bot 服务：认证、onboarding、流式聊天、记忆持久化�
   const stateFile = await fs.readFile(path.join(root, 'state.json'), 'utf8');
   assert.equal(stateFile.includes('sk-test-secret-should-not-leak'), false);
 
-  const status = spawnSync(process.execPath, [BOT_ENTRY, 'status', '--state-dir', root, '--json'], {
+  const status = spawnSync(process.execPath, [CLI, 'bot', 'status', '--state-dir', root, '--json'], {
     cwd: ROOT, encoding: 'utf8',
   });
   assert.equal(status.status, 0, status.stderr);
@@ -235,6 +310,13 @@ test('本地 bot 服务：认证、onboarding、流式聊天、记忆持久化�
   const exported = await botFetch(readyAgain.url, readyAgain.token, '/api/memories/export');
   assert.equal(exported.status, 200);
   assert.equal(exported.text.includes('sk-test-secret-should-not-leak'), false);
+  const other = await startMockModel();
+  t.after(() => other.close());
+  const changed = await botFetch(readyAgain.url, readyAgain.token, '/api/onboarding', {
+    method: 'POST', body: { model: 'other', baseUrl: other.baseUrl },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal(other.requests[0].authenticated, false);
 });
 
 test('本地 bot 服务：已验证 worker 隔离执行、越界阻塞 Needs you、批准新轮完成并回流记忆', async (t) => {
@@ -326,6 +408,26 @@ if (!approvals.includes('escape-1')) {
   assert.equal(await fs.readFile(outsidePath, 'utf8'), 'escaped\n');
   assert.match(completed.diff, /approved\.txt/);
   assert.match(String(completed.result?.summary || ''), /完成改动/);
+
+  const post = (route, body) => botFetch(ready.url, ready.token, `/api/tasks/${taskId}/${route}`, {
+    method: 'POST', body,
+  });
+  assert.equal((await post('check', { command: 'git status --short' })).status, 400);
+  assert.equal((await post('check', { command: ['node', '--check', '../outside.js'] })).status, 400);
+  const preview = await post('check', { command: ['git', 'status', '--short'] });
+  assert.equal(preview.status, 202);
+  const approvalId = preview.json.task.check.id;
+  assert.equal(preview.json.task.check.outcome, undefined);
+  assert.equal((await post('approve', { approvalId })).status, 400);
+  assert.equal((await post('approve', { approvalId, decision: 'deny' })).json.task.check.status, 'denied');
+  assert.equal((await post('approve', { approvalId, decision: 'approve' })).status, 409);
+  const retry = await post('check', { command: ['git', 'status', '--short'] });
+  const body = { approvalId: retry.json.task.check.id, decision: 'approve' };
+  const races = await Promise.all([post('approve', body), post('approve', body)]);
+  assert.deepEqual(races.map(r => r.status).sort(), [200, 409]);
+  const executed = races.find(r => r.status === 200).json.task.check;
+  assert.equal(executed.status, 'passed');
+  assert.match(executed.outcome.stdout, /approved\.txt/);
 
   const memories = await botFetch(ready.url, ready.token, '/api/memories');
   assert.ok(memories.json.memories.some((item) => item.scope === 'task' && item.source === `task:${taskId}`));
