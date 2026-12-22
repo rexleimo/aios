@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.0] - 2026-12-22
+
+- Added TrustClass boundaries and SanitizeIngress sanitization for memory writes and recall pipelines.
+- Added LongMemEval-S evaluation, Query-Scoped Signals, and Memo FTS5 derived indexing for higher-precision memory retrieval.
+- Added Embedder/Reranker support and L0/L1/L2 tiered context budgets.
+- Added access-weighted aging and extractive compaction for cold-memory management.
+- Added Claim-Once Handoff, four-client native session projection, and Post-Compaction re-anchoring with lossless configuration.
+
 ## [10.1.3] - 2026-12-15
 
 - Pre-allocated the 16 MiB test payload outside the WebSocket handler in `TestExact16MiBResponseAndOversize` and added optional `cdp.Config.CommandTimeout` (preserving the 5s default when unset) so slow Intel macOS CI runners no longer hit the 5s deadline.
