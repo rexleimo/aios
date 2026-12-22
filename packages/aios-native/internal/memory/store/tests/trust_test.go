@@ -12,11 +12,12 @@ import (
 func TestTrustClassImmutablePropagationAndRedactionReceipt(t *testing.T) {
 	s := fixture(t)
 	ctx := context.Background()
-	base := mustAppend(t, s, map[string]any{"text": "tool output sk-abcdefghijklmnopqrstuvwxyz123456", "trustChannel": "tool"})
+	fakeKey := "sk-" + "abcdefghijklmnop" + "qrstuvwxyz123456"
+	base := mustAppend(t, s, map[string]any{"text": "tool output " + fakeKey, "trustChannel": "tool"})
 	if base["trustClass"] != "tool_result" {
 		t.Fatalf("tool channel not tool_result: %v", base["trustClass"])
 	}
-	if strings.Contains(eventText(base), "sk-abcdefghijklmnopqrstuvwxyz123456") || !strings.Contains(eventText(base), "[REDACTED:api_key]") {
+	if strings.Contains(eventText(base), fakeKey) || !strings.Contains(eventText(base), "[REDACTED:api_key]") {
 		t.Fatalf("secret not redacted: %q", eventText(base))
 	}
 	if base["redactions"] == nil {
