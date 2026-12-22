@@ -17,6 +17,7 @@ import { migrateOneMcpOpencodeJson } from './formats/mcp-opencode.mjs';
 import { migrateOneHermesYaml } from './formats/mcp-hermes-yaml.mjs';
 import { migrateOneZcodeJsonFile } from './formats/mcp-zcode.mjs';
 import { migrateOneGeminiJsonFile } from './formats/mcp-gemini.mjs';
+import { parseJsoncValue } from '../../../../environment/fs/jsonc.mjs';
 import { resolveLocalBrowserMcpScript } from '../runtime/runtime-paths.mjs';
 import { browserModeAppliesPlaywright, browserManagedServer, readSettingsFile, resolveBrowserMode } from '../modes/mcp-mode.mjs';
 
@@ -43,7 +44,7 @@ export function migrateOneMcpJsonFile(filePath, rootDir, { serversKey = 'mcpServ
   let parsed = {};
   if (exists && raw.trim()) {
     try {
-      parsed = JSON.parse(raw);
+      parsed = parseJsoncValue(raw);
     } catch (error) {
       return {
         status: 'error',

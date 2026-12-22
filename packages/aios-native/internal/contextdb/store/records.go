@@ -12,6 +12,8 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/packet/schema"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/trust"
 )
 
 func (s *Store) GetSessionMeta(ctx context.Context, id string) (contextdb.Record, error) {
@@ -167,7 +169,26 @@ func (s *Store) AppendEvent(ctx context.Context, input contextdb.Record) (contex
 		if !truthy(kind) {
 			kind = "message"
 		}
-		event := contextdb.Record{"seq": seq, "ts": s.iso(), "role": input["role"], "kind": kind, "text": input["text"], "refs": stringsList(input["refs"], true, true)}
+		rawText := stringValue(input["text"])
+		sanitized, sanitizeErr := safety.SanitizeIngress(rawText, safety.Options{Target: "contextdb event"})
+		if sanitizeErr != nil {
+			return sanitizeErr
+		}
+		channel := optionalString(input["trustChannel"])
+		if channel == "" {
+			channel = optionalString(input["channel"])
+		}
+		if channel == "" && optionalString(input["role"]) == "tool" {
+			channel = "tool"
+		}
+		trustClass := trust.Resolve(channel, optionalString(input["trustClass"]))
+		event := contextdb.Record{"seq": seq, "ts": s.iso(), "role": input["role"], "kind": kind, "text": sanitized.Text, "refs": stringsList(input["refs"], true, true)}
+		if trustClass != trust.ModelGenerated {
+			event["trustClass"] = string(trustClass)
+		}
+		if len(sanitized.Redactions) > 0 {
+			event["redactions"] = sanitized.Redactions
+		}
 		if turn := normalizeTurn(input["turn"]); turn != nil {
 			event["turn"] = turn
 		}
@@ -342,4 +363,13 @@ func continuity(meta, checkpoint contextdb.Record) contextdb.Record {
 }
 func continuityMarkdown(row contextdb.Record) string {
 	return strings.Join([]string{"# Continuity Summary", "", "- Session: " + property(row, "sessionId"), "- Intent: " + property(row, "intent"), "- Updated: " + property(row, "updatedAt"), "", "## Current State", property(row, "summary"), "", "## Touched Files", bullets(row["touchedFiles"], "- (none recorded)"), "", "## Next Actions", bullets(row["nextActions"], "- (none recorded)"), ""}, "\n")
+}
+func optionalString(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return stringValue(v)
 }

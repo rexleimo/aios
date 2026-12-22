@@ -183,13 +183,15 @@ func Persona(c *Context, argv []string) error {
 		if text == "" {
 			return Usage(primary + " " + action + " requires text")
 		}
-		if err := safety.AssertSafe(text, safety.Options{Target: spec.displayName + " memory"}); err != nil {
+		sanitized, sanitizeErr := safety.SanitizeIngress(text, safety.Options{Target: spec.displayName + " memory"})
+		if sanitizeErr != nil {
 			var refusal *safety.Refusal
-			if errors.As(err, &refusal) {
+			if errors.As(sanitizeErr, &refusal) {
 				return &Error{Code: refusal.Code, Message: refusal.Detail}
 			}
-			return err
+			return sanitizeErr
 		}
+		text = sanitized.Text
 		next := text
 		if action == "add" {
 			if raw, err := os.ReadFile(filePath); err == nil {
@@ -219,6 +221,9 @@ func Persona(c *Context, argv []string) error {
 		c.Log(fmt.Sprintf("%s memory %s.", spec.displayName, verb))
 		c.Log("Path: " + filePath)
 		c.Log(fmt.Sprintf("Usage: %d/%d chars", length, maxChars))
+		if receipt := safety.FormatRedactionReceipt(sanitized.Redactions); receipt != "" {
+			c.Log(receipt)
+		}
 		return nil
 
 	default:

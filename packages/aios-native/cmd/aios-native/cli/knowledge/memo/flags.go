@@ -69,6 +69,7 @@ type flags struct {
 	level, kind, title, body, source                                     string
 	supersedes, tags                                                     []string
 	includeInvalid, supersedeHint, semantic, json                        bool
+	dryRun, apply                                                        bool
 }
 
 var valueFlags = map[string]bool{
@@ -119,6 +120,12 @@ func (c *command) splitFlags(argv []string) ([]string, flags, error) {
 			continue
 		case "--json":
 			f.json = true
+			continue
+		case "--dry-run":
+			f.dryRun = true
+			continue
+		case "--apply":
+			f.apply = true
 			continue
 		}
 		positionals = append(positionals, arg)

@@ -8,6 +8,7 @@
 // 未知标签返回 null（由调用方判 format-not-wired），绝不回落到 JSON——
 // codemap 旧实现就是回落到 mcp-json，于是拼错的 toml 标签会把 JSON 写进 config.toml。
 import { dropRootKeys, ensureRootKeys, hasRootKey, insertEntry, readBucketEntries, removeEntry } from './json-editor.mjs';
+import { parseJsoncValue } from '../../../environment/fs/jsonc.mjs';
 import { insertTomlEntry, readTomlEntries, removeTomlEntry, replaceTomlEntry } from './toml-editor.mjs';
 import { insertYamlEntry, readYamlEntries, removeYamlEntry, replaceYamlEntry } from './yaml-editor.mjs';
 /** 声明表的 format → 文本手术家族。JSON 的四种方言共用同一把手术刀，差别只在白名单与归一化。 */
@@ -24,12 +25,12 @@ const FAMILIES = Object.freeze({
   json: {
     read(raw, entryPath) {
       // 整份可解析是动手的前提：不合法就抛，调用方拒绝写——绝不基于半截理解去改别人的文本。
-      JSON.parse(raw);
+      parseJsoncValue(raw);
       const bucket = readBucketEntries(raw, entryPath);
       const entries = {};
       for (const [name, record] of Object.entries(bucket.entries)) {
         try {
-          entries[name] = JSON.parse(record.raw);
+          entries[name] = parseJsoncValue(record.raw);
         } catch {
           entries[name] = null; // 读不回即 null，交给 conflict 判定，绝不猜
         }
@@ -43,12 +44,12 @@ const FAMILIES = Object.freeze({
       return removeEntry(raw, entryPath, name);
     },
     validate(text, entryPath, name) {
-      const parsed = JSON.parse(text);
+      const parsed = parseJsoncValue(text);
       const bucket = entryPath.reduce((node, segment) => (node == null ? node : node[segment]), parsed);
       return Boolean(bucket) && Object.prototype.hasOwnProperty.call(bucket, name);
     },
     parseable(text) {
-      JSON.parse(text);
+      parseJsoncValue(text);
       return true;
     },
     // 同名条目原地改写：`insertEntry` 命中已有键时替换它的值切片、位置与别人的字节都不动（`:161-165`）。

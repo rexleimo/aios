@@ -141,8 +141,8 @@ for (const legacy of [false, true]) {
     const dbPath = path.join(dbRoot, 'index', 'context.db');
     const sessionMeta = { agent: 'fixture', createdAt: '<time>', goal: 'deployment continuity', project: 'fixture',
       schemaVersion: 1, sessionId: 'fixture', status: 'running', tags: ['Go', '中文'], updatedAt: '<time>' };
-    const ev1 = { kind: 'message', refs: ['README.md', 'src/a.ts'], role: 'user', seq: 1, text: 'deployment 文章发布 evidence', ts: '<time>', turn: userTurn };
-    const ev2 = { kind: 'result', refs: [], role: 'assistant', seq: 2, text: 'deployment completed', ts: '<time>' };
+    const ev1 = { kind: 'message', refs: ['README.md', 'src/a.ts'], role: 'user', seq: 1, text: 'deployment 文章发布 evidence', trustClass: 'operator_authored', ts: '<time>', turn: userTurn };
+    const ev2 = { kind: 'result', refs: [], role: 'assistant', seq: 2, text: 'deployment completed', trustClass: 'operator_authored', ts: '<time>' };
     const cp1 = { artifacts: ['README.md', 'src/a.ts'], nextActions: ['inspect', 'ship'], seq: 1, status: 'done', summary: 'deployment checked ✅', telemetry, ts: '<time>' };
 
     assert.deepEqual(f.ok(['init']), { dbRoot, ok: true, workspaceRoot: '<workspace>' });
@@ -238,10 +238,10 @@ test('native ContextDB preserves Unicode search explanations and hygiene classif
     schemaVersion: 1, sessionId: 'unicode', status: 'running', tags: [], updatedAt: '<time>',
   });
   assert.deepEqual(f.ok(['event:add', '--session', 'unicode', '--role', 'user', '--text', query]), {
-    kind: 'message', refs: [], role: 'user', seq: 1, text: query, ts: '<time>',
+    kind: 'message', refs: [], role: 'user', seq: 1, text: query, trustClass: 'operator_authored', ts: '<time>',
   });
   assert.deepEqual(f.ok(['event:add', '--session', 'unicode', '--role', 'assistant', '--text', 'repeat repeat repeat repeat']), {
-    kind: 'message', refs: [], role: 'assistant', seq: 2, text: 'repeat repeat repeat repeat', ts: '<time>',
+    kind: 'message', refs: [], role: 'assistant', seq: 2, text: 'repeat repeat repeat repeat', trustClass: 'operator_authored', ts: '<time>',
   });
   const searchRes = f.ok(['search', '--query', query, '--semantic', '--explain']);
   assert.equal(searchRes.results.length, 1);

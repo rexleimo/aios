@@ -3,10 +3,13 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	handoffpkg "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/handoff"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 )
 
@@ -104,4 +107,82 @@ func syncIndex(ctx context.Context, data *store.Store, values options) (contextd
 		}
 	}
 	return compact, nil
+}
+
+func handoffWrite(data *store.Store, values options) (any, error) {
+	session, err := values.required("session")
+	if err != nil {
+		return nil, err
+	}
+	packet := handoffpkg.Packet{
+		"fromSessionId": session,
+		"agentType":     values.text("agent-type"),
+		"role":          values.text("role"),
+		"intent":        values.text("intent"),
+		"progress":      values.text("progress"),
+		"nextActions":   values.csv("next", ","),
+		"blockers":      values.csv("blockers", ","),
+		"touchedFiles":  values.csv("touched-files", ","),
+		"receivingCwd":  values.text("receiving-cwd"),
+	}
+	if from := values.text("from-session"); from != "" {
+		packet["fromSessionId"] = from
+	}
+	if version := values.text("schema-version"); version != "" {
+		parsed, parseErr := strconv.Atoi(version)
+		if parseErr != nil {
+			return nil, fmt.Errorf("invalid --schema-version: %s", version)
+		}
+		packet["schemaVersion"] = parsed
+	}
+	for _, key := range []struct{ option, field string }{
+		{"base-revision", "baseRevision"},
+		{"context-revision", "contextRevision"},
+		{"packet-ref", "packetRef"},
+		{"receipt-ref", "receiptRef"},
+	} {
+		if value := values.text(key.option); value != "" {
+			packet[key.field] = value
+		}
+	}
+	if refs := values.csv("verification-refs", ","); len(refs) > 0 {
+		packet["verificationRefs"] = refs
+	}
+	return handoffpkg.Write(data.Root, session, packet)
+}
+
+func handoffClaim(data *store.Store, values options) (any, error) {
+	session, err := values.required("session")
+	if err != nil {
+		return nil, err
+	}
+	receiving, err := values.required("receiving-session")
+	if err != nil {
+		return nil, err
+	}
+	cwd := values.text("receiving-cwd")
+	if cwd == "" {
+		cwd = data.WorkspaceRoot
+	}
+	packet, won, err := handoffpkg.Claim(data.Root, session, receiving, cwd)
+	if err != nil {
+		return nil, err
+	}
+	return contextdb.Record{"claimed": won, "packet": packet}, nil
+}
+
+func handoffClaimLatest(data *store.Store, values options) (any, error) {
+	receiving, err := values.required("receiving-session")
+	if err != nil {
+		return nil, err
+	}
+	cwd := values.text("receiving-cwd")
+	if cwd == "" {
+		cwd = data.WorkspaceRoot
+	}
+	packet, won, err := handoffpkg.ClaimLatest(data.Root, receiving, cwd)
+	if err != nil {
+		return nil, err
+	}
+	return contextdb.Record{"claimed": won, "packet": packet}, nil
 }

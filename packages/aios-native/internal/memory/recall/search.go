@@ -10,6 +10,7 @@ import (
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
+	memindex "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/index"
 )
 
 type Options struct {
@@ -80,6 +81,7 @@ type searcher struct {
 	s   *store.Store
 	u   *icu.Engine
 	err error
+	idx *memindex.Index
 }
 
 func newUnicode() (*icu.Engine, error) { return icu.New() }
@@ -152,6 +154,7 @@ func Search(ctx context.Context, s *store.Store, options Options) ([]Result, err
 	}
 	defer u.Close()
 	x := &searcher{ctx: ctx, s: s, u: u}
+	defer x.closeIndex()
 	perSource := options.Limit
 	if perSource < 10 {
 		perSource = 10

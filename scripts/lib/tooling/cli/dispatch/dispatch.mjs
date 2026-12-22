@@ -386,6 +386,17 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
       return;
     }
 
+    if (parsed.command === 'context') {
+      const { runContextCommand } = await import('../../../clients/continuity/reanchor.mjs');
+      applyResultExitCode(await runContextCommand(parsed.options.args || [], {
+        rootDir,
+        projectRoot: context.projectRoot,
+        stdout,
+        stderr,
+      }));
+      return;
+    }
+
     if (parsed.command === 'plan') {
       const { runNativePlanCommand } = await import('./workflow.mjs');
       const result = await runNativePlanCommand(parsed.options, {

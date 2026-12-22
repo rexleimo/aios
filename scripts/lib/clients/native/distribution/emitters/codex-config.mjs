@@ -215,7 +215,11 @@ export async function syncCodexHomeConfig({
     if (hasExternal || readTomlEntries(previous, ['mcp_servers']).entries['aios-workflow']) {
       return { status: hasExternal ? 'external' : 'reused', path: targetPath };
     }
-    next = previous + '\n' + [MANAGED_BEGIN, workflowTable(path.resolve(rootDir)), MANAGED_END, ''].join('\n');
+    const eol = previous.includes('\r\n') ? '\r\n' : '\n';
+    const block = [MANAGED_BEGIN, workflowTable(path.resolve(rootDir)), MANAGED_END, '']
+      .join('\n')
+      .replace(/\n/gu, eol);
+    next = previous + eol + block;
   } else {
     const block = buildManagedCodexConfig({ rootDir, existingAuth, workflow: !hasExternal });
     next = (unmanaged ? unmanaged + '\n' : '') + block + '\n';

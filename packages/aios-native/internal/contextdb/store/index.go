@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/trust"
 )
 
 var syncTimes = struct {
@@ -270,7 +271,7 @@ func (s *Store) indexedEvent(meta, event contextdb.Record, seq float64) contextd
 		ts = s.iso()
 	}
 	id := stringValue(meta["sessionId"])
-	out := contextdb.Record{"eventId": id + "#" + idNumber(seq), "sessionId": meta["sessionId"], "seq": seq, "ts": ts, "tsEpoch": epoch(ts), "refs": stringsList(event["refs"], true, true), "textHash": hashText(inline(event["text"])), "signatureHash": eventSignature(event)}
+	out := contextdb.Record{"eventId": id + "#" + idNumber(seq), "sessionId": meta["sessionId"], "seq": seq, "ts": ts, "tsEpoch": epoch(ts), "refs": stringsList(event["refs"], true, true), "textHash": hashText(inline(event["text"])), "signatureHash": eventSignature(event), "trustClass": string(trust.Normalize(stringValue(event["trustClass"])))}
 	for _, key := range []string{"project", "agent"} {
 		if value, ok := meta[key]; ok {
 			out[key] = value
@@ -283,6 +284,9 @@ func (s *Store) indexedEvent(meta, event contextdb.Record, seq float64) contextd
 	}
 	if turn := normalizeTurn(event["turn"]); turn != nil {
 		out["turn"] = turn
+	}
+	if redactions, ok := event["redactions"]; ok {
+		out["redactions"] = redactions
 	}
 	return out
 }

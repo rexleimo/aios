@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/extraction"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/trust"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
 )
 
@@ -287,7 +288,17 @@ func constructEvent(storage string, options Event, mode constructionMode) (Event
 	if valid == "" {
 		valid = NormalizeISO(ts)
 	}
-	e := Event{"schemaVersion": 1, "eventId": id, "storage": storage, "space": space, "spaceKey": safe, "ts": ts, "role": role, "kind": "memo", "text": text(options["text"]), "refs": uniqueStrings(options["refs"], true), "scope": scope, "agent": agent, "claimStatus": status, "provenance": provenance, "validAt": valid}
+	trustClass := trust.Resolve(text(options["trustChannel"]), text(options["trustClass"]))
+	if mode == storedEvent {
+		trustClass = trust.Normalize(text(options["trustClass"]))
+	}
+	e := Event{"schemaVersion": 1, "eventId": id, "storage": storage, "space": space, "spaceKey": safe, "ts": ts, "role": role, "kind": "memo", "text": text(options["text"]), "refs": uniqueStrings(options["refs"], true), "scope": scope, "agent": agent, "claimStatus": status, "trustClass": string(trustClass), "provenance": provenance, "validAt": valid}
+	if redactions := normalizeRedactions(options["redactions"]); len(redactions) > 0 {
+		e["redactions"] = redactions
+	}
+	if patches := uniqueStrings(options["patchOf"], false); len(patches) > 0 {
+		e["patchOf"] = patches
+	}
 	if seq, exists := options["seq"]; exists {
 		e["seq"] = seq
 	}

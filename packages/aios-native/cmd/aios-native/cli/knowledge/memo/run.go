@@ -17,12 +17,14 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd"
 	"github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/knowledge/memo/subcmd/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 )
 
 type Config struct {
 	WorkspaceRoot   string
 	Output          io.Writer
+	Input           io.Reader
 	Error           io.Writer
 	RuntimeIdentity map[string]any
 }
@@ -41,6 +43,7 @@ type command struct {
 	config              Config
 	s                   *store.Store
 	space               string
+	queryOnly           bool
 	entryMax, pinnedMax int
 }
 
@@ -55,6 +58,11 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 		var subErr *subcmd.Error
 		if errors.As(err, &subErr) {
 			err = &Error{Code: subErr.Code, Message: subErr.Message}
+			return
+		}
+		var refusal *safety.Refusal
+		if errors.As(err, &refusal) {
+			err = &Error{Code: refusal.Code, Message: refusal.Detail}
 			return
 		}
 		if _, ok := err.(interface{ ExitCode() int }); ok {
@@ -83,6 +91,9 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 	if workspace != "" {
 		config.WorkspaceRoot = workspace
 	}
+	if len(argv) > 0 && argv[0] == "sanitize" {
+		return runSanitize(config, argv[1:])
+	}
 	s, err = store.Open(store.Config{Workspace: config.WorkspaceRoot})
 	if err != nil {
 		return err
@@ -96,6 +107,7 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 		config:    config,
 		s:         s,
 		space:     space,
+		queryOnly: len(argv) > 0 && (argv[0] == "search" || argv[0] == "recall"),
 		entryMax:  bounded(os.Getenv("WORKSPACE_MEMORY_MEMO_ENTRY_MAX_CHARS"), 1400, 256, 12000),
 		pinnedMax: bounded(os.Getenv("WORKSPACE_MEMORY_PINNED_MAX_CHARS"), 5000, 512, 20000),
 	}
@@ -128,6 +140,10 @@ func Run(ctx context.Context, args []string, config Config) (err error) {
 		return subcmd.Recall(c.subContext(), argv)
 	case "search":
 		return c.search(argv)
+	case "compact":
+		return c.compact(argv)
+	case "restore":
+		return c.restore(argv)
 	case "useful":
 		return subcmd.Useful(c.subContext(), argv)
 	case "supersede":
@@ -253,6 +269,9 @@ func activeSpace(s *store.Store) (string, error) {
 }
 
 func (c *command) storage() (string, error) {
+	if c.queryOnly {
+		return c.s.QueryStorage(c.ctx)
+	}
 	return c.s.StorageSelection(c.ctx)
 }
 

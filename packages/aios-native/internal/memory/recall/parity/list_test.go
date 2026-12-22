@@ -43,13 +43,13 @@ func TestListMemoEvents(t *testing.T) {
 				t.Fatalf("Limit=1 got %d rows (err=%v)", len(one), err)
 			}
 
-			// Agent filter exposes active own private/ephemeral, excludes expired private-old.
+			// Agent filter exposes active own private/ephemeral plus private-old after the 30-day TTL removal.
 			agentRows, err := recall.ListMemoEvents(context.Background(), s, storage, Options{Agent: "AGENT-A", Limit: 500})
 			if err != nil {
 				t.Fatal(err)
 			}
 			agentIDs := eventIDSet(agentRows)
-			if !agentIDs["private"] || !agentIDs["ephemeral"] || agentIDs["private-old"] {
+			if !agentIDs["private"] || !agentIDs["ephemeral"] || !agentIDs["private-old"] {
 				t.Fatalf("agent-a visibility mismatch: %v", eventIDs(agentRows))
 			}
 

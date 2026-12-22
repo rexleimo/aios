@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 )
@@ -133,9 +134,11 @@ func (c *command) add(argv []string) error {
 	if text == "" {
 		return usage("memo add requires text")
 	}
-	if err := safe(text, "memo entry"); err != nil {
+	sanitized, err := safety.SanitizeIngress(text, safety.Options{Target: "memo entry"})
+	if err != nil {
 		return err
 	}
+	text = sanitized.Text
 	if err := capacity(text, c.entryMax, "memo entry"); err != nil {
 		return err
 	}
@@ -184,6 +187,7 @@ func (c *command) add(argv []string) error {
 		"evidenceRef":     f.evidenceRef,
 		"supersedes":      f.supersedes,
 		"turn":            turnMeta,
+		"trustChannel":    "cli",
 	})
 	if err != nil {
 		return err
@@ -213,6 +217,9 @@ func (c *command) add(argv []string) error {
 		}
 		if f.source != "" {
 			payload["source"] = f.source
+		}
+		if len(sanitized.Redactions) > 0 {
+			payload["redactions"] = sanitized.Redactions
 		}
 		raw, err := json.MarshalIndent(payload, "", "  ")
 		if err != nil {

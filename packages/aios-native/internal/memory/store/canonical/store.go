@@ -4,7 +4,6 @@ package canonical
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -187,6 +186,20 @@ func (s *Store) ActiveStorage() (string, error) {
 	return config.Active, nil
 }
 
+// QueryStorage resolves the active backend for recall queries without scanning
+// event rows. Invalid or unreadable config falls back to file, matching
+// StorageSelection's tolerance of bad config.
+func (s *Store) QueryStorage(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	config, err := s.ReadStorageConfig()
+	if err != nil {
+		return "file", nil
+	}
+	return config.Active, nil
+}
+
 // StorageSelection projects getMemoStorageStatus.active. Status tolerates bad
 // config and JSON syntax, but canonical normalization of either store may fail.
 func (s *Store) StorageSelection(ctx context.Context) (string, error) {
@@ -360,41 +373,4 @@ func (s *Store) DerivedManifestPath(storage string) string {
 }
 func (s *Store) DerivedDocsPath(storage string) string {
 	return filepath.Join(s.DerivedDir(storage), "docs.jsonl")
-}
-
-// MarkWorkspaceSeen records metadata only. Callers may ignore failures.
-func (s *Store) MarkWorkspaceSeen() error {
-	if trim(s.env["AIOS_NO_WORKSPACE_REGISTRY"]) == "1" {
-		return nil
-	}
-	home := trim(s.env["AIOS_HOME"])
-	if !filepath.IsAbs(home) {
-		home = homeDir(s.env)
-	}
-	state := filepath.Join(s.WorkspaceRoot, ".aios")
-	count := func(dir string, onlyDirs bool) int {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return 0
-		}
-		n := 0
-		for _, e := range entries {
-			if !onlyDirs || e.IsDir() {
-				n++
-			}
-		}
-		return n
-	}
-	raw, _ := readText(filepath.Join(state, "memo", "file", "events.jsonl"))
-	memos := 0
-	for _, line := range strings.Split(raw, "\n") {
-		if trim(line) != "" {
-			memos++
-		}
-	}
-	entry := Event{"schemaVersion": 1, "path": s.WorkspaceRoot, "name": filepath.Base(s.WorkspaceRoot), "lastSeenAt": nowISO(), "aiosVersion": nil,
-		"counts": Event{"sessions": count(filepath.Join(state, "context-db", "sessions"), true), "memos": memos, "plans": count(filepath.Join(state, "plans"), false)}}
-	hash := sha1.Sum([]byte(s.WorkspaceRoot))
-	data, _ := json.MarshalIndent(entry, "", "  ")
-	return atomicText(filepath.Join(home, ".aios", "workspaces", hex.EncodeToString(hash[:])[:12]+".json"), string(data)+"\n")
 }

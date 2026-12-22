@@ -71,6 +71,14 @@ Subcommands:
                                       [--as-of ISO] [--include-invalid] [--json]
                                       Search memos; summary keeps ~100 tokens per row
                                       and prints a pack footer; superseded facts are hidden by default
+  compact [--apply] [--dry-run] [--scope NAME] [--json]
+                                      Preview (default) or apply zero-LLM extractive
+                                      compaction to cold non-pinned/non-handoff memories
+  restore <eventId> [--json]          Restore the exact original event superseded by
+                                      a compaction and verify its SHA-256 digest
+  sanitize [--allow-empty] [--json] [--target NAME]
+                                      Sanitize text from stdin via the Go ingress policy;
+                                      outputs text and redactions metadata
   report [--json]                     Memory-plane report: per-space volume, invalidation,
                                       candidate backlog, feedback adoption, pinned budget
   supersede [--threshold N] [--apply] [--json]

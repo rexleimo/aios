@@ -8,8 +8,8 @@ import (
 var eventKeys = []string{
 	"schemaVersion", "eventId", "storage", "space", "spaceKey", "seq", "ts",
 	"role", "kind", "text", "refs", "scope", "agent", "claimStatus",
-	"provenance", "entities", "confidence", "evidenceRef", "promotionOf",
-	"validAt", "supersedes", "supersedeDenied", "turn", "legacy", "invalidAt",
+	"trustClass", "redactions", "provenance", "entities", "confidence", "evidenceRef", "promotionOf",
+	"patchOf", "validAt", "supersedes", "supersedeDenied", "turn", "legacy", "invalidAt",
 	"supersededBy", "matchScore",
 }
 

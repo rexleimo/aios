@@ -226,7 +226,6 @@ test('ensureHook upgrades stale nested Claude save guard hook to installed runti
   const result = ensureHook(workspaceRoot, 'claude', {
     env: { AIOS_ROOT_DIR: '/opt/aios-runtime' },
   });
-
   assert.equal(result.action, 'updated');
   const settings = JSON.parse(fs.readFileSync(path.join(workspaceRoot, '.claude', 'settings.local.json'), 'utf8'));
   const command = settings.hooks.Stop[0].hooks[0].command;
@@ -268,7 +267,6 @@ test('ensureHook upgrades stale Claude PreToolUse rewrite hook without clobberin
   const result = ensureHook(workspaceRoot, 'claude', {
     env: { AIOS_ROOT_DIR: '/opt/aios-runtime' },
   });
-
   assert.equal(result.action, 'updated');
   const settings = JSON.parse(fs.readFileSync(path.join(workspaceRoot, '.claude', 'settings.local.json'), 'utf8'));
   assert.equal(settings.hooks.PreToolUse.length, 2);
@@ -371,7 +369,6 @@ test('ensureHook converts top-level Claude save guard hook to nested command sch
   const result = ensureHook(workspaceRoot, 'claude', {
     env: { AIOS_ROOT_DIR: '/opt/aios-runtime' },
   });
-
   assert.equal(result.action, 'updated');
   const settings = JSON.parse(fs.readFileSync(path.join(workspaceRoot, '.claude', 'settings.local.json'), 'utf8'));
   assert.equal(settings.hooks.Stop.length, 1);

@@ -1,0 +1,12 @@
+{
+  "command": "./dist/native/win32-x64/aios-native.exe cli memo --workspace .aios/scale-workspace search project alpha deployment --limit 5 --json",
+  "workspaceMemoEvents": 10000,
+  "runs": 100,
+  "unit": "wall_ms_including_process_start",
+  "p50": 37.761,
+  "p95": 46.777,
+  "p99": 53.594,
+  "mean": 39.667,
+  "min": 34.738,
+  "max": 132.341
+}

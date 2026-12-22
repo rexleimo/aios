@@ -63,6 +63,16 @@ func priority(event R, index, total int, l *value.Language) (float64, bool) {
 	}
 	return score, index == total-1 || score >= 4.6 || protectedSignal.MatchString(text)
 }
+func tierBudgetBytes(budget float64) int {
+	if budget <= 0 {
+		return 32768
+	}
+	bytes := int(budget * 4)
+	if bytes < 512 {
+		return 512
+	}
+	return bytes
+}
 func tokenStrategy(v any) string {
 	s, ok := v.(string)
 	if !ok {

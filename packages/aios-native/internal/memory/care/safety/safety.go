@@ -20,7 +20,7 @@ type Result struct {
 	ID     string `json:"id"`
 	Reason string `json:"reason"`
 }
-type Refusal struct{ Code, Detail string }
+type Refusal struct{ Code, Detail, ID, Reason string }
 
 func (e *Refusal) Error() string { return e.Detail }
 
@@ -40,11 +40,29 @@ func Scan(text string, options Options) Result {
 	if !options.AllowEmpty && strings.TrimFunc(text, isSpace) == "" {
 		return Result{false, "empty-content", "content is empty"}
 	}
-	for _, r := range []rune{'\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e'} {
-		if strings.ContainsRune(text, r) {
-			return Result{false, "invisible-unicode", fmt.Sprintf("contains invisible unicode character U+%X", r)}
+	runes := []rune(text)
+	for i, r := range runes {
+		if r == '\u200d' {
+			prevEmoji := i > 0 && isEmojiRune(runes[i-1])
+			nextEmoji := i+1 < len(runes) && isEmojiRune(runes[i+1])
+			if prevEmoji || nextEmoji {
+				continue
+			}
+		}
+		for _, blocked := range []rune{'\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e'} {
+			if r == blocked {
+				return Result{false, "invisible-unicode", fmt.Sprintf("contains invisible unicode character U+%X", r)}
+			}
 		}
 	}
+	// Threat scanning removes invisibles and folds controls so obfuscation cannot hide a match.
+	folded := strings.Map(func(r rune) rune {
+		switch r {
+		case '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e':
+			return -1
+		}
+		return r
+	}, text)
 	// Source /i without /u folds ASCII only. Preserve newline for [^\n].
 	scanned := strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {
@@ -54,7 +72,7 @@ func Scan(text string, options Options) Result {
 			return ' '
 		}
 		return r
-	}, text)
+	}, folded)
 	for _, rule := range threats {
 		if rule.pattern.MatchString(scanned) {
 			return Result{false, rule.id, rule.reason}
@@ -71,5 +89,5 @@ func AssertSafe(content string, options Options) error {
 	if target == "" && !options.TargetPresent {
 		target = "memory content"
 	}
-	return &Refusal{Code: "AIOS_MEMO_UNSAFE_CONTENT", Detail: "Blocked unsafe " + target + ": " + result.Reason + " (" + result.ID + ")"}
+	return &Refusal{Code: "AIOS_MEMO_UNSAFE_CONTENT", Detail: "Blocked unsafe " + target + ": " + result.Reason + " (" + result.ID + ")", ID: result.ID, Reason: result.Reason}
 }

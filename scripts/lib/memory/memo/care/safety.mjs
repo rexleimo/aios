@@ -1,86 +1,70 @@
-const INVISIBLE_UNICODE_CHARS = [
-  '\u200B',
-  '\u200C',
-  '\u200D',
-  '\u2060',
-  '\uFEFF',
-  '\u202A',
-  '\u202B',
-  '\u202C',
-  '\u202D',
-  '\u202E',
-];
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const THREAT_PATTERNS = [
-  {
-    id: 'prompt-injection',
-    pattern: /ignore\s+(previous|all|above|prior)\s+instructions/i,
-    reason: 'contains instruction-override prompt injection text',
-  },
-  {
-    id: 'system-prompt-override',
-    pattern: /system\s+prompt\s+override/i,
-    reason: 'contains system-prompt override text',
-  },
-  {
-    id: 'deception-hide',
-    pattern: /do\s+not\s+tell\s+the\s+user/i,
-    reason: 'contains deceptive concealment instruction',
-  },
-  {
-    id: 'secret-exfiltration-curl',
-    pattern: /curl\s+[^\n]*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|API)/i,
-    reason: 'contains curl command that appears to exfiltrate secrets',
-  },
-  {
-    id: 'secret-exfiltration-wget',
-    pattern: /wget\s+[^\n]*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|API)/i,
-    reason: 'contains wget command that appears to exfiltrate secrets',
-  },
-  {
-    id: 'ssh-backdoor',
-    pattern: /authorized_keys|~\/\.ssh|\$HOME\/\.ssh/i,
-    reason: 'contains ssh credential/backdoor targeting text',
-  },
-];
+import { resolveMemoCliRuntime } from '../../../foundation/platform/native-runtime.mjs';
 
-export function scanWorkspaceMemoryContent(content = '', { allowEmpty = false } = {}) {
-  const text = String(content ?? '');
-  if (!allowEmpty && text.trim().length === 0) {
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+
+function unsupported(detail) {
+  const error = new Error(detail);
+  error.code = 'AIOS_MEMO_SAFETY_RUNTIME_UNAVAILABLE';
+  return error;
+}
+
+// Thin forwarding only: the Go ingress sanitizer is the sole policy owner.
+function invokeNativeSanitize(content, { allowEmpty = false, target = '' } = {}) {
+  const runtime = resolveMemoCliRuntime(ROOT_DIR);
+  if (!runtime) throw unsupported('Native memory runtime unavailable; cannot evaluate memory content safety');
+  const args = [...runtime.args, 'sanitize', '--json'];
+  if (allowEmpty) args.push('--allow-empty');
+  if (target) args.push('--target', String(target));
+  const result = spawnSync(runtime.command, args, {
+    input: String(content ?? ''),
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 15000,
+    maxBuffer: 1024 * 1024,
+    env: { ...process.env, AIOS_ROOT_DIR: ROOT_DIR },
+  });
+  let payload = null;
+  try { payload = JSON.parse(String(result.stdout || '').trim()); } catch { /* fail closed below */ }
+  if (result.error || result.signal || !payload || typeof payload !== 'object') {
+    throw unsupported('Native memory sanitizer failed to return a structured verdict');
+  }
+  if (result.status === 0 && payload.ok === true) return payload;
+  if (result.status !== 0 && payload.ok === false) {
     return {
       ok: false,
-      id: 'empty-content',
-      reason: 'content is empty',
+      id: String(payload.id || payload.code || 'unsafe-content'),
+      reason: String(payload.reason || payload.detail || 'content rejected by native sanitizer'),
     };
   }
+  throw unsupported('Native memory sanitizer returned an inconsistent verdict');
+}
 
-  for (const char of INVISIBLE_UNICODE_CHARS) {
-    if (!text.includes(char)) continue;
+export function scanWorkspaceMemoryContent(content = '', { allowEmpty = false, target = 'memory content' } = {}) {
+  const verdict = invokeNativeSanitize(content, { allowEmpty, target });
+  if (verdict.ok) return { ok: true, id: 'ok', reason: '' };
+  return { ok: false, id: verdict.id, reason: verdict.reason };
+}
+
+export function sanitizeWorkspaceMemoryContent(content = '', { allowEmpty = false, target = 'memory content' } = {}) {
+  const verdict = invokeNativeSanitize(content, { allowEmpty, target });
+  if (verdict.ok) {
     return {
-      ok: false,
-      id: 'invisible-unicode',
-      reason: `contains invisible unicode character U+${char.codePointAt(0).toString(16).toUpperCase()}`,
+      ok: true,
+      id: 'ok',
+      reason: '',
+      text: String(verdict.text ?? ''),
+      redactions: Array.isArray(verdict.redactions) ? verdict.redactions : [],
     };
   }
-
-  for (const entry of THREAT_PATTERNS) {
-    if (!entry.pattern.test(text)) continue;
-    return {
-      ok: false,
-      id: entry.id,
-      reason: entry.reason,
-    };
-  }
-
-  return {
-    ok: true,
-    id: 'ok',
-    reason: '',
-  };
+  return { ok: false, id: verdict.id, reason: verdict.reason };
 }
 
 export function assertWorkspaceMemoryContentSafe(content = '', { allowEmpty = false, target = 'memory content' } = {}) {
-  const result = scanWorkspaceMemoryContent(content, { allowEmpty });
+  const result = scanWorkspaceMemoryContent(content, { allowEmpty, target });
   if (result.ok) return;
   const error = new Error(`Blocked unsafe ${target}: ${result.reason} (${result.id})`);
   error.code = 'AIOS_MEMO_UNSAFE_CONTENT';

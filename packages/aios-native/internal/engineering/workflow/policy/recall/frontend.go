@@ -13,7 +13,7 @@ func Should(decision p.Value) bool {
 	return (decision.Kind == p.ObjectKind || decision.Kind == p.ArrayKind) && p.S(decision.Get("disposition")) != "noop" && (decision.Get("disposition").Truthy() || decision.Get("continuation").Truthy())
 }
 func request(input p.Value) Request {
-	return Request{Root: p.S(p.Or(input.Get("rootDir"), "")), Message: p.S(p.Or(input.Get("message"), "")), SessionID: p.S(p.Or(input.Get("sessionId"), "")), Agent: p.S(p.Or(input.Get("agent"), "")), Decision: input.Get("decision"), DeferGraph: input.Get("deferGraph").Truthy()}
+	return Request{Root: p.S(p.Or(input.Get("rootDir"), "")), Message: p.S(p.Or(input.Get("message"), "")), SessionID: p.S(p.Or(input.Get("sessionId"), "")), Agent: p.S(p.Or(input.Get("agent"), "")), WorkspaceCwd: p.S(p.Or(input.Get("workspaceCwd"), "")), Decision: input.Get("decision"), DeferGraph: input.Get("deferGraph").Truthy()}
 }
 func Frontend(ctx context.Context, operation string, input p.Value) (p.Value, error) {
 	switch operation {

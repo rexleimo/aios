@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
@@ -88,6 +89,47 @@ func (s Service) sortRows(rows []map[string]any, key string, descending bool) er
 	return u.Err()
 }
 
+func sanitizeProposalValue(value any) (any, error) {
+	switch typed := value.(type) {
+	case string:
+		result, err := safety.SanitizeIngress(typed, safety.Options{AllowEmpty: true, Target: "dream proposal"})
+		if err != nil {
+			return nil, err
+		}
+		return result.Text, nil
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, item := range typed {
+			clean, err := sanitizeProposalValue(item)
+			if err != nil {
+				return nil, err
+			}
+			out[key] = clean
+		}
+		return out, nil
+	case []any:
+		out := make([]any, len(typed))
+		for index, item := range typed {
+			clean, err := sanitizeProposalValue(item)
+			if err != nil {
+				return nil, err
+			}
+			out[index] = clean
+		}
+		return out, nil
+	default:
+		return value, nil
+	}
+}
+
+func sanitizeProposal(proposal map[string]any) (map[string]any, error) {
+	clean, err := sanitizeProposalValue(proposal)
+	if err != nil {
+		return nil, err
+	}
+	return clean.(map[string]any), nil
+}
+
 func (s Service) WriteProposal(ctx context.Context, proposal map[string]any) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -99,8 +141,12 @@ func (s Service) WriteProposal(ctx context.Context, proposal map[string]any) (st
 	if !ok || id == "" {
 		return "", fmt.Errorf("proposal.proposalId must be a string")
 	}
+	clean, err := sanitizeProposal(proposal)
+	if err != nil {
+		return "", err
+	}
 	file := s.root("proposals", strings.ReplaceAll(id, ":", "-")+".json")
-	raw, err := json.MarshalIndent(proposal, "", "  ")
+	raw, err := json.MarshalIndent(clean, "", "  ")
 	if err != nil {
 		return "", err
 	}

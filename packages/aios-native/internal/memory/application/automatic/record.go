@@ -135,7 +135,7 @@ func (s *Service) Record(ctx context.Context, input Input) (Result, error) {
 		s.receipt(result)
 		return result, nil
 	}
-	if err := safety.AssertSafe(memory, safety.Options{Target: "automatic memory"}); err != nil {
+	if _, err := safety.SanitizeIngress(memory, safety.Options{Target: "automatic memory"}); err != nil {
 		result := Result{Status: "skipped", Reason: "unsafe-content", Detail: clip(err.Error(), 160), SourceRef: stable}
 		s.receipt(result)
 		return result, nil

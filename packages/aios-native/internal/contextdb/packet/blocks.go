@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	handoffpkg "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/handoff"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 )
@@ -144,6 +145,57 @@ func continuityBlock(s *store.Store, file string) string {
 	lines = append(lines, bullets(normalize(raw["touchedFiles"]), "- (none recorded)")...)
 	lines = append(lines, "", "Next Actions:")
 	lines = append(lines, bullets(normalize(raw["nextActions"]), "- (none recorded)")...)
+	return strings.Join(lines, "\n")
+}
+func workspacePinnedEntries(s *store.Store) []string {
+	candidates := []string{
+		filepath.Join(s.StateRoot, "memo", "file", "pinned", "default.md"),
+		filepath.Join(s.StateRoot, "memo", "split", "pinned", "default.md"),
+		filepath.Join(s.Root, "sessions", "workspace-memory--default", "pinned.md"),
+	}
+	for _, file := range candidates {
+		raw, err := os.ReadFile(file)
+		if err != nil || strings.TrimSpace(string(raw)) == "" {
+			continue
+		}
+		entries := []string{}
+		for _, part := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n\n") {
+			if part = strings.TrimSpace(part); part != "" {
+				entries = append(entries, part)
+			}
+		}
+		if len(entries) > 0 {
+			return entries
+		}
+	}
+	return nil
+}
+func handoffBlock(s *store.Store, dir, session string) string {
+	raw, err := store.ReadJSON(filepath.Join(dir, "handoff.json"))
+	if err != nil {
+		return ""
+	}
+	if !handoffpkg.Injectable(handoffpkg.Packet(raw), session, s.WorkspaceRoot) {
+		return ""
+	}
+	lines := []string{}
+	if intent := value.TrimString(value.String(value.Coalesce(raw["intent"], ""))); intent != "" {
+		lines = append(lines, "- Intent: "+intent)
+	}
+	if progress := value.TrimString(value.String(value.Coalesce(raw["progress"], ""))); progress != "" {
+		lines = append(lines, "", progress)
+	}
+	if len(value.List(raw["nextActions"])) > 0 {
+		lines = append(lines, "", "Next Actions:")
+		lines = append(lines, bullets(raw["nextActions"], "")...)
+	}
+	if len(value.List(raw["blockers"])) > 0 {
+		lines = append(lines, "", "Blockers:")
+		lines = append(lines, bullets(raw["blockers"], "")...)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
 	return strings.Join(lines, "\n")
 }
 func offloadBlock(s *store.Store, session string) (value.Text, error) {

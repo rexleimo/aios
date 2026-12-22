@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
 	"github.com/rexleimo/aios/packages/aios-native/internal/transport/mcp"
@@ -96,7 +97,7 @@ func callMemory(ctx context.Context, data *store.Store, name string, args map[st
 		if jsTruthy(args["agent"]) {
 			agent = jsString(args["agent"])
 		}
-		event, err := data.Append(ctx, map[string]any{"storage": storage, "space": "default", "text": text, "scope": "project_shared", "agent": agent})
+		event, err := data.Append(ctx, map[string]any{"storage": storage, "space": "default", "text": text, "scope": "project_shared", "agent": agent, "trustChannel": "mcp"})
 		if err != nil {
 			return nil, err
 		}
@@ -108,9 +109,17 @@ func callMemory(ctx context.Context, data *store.Store, name string, args map[st
 		if id == "" {
 			id = "ok"
 		}
-		return textResult(messageWithClip("Memo stored: "+id+" — ", text, 200, "")), nil
+		message := messageWithClip("Memo stored: "+id+" — ", textArgument(event["text"]), 200, "")
+		if receipt := redactionReceipt(event["redactions"]); receipt != "" {
+			message = message.appendString(" redactions=" + receipt)
+		}
+		return textResult(message), nil
 	}
-	_, err = data.AppendPinned(ctx, store.PinnedOptions{Storage: storage, Space: "default", Content: "[checkpoint] " + text})
+	sanitized, sanitizeErr := safety.SanitizeIngress(text, safety.Options{Target: "memory checkpoint"})
+	if sanitizeErr != nil {
+		return nil, sanitizeErr
+	}
+	_, err = data.AppendPinned(ctx, store.PinnedOptions{Storage: storage, Space: "default", Content: "[checkpoint] " + sanitized.Text})
 	if err != nil {
 		return nil, err
 	}
@@ -121,9 +130,53 @@ func callMemory(ctx context.Context, data *store.Store, name string, args map[st
 	}
 	receipt := store.PinnedServeReceipt(pinned, 5000)
 	window := fmt.Sprintf("window %d/%d chars, %d/%d entries served", receipt.Chars, receipt.MaxChars, receipt.EntriesIncluded, receipt.EntriesTotal)
+	redactSuffix := ""
+	if raw, marshalErr := json.Marshal(sanitized.Redactions); marshalErr == nil && len(sanitized.Redactions) > 0 {
+		redactSuffix = " redactions=" + string(raw)
+	}
 	if receipt.Served {
-		return textResult(messageWithClip("Checkpoint pinned and served: ", text, 200, " ("+window+")")), nil
+		return textResult(messageWithClip("Checkpoint pinned and served: ", sanitized.Text, 200, " ("+window+")"+redactSuffix)), nil
 	}
 	suffix := fmt.Sprintf(" (%s, %d older entries not injected) — it will not appear in recall until the lane is trimmed", window, receipt.EntriesDropped)
-	return textResult(messageWithClip("Checkpoint written but NOT served: ", text, 200, suffix)), nil
+	return textResult(messageWithClip("Checkpoint written but NOT served: ", sanitized.Text, 200, suffix+redactSuffix)), nil
+}
+
+func redactionReceipt(raw any) string {
+	var rows []any
+	switch value := raw.(type) {
+	case []map[string]any:
+		for _, row := range value {
+			rows = append(rows, row)
+		}
+	case []safety.Redaction:
+		for _, row := range value {
+			rows = append(rows, row)
+		}
+	case []any:
+		rows = value
+	default:
+		return ""
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	normalized := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		switch entry := row.(type) {
+		case safety.Redaction:
+			normalized = append(normalized, map[string]any{"kind": entry.Kind, "count": entry.Count})
+		case map[string]any:
+			if kind, _ := entry["kind"].(string); kind != "" {
+				normalized = append(normalized, map[string]any{"kind": kind, "count": entry["count"]})
+			}
+		}
+	}
+	if len(normalized) == 0 {
+		return ""
+	}
+	data, err := json.Marshal(normalized)
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }

@@ -5,11 +5,38 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
+	memindex "github.com/rexleimo/aios/packages/aios-native/internal/memory/store/index"
 )
+
+// DefaultTrustResultWeight is the gated candidate weight for tool_result rows.
+const DefaultTrustResultWeight = 0.85
+
+func (x *searcher) trustResultWeight(explicit *float64) float64 {
+	if explicit != nil && !math.IsNaN(*explicit) && *explicit > 0 {
+		return *explicit
+	}
+	raw := trim(x.s.LookupEnv("AIOS_TRUST_RESULT_WEIGHT"))
+	if raw == "" {
+		return x.gatedTrustWeight()
+	}
+	if value, err := strconv.ParseFloat(raw, 64); err == nil && !math.IsNaN(value) && value > 0 {
+		return value
+	}
+	return 1
+}
+
+func (x *searcher) gatedTrustWeight() float64 {
+	raw := strings.ToLower(trim(x.s.LookupEnv("AIOS_TRUST_RESULT_WEIGHT_DEFAULT")))
+	if raw == "on" || raw == "0.85" || raw == "true" || raw == "1" {
+		return DefaultTrustResultWeight
+	}
+	return 1
+}
 
 type scoredEvent struct {
 	event store.Event
@@ -23,6 +50,7 @@ type MemoQuery struct {
 	Embedder                         Embedder
 	EmbeddingCandidates              *float64
 	MaxCharsPerMemory, MaxTotalChars *float64
+	TrustResultWeight                *float64
 }
 
 // SearchMemoEvents exposes the canonical memo-only filtering/ranking surface.
@@ -42,6 +70,7 @@ func SearchMemoSelected(ctx context.Context, s *store.Store, storage string, que
 	}
 	defer u.Close()
 	x := &searcher{ctx: ctx, s: s, u: u}
+	defer x.closeIndex()
 	if options.Space == "" {
 		options.Space = "default"
 	}
@@ -96,6 +125,7 @@ func ListMemoEvents(ctx context.Context, s *store.Store, storage string, options
 	}
 	defer u.Close()
 	x := &searcher{ctx: ctx, s: s, u: u}
+	defer x.closeIndex()
 	rows, err := x.memoPool(storage, options)
 	if err != nil {
 		return nil, err
@@ -115,7 +145,9 @@ func ListMemoEvents(ctx context.Context, s *store.Store, storage string, options
 func (x *searcher) memoPool(storage string, options Options) ([]store.Event, error) {
 	var rows []store.Event
 	var err error
-	if options.SourceValues {
+	if indexed, ok := x.derivedPool(storage, options); ok {
+		rows = indexed
+	} else if options.SourceValues {
 		var view store.EventView
 		view, err = x.s.ReadSourceEvents(x.ctx, store.ReadOptions{Storage: storage, Space: options.Space})
 		rows = view.Events
@@ -191,7 +223,7 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 			for _, row := range matched {
 				ids[str(row["eventId"])] = true
 			}
-			vector, err := queryOptions.Embedder.EmbedText(x.ctx, options.Query)
+			vector, err := x.embedCached(x.ctx, queryOptions.Embedder, options.Query)
 			if err != nil {
 				return nil, err
 			}
@@ -200,7 +232,7 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 				if ids[str(row["eventId"])] {
 					continue
 				}
-				other, err := queryOptions.Embedder.EmbedText(x.ctx, str(row["text"]))
+				other, err := x.embedCached(x.ctx, queryOptions.Embedder, str(row["text"]))
 				if err != nil {
 					return nil, err
 				}
@@ -227,7 +259,18 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 		}
 	}
 	tokens := x.tokenize(x.u.Lower(trim(options.Query)))
-	bm25, entity := x.bm25(matched, tokens), make([]float64, len(matched))
+	// Question scaffolding terms remain in scoring with damped weight so they
+	// contribute weak context without drowning content-word matches.
+	const stopwordWeight = 0.5
+	scoreWeights := make([]float64, len(tokens))
+	for i, token := range tokens {
+		if memindex.IsQueryStopword(token) {
+			scoreWeights[i] = stopwordWeight
+		} else {
+			scoreWeights[i] = 1
+		}
+	}
+	bm25, entity := x.bm25Weighted(matched, tokens, scoreWeights), make([]float64, len(matched))
 	if enableEntity {
 		entity = x.entityScores(matched, tokens)
 	}
@@ -242,6 +285,8 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 	}
 	scored := make([]scoredEvent, len(matched))
 	query := x.u.Lower(trim(options.Query))
+	trustWeight := x.trustResultWeight(queryOptions.TrustResultWeight)
+	feedbackQuery := FeedbackQuery{Query: options.Query, Tokens: tokens}
 	for i, event := range matched {
 		score := 0.0
 		if query != "" {
@@ -254,7 +299,10 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 			score += bm25[i] * 4
 			score += entity[i]
 		}
-		score = ApplyFeedbackBoost(score, feedback.Get(str(event["eventId"])))
+		score = feedback.ApplyScore(score, str(event["eventId"]), feedbackQuery)
+		if str(event["trustClass"]) == "tool_result" {
+			score *= trustWeight
+		}
 		scored[i] = scoredEvent{event: event, score: score}
 	}
 	slices.SortStableFunc(scored, func(a, b scoredEvent) int {
@@ -272,6 +320,11 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 	if len(scored) > limit {
 		scored = scored[:limit]
 	}
+	surfaced := make([]store.Event, len(scored))
+	for i, item := range scored {
+		surfaced[i] = item.event
+	}
+	x.recordAccess(surfaced)
 	return scored, nil
 }
 

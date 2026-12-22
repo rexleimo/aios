@@ -6,7 +6,67 @@ import (
 	"path/filepath"
 	"regexp"
 	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
+
+// disableBackupBypass turns off backup/restore privileges for this process
+// while a denial fixture is active. Elevated sessions (for example CI shells)
+// often enable them, which lets directory opens bypass ACL checks.
+func disableBackupBypass(t *testing.T) func() {
+	t.Helper()
+	var token windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token); err != nil {
+		t.Fatal("INFRA: open process token: ", err)
+	}
+	var size uint32
+	_ = windows.GetTokenInformation(token, windows.TokenPrivileges, nil, 0, &size)
+	if size == 0 {
+		token.Close()
+		t.Fatal("INFRA: query token privileges: empty buffer")
+	}
+	buf := make([]byte, size)
+	if err := windows.GetTokenInformation(token, windows.TokenPrivileges, &buf[0], size, &size); err != nil {
+		token.Close()
+		t.Fatal("INFRA: query token privileges: ", err)
+	}
+	current := (*windows.Tokenprivileges)(unsafe.Pointer(&buf[0]))
+	var disabled []windows.LUID
+	for _, name := range []string{"SeBackupPrivilege", "SeRestorePrivilege"} {
+		var luid windows.LUID
+		if err := windows.LookupPrivilegeValue(nil, windows.StringToUTF16Ptr(name), &luid); err != nil {
+			token.Close()
+			t.Fatal("INFRA: lookup privilege ", name, ": ", err)
+		}
+		for _, privilege := range current.AllPrivileges() {
+			if privilege.Luid != luid || privilege.Attributes&windows.SE_PRIVILEGE_ENABLED == 0 {
+				continue
+			}
+			state := windows.Tokenprivileges{PrivilegeCount: 1}
+			state.Privileges[0] = windows.LUIDAndAttributes{Luid: luid}
+			if err := windows.AdjustTokenPrivileges(token, false, &state, 0, nil, nil); err != nil {
+				token.Close()
+				t.Fatal("INFRA: disable privilege ", name, ": ", err)
+			}
+			disabled = append(disabled, luid)
+		}
+	}
+	if len(disabled) == 0 {
+		token.Close()
+		return func() {}
+	}
+	return func() {
+		for _, luid := range disabled {
+			state := windows.Tokenprivileges{PrivilegeCount: 1}
+			state.Privileges[0] = windows.LUIDAndAttributes{Luid: luid, Attributes: windows.SE_PRIVILEGE_ENABLED}
+			if err := windows.AdjustTokenPrivileges(token, false, &state, 0, nil, nil); err != nil {
+				t.Errorf("INFRA: restore token privilege: %v", err)
+			}
+		}
+		token.Close()
+	}
+}
 
 func deny(t *testing.T, root string, c scenario) func() {
 	t.Helper()
@@ -33,12 +93,14 @@ func deny(t *testing.T, root string, c scenario) func() {
 	if out, err := exec.Command("icacls", dir, "/deny", "*"+sid+":("+right+")").CombinedOutput(); err != nil {
 		t.Fatalf("INFRA: owned Temp ACL deny: %v %s", err, out)
 	}
+	resume := disableBackupBypass(t)
 	restored := false
 	restore := func() {
 		if !restored {
 			if out, err := exec.Command("icacls", dir, "/remove:d", "*"+sid).CombinedOutput(); err != nil {
 				t.Errorf("INFRA: owned Temp ACL restore: %v %s", err, out)
 			}
+			resume()
 			restored = true
 		}
 	}

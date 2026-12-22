@@ -11,45 +11,57 @@
 // 归属判定不在这一层：谁的名字能删是 w3 账本的事，这里只提供机械能力。
 import { isDeepStrictEqual } from 'node:util';
 
-/** 跳过一段 JSON 字符串，返回闭合引号之后的下标。 */
-function skipString(text, start) {
-  let i = start + 1;
+import { skipJsoncString, skipJsoncTrivia } from '../../../environment/fs/jsonc.mjs';
+
+function rootObjectStart(text) {
+  let i = 0;
   while (i < text.length) {
-    const ch = text[i];
-    if (ch === '\\') { i += 2; continue; }
-    if (ch === '"') return i + 1;
+    i = skipJsoncTrivia(text, i);
+    if (text[i] === '{') return i;
+    if (i >= text.length) break;
     i += 1;
   }
-  throw new Error('unterminated JSON string');
+  return -1;
 }
 
-/** 返回从 `start` 开始的 JSON 值的结束下标（不含）。 */
+/** 返回从 `start` 开始的 JSON/JSONC 值的结束下标（不含）。 */
 export function scanValueEnd(text, start) {
-  const ch = text[start];
+  const i = skipJsoncTrivia(text, start);
+  const ch = text[i];
   if (ch === undefined) throw new Error('empty JSON value');
-  if (ch === '"' || ch === "'") return skipString(text, start);
+  if (ch === '"') return skipJsoncString(text, i);
   if (ch === '{' || ch === '[') {
     const closer = ch === '{' ? '}' : ']';
-    let i = start;
+    let cursor = i;
     let depth = 0;
-    while (i < text.length) {
-      const c = text[i];
-      if (c === '"') { i = skipString(text, i); continue; }
+    while (cursor < text.length) {
+      const c = text[cursor];
+      if (c === '"') { cursor = skipJsoncString(text, cursor); continue; }
+      if (c === '/' && (text[cursor + 1] === '/' || text[cursor + 1] === '*')) {
+        cursor = skipJsoncTrivia(text, cursor);
+        continue;
+      }
       if (c === '{' || c === '[') depth += 1;
       else if (c === '}' || c === ']') {
         depth -= 1;
         if (depth === 0) {
-          if (c !== closer) throw new Error(`JSON bracket mismatch at ${i}`);
-          return i + 1;
+          if (c !== closer) throw new Error(`JSON bracket mismatch at ${cursor}`);
+          return cursor + 1;
         }
       }
-      i += 1;
+      cursor += 1;
     }
     throw new Error('unbalanced JSON brackets');
   }
-  let i = start;
-  while (i < text.length && !',}]'.includes(text[i])) i += 1;
-  return i;
+  let cursor = i;
+  while (cursor < text.length) {
+    const c = text[cursor];
+    if (c === ',' || c === ']' || c === '}' || /\s/u.test(c)) break;
+    if (c === '/' && (text[cursor + 1] === '/' || text[cursor + 1] === '*')) break;
+    cursor += 1;
+  }
+  if (cursor === i) throw new Error(`invalid JSON value at ${i}`);
+  return cursor;
 }
 
 /**
@@ -58,29 +70,27 @@ export function scanValueEnd(text, start) {
  */
 export function scanObjectMembers(text, objStart) {
   const members = [];
-  let i = objStart;
-  if (text[i] !== '{') throw new Error('expected object start');
-  i += 1;
+  if (text[objStart] !== '{') throw new Error('expected object start');
+  let i = skipJsoncTrivia(text, objStart + 1);
   while (i < text.length) {
-    while (i < text.length && /[\s,]/.test(text[i])) i += 1;
+    if (text[i] === ',') { i = skipJsoncTrivia(text, i + 1); continue; }
     if (text[i] === '}') return members;
     if (text[i] !== '"') throw new Error(`expected JSON key at ${i}`);
     const keyStart = i;
-    const afterKey = skipString(text, i);
-    const colon = text.indexOf(':', afterKey);
-    if (colon < 0) throw new Error('missing JSON colon');
-    let valueStart = colon + 1;
-    while (/\s/.test(text[valueStart])) valueStart += 1;
+    const afterKey = skipJsoncString(text, i);
+    const colon = skipJsoncTrivia(text, afterKey);
+    if (text[colon] !== ':') throw new Error('missing JSON colon');
+    const valueStart = skipJsoncTrivia(text, colon + 1);
     const valueEnd = scanValueEnd(text, valueStart);
     members.push({ key: JSON.parse(text.slice(keyStart, afterKey)), keyStart, valueStart, valueEnd });
-    i = valueEnd;
+    i = skipJsoncTrivia(text, valueEnd);
   }
   throw new Error('unterminated JSON object');
 }
 
 /** 按点路径找到桶对象的 `{` 下标；`create` 时缺段可被调用方自行补，这里只负责定位。 */
 export function findBucketStart(text, path) {
-  let cursor = text.indexOf('{');
+  let cursor = rootObjectStart(text);
   if (cursor < 0) return -1;
   for (const segment of path) {
     let members;
@@ -140,7 +150,7 @@ export function insertEntry(text, path, name, value) {
   let base = text;
   if (bucketStart < 0) {
     // 桶不存在：在根对象末尾补一个空桶（键序追加在最后，不动既有字节）。
-    const rootStart = text.indexOf('{');
+    const rootStart = rootObjectStart(text);
     if (rootStart < 0) throw new Error('not a JSON object');
     const rootEnd = scanValueEnd(base, rootStart) - 1;
     const members = scanObjectMembers(base, rootStart);
@@ -171,7 +181,14 @@ export function insertEntry(text, path, name, value) {
   if (members.length === 0) {
     const open = bucketStart;
     const close = scanValueEnd(base, open) - 1;
-    return { text: `${base.slice(0, open + 1)}\n${memberIndent}${JSON.stringify(name)}: ${valueText}\n${memberIndent.slice(0, Math.max(0, memberIndent.length - unit.length))}}${base.slice(close + 1)}`, replaced: false, createdBucket: false };
+    const closeIndent = memberIndent.slice(0, Math.max(0, memberIndent.length - unit.length));
+    const inner = base.slice(open + 1, close);
+    if (inner.trim() === '') {
+      return { text: `${base.slice(0, open + 1)}\n${memberIndent}${JSON.stringify(name)}: ${valueText}\n${closeIndent}}${base.slice(close + 1)}`, replaced: false, createdBucket: false };
+    }
+    const head = base.slice(0, close).replace(/[ \t]+$/u, '');
+    const separator = head.endsWith('\n') ? '' : '\n';
+    return { text: `${head}${separator}${memberIndent}${JSON.stringify(name)}: ${valueText}\n${closeIndent}}${base.slice(close + 1)}`, replaced: false, createdBucket: false };
   }
   const last = members[members.length - 1];
   const insertAt = last.valueEnd;
@@ -224,7 +241,7 @@ export function hasRootKey(text, dottedPath) {
 
 /** 从根对象走到点路径的最后一个成员；不存在返回 null。 */
 function findRootLeaf(text, dottedPath) {
-  let cursor = (text || '').indexOf('{');
+  let cursor = rootObjectStart(text || '');
   if (cursor < 0) return null;
   const segments = dottedPath.split('.');
   let members = null;
@@ -274,7 +291,7 @@ function removeMemberAt(text, dottedPath) {
   const segments = dottedPath.split('.');
   // 自内向外汇聚成「一次删一个空壳」：先删叶子，父级若因此变空再删父级。
   const leafParentPath = segments.slice(0, -1).join('.');
-  const bucketStart = segments.length === 1 ? text.indexOf('{') : findBucketStart(text, segments.slice(0, -1));
+  const bucketStart = segments.length === 1 ? rootObjectStart(text) : findBucketStart(text, segments.slice(0, -1));
   if (bucketStart < 0) return text;
   const members = scanObjectMembers(text, bucketStart);
   const name = segments[segments.length - 1];
@@ -282,7 +299,7 @@ function removeMemberAt(text, dottedPath) {
   if (index < 0) return text;
   const target = members[index];
   let next;
-  if (members.length === 1 && bucketStart !== text.indexOf('{')) {
+  if (members.length === 1 && bucketStart !== rootObjectStart(text)) {
     // 父对象被掏空：连父键一起删（父键由本次写入创建才会有这种空壳）。
     return removeMemberAt(text, leafParentPath);
   }
@@ -305,11 +322,46 @@ function setMemberAt(text, objectStart, name, value) {
   const close = scanValueEnd(text, objectStart) - 1;
   const valueText = serializeValue(value, memberIndent, unit);
   if (members.length === 0) {
-    return `${text.slice(0, objectStart + 1)}\n${memberIndent}${JSON.stringify(name)}: ${valueText}\n${memberIndent.slice(0, Math.max(0, memberIndent.length - unit.length))}}${text.slice(close + 1)}`;
+    const closeIndent = memberIndent.slice(0, Math.max(0, memberIndent.length - unit.length));
+    const inner = text.slice(objectStart + 1, close);
+    if (inner.trim() === '') {
+      return `${text.slice(0, objectStart + 1)}\n${memberIndent}${JSON.stringify(name)}: ${valueText}\n${closeIndent}}${text.slice(close + 1)}`;
+    }
+    const head = text.slice(0, close).replace(/[ \t]+$/u, '');
+    const separator = head.endsWith('\n') ? '' : '\n';
+    return `${head}${separator}${memberIndent}${JSON.stringify(name)}: ${valueText}\n${closeIndent}}${text.slice(close + 1)}`;
   }
   const last = members[members.length - 1];
   return `${text.slice(0, last.valueEnd)},\n${memberIndent}${JSON.stringify(name)}: ${valueText}${text.slice(last.valueEnd)}`;
 }
+function extractJsoncComments(text) {
+  const comments = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      i = skipJsoncString(text, i);
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      let end = text.indexOf('\n', i + 2);
+      if (end < 0) end = text.length;
+      comments.push(text.slice(i, end).replace(/\r$/u, ''));
+      i = end;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end < 0) break;
+      comments.push(text.slice(i, end + 2));
+      i = end + 2;
+      continue;
+    }
+    i += 1;
+  }
+  return comments;
+}
+
 /**
  * 抹掉一个条目：删掉它的 `key: value` 连同**属于它的那一个逗号**与其后空白。
  * 条目不存在时返回 `{ changed: false }`，绝不猜测删除。
@@ -323,11 +375,16 @@ export function removeEntry(text, path, name) {
   const target = members[index];
   let next;
   if (members.length === 1) {
-    // 最后一个条目：桶收回成内联 `{}`。空桶在这些客户端里与「没有内容」等价，
-    // 收回成 `{}` 是让「装→卸」能逐字节回到原样的唯一确定做法（原样保留多行空壳反而回不去）。
-    // 桶自身要不要连着删掉由调用方按 provenance 决定（`residue: 'empty-bucket'`）。
+    // 最后一个条目：桶收回成内联 `{}`。桶内若有人类注释则保留注释字节。
     const close = scanValueEnd(text, bucketStart) - 1;
-    next = `${text.slice(0, bucketStart + 1)}${text.slice(close)}`;
+    const inner = text.slice(bucketStart + 1, close);
+    const commentMatches = extractJsoncComments(inner);
+    if (commentMatches.length > 0) {
+      const lineIndent = text.slice(text.lastIndexOf('\n', bucketStart) + 1, bucketStart).match(/^[ \t]*/u)?.[0] || '';
+      next = `${text.slice(0, bucketStart + 1)}\n${lineIndent}  ${commentMatches.join(`\n${lineIndent}  `)}\n${lineIndent}}${text.slice(close + 1)}`;
+    } else {
+      next = `${text.slice(0, bucketStart + 1)}${text.slice(close)}`;
+    }
   } else if (index < members.length - 1) {
     next = `${text.slice(0, target.keyStart)}${text.slice(members[index + 1].keyStart)}`;
   } else {

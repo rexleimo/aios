@@ -313,3 +313,30 @@ test('buildManagedCodexConfig: 原生 browser 二进制存在时 mcp-browser-use
     rmSync(nativeRoot, { recursive: true, force: true });
   }
 });
+
+test('syncCodexHomeConfig(workflowOnly): CRLF 注释配置重复同步仍幂等且不改用户字节', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'aios-codex-crlf-'));
+  const original = [
+    '# user comment keep',
+    'model = "gpt-5"',
+    '',
+    '[mcp_servers.personal]',
+    'command = "keep-me"',
+    '',
+  ].join('\r\n');
+  const target = configPath(home);
+  const { impl, files } = memoryFs({ [target]: original });
+
+  const first = await syncCodexHomeConfig({ rootDir: ROOT, homeDir: home, fsImpl: impl, workflowOnly: true });
+  assert.equal(first.status, 'updated');
+  const afterFirst = files.get(target);
+  assert.ok(afterFirst.startsWith(original), '用户字节前缀必须原样保留');
+  assert.match(afterFirst, /# user comment keep\r\nmodel = "gpt-5"\r\n/u);
+  assert.match(afterFirst, /\[mcp_servers\.personal\]\r\ncommand = "keep-me"\r\n/u);
+  const managedCount = afterFirst.split('[mcp_servers.aios-workflow]').length - 1;
+  assert.equal(managedCount, 1, '只能写一个托管 workflow 表');
+
+  const second = await syncCodexHomeConfig({ rootDir: ROOT, homeDir: home, fsImpl: impl, workflowOnly: true });
+  assert.equal(second.status, 'reused');
+  assert.equal(files.get(target), afterFirst, '第二次同步必须逐字节不变');
+});

@@ -203,6 +203,7 @@ func TestSQLiteCoreContractsRankingAndUpsert(t *testing.T) {
 		{"op": "checkpoints", "options": record{"statuses": []string{"blocked"}, "query": "检索"}},
 		{"op": "checkpoints", "options": record{"query": "network"}},
 		{"op": "events", "options": record{"query": "bula absent"}},
+		{"op": "events", "options": record{"query": "the and"}},
 	})
 	same(t, rowIDs(t, filtered[0], "eventId"), []string{"e-turn"})
 	same(t, rowIDs(t, filtered[1], "checkpointId"), []string{"c-cjk"})
@@ -216,6 +217,8 @@ func TestSQLiteCoreContractsRankingAndUpsert(t *testing.T) {
 	same(t, rowIDs(t, filtered[9], "eventId"), []string{})
 	same(t, rowIDs(t, filtered[10], "checkpointId"), []string{"c-cjk"})
 	same(t, rowIDs(t, filtered[11], "checkpointId"), []string{"c-summary"})
+	// LIKE fallback ORs tokens so "bula absent" still returns "bula" matches.
+	same(t, rowIDs(t, filtered[12], "eventId"), []string{"e-ref", "e-text", "e-kind"})
 	// Verify rich telemetry JSON is preserved verbatim on read.
 	cpRow := filtered[11].([]any)[0].(map[string]any)
 	same(t, cpRow["telemetry"], map[string]any{
@@ -226,8 +229,8 @@ func TestSQLiteCoreContractsRankingAndUpsert(t *testing.T) {
 		"cost":            map[string]any{"usd": 0.25, "future": "kept"},
 		"unknown":         []any{float64(1), nil},
 	})
-	// LIKE fallback ORs tokens so "bula absent" still returns "bula" matches.
-	same(t, rowIDs(t, filtered[12], "eventId"), []string{"e-ref", "e-text", "e-kind"})
+	// Stopword-only queries with real tokens return no rows instead of the full table.
+	same(t, rowIDs(t, filtered[13], "eventId"), []string{})
 
 	// Upsert preserves immutable primary/identity fields while updating mutable fields and FTS/refs.
 	updated := event("e-text", 90, 900, "updated", "replacement only", []string{"changed"})

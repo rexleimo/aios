@@ -5,6 +5,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { AGENT_CONFIG } from './agent-config.mjs';
+import { applyHookCommand, parseJsoncValue } from '../fs/jsonc.mjs';
 
 function shellQuote(value) {
   const text = String(value || '');
@@ -134,22 +135,48 @@ export function ensureHook(workspaceRoot, agent, { dryRun = false, env = process
   const offloadCommand = agent === 'claude' ? buildOffloadCaptureCommand(cfg.cli, workspaceRoot, { env, aiosRoot }) : '';
   const commandRewriteCommand = agent === 'claude' ? buildCommandRewriteHookCommand(cfg.cli, workspaceRoot, { env, aiosRoot }) : '';
 
-  let settings = {};
-  try { settings = JSON.parse(readFileSync(hookPath, 'utf8')); } catch { /* will create */ }
+  let raw = '';
+  try { raw = readFileSync(hookPath, 'utf8'); } catch { /* will create */ }
+  if (raw.trim()) {
+    try { parseJsoncValue(raw); } catch { raw = ''; }
+  }
 
-  const hooks = settings.hooks || {};
-  const stopHooks = hooks.Stop || [];
-  const preToolUseHooks = hooks.PreToolUse || [];
-  const postToolUseHooks = hooks.PostToolUse || [];
+  const plans = [
+    {
+      eventName: 'Stop',
+      matcher: '',
+      command: hookCommand,
+      match: isSaveGuardCommand,
+      claude: agent === 'claude',
+    },
+  ];
+  if (commandRewriteCommand) {
+    plans.push({
+      eventName: 'PreToolUse',
+      matcher: 'Bash',
+      command: commandRewriteCommand,
+      match: (cmd) => String(cmd || '').includes('aios-rewrite.sh'),
+      claude: agent === 'claude',
+    });
+  }
+  if (offloadCommand) {
+    plans.push({
+      eventName: 'PostToolUse',
+      matcher: '',
+      command: offloadCommand,
+      match: (cmd) => String(cmd || '').includes('aios.mjs') && String(cmd || '').includes('internal offload capture'),
+      claude: agent === 'claude',
+    });
+  }
 
-  const hookPlan = upsertHookList(stopHooks, agent, hookCommand, isSaveGuardCommand, buildHookEntry);
-  const commandRewritePlan = commandRewriteCommand
-    ? upsertHookList(preToolUseHooks, agent, commandRewriteCommand, (cmd) => String(cmd || '').includes('aios-rewrite.sh'), buildHookEntry, 'Bash')
-    : { action: 'skip', hooks: preToolUseHooks };
-  const offloadPlan = offloadCommand
-    ? upsertHookList(postToolUseHooks, agent, offloadCommand, (cmd) => String(cmd || '').includes('internal offload capture'), buildHookEntry)
-    : { action: 'skip', hooks: postToolUseHooks };
-  const combinedAction = combineHookActions(hookPlan.action, commandRewritePlan.action, offloadPlan.action);
+  let nextText = raw;
+  const actions = [];
+  for (const spec of plans) {
+    const result = applyHookCommand(nextText, spec);
+    nextText = result.text;
+    actions.push(result.action);
+  }
+  const combinedAction = actions.includes('update') ? 'update' : actions.includes('add') ? 'add' : 'skip';
 
   if (combinedAction === 'skip') {
     return { path: hookPath, action: 'skip', reason: 'save guard, command rewrite, and offload hooks already present' };
@@ -160,12 +187,8 @@ export function ensureHook(workspaceRoot, agent, { dryRun = false, env = process
     return { path: hookPath, action, reason: `${verb} hooks: Stop=${hookCommand}${commandRewriteCommand ? `; PreToolUse=${commandRewriteCommand}` : ''}${offloadCommand ? `; PostToolUse=${offloadCommand}` : ''}` };
   }
 
-  settings.hooks = { ...hooks, Stop: hookPlan.hooks };
-  if (commandRewriteCommand) settings.hooks.PreToolUse = commandRewritePlan.hooks;
-  if (offloadCommand) settings.hooks.PostToolUse = offloadPlan.hooks;
-
   mkdirSync(dirname(hookPath), { recursive: true });
-  writeFileSync(hookPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+  writeFileSync(hookPath, nextText, 'utf8');
   return {
     path: hookPath,
     action: combinedAction === 'update' ? 'updated' : 'added',

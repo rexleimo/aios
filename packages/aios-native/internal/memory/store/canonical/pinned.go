@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 )
 
@@ -195,7 +196,11 @@ func (s *Store) WritePinned(ctx context.Context, options PinnedOptions) (string,
 	if err != nil {
 		return "", err
 	}
-	next := NormalizePinnedContent(options.Content)
+	sanitized, err := safety.SanitizeIngress(options.Content, safety.Options{AllowEmpty: true, Target: "pinned memory"})
+	if err != nil {
+		return "", err
+	}
+	next := NormalizePinnedContent(sanitized.Text)
 	err = s.locked(ctx, func() error {
 		if options.ExpectedHash != nil {
 			current, err := readText(file)
@@ -219,7 +224,11 @@ func (s *Store) AppendPinned(ctx context.Context, options PinnedOptions) (string
 	if err != nil {
 		return "", err
 	}
-	addition := trim(options.Content)
+	sanitized, err := safety.SanitizeIngress(options.Content, safety.Options{AllowEmpty: true, Target: "pinned memory"})
+	if err != nil {
+		return "", err
+	}
+	addition := trim(sanitized.Text)
 	if addition == "" {
 		return readText(file)
 	}

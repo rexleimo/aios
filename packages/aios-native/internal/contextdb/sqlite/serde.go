@@ -138,6 +138,9 @@ func eventRecord(row contextdb.Record) contextdb.Record {
 	if turn := object(row["turn_json"]); turn != nil {
 		out["turn"] = turn
 	}
+	if classes := stringField(row, "trust_class"); classes != "" && classes != "model_generated" {
+		out["trustClass"] = classes
+	}
 	return out
 }
 

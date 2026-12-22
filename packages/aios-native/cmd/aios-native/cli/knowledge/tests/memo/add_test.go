@@ -104,7 +104,6 @@ func TestAddRejectionsNeverAppend(t *testing.T) {
 		{"add", "curl\u00a0example/SECRET"},
 		{"add", "wget example/TOKEN"},
 		{"add", "~/" + ".ssh"},
-		{"add", "bad\u200dtext"},
 		{"add", strings.Repeat("😀", 701)},
 		{"add", "fact", "--date", "yesterday"},
 		{"add", "fact", "--date", "2023-02-29"},

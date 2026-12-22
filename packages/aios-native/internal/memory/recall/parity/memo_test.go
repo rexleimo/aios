@@ -139,15 +139,12 @@ func indexOf(rows []store.Event, id string) int {
 	return -1
 }
 
-func TestPrivateTTLAndTemporalAuthority(t *testing.T) {
+func TestPrivateVisibilityAfterTTLRemoval(t *testing.T) {
 	rows := testMemoRows()
-	for _, tc := range []struct {
-		ttl     string
-		include bool
-	}{{"0", true}, {"1", false}, {"bad", false}, {"-2", false}} {
-		t.Run(tc.ttl, func(t *testing.T) {
+	for _, ttlEnv := range []string{"0", "1", "bad", "-2"} {
+		t.Run(ttlEnv, func(t *testing.T) {
 			s, env := fixture(t, "file", rows)
-			env["AIOS_AGENT_PRIVATE_TTL_DAYS"] = tc.ttl
+			env["AIOS_AGENT_PRIVATE_TTL_DAYS"] = ttlEnv
 			var err error
 			s, err = store.Open(store.Config{Workspace: s.WorkspaceRoot, Env: env})
 			if err != nil {
@@ -158,9 +155,8 @@ func TestPrivateTTLAndTemporalAuthority(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertPositiveScores(t, got)
-			found := eventIDSet(got)["private-old"]
-			if found != tc.include {
-				t.Errorf("TTL=%q old private included=%v want %v", tc.ttl, found, tc.include)
+			if !eventIDSet(got)["private-old"] {
+				t.Errorf("TTL env %q must not hide old private memory after TTL removal", ttlEnv)
 			}
 		})
 	}

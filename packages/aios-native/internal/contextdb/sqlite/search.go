@@ -145,7 +145,11 @@ func (d *DB) search(ctx context.Context, table searchTable, f filters, options c
 	if limit < 9223372036854775808.0 {
 		boundLimit = int64(limit)
 	}
-	tokens := tokenize(options.Query)
+	compiled := buildFTSQuery(table.table, options.Query, nil)
+	tokens := compiled.tokens
+	if strings.TrimSpace(options.Query) != "" && len(tokens) == 0 && compiled.hadTerms {
+		return []contextdb.Record{}, nil
+	}
 	base := "SELECT " + selectColumns(table.columns, table.alias) + " FROM " + table.table + " AS " + strings.TrimSuffix(table.alias, ".")
 	order := " ORDER BY " + table.alias + "ts_epoch DESC LIMIT ?;"
 	args := append(append([]any{}, f.args...), boundLimit)
@@ -157,7 +161,10 @@ func (d *DB) search(ctx context.Context, table searchTable, f filters, options c
 		if len(f.clauses) > 0 {
 			ftsFilter = " AND " + strings.Join(f.clauses, " AND ")
 		}
-		match := strings.Join(tokens, "* OR ") + "*"
+		match := compiled.match
+		if match == "" {
+			match = strings.Join(tokens, " OR ")
+		}
 		ftsArgs := append([]any{match}, args...)
 		rows, _ = d.query(ctx, "SELECT "+selectColumns(table.columns, table.alias)+" FROM "+fts+
 			" INNER JOIN "+table.table+" AS "+strings.TrimSuffix(table.alias, ".")+" ON "+table.alias+table.id+" = "+fts+"."+table.id+

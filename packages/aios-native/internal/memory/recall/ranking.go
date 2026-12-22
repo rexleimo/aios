@@ -148,6 +148,10 @@ func (x *searcher) memoMatchesWithEntity(event store.Event, query string, entity
 }
 
 func (x *searcher) bm25(events []store.Event, tokens []string) []float64 {
+	return x.bm25Weighted(events, tokens, nil)
+}
+
+func (x *searcher) bm25Weighted(events []store.Event, tokens []string, tokenWeights []float64) []float64 {
 	scores := make([]float64, len(events))
 	if len(events) == 0 || len(tokens) == 0 {
 		return scores
@@ -185,6 +189,9 @@ func (x *searcher) bm25(events []store.Event, tokens []string) []float64 {
 			continue
 		}
 		weights[i] = math.Log(1 + (float64(len(events)-frequency)+0.5)/(float64(frequency)+0.5))
+		if tokenWeights != nil && i < len(tokenWeights) && tokenWeights[i] > 0 {
+			weights[i] *= tokenWeights[i]
+		}
 		maxScore += weights[i]
 	}
 	if maxScore <= 0 {

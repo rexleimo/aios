@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	handoffpkg "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/handoff"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/hygiene"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/sqlite"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
@@ -114,6 +115,9 @@ func mutate(ctx context.Context, data *store.Store, name string, values options)
 		if kind, ok := values["kind"].(string); ok {
 			input["kind"] = kind
 		}
+		if _, exists := input["trustChannel"]; !exists {
+			input["trustChannel"] = "cli"
+		}
 		result, err = data.AppendEvent(ctx, input)
 	case "checkpoint":
 		result, err = checkpoint(ctx, data, values)
@@ -127,6 +131,27 @@ func mutate(ctx context.Context, data *store.Store, name string, values options)
 		result, err = data.RebuildIndex(ctx)
 	case "index:sync":
 		result, err = syncIndex(ctx, data, values)
+	case "handoff:write":
+		result, err = handoffWrite(data, values)
+	case "handoff:read":
+		var session string
+		session, err = values.required("session")
+		if err == nil {
+			result, err = handoffpkg.Read(data.Root, session)
+		}
+	case "handoff:claim":
+		result, err = handoffClaim(data, values)
+	case "handoff:claim-latest":
+		result, err = handoffClaimLatest(data, values)
+	case "handoff:supersede":
+		var session, by string
+		session, err = values.required("session")
+		by = values.text("by")
+		if err == nil {
+			result, err = handoffpkg.Supersede(data.Root, session, by)
+		}
+	case "transcripts:sync":
+		result, err = transcriptsSync(ctx, data, values)
 	default:
 		return nil, false, nil
 	}

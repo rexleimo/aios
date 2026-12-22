@@ -66,6 +66,10 @@ func runQuery(ctx context.Context, data *store.Store, name string, values option
 		if err == nil {
 			result, err = query.GetEvent(ctx, data, contextdb.Record{"eventId": eventID})
 		}
+	case "transcripts:query":
+		result, err = transcriptsQuery(data, values)
+	case "transcripts:losses":
+		result, err = transcriptLosses(data)
 	default:
 		return fmt.Errorf("Unknown command: %s\n\n%s", name, usage)
 	}
@@ -113,7 +117,8 @@ func contextPack(ctx context.Context, data *store.Store, values options, output 
 	input := contextdb.Record{
 		"sessionId": sessionID, "eventLimit": values.limit("limit", 30), "outputPath": file,
 		"recallStrategy": recallStrategy, "kinds": values.csv("kinds", ","), "refs": values.csv("refs", ","),
-		"dedupeEvents": !values.enabled("no-dedupe"),
+		"dedupeEvents":       !values.enabled("no-dedupe"),
+		"includeTranscripts": values.enabled("include-transcripts"),
 	}
 	strategy := strings.ToLower(strings.TrimSpace(values.text("token-strategy")))
 	if strategy == "legacy" || strategy == "balanced" || strategy == "aggressive" {

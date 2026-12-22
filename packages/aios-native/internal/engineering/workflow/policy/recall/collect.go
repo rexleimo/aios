@@ -9,6 +9,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	handoffpkg "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/handoff"
+	contextstore "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 	p "github.com/rexleimo/aios/packages/aios-native/internal/engineering/workflow/plan"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	search "github.com/rexleimo/aios/packages/aios-native/internal/memory/recall"
@@ -17,6 +19,7 @@ import (
 
 type Request struct {
 	Root, Message, SessionID, Agent string
+	WorkspaceCwd                    string
 	Decision                        p.Value
 	DeferGraph                      bool
 }
@@ -155,6 +158,9 @@ func Collect(ctx context.Context, input Request) Result {
 		result.Graph = QueryGraph(ctx, input.Root, query)
 		lines = append(lines, graphLines(result.Graph)...)
 	}
+	if handoffBlock := claimHandoff(ctx, input); handoffBlock != "" {
+		lines = append(lines, "", handoffBlock)
+	}
 	result.Block = strings.Join(lines, "\n") + "\n"
 	if result.Hits > 0 {
 		result.Text = result.Block
@@ -166,4 +172,35 @@ func Collect(ctx context.Context, input Request) Result {
 }
 func Declaration() string {
 	return "\n## AIOS MEMORY DECLARATION\nWhen you finish, append a single trailing line declaring what this turn\nproduced, so project memory can be updated accurately. The model that wrote\nthis reply is the only one who knows the truth — do not let a fallback guess.\nFormat (exactly one block, at the very end of your reply):\n  <!--memory: verified=yes|no, useful=<eventId1,eventId2>, conclusion=<one-line takeaway> -->\n- verified=yes only when this turn produced a confirmed, durable fact\n  (e.g. a fix you ran and verified, a root cause you established).\n- useful: list the recalled eventIds above that you actually referenced. Omit if none.\n- conclusion: one line capturing the takeaway; omit if nothing durable.\n"
+}
+
+// claimHandoff follows the existing handoff injection path: a new session
+// claim-once takes ownership of the newest matching open packet. Sessions that
+// lose the CAS or find no open packet receive nothing.
+func claimHandoff(ctx context.Context, input Request) string {
+	if input.Root == "" || strings.TrimSpace(input.SessionID) == "" {
+		return ""
+	}
+	data, err := contextstore.Open(contextstore.Config{Workspace: input.Root})
+	if err != nil {
+		return ""
+	}
+	defer data.Close()
+	packet, won, err := handoffpkg.ClaimLatest(data.Root, input.SessionID, input.WorkspaceCwd)
+	if err != nil || !won {
+		return ""
+	}
+	rendered := handoffpkg.Render(packet)
+	if rendered == "" {
+		return ""
+	}
+	from := ""
+	if value, ok := packet["fromSessionId"].(string); ok {
+		from = value
+	}
+	title := "## AIOS HANDOFF"
+	if from != "" {
+		title += " from " + from
+	}
+	return title + "\n" + rendered
 }

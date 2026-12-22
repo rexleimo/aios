@@ -81,7 +81,7 @@ function seedArchiveSmoke(t) {
 function smoke(fixture) {
   const step = workflow.jobs['windows-publication'].steps.find(step => step.name === 'Smoke archives and record provenance');
   const encoded = Buffer.from(step.run, 'utf16le').toString('base64');
-  return run('pwsh', ['-NoProfile', '-EncodedCommand', encoded], fixture.root, fixture.env, 60000);
+  return run(process.platform === 'win32' ? 'powershell.exe' : 'pwsh', ['-NoProfile', '-EncodedCommand', encoded], fixture.root, fixture.env, 60000);
 }
 
 test('actual archive smoke executes both extracted binaries and hashes every publication asset', t => {

@@ -32,33 +32,6 @@ export function segmentWords(value) {
   return words;
 }
 
-/* Read-time TTL for private memories. Dream organization skips agent_private
- * rows entirely (treated as sensitive), so nothing ever expires them and they
- * accumulate forever in recall. This stopgap hides private events older than
- * the TTL from recall without deleting anything — the append-only log stays
- * intact and `--include-invalid`-style reads still see history. Set
- * AIOS_AGENT_PRIVATE_TTL_DAYS=0 to disable. */
-const AGENT_PRIVATE_TTL_DAYS = 30;
-const AGENT_PRIVATE_TTL_ENV = 'AIOS_AGENT_PRIVATE_TTL_DAYS';
-
-function agentPrivateTtlCutoff(asOf, env = process.env) {
-  const parsed = Number.parseInt(String(env[AGENT_PRIVATE_TTL_ENV] ?? ''), 10);
-  const days = Number.isFinite(parsed) && parsed >= 0 ? parsed : AGENT_PRIVATE_TTL_DAYS;
-  if (days === 0) return '';
-  const base = normalizeIsoTimestamp(asOf) || new Date().toISOString();
-  return new Date(new Date(base).getTime() - days * 24 * 60 * 60 * 1000).toISOString();
-}
-
-function applyAgentPrivateTtl(events, asOf, env = process.env) {
-  const cutoff = agentPrivateTtlCutoff(asOf, env);
-  if (!cutoff) return events;
-  return events.filter((event) => {
-    if (normalizeMemoScope(event.scope || 'project_shared') === 'project_shared') return true;
-    const ts = normalizeIsoTimestamp(event.validAt || event.ts);
-    return !ts || ts >= cutoff;
-  });
-}
-
 /* Recall is tokenizer-backed, not substring-backed. A verbatim substring test
  * only fires when the prompt repeats the memo word for word, which is why
  * natural-language recall silently returned nothing.
@@ -291,14 +264,11 @@ function filterMemoIdentity(events, { scope = '', agent = '', includeCandidates 
 
 // Temporal links are resolved across the whole space before scope filtering;
 // temporal policy itself ignores unauthorized and unpromoted candidate links.
-function selectVisibleEvents(events, { scope, agent, asOf, includeInvalid, includeCandidates, env }) {
+function selectVisibleEvents(events, { scope, agent, asOf, includeInvalid, includeCandidates }) {
   const temporal = filterTemporal(events, { asOf, includeInvalid });
-  if (includeInvalid) return filterMemoIdentity(temporal, { scope, agent, includeCandidates });
-  return applyAgentPrivateTtl(
-    filterMemoIdentity(temporal, { scope, agent, includeCandidates }),
-    asOf,
-    env,
-  );
+  // The former 30-day agent_private TTL cliff was removed after the aging
+  // shadow gate; access-weighted decay now classifies cold memories instead.
+  return filterMemoIdentity(temporal, { scope, agent, includeCandidates });
 }
 
 export async function searchMemoEvents(workspaceRoot, { storage, space = 'default', query = '', limit = 20, scope = '', agent = '', asOf = '', includeInvalid = false, includeCandidates = false, includeArchived = false, maxCharsPerMemory = Infinity, maxTotalChars = Infinity, feedbackScores = null, entityBoost = true, embedder = null, embeddingCandidates = 40 } = {}) {
@@ -339,7 +309,7 @@ export async function searchMemoEvents(workspaceRoot, { storage, space = 'defaul
   const scored = visible
     .map((event, index) => ({
       ...event,
-      matchScore: applyMemoFeedbackBoost(scoreEvent(event, query, bm25Scores[index], entityScores[index]), scores.get(event.eventId)),
+      matchScore: applyMemoFeedbackBoost(scoreEvent(event, query, bm25Scores[index], entityScores[index]), scores.get(event.eventId), { query, tokens: queryTokens }),
     }))
     .sort((a, b) => {
       const scoreCompare = Number(b.matchScore || 0) - Number(a.matchScore || 0);

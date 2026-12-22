@@ -1,0 +1,16 @@
+{
+  "accessedEvents": 0,
+  "evaluatedAt": "2026-12-21T16:11:16Z",
+  "shadow": {
+    "total": 1028,
+    "warm": 1028,
+    "cold": 0,
+    "accessCountAtLeast2Demoted": 0,
+    "pinnedDemoted": 0,
+    "handoffDemoted": 0,
+    "demotedIds": [],
+    "gatePassed": true
+  },
+  "sourceEvents": 1028,
+  "workspace": "E:\\coding\\harness-cli"
+}

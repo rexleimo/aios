@@ -5,8 +5,49 @@ import { randomUUID } from 'node:crypto';
 import { digest, recall } from './context.mjs';
 import { checkTable, verify } from './evidence.mjs';
 import { desktopTask } from './desktop.mjs';
+import { prepareAnchor } from './reanchor.mjs';
+import { normalizeHandoffPacket, renderHandoffInjection } from '../../memory/contextdb/runtime/handoff.mjs';
 
 const installation = fileURLToPath(new URL('../../../../', import.meta.url));
+
+function captureStream() {
+  return { text: '', write(chunk) { this.text += String(chunk); } };
+}
+
+function hasHandoffSessions(root) {
+  try {
+    return fs.statSync(path.join(root, '.aios', 'context-db', 'sessions')).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function claimHandoffContext(root, sessionId) {
+  if (!sessionId) return '';
+  try {
+    const { runNativeContextDbCommand } = await import('../../tooling/cli/dispatch/workflow.mjs');
+    const stdout = captureStream();
+    const stderr = captureStream();
+    const result = runNativeContextDbCommand(
+      ['handoff:claim-latest', '--receiving-session', sessionId, '--receiving-cwd', root],
+      { rootDir: installation, projectRoot: root, stdout, stderr }
+    );
+    if (result.exitCode !== 0) return '';
+    const payload = JSON.parse(stdout.text);
+    if (!payload?.claimed || !payload.packet) return '';
+    const packet = payload.packet;
+    const normalized = normalizeHandoffPacket({
+      ...packet,
+      fromSessionId: packet.fromSessionId || packet.fromAgent?.sessionId || '',
+      agentType: packet.agentType || packet.fromAgent?.agentType || 'claude-code',
+      role: packet.role || packet.fromAgent?.role || 'implementer',
+    });
+    const rendered = renderHandoffInjection(normalized).trim();
+    return rendered ? `## AIOS HANDOFF\n${rendered}` : '';
+  } catch {
+    return '';
+  }
+}
 
 function facts(evidence) {
   return ['AIOS input evidence only: ' + evidence.status,
@@ -170,8 +211,24 @@ export async function run(client, raw) {
   try {
     const event = JSON.parse(raw);
     if (event.hook_event_name === 'SessionStart') {
-      return path.isAbsolute(event.cwd || '') && fs.existsSync(path.join(event.cwd, '.aios'))
-        ? { systemMessage: 'AIOS project checks available on prompt submission.' } : {};
+      const cwd = event.cwd || '';
+      if (!path.isAbsolute(cwd) || !fs.existsSync(path.join(cwd, '.aios'))) return {};
+      if (String(event.source || '').toLowerCase() === 'compact') {
+        const base = path.join(cwd, '.aios');
+        if (fs.lstatSync(base).isSymbolicLink()) return {};
+        const anchor = await prepareAnchor(fs.realpathSync(cwd), {
+          sessionId: String(event.session_id || event.sessionId || ''),
+          client,
+          reason: 'hook-compact',
+        });
+        return {
+          hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: anchor.block },
+          systemMessage: anchor.changed
+            ? 'AIOS context anchor re-injected after compaction.'
+            : 'AIOS context anchor already current after compaction.',
+        };
+      }
+      return { systemMessage: 'AIOS project checks available on prompt submission.' };
     }
     const policy = async (root, client, payload) => {
       const { callNativeWorkflow } = await import('../../tooling/cli/dispatch/workflow.mjs');
@@ -181,7 +238,11 @@ export async function run(client, raw) {
         const answer = callNativeWorkflow('hook.claude', {
           client, stdinText: JSON.stringify({ ...payload, cwd: root }),
         }, { rootDir: root });
-        return answer.output?.hookSpecificOutput?.additionalContext;
+        const sessionId = String(payload.session_id || payload.sessionId || '');
+        const handoff = payload.hook_event_name === 'UserPromptSubmit' && hasHandoffSessions(root)
+          ? await claimHandoffContext(root, sessionId)
+          : '';
+        return [handoff, answer.output?.hookSpecificOutput?.additionalContext].filter(Boolean).join('\n');
       } catch { return 'AIOS workflow adapter unavailable.'; }
     };
     return await handle(event, client, policy);

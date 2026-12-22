@@ -131,7 +131,8 @@ func (o *Owner) RestoreDreamSnapshot(ctx context.Context, proposalID string) (an
 }
 
 func (o *Owner) AssertAutomaticMemorySafe(content string) error {
-	return safety.AssertSafe(content, safety.Options{Target: "automatic memory"})
+	_, err := safety.SanitizeIngress(content, safety.Options{Target: "automatic memory"})
+	return err
 }
 
 func text(value any) string {

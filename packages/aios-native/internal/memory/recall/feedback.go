@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -78,6 +79,16 @@ const RecallFeedbackFile = "memory-recall-feedback.jsonl"
 type Feedback struct {
 	Impressions int `json:"impressions"`
 	Useful      int `json:"useful"`
+	rows        []feedbackRow
+}
+
+type feedbackRow struct {
+	EventID   string
+	Signal    string
+	SessionID string
+	Query     string
+	QueryHash string
+	Tokens    []string
 }
 type FeedbackEntry struct {
 	Key   any
@@ -179,18 +190,23 @@ func RecordFeedback(ctx context.Context, s *store.Store, input FeedbackInput) Fe
 		return store.SliceUTF16(text, 0, n)
 	}
 	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+	queryText := clip(input.Query, 300, false)
+	queryTokens := FeedbackTokens(queryText)
+	queryHash := FeedbackQueryHash(queryText)
 	var rows strings.Builder
 	for _, id := range ids {
 		data, err := json.Marshal(struct {
-			SchemaVersion int    `json:"schemaVersion"`
-			Kind          string `json:"kind"`
-			At            string `json:"at"`
-			Signal        string `json:"signal"`
-			Query         string `json:"query"`
-			SessionID     string `json:"sessionId"`
-			Agent         string `json:"agent"`
-			EventID       string `json:"eventId"`
-		}{1, "aios.memory-recall-feedback", at, input.Signal, clip(input.Query, 300, false), clip(input.SessionID, 120, false), clip(input.Agent, 60, true), id})
+			SchemaVersion int      `json:"schemaVersion"`
+			Kind          string   `json:"kind"`
+			At            string   `json:"at"`
+			Signal        string   `json:"signal"`
+			Query         string   `json:"query"`
+			QueryHash     string   `json:"queryHash"`
+			QueryTokens   []string `json:"queryTokens"`
+			SessionID     string   `json:"sessionId"`
+			Agent         string   `json:"agent"`
+			EventID       string   `json:"eventId"`
+		}{2, "aios.memory-recall-feedback", at, input.Signal, queryText, queryHash, queryTokens, clip(input.SessionID, 120, false), clip(input.Agent, 60, true), id})
 		if err != nil {
 			return FeedbackResult{Status: "error", Reason: "write-failed"}
 		}
@@ -213,18 +229,218 @@ func ReadFeedbackScores(ctx context.Context, s *store.Store) FeedbackScores {
 	}
 	for _, raw := range rows.Events {
 		row := store.Fields(raw)
-		if row["kind"] != "aios.memory-recall-feedback" || !truthy(row["eventId"]) {
+		if row["kind"] != "aios.memory-recall-feedback" {
 			continue
 		}
-		entry := scores.Get(row["eventId"])
-		if row["signal"] == "useful" {
+		eventID := firstText(row["eventId"], row["event_id"])
+		if eventID == "" {
+			continue
+		}
+		signal := textValue(row["signal"])
+		detail := feedbackRow{
+			EventID:   eventID,
+			Signal:    signal,
+			SessionID: firstText(row["sessionId"], row["session_id"]),
+			Query:     textValue(row["query"]),
+			QueryHash: firstText(row["queryHash"], row["query_hash"]),
+			Tokens:    feedbackTokenList(row["queryTokens"], row["query_tokens"], textValue(row["query"])),
+		}
+		entry := scores.Get(eventID)
+		entry.rows = append(entry.rows, detail)
+		if signal == "useful" {
 			entry.Useful++
-		} else if row["signal"] == "impression" {
+		} else if signal == "impression" {
 			entry.Impressions++
 		}
-		scores.set(row["eventId"], entry)
+		scores.set(eventID, entry)
 	}
 	return scores
+}
+
+func textValue(v any) string {
+	if !truthy(v) {
+		return ""
+	}
+	return trim(str(v))
+}
+func firstText(values ...any) string {
+	for _, value := range values {
+		if text := textValue(value); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+const FeedbackSessionCap = 4
+
+// FeedbackQuery carries the current recall query's lexical representation.
+type FeedbackQuery struct {
+	Query  string
+	Tokens []string
+}
+
+// FeedbackQueryHash returns a stable short hash of the normalized query.
+func FeedbackQueryHash(query string) string {
+	normalized := strings.ToLower(strings.Join(strings.Fields(query), " "))
+	if normalized == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(normalized))
+	return fmt.Sprintf("%x", sum[:8])
+}
+
+// FeedbackTokens derives lightweight lexical tokens without ICU access.
+func FeedbackTokens(query string) []string {
+	lower := strings.ToLower(query)
+	seen := map[string]bool{}
+	out := []string{}
+	for _, word := range strings.FieldsFunc(lower, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' || r >= 0x4e00 && r <= 0x9fff)
+	}) {
+		runes := []rune(word)
+		if len(runes) == 0 {
+			continue
+		}
+		hasCJK := false
+		for _, r := range runes {
+			if r >= 0x4e00 && r <= 0x9fff {
+				hasCJK = true
+				break
+			}
+		}
+		if !hasCJK {
+			if len(runes) >= 2 && !seen[word] {
+				seen[word] = true
+				out = append(out, word)
+			}
+			continue
+		}
+		if len(runes) >= 2 && !seen[word] {
+			seen[word] = true
+			out = append(out, word)
+		}
+		for i := 0; i+1 < len(runes); i++ {
+			gram := string(runes[i : i+2])
+			if !seen[gram] {
+				seen[gram] = true
+				out = append(out, gram)
+			}
+		}
+	}
+	return out
+}
+
+func feedbackTokenList(raw any, snake any, query string) []string {
+	for _, value := range []any{raw, snake} {
+		switch list := value.(type) {
+		case []any:
+			out := []string{}
+			for _, item := range list {
+				if token := textValue(item); token != "" {
+					out = append(out, token)
+				}
+			}
+			if len(out) > 0 {
+				return out
+			}
+		case []string:
+			if len(list) > 0 {
+				return append([]string{}, list...)
+			}
+		}
+	}
+	if query != "" {
+		return FeedbackTokens(query)
+	}
+	return nil
+}
+
+func querySimilarity(current FeedbackQuery, row feedbackRow) float64 {
+	if len(row.Tokens) == 0 && row.Query == "" {
+		// Legacy rows predate query-scoped signals; keep them globally valid.
+		return 1
+	}
+	currentTokens := current.Tokens
+	if len(currentTokens) == 0 {
+		currentTokens = FeedbackTokens(current.Query)
+	}
+	historical := row.Tokens
+	if len(historical) == 0 {
+		historical = FeedbackTokens(row.Query)
+	}
+	if len(currentTokens) == 0 || len(historical) == 0 {
+		if strings.TrimSpace(strings.ToLower(current.Query)) == strings.TrimSpace(strings.ToLower(row.Query)) && current.Query != "" {
+			return 1
+		}
+		return 0
+	}
+	set := map[string]bool{}
+	for _, token := range historical {
+		set[token] = true
+	}
+	hits := 0
+	for _, token := range currentTokens {
+		if set[token] {
+			hits++
+		}
+	}
+	union := len(currentTokens) + len(set) - hits
+	if union == 0 {
+		return 0
+	}
+	return float64(hits) / float64(union)
+}
+
+// ApplyScore applies query-scoped signals: independent sessions are deduped
+// and capped at FeedbackSessionCap, and each signal is scaled by the lexical
+// similarity between the current query and the historical query.
+func (scores FeedbackScores) ApplyScore(base float64, eventID string, query FeedbackQuery) float64 {
+	feedback := scores.Get(eventID)
+	if len(feedback.rows) == 0 {
+		return ApplyFeedbackBoost(base, feedback)
+	}
+	if strings.TrimSpace(query.Query) == "" && len(query.Tokens) == 0 {
+		return ApplyFeedbackBoost(base, feedback)
+	}
+	usefulSessions := map[string]bool{}
+	usefulWeight := 0.0
+	usefulSessionsCount := 0
+	impressionSessions := map[string]bool{}
+	orderedUseful := []float64{}
+	for index, row := range feedback.rows {
+		similarity := querySimilarity(query, row)
+		if similarity <= 0 {
+			continue
+		}
+		session := row.SessionID
+		if session == "" {
+			session = fmt.Sprintf("legacy:%d", index)
+		}
+		if row.Signal == "useful" {
+			if usefulSessions[session] {
+				continue
+			}
+			usefulSessions[session] = true
+			orderedUseful = append(orderedUseful, similarity)
+		} else if row.Signal == "impression" {
+			impressionSessions[session] = true
+		}
+	}
+	if len(orderedUseful) > FeedbackSessionCap {
+		orderedUseful = orderedUseful[len(orderedUseful)-FeedbackSessionCap:]
+	}
+	for _, similarity := range orderedUseful {
+		usefulWeight += similarity
+		usefulSessionsCount++
+	}
+	if usefulSessionsCount > 0 {
+		base += math.Min(usefulWeight*1.5, 4.5)
+	}
+	if len(impressionSessions) >= 5 && usefulSessionsCount == 0 {
+		base *= 0.6
+	}
+	return base
 }
 func ApplyFeedbackBoost(base float64, feedback Feedback) float64 {
 	if feedback.Useful > 0 {
@@ -262,14 +478,7 @@ func NewHashLexical(dims any, icuDirectory string) *HashLexical {
 	return &HashLexical{int(n), icuDirectory}
 }
 func ResolveEmbedder(raw, icuDirectory string) (Embedder, error) {
-	value := rootLower(trim(raw))
-	switch value {
-	case "", "off", "none":
-		return nil, nil
-	case HashLexicalEmbedder:
-		return NewHashLexical(256, icuDirectory), nil
-	}
-	return nil, fmt.Errorf("%s must be \"%s\" or unset (got \"%s\")", EmbedderEnv, HashLexicalEmbedder, value)
+	return ResolveEmbedderWithEnv(raw, icuDirectory, os.Getenv)
 }
 func (e *HashLexical) EmbedText(ctx context.Context, text string) (Vector, error) {
 	u, err := icu.NewWithDirectory(e.ICUDirectory)

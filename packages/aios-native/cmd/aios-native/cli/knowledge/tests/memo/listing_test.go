@@ -77,7 +77,8 @@ func TestListNewestWithoutRankingAndVisibilityFilters(t *testing.T) {
 			}
 
 			agentList := h.mustRun("list", "--agent", "agent-a")
-			if !strings.Contains(agentList.Out, "(owner)") || !strings.Contains(agentList.Out, "(new)") || strings.Contains(agentList.Out, "(foreign)") || strings.Contains(agentList.Out, "(expired)") {
+			// v10.4 removed the 30-day agent_private TTL; aged rows remain visible.
+			if !strings.Contains(agentList.Out, "(owner)") || !strings.Contains(agentList.Out, "(new)") || !strings.Contains(agentList.Out, "(expired)") || strings.Contains(agentList.Out, "(foreign)") {
 				t.Fatalf("unexpected --agent output: %+v", agentList)
 			}
 

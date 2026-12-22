@@ -11,7 +11,8 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { planServerEdits } from '../../../lib/clients/mcp/server-writer.mjs';
-import { insertEntry } from '../../../lib/clients/mcp/formats/json-editor.mjs';
+import { insertEntry, removeEntry } from '../../../lib/clients/mcp/formats/json-editor.mjs';
+import { parseJsoncValue } from '../../../lib/environment/fs/jsonc.mjs';
 import { insertTomlEntry, readTomlEntries, removeTomlEntry, replaceTomlEntry } from '../../../lib/clients/mcp/formats/toml-editor.mjs';
 import {
   injectCrgIntoClientTarget,
@@ -128,4 +129,41 @@ test('TOML：对象值写成一级子表，读回并进父条目，替换/删除
   const removed = removeTomlEntry(replaced.text, ['mcp_servers'], 'probe');
   assert.equal(removed.text, original, '删掉自己装的条目后必须逐字节回到原样');
   assert.match(removed.text, /\[mcp_servers\.theirs\.env\]/u, '别人的子表不许被带走');
+});
+
+test('JSONC：插入/替换/删除保留注释、尾逗号与未托管字节', () => {
+  const original = [
+    '{',
+    '  // root comment stays',
+    '  "mcpServers": {',
+    '    /* existing server */',
+    '    "theirs": { "command": "node", "args": ["/t.js"] },',
+    '  },',
+    '  "theme": "dark",',
+    '}',
+    '',
+  ].join('\n');
+  const inserted = insertEntry(original, ['mcpServers'], 'probe', { command: 'node', args: ['/p.js'] }).text;
+  assert.match(inserted, /\/\/ root comment stays/u);
+  assert.match(inserted, /\/\* existing server \*\//u);
+  assert.match(inserted, /"theme": "dark",/u);
+  assert.doesNotThrow(() => parseJsoncValue(inserted), '插入后必须是合法 JSONC');
+  assert.deepEqual(parseJsoncValue(inserted).mcpServers.theirs, { command: 'node', args: ['/t.js'] });
+  assert.deepEqual(parseJsoncValue(inserted).mcpServers.probe, { command: 'node', args: ['/p.js'] });
+
+  const replaced = insertEntry(inserted, ['mcpServers'], 'probe', { command: 'node', args: ['/p2.js'] }).text;
+  assert.match(replaced, /\/\/ root comment stays/u);
+  assert.match(replaced, /\/\* existing server \*\//u);
+  assert.deepEqual(parseJsoncValue(replaced).mcpServers.probe, { command: 'node', args: ['/p2.js'] });
+
+  const removed = removeEntry(replaced, ['mcpServers'], 'probe').text;
+  assert.equal(removed, original, '删掉自己装的条目后必须逐字节回到原样');
+});
+
+test('JSONC：删除最后一个条目不会把 URL 字符串内的 // 当成注释残留', () => {
+  const original = '{\n  "mcpServers": {\n    "remote": { "url": "https://example.com/mcp" }\n  }\n}\n';
+  const result = removeEntry(original, ['mcpServers'], 'remote');
+  assert.equal(result.changed, true);
+  assert.doesNotMatch(result.text, /example\.com/u);
+  assert.deepEqual(parseJsoncValue(result.text), { mcpServers: {} });
 });

@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
+	handoffpkg "github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/handoff"
+	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/application/transcripts"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/query/value"
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb/store"
 )
@@ -138,6 +140,13 @@ func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	recentTranscripts := ""
+	if value.Truth(input["includeTranscripts"]) {
+		recentTranscripts, err = transcripts.Block(transcripts.DerivedRoot(s.WorkspaceRoot), transcripts.QueryOptions{SessionID: session, Limit: 20}, 4000)
+		if err != nil {
+			return Output{}, err
+		}
+	}
 	lines := []value.Text{}
 	add := func(parts ...any) {
 		for _, part := range parts {
@@ -148,7 +157,50 @@ func Build(ctx context.Context, s *store.Store, input R) (Output, error) {
 	for _, pair := range [][2]string{{"sessionId", "Session"}, {"agent", "Agent"}, {"project", "Project"}, {"goal", "Goal"}, {"status", "Status"}} {
 		add("- " + pair[1] + ": " + value.String(value.Field(meta, pair[0])))
 	}
-	add("- Event Filters: kinds="+kindLabel+" refs="+refLabel, window, "", "## Session Summary", value.Units(string(summary)).Trim(), "", "## Continuity", continuityBlock(s, paths.ContinuityJSON), "", "## Latest Checkpoint", checkpointBlock(cp, l), "", "## Related Checkpoints", relatedBlock, "", "## Event Log", eventBlock(selected, session), "", "## Offload References", offload, "")
+	continuity := continuityBlock(s, paths.ContinuityJSON)
+	pinnedEntries := workspacePinnedEntries(s)
+	handoff := handoffBlock(s, paths.Dir, session)
+	if handoff == "" {
+		if claimed, won, claimErr := handoffpkg.ClaimLatest(s.Root, session, s.WorkspaceRoot); claimErr == nil && won {
+			handoff = handoffpkg.Render(claimed)
+		}
+	}
+	tierItems := []TierItem{}
+	for i, entry := range pinnedEntries {
+		tierItems = append(tierItems, TierItem{ID: fmt.Sprintf("pinned-%d", i+1), Kind: TierPinned, Body: entry})
+	}
+	continuityIndex, handoffIndex := -1, -1
+	if continuity != "No continuity summary yet." {
+		continuityIndex = len(tierItems)
+		tierItems = append(tierItems, TierItem{ID: "continuity", Kind: TierContinuity, Body: continuity})
+	}
+	if handoff != "" {
+		handoffIndex = len(tierItems)
+		tierItems = append(tierItems, TierItem{ID: "handoff", Kind: TierHandoff, Body: handoff})
+	}
+	allocs := AllocateTiers(tierItems, tierBudgetBytes(budget))
+	pinnedLines := []string{}
+	for i := range pinnedEntries {
+		pinnedLines = append(pinnedLines, renderTieredBlock(allocs[i]))
+	}
+	if continuityIndex >= 0 && allocs[continuityIndex].Level != LevelL2 {
+		continuity = allocs[continuityIndex].Text
+	}
+	if handoffIndex >= 0 && allocs[handoffIndex].Level != LevelL2 {
+		handoff = allocs[handoffIndex].Text
+	}
+	add("- Event Filters: kinds="+kindLabel+" refs="+refLabel, window, "", "## Session Summary", value.Units(string(summary)).Trim(), "", "## Continuity", continuity)
+	if len(pinnedLines) > 0 {
+		add("", "## Pinned Rules", strings.Join(pinnedLines, "\n"))
+	}
+	if handoff != "" {
+		add("", "## Handoff", handoff)
+	}
+	add("", "## Latest Checkpoint", checkpointBlock(cp, l), "", "## Related Checkpoints", relatedBlock, "", "## Event Log", eventBlock(selected, session))
+	if recentTranscripts != "" {
+		add("", "## Recent Transcripts", recentTranscripts)
+	}
+	add("", "## Offload References", offload, "")
 	markdown := value.Lines(lines)
 	output := Output{Markdown: markdown.String(), MarkdownUTF16: markdown}
 	if l.Err() != nil {

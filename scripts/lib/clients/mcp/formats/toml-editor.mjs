@@ -84,7 +84,7 @@ function isHeader(line) {
 function splitLines(raw) {
   const hasCrlf = raw.includes('\r\n');
   const hasBareLf = raw.replace(/\r\n/gu, '').includes('\n');
-  if (hasCrlf && hasBareLf) return { mixed: true, eol: '\n', lines: [] };
+  if (hasCrlf && hasBareLf) return { mixed: true, eol: hasCrlf ? '\r\n' : '\n', lines: raw.split(/\r?\n/u) };
   return { mixed: false, eol: hasCrlf ? '\r\n' : '\n', lines: raw.split(/\r?\n/u) };
 }
 

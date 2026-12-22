@@ -14,6 +14,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/extraction"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/trust"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -281,7 +282,13 @@ func normalizeRow(raw any, storage string) (Event, error) {
 		valid = NormalizeISO(ts)
 	}
 	e := Event{"schemaVersion": version, "eventId": defaultText(row["eventId"], ""), "storage": defaultText(row["storage"], storage), "space": space, "spaceKey": firstTruthy(row["spaceKey"], SanitizeSpace(space)), "ts": ts,
-		"role": defaultText(row["role"], "user"), "kind": defaultText(row["kind"], "memo"), "text": defaultText(row["text"], ""), "refs": uniqueStrings(row["refs"], true), "scope": scope, "agent": NormalizeAgent(str(firstTruthy(row["agent"], row["agentNamespace"]))), "claimStatus": claimStatus(row["claimStatus"], provenance), "provenance": provenance, "validAt": valid, "supersedes": uniqueStrings(row["supersedes"], false)}
+		"role": defaultText(row["role"], "user"), "kind": defaultText(row["kind"], "memo"), "text": defaultText(row["text"], ""), "refs": uniqueStrings(row["refs"], true), "scope": scope, "agent": NormalizeAgent(str(firstTruthy(row["agent"], row["agentNamespace"]))), "claimStatus": claimStatus(row["claimStatus"], provenance), "trustClass": string(trust.Normalize(str(firstTruthy(row["trustClass"], row["trust_class"], "")))), "provenance": provenance, "validAt": valid, "supersedes": uniqueStrings(row["supersedes"], false)}
+	if redactions := normalizeRedactions(firstTruthy(row["redactions"], row["redactions_json"])); len(redactions) > 0 {
+		e["redactions"] = redactions
+	}
+	if patches := uniqueStrings(row["patchOf"], false); len(patches) > 0 {
+		e["patchOf"] = patches
+	}
 	if _, ok := number(row["seq"]); ok {
 		e["seq"] = row["seq"]
 	}

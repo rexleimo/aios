@@ -39,7 +39,7 @@ func GetEvent(ctx context.Context, s *store.Store, input R) (R, error) {
 	}
 	var event R
 	if indexed != nil {
-		event = value.Pick(indexed, "seq", "ts", "role", "kind", "text", "refs")
+		event = value.Pick(indexed, "seq", "ts", "role", "kind", "text", "refs", "trustClass")
 		if value.Truth(indexed["turn"]) {
 			event["turn"] = indexed["turn"]
 		}

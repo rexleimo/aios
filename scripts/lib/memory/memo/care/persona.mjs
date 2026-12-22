@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { ensureParentDir, readTextIfExists, writeText } from '../../../foundation/platform/fs.mjs';
-import { assertWorkspaceMemoryContentSafe, scanWorkspaceMemoryContent } from './safety.mjs';
+import { sanitizeWorkspaceMemoryContent, scanWorkspaceMemoryContent } from './safety.mjs';
 
 const LAYER_NAMES = {
   persona: 'persona',
@@ -181,16 +181,22 @@ export function writePersonaLayer(
     throw error;
   }
 
-  assertWorkspaceMemoryContentSafe(input, {
+  const sanitized = sanitizeWorkspaceMemoryContent(input, {
     allowEmpty: false,
     target: resolveLayerTargetLabel(normalizedLayer),
   });
+  if (!sanitized.ok) {
+    const error = new Error(`Blocked unsafe ${resolveLayerTargetLabel(normalizedLayer)}: ${sanitized.reason} (${sanitized.id})`);
+    error.code = 'AIOS_MEMO_UNSAFE_CONTENT';
+    throw error;
+  }
+  const cleanInput = String(sanitized.text ?? input).trim();
 
   const filePath = resolveLayerPath(normalizedLayer, env);
   const existing = readTextIfExists(filePath).trimEnd();
   const next = action === 'set'
-    ? input
-    : (existing ? `${existing}\n\n${input}` : input);
+    ? cleanInput
+    : (existing ? `${existing}\n\n${cleanInput}` : cleanInput);
 
   const maxChars = resolveLayerMaxChars(normalizedLayer, env);
   if (next.length > maxChars) {
@@ -208,6 +214,7 @@ export function writePersonaLayer(
     length: next.length,
     maxChars,
     mode: action,
+    redactions: sanitized.redactions,
   };
 }
 

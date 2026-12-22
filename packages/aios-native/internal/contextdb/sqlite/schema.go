@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS events (
  ts TEXT NOT NULL, ts_epoch INTEGER NOT NULL, project TEXT NOT NULL, agent TEXT NOT NULL,
  role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, refs_json TEXT NOT NULL,
  refs_flat TEXT NOT NULL, turn_json TEXT, text_hash TEXT NOT NULL, signature_hash TEXT NOT NULL,
+ trust_class TEXT NOT NULL DEFAULT 'model_generated',
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), UNIQUE(session_id, seq)
 );
 CREATE TABLE IF NOT EXISTS event_refs (
@@ -96,7 +97,7 @@ func (d *DB) migrateColumns(ctx context.Context, table string) error {
 	if err != nil {
 		return err
 	}
-	migrations := [][2]string{{"turn_json", "TEXT"}}
+	migrations := [][2]string{{"turn_json", "TEXT"}, {"trust_class", "TEXT NOT NULL DEFAULT 'model_generated'"}}
 	if table == "checkpoints" {
 		migrations = [][2]string{{"verification_result", "TEXT"}, {"retry_count", "INTEGER"},
 			{"failure_category", "TEXT"}, {"elapsed_ms", "INTEGER"}, {"cost_json", "TEXT"}, {"telemetry_json", "TEXT"}}

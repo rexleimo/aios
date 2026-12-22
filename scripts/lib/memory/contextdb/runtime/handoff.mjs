@@ -113,9 +113,17 @@ export function normalizeHandoffPacket(input = {}) {
     assumptions: normalizeStringArray(input.assumptions),
     updatedAt: normalizeText(input.updatedAt, new Date().toISOString()),
   };
-  if (!hasLineage) return packet;
+  const claim = {};
+  const claimStatus = normalizeText(input.claimStatus, '');
+  if (['open', 'claimed', 'superseded'].includes(claimStatus)) claim.claimStatus = claimStatus;
+  for (const key of ['claimedBy', 'claimedAt', 'receivingCwd', 'supersededBy', 'supersededAt']) {
+    const value = normalizeText(input[key], '');
+    if (value) claim[key] = value;
+  }
+  if (!hasLineage) return { ...packet, ...claim };
   return {
     ...packet,
+    ...claim,
     baseRevision,
     contextRevision,
     packetRef,
@@ -130,6 +138,7 @@ export async function writeHandoffPacket(workspaceRoot, sessionId, packet) {
     fromSessionId: packet.fromSessionId || sessionId,
     agentType: packet.agentType || packet.fromAgent?.agentType || '',
     role: packet.role || packet.fromAgent?.role || '',
+    receivingCwd: packet.receivingCwd || path.resolve(workspaceRoot || process.cwd()),
   });
   const dir = sessionDir(workspaceRoot, sessionId);
   const filePath = path.join(dir, 'handoff.json');
@@ -144,7 +153,19 @@ export async function readHandoffPacket(workspaceRoot, sessionId) {
   const filePath = path.join(dir, 'handoff.json');
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return normalizeHandoffPacket(JSON.parse(raw));
+    const input = JSON.parse(raw);
+    try {
+      return normalizeHandoffPacket(input);
+    } catch {
+      // Native CLI packets may omit JS-required agentType/role. Preserve them
+      // read-only with neutral defaults instead of dropping the handoff.
+      return normalizeHandoffPacket({
+        ...input,
+        fromSessionId: input.fromSessionId || input.fromAgent?.sessionId || normalizedSessionId,
+        agentType: input.agentType || input.fromAgent?.agentType || 'claude-code',
+        role: input.role || input.fromAgent?.role || 'implementer',
+      });
+    }
   } catch {
     return null;
   }

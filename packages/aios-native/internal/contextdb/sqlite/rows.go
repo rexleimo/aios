@@ -8,6 +8,11 @@ import (
 	"github.com/rexleimo/aios/packages/aios-native/internal/contextdb"
 )
 
+func stringFieldValue(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
 const eventColumns = "event_id session_id seq ts ts_epoch project agent role kind text refs_json turn_json text_hash signature_hash"
 const checkpointColumns = "checkpoint_id session_id seq ts ts_epoch project agent status summary next_actions_json artifacts_json verification_result retry_count failure_category elapsed_ms cost_json telemetry_json"
 
@@ -85,12 +90,17 @@ func (d *DB) UpsertEvent(ctx context.Context, row contextdb.Record) error {
 	if err != nil {
 		return err
 	}
-	_, err = d.exec(ctx, `INSERT INTO events (`+selectColumns(eventColumns, "")+`, refs_flat)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	trustClass := trim(stringFieldValue(row["trustClass"]))
+	if trustClass == "" {
+		trustClass = "model_generated"
+	}
+	_, err = d.exec(ctx, `INSERT INTO events (`+selectColumns(eventColumns, "")+`, trust_class, refs_flat)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
  ON CONFLICT(event_id) DO UPDATE SET ts=excluded.ts, ts_epoch=excluded.ts_epoch, project=excluded.project,
  agent=excluded.agent, role=excluded.role, kind=excluded.kind, text=excluded.text, refs_json=excluded.refs_json,
- refs_flat=excluded.refs_flat, turn_json=excluded.turn_json, text_hash=excluded.text_hash, signature_hash=excluded.signature_hash;`,
-		row["eventId"], row["sessionId"], row["seq"], row["ts"], row["tsEpoch"], row["project"], row["agent"], row["role"], row["kind"], row["text"], refsJSON, turn, row["textHash"], row["signatureHash"], flat)
+ refs_flat=excluded.refs_flat, turn_json=excluded.turn_json, text_hash=excluded.text_hash, signature_hash=excluded.signature_hash,
+ trust_class=excluded.trust_class;`,
+		row["eventId"], row["sessionId"], row["seq"], row["ts"], row["tsEpoch"], row["project"], row["agent"], row["role"], row["kind"], row["text"], refsJSON, turn, row["textHash"], row["signatureHash"], trustClass, flat)
 	if err != nil {
 		return err
 	}
@@ -174,7 +184,7 @@ func (d *DB) EventByID(ctx context.Context, id string) (contextdb.Record, error)
 	if err := d.ensure(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := d.query(ctx, "SELECT "+selectColumns(eventColumns, "")+" FROM events WHERE event_id = ?;", id)
+	rows, err := d.query(ctx, "SELECT "+selectColumns(eventColumns, "")+", trust_class FROM events WHERE event_id = ?;", id)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

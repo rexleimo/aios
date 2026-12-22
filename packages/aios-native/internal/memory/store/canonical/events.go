@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/safety"
+	"github.com/rexleimo/aios/packages/aios-native/internal/memory/care/trust"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/files"
 )
@@ -67,6 +69,11 @@ func (s *Store) Append(ctx context.Context, options map[string]any) (Event, erro
 	if content == "" {
 		return nil, fmt.Errorf("memo text is required")
 	}
+	sanitized, err := safety.SanitizeIngress(content, safety.Options{Target: "memo content"})
+	if err != nil {
+		return nil, err
+	}
+	content = sanitized.Text
 	var result Event
 	err = s.lockedWithOptions(ctx, options["lockOptions"], func() error {
 		space := NormalizeSpace(str(firstTruthy(options["space"], "default")))
@@ -80,12 +87,48 @@ func (s *Store) Append(ctx context.Context, options map[string]any) (Event, erro
 		allowed := requested
 		denied := []Event{}
 		promotion := text(firstTruthy(options["promotionOf"], ""))
-		if len(requested) > 0 {
-			events, err := s.Collect(ctx, storage, space)
+		patchTargets := uniqueStrings(options["patchOf"], false)
+		if value := text(options["patchOf"]); value != "" && len(patchTargets) == 0 {
+			patchTargets = []string{value}
+		}
+		evidenceRef := text(firstTruthy(options["evidenceRef"], ""))
+		needsEvents := len(requested) > 0 || promotion != "" || len(patchTargets) > 0 || evidenceRef != ""
+		events := []Event{}
+		if needsEvents {
+			events, err = s.Collect(ctx, storage, space)
 			if err != nil {
 				return err
 			}
+		}
+		if len(requested) > 0 {
 			allowed, denied = partitionSupersedes(Event{"space": space, "spaceKey": safe, "scope": scope, "agent": agent, "claimStatus": status, "promotionOf": promotion, "supersedes": requested}, events)
+		}
+		channel := text(firstTruthy(options["trustChannel"], options["channel"], ""))
+		assigned := trust.Resolve(channel, text(options["trustClass"]))
+		propagated := []trust.TrustClass{assigned}
+		byID := map[string]Event{}
+		for _, event := range events {
+			byID[text(event["eventId"])] = event
+		}
+		inheritIDs := append([]string{}, allowed...)
+		if promotion != "" {
+			inheritIDs = append(inheritIDs, promotion)
+		}
+		inheritIDs = append(inheritIDs, patchTargets...)
+		if evidenceRef != "" {
+			if _, ok := byID[evidenceRef]; ok {
+				inheritIDs = append(inheritIDs, evidenceRef)
+			}
+		}
+		seenInherit := map[string]bool{}
+		for _, id := range inheritIDs {
+			if id == "" || seenInherit[id] {
+				continue
+			}
+			seenInherit[id] = true
+			if target, ok := byID[id]; ok {
+				propagated = append(propagated, trust.Normalize(text(target["trustClass"])))
+			}
 		}
 		seq, err := s.nextSeq(ctx, storage, safe)
 		if err != nil {
@@ -95,7 +138,15 @@ func (s *Store) Append(ctx context.Context, options map[string]any) (Event, erro
 		for k, v := range options {
 			fields[k] = v
 		}
+		fields["text"] = content
+		fields["trustClass"] = string(trust.LeastTrusted(propagated...))
+		if len(sanitized.Redactions) > 0 {
+			fields["redactions"] = sanitized.Redactions
+		}
 		fields["seq"], fields["supersedes"], fields["supersedeDenied"] = seq, allowed, denied
+		if len(patchTargets) > 0 {
+			fields["patchOf"] = patchTargets
+		}
 		e, err := constructEvent(storage, fields, authoredEvent)
 		if err != nil {
 			return err
@@ -252,44 +303,6 @@ func (s *Store) readEvents(ctx context.Context, options ReadOptions, sourceValue
 		view.Events = append(view.Events, event)
 	}
 	return view, nil
-}
-
-// Struct field order is the source constructor's JSON order, not a new encoder.
-func storedDocument(e Event) any {
-	provenance := ProvenanceDocument(e["provenance"])
-	legacy := e["legacy"]
-	if fields, ok := legacy.(Event); ok && len(fields) == 2 && fields["sessionId"] != nil && fields["seq"] != nil {
-		legacy = struct {
-			SessionID any `json:"sessionId"`
-			Seq       any `json:"seq"`
-		}{fields["sessionId"], fields["seq"]}
-	}
-	return struct {
-		SchemaVersion   any `json:"schemaVersion"`
-		EventID         any `json:"eventId"`
-		Storage         any `json:"storage"`
-		Space           any `json:"space"`
-		SpaceKey        any `json:"spaceKey"`
-		Seq             any `json:"seq"`
-		TS              any `json:"ts"`
-		Role            any `json:"role"`
-		Kind            any `json:"kind"`
-		Text            any `json:"text"`
-		Refs            any `json:"refs"`
-		Scope           any `json:"scope"`
-		Agent           any `json:"agent"`
-		ClaimStatus     any `json:"claimStatus"`
-		Provenance      any `json:"provenance"`
-		Entities        any `json:"entities,omitempty"`
-		Confidence      any `json:"confidence,omitempty"`
-		EvidenceRef     any `json:"evidenceRef,omitempty"`
-		PromotionOf     any `json:"promotionOf,omitempty"`
-		ValidAt         any `json:"validAt"`
-		Supersedes      any `json:"supersedes,omitempty"`
-		SupersedeDenied any `json:"supersedeDenied,omitempty"`
-		Turn            any `json:"turn,omitempty"`
-		Legacy          any `json:"legacy,omitempty"`
-	}{e["schemaVersion"], e["eventId"], e["storage"], e["space"], e["spaceKey"], e["seq"], e["ts"], e["role"], e["kind"], e["text"], e["refs"], e["scope"], e["agent"], e["claimStatus"], provenance, e["entities"], e["confidence"], e["evidenceRef"], e["promotionOf"], e["validAt"], e["supersedes"], e["supersedeDenied"], e["turn"], legacy}
 }
 
 // WriteStoredEvents reconstructs ordered, already-governed rows without authored

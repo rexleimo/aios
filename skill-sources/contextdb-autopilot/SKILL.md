@@ -92,6 +92,10 @@ scripts/ctx-agent.sh \
 - Handoff artifact: `.aios/context-db/sessions/<session_id>/handoff.json`
 - Manual report export, when requested: `.aios/context-db/exports/<session_id>-context.md`
 
+## Compaction re-anchor
+
+After compaction, explicitly re-anchor workspace context with `aios context reload` (optional `--session <id>`, `--client <id>`, `--workspace <path>`, `--text`). The command reads only scoped handoff/transcript/checkpoint state for the receiving session; it does not reintroduce automatic prompt injection.
+
 ## Retrieval Workflow
 
 When retrieving from ContextDB, run search first and then inspect the timeline only for the matching session. Search finds relevant events by keyword; timeline provides chronological context that explains when and why those events occurred.

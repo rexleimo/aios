@@ -1,29 +1,22 @@
 package recall
 
 import (
+	"context"
 	"encoding/json"
-	"fmt"
-	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/application/dream"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/icu"
 	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store"
-	"github.com/rexleimo/aios/packages/aios-native/internal/memory/store/dates"
 )
 
 func isUnspacedScript(r rune) bool {
 	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
 }
-
-var decimalPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
 
 const DefaultSupersedeThreshold = 0.82
 const DefaultHintThreshold = 0.7
@@ -221,8 +214,9 @@ func FindSupersedeCandidates(events []store.Event, text string, options HintOpti
 
 func (x *searcher) scope(value string) (string, error) { return store.NormalizeScope(value) }
 
-// Temporal authority remains in Store. Retrieval applies identity and private TTL
-// after that whole-space fold, preserving includeInvalid's TTL bypass.
+// Temporal authority remains in Store. Retrieval applies identity after that
+// whole-space fold. The former 30-day private TTL cliff was removed after the
+// aging shadow gate (docs/reports/2026-12-21-memory-aging-shadow.md).
 func (x *searcher) visible(events []store.Event, options Options) ([]store.Event, error) {
 	requested := ""
 	if options.Scope != "" {
@@ -233,25 +227,6 @@ func (x *searcher) visible(events []store.Event, options Options) ([]store.Event
 		}
 	}
 	rows := store.FilterTemporal(events, options.AsOf, options.IncludeInvalid)
-	days := float64(30)
-	if prefix := decimalPrefix.FindString(trim(x.s.LookupEnv("AIOS_AGENT_PRIVATE_TTL_DAYS"))); prefix != "" {
-		if parsed, err := strconv.ParseFloat(prefix, 64); err == nil && !math.IsInf(parsed, 0) && parsed >= 0 {
-			days = parsed
-		}
-	}
-	cutoff := ""
-	if !options.IncludeInvalid && days != 0 {
-		at := store.NormalizeISO(options.AsOf)
-		if at == "" {
-			at = store.FormatISO(time.Now())
-		}
-		base, _ := dates.Parse(at)
-		millis := float64(base.UnixMilli()) - days*86400000
-		if math.IsInf(millis, 0) || math.IsNaN(millis) || math.Abs(millis) > 8640000000000000 {
-			return nil, fmt.Errorf("Invalid time value")
-		}
-		cutoff = store.FormatISO(time.UnixMilli(int64(millis)))
-	}
 	visible := []store.Event{}
 	agent := store.NormalizeAgent(options.Agent)
 	for _, row := range rows {
@@ -271,15 +246,28 @@ func (x *searcher) visible(events []store.Event, options Options) ([]store.Event
 		if scope != "project_shared" && (agent == "" || store.NormalizeAgent(str(row["agent"])) != agent) {
 			continue
 		}
-		if cutoff != "" && scope != "project_shared" {
-			at := store.NormalizeISO(fallback(str(row["validAt"]), str(row["ts"])))
-			if at != "" && at < cutoff {
-				continue
-			}
-		}
 		visible = append(visible, row)
 	}
 	return visible, nil
+}
+
+// ArchivedEventIDs exposes the canonical Dream archive visibility used by
+// recall so maintenance commands can skip archived events consistently.
+func ArchivedEventIDs(ctx context.Context, s *store.Store) (map[string]bool, error) {
+	u, err := icu.NewWithDirectory(s.LookupEnv("AIOS_ICU_LIBRARY_DIR"))
+	if err != nil {
+		return nil, err
+	}
+	defer u.Close()
+	x := &searcher{ctx: ctx, s: s, u: u}
+	ids, err := x.archived()
+	if err != nil {
+		return nil, err
+	}
+	if err := u.Err(); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 // Canonical proposals and ALLOW receipts own visibility. The derived cache uses

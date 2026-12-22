@@ -384,3 +384,35 @@
 **定义**：宣传片制作顺序强制为「先定口播文案/中英字幕稿 → 生成剪映真实配音音频 → `ffprobe` 实测每句真实时长并生成精确 `.srt` → 再按实测时长锁定 `timeline` 帧区间、剪辑节奏与 Remotion 画面」，不再用字速估算公式反推镜头时长（`docs/adr/0019-aios-promo-video-bot-vision-and-audio-first-pipeline.md`）。
 
 **为什么**：旧版 `video/` 靠 4.5 字/秒估算窗口再后期对齐剪映配音，容易在换音色或节奏变化时出现窗口过紧或留白漂移；以实测音频为时间轴单一真源后，音画同步与 `.srt` 时间戳一次对齐，消除二次返工。
+
+## Memory & ContextDB v10.2–v10.5
+
+### TrustClass（不可变来源信任等级）
+
+**定义**：写入时按通道固定映射并入库即不可变的严格偏序 `tool_result < model_generated < operator_authored`。CLI/操作者直接写入 = `operator_authored`；MCP `memory_write`、automatic memory、Dream = `model_generated`；工具输出 = `tool_result`。调用方不可自报高等级；`supersede` 与 Dream 汇总强制 `least_trusted` 传播，无引用 patch 继承旧值；历史行缺省 `model_generated`。检索降权系数 `0.85` 只有经 LongMemEval-S A/B 达标（hit@5 不降、recall-all@5 +≥1pp、无分段退化、p95 增幅 ≤10%）才默认开启。
+
+**为什么**：防止低信任来源经改写、汇总“洗白”为高信任记忆，同时把排序默认值交给评测证据而非直觉（ADR 0021）。
+
+### SanitizeIngress（单一 Go 入库脱敏入口）
+
+**定义**：覆盖 Memo（MCP write/checkpoint、CLI add、automatic、Dream）与 ContextDB 全部写入通道的 Go 单一入口。控制/零宽字符在不匹配真实威胁时静默剥离（修复 `safety.go` 对 `\u200d` ZWJ emoji 的误杀）；凭据类（完整及截断无尾行 PEM/PGP 私钥、JWT、API key、URL 凭据、`KEY=value`）替换为 `[REDACTED:<kind>]` 后入库，并 additive 返回/记录 `redactions: [{kind, count}]`；prompt-injection 类继续以 `AIOS_MEMO_UNSAFE_CONTENT` 拒绝；JS 仅薄转发。
+
+**为什么**：原 `safety.go` 对隐形字符与凭据一律拒绝，正常复合 emoji 被误杀，且入库内容可能夹带明文密钥；脱敏后入库保留信息价值同时不回传原文（ADR 0021）。
+
+### 覆盖优先 L0/L1/L2 分层预算
+
+**定义**：Packet 对 `pinned`/`continuity`/`handoff` 区块两阶段分配：第一轮每条保 `L0` 覆盖，第二轮按剩余预算加深。`L2` = 完整原文；`L1` = 压缩正文（复用 `packet/compression.go`，约 1KB）；`L0` = 首行/标题 + 高信号事实 tokens（≤256B）；`128B` slack，L2 放不下回退 L1，禁止半截腰斩。
+
+**为什么**：避免单条超长规则挤爆启动上下文，同时保证其余条目至少以 L0 露出（路线图 v10.4）。
+
+### Claim-Once Handoff（单次认领血缘交接）
+
+**定义**：在现有 `schemaVersion: 3` 血缘校验基础上加入 `open → claimed → superseded` 状态机；新会话在 handoff 读取/注入路径发现 `open` 且 `receiving_cwd` 匹配时以文件锁 CAS 置 `claimed` 并注入，后续会话不再重复注入；另提供显式 CLI 用于手动/测试/重放。
+
+**为什么**：过期 handoff 重复注入会污染新会话上下文；原子认领保证并发会话只有一个接收者（路线图 v10.5）。
+
+### 本地会话投影
+
+**定义**：只读增量解析 Claude Code `.jsonl`、Codex `.jsonl`/`.jsonl.zst`、Gemini chats `.jsonl` 与 OpenCode SQLite（只读）本地会话，输出到 `.aios/` gitignored 派生存储并提供只读查询接口；维护 cursor 与显式 `losses`（超长记录跳过必报）；可删重建，纯本地不触网。
+
+**为什么**：跨 CLI 接力需要可重建的本地会话视图，同时不污染 Git、不静默丢数据（路线图 v10.5）。
