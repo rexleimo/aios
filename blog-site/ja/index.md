@@ -23,6 +23,8 @@ AIOS を初めて使う方へ。これらの投稿で概要を把握できます
 
 ## 最新の記事
 
+- [v10.5.0: メモリの信頼境界、階層バジェット、シームレスな引き継ぎ](2026-12-v1050-memory-trust-continuity.md) — TrustClass 境界、書き込みサニタイズ、FTS5 と任意リランキング、L0/L1/L2 バジェット、コールドメモリ圧縮、Claim-Once 引き継ぎ、圧縮後の再アンカー
+
 - [v10.1.0: 足し算ではなく引き算へ——単一エントリ化後のサンドボックス盲検ベンチマーク実測](2026-12-subtraction-and-blind-benchmark.md) — Docker（`--network none`）とローカル Qwen4（`pi` / Claude Code）での実測：`--entry-only` による 83.7%〜94.7% の余分なオーバーヘッド削減と、単発タスクで素の実行が依然最速である理由
 
 - [AIOS v10.0.0 で作業完了前に Rex の受け入れ記録を確認](2026-12-v1000-rex-acceptance.md)

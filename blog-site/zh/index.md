@@ -21,6 +21,8 @@ description: "AIOS 工程与增长博客中文版：覆盖记忆系统、单 Age
 
 ## 最新文章
 
+- [v10.5.0：记忆可信边界、分层预算与无损续接](2026-12-v1050-memory-trust-continuity.md) — TrustClass 边界、写入净化、FTS5 与可选重排召回、L0/L1/L2 分层预算、冷记忆压缩、Claim-Once 交接和压缩后重锚
+
 - [v10.1.0: 不做加法做减法——把技能减到单入口后，我们在沙盒盲测里看到了什么](2026-12-subtraction-and-blind-benchmark.md) — 本地 Qwen4 与 Docker 盲测实录：`--entry-only` 将额外注入开销砍掉 83.7%〜94.7%，以及为什么单任务裸跑依然最轻
 
 - [AIOS v10.0.0 在交付前核对 Rex 验收记录](2026-12-v1000-rex-acceptance.md)

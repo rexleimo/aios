@@ -23,6 +23,8 @@ New to AIOS? These posts will get you oriented:
 
 ## Latest Posts
 
+- [v10.5.0: Memory Trust, Tiers, and Continuity](2026-12-v1050-memory-trust-continuity.md) — TrustClass boundaries, ingress sanitization, FTS5 and optional reranker recall, L0/L1/L2 budgets, cold-memory compaction, claim-once handoff, and post-compaction re-anchoring
+
 - [v10.1.0: Subtracting Skills — What Sandbox Blind Benchmarks Showed After Trimming AIOS to a Single Entry](2026-12-subtraction-and-blind-benchmark.md) — Docker (`--network none`) and local Qwen4 measurements across `pi` and Claude Code: recovering 83.7%–94.7% overhead via `--entry-only` while respecting where bare runs stay fastest
 
 - [v10.0.0: AIOS checks Rex acceptance before reporting success](2026-12-v1000-rex-acceptance.md)
