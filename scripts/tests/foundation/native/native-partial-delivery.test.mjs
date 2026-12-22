@@ -77,6 +77,41 @@ test('continuity hooks are visible to both clients outside the AIOS ledger', asy
   }
 });
 
+test('continuity resolves a project alias before ranking without bypassing input checks', async t => {
+  const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
+  const cwd = fs.realpathSync(await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-alias-')));
+  t.after(() => fsp.rm(cwd, { recursive: true, force: true }));
+  const put = async (file, text) => {
+    await fsp.mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
+    await fsp.writeFile(path.join(cwd, file), text);
+  };
+  const run = (hook_event_name, prompt) => handle({ cwd, session_id: 'alias', hook_event_name, prompt }, 'codex');
+  const read = async prompt => (await run('UserPromptSubmit', prompt)).hookSpecificOutput.additionalContext;
+  const aliases = '.aios/skill-aliases.json';
+  const skill = 'skills/outfit/SKILL.md';
+  await put(skill, '一套多拍');
+  await put('skills/details/SKILL.md', '只看照片细节');
+  await put('.aios/skill-evidence.json', JSON.stringify({ outfit: [{ file: 'guide.md', type: 'file' }] }));
+  await put('guide.md', 'original');
+  assert.doesNotMatch(await read('一套多拍'), /Local skill reference/);
+  await put(aliases, JSON.stringify({ 一套多拍: 'outfit', 一件多拍: 'outfit' }));
+  for (const prompt of ['一套多拍', ' 一件多拍。', '一套多拍，只看照片细节']) {
+    const context = await read(prompt);
+    assert.ok(context.includes('Local skill reference: ' + skill));
+    assert.match(context, /AIOS input evidence only: verified/);
+  }
+  await put('guide.md', 'edited');
+  assert.equal((await run('Stop')).decision, 'block');
+  for (const prompt of ['不要一套多拍', '一套多拍摄', '「一套多拍」']) {
+    assert.doesNotMatch(await read(prompt), /Local skill reference/);
+  }
+  for (const data of ['{', 'null', '{"一套多拍":"../outfit","只看照片细节":"missing"}']) {
+    await put(aliases, data);
+    assert.doesNotMatch(await read('一套多拍'), /Local skill reference/);
+    assert.match(await read('只看照片细节'), /skills\/details\/SKILL\.md/);
+  }
+});
+
 test('continuity scopes recall, verifies skill artifacts, bounds stalls and resets on new turns', async t => {
   const { handle } = await import('../../../lib/clients/continuity/hook.mjs');
   const cwd = await fsp.mkdtemp(path.join(os.tmpdir(), 'aios-continuity-'));

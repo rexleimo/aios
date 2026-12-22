@@ -57,6 +57,21 @@ function skills(root) {
   return result;
 }
 
+// A project can name a reference explicitly without changing lexical ranking,
+// workflow intent or permission checks. Only resolve already loaded documents.
+function declaredSkill(root, prompt, available) {
+  const file = '.aios/skill-aliases.json';
+  if (!fs.existsSync(path.join(root, file))) return null;
+  const [key] = prompt.slice(0, 2048).normalize('NFKC').trimStart().split(/[\s,。!;:、]/u, 1);
+  if (!key) return null;
+  try {
+    const aliases = JSON.parse(localFile(root, file, 16 * 1024));
+    if (!aliases || typeof aliases !== 'object' || Array.isArray(aliases)
+      || !Object.hasOwn(aliases, key) || typeof aliases[key] !== 'string') return null;
+    return available.find(item => item.name === aliases[key]) ?? null;
+  } catch { return null; }
+}
+
 export async function recall(root, prompt) {
   const memo = resolveMemoRoot(root);
   const safeRoot = path.relative(root, memo) === path.join('.aios', 'memo')
@@ -73,8 +88,10 @@ export async function recall(root, prompt) {
     && typeof x.text === 'string' && !/(?:password|cookie|authorization|api[_-]?key|secret|token|密钥|口令|凭据)\s*[:=]|-----BEGIN |sk-[A-Za-z0-9_-]{15,}/iu.test(x.text));
   const documents = visible.map(x => ({ id: x.eventId, search: x.text }));
   const memories = rank(prompt, documents).slice(0, 3);
-  const [match] = rank(prompt, skills(root));
-  const skill = match?.score >= 24 ? match : null;
+  const availableSkills = skills(root);
+  const declared = declaredSkill(root, prompt, availableSkills);
+  const [match] = declared ? [] : rank(prompt, availableSkills);
+  const skill = declared ?? (match?.score >= 24 ? match : null);
   if (skill && memories.length < 2) {
     const terms = grams(prompt);
     const shared = new Set([...grams(skill.search)].filter(g => terms.has(g)));

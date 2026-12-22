@@ -85,6 +85,8 @@ For a real test, open a new session and ask a normal project question. Check the
 
 For an independent read-only Codex CLI check, pipe the task to `aios client-check codex`. AIOS supplies project references through stdin, observes Codex JSON events and returns the answer and identifiers. A managed receipt documents this runner only. It cannot attest to native desktop hook execution.
 
+For short requests, map a leading word or phrase without spaces to a local skill in `.aios/skill-aliases.json`. For example, `{"一套多拍": "outfit"}` selects `skills/outfit/SKILL.md` for both `一套多拍` and `一套多拍，只看照片`. An exact alias takes precedence over keyword scores. If the file is missing or invalid, or the target skill is unavailable, normal ranking still applies. This supplies reference material only. Input checks and approval requirements still apply.
+
 Projects can declare local input checks in `.aios/skill-evidence.json`. A key names a skill under `skills/`. In this example the workspace asset name is taken from the request. JSON columns hold start and end in milliseconds, speaker and text.
 
 ```json

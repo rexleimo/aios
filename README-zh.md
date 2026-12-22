@@ -229,6 +229,10 @@ aios plan auto-gate --task "重构 auth 模块" --dry-run --json
 
 ![ContextDB 记忆循环](docs-site/assets/visual-contextdb-memory-loop.svg)
 
+### 用短指令匹配项目技能
+
+在项目的 `.aios/skill-aliases.json` 中填写 `{"一套多拍": "outfit"}`，即可用「一套多拍」或「一套多拍，只看照片」匹配本地的 `skills/outfit/SKILL.md`。把 `outfit` 换成实际技能目录名。别名不含空格，放在请求开头，后面可用逗号或空格接补充要求。精确匹配优先，配置缺失、格式无效或找不到技能时仍按原规则检索。命中仅提供技能参考，输入校验和操作授权仍然生效。
+
 ## 支持的客户端
 
 已支持的编码客户端提供原生或兼容集成——同样的项目记忆、同样的工作流策略、同样的验证证据：
