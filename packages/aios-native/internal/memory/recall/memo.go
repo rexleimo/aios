@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -49,6 +50,7 @@ type MemoQuery struct {
 	Feedback                         *FeedbackScores
 	Embedder                         Embedder
 	EmbeddingCandidates              *float64
+	Reranker                         Reranker
 	MaxCharsPerMemory, MaxTotalChars *float64
 	TrustResultWeight                *float64
 }
@@ -317,6 +319,47 @@ func (x *searcher) memoRowsQuery(storage string, queryOptions MemoQuery, limit i
 		}
 		return x.u.Compare(str(b.event["ts"]), str(a.event["ts"]))
 	})
+	if trim(options.Query) != "" && len(scored) > 1 {
+		reranker := queryOptions.Reranker
+		if reranker == nil {
+			resolved, err := ResolveRerankerWithEnv(x.s.LookupEnv(RerankerEnv), x.s.LookupEnv)
+			if err != nil {
+				return nil, err
+			}
+			reranker = resolved
+		}
+		if reranker != nil {
+			documents := make([]string, len(scored))
+			for i, item := range scored {
+				documents[i] = str(item.event["text"])
+			}
+			scores, err := reranker.Rerank(x.ctx, options.Query, documents)
+			if err != nil {
+				return nil, err
+			}
+			if len(scores) != len(scored) {
+				return nil, fmt.Errorf("reranker returned %d scores for %d documents", len(scores), len(scored))
+			}
+			for i, score := range scores {
+				if math.IsNaN(score) || math.IsInf(score, 0) {
+					return nil, fmt.Errorf("reranker returned non-finite score at index %d", i)
+				}
+				scored[i].score = score
+			}
+			slices.SortStableFunc(scored, func(a, b scoredEvent) int {
+				if x.ctx.Err() != nil {
+					return 0
+				}
+				if a.score > b.score {
+					return -1
+				}
+				if a.score < b.score {
+					return 1
+				}
+				return 0
+			})
+		}
+	}
 	if len(scored) > limit {
 		scored = scored[:limit]
 	}

@@ -1,16 +1,26 @@
 {
-  "accessedEvents": 0,
-  "evaluatedAt": "2026-12-21T16:11:16Z",
+  "accessedEvents": 5,
+  "evaluatedAt": "2026-12-22T08:13:04Z",
+  "evidence": {
+    "accessCountAtLeast2": 1,
+    "accessCountAtLeast2Warm": 1,
+    "pinnedEvents": 1,
+    "pinnedWarm": 1,
+    "handoffEvents": 1,
+    "handoffWarm": 1
+  },
   "shadow": {
-    "total": 1028,
-    "warm": 1028,
-    "cold": 0,
+    "total": 5,
+    "warm": 4,
+    "cold": 1,
     "accessCountAtLeast2Demoted": 0,
     "pinnedDemoted": 0,
     "handoffDemoted": 0,
-    "demotedIds": [],
+    "demotedIds": [
+      "memo:default:20261222081304546-cffaa1ec"
+    ],
     "gatePassed": true
   },
-  "sourceEvents": 1028,
-  "workspace": "E:\\coding\\harness-cli"
+  "sourceEvents": 5,
+  "workspace": "E:\\coding\\harness-cli\\.aios\\aging-shadow-workspace"
 }

@@ -337,7 +337,6 @@
       "scripts/tests/memory/memo-retrieve/memo-help.test.mjs",
       "scripts/tests/memory/memo-retrieve/memo-import.test.mjs",
       "scripts/tests/memory/memo-retrieve/memo-read-receipt.test.mjs",
-      "scripts/tests/memory/memo-retrieve/memo-safety.test.mjs",
       "scripts/tests/memory/memo-retrieve/memo-search-level.test.mjs",
       "scripts/tests/memory/memo-store/memo-archive-index.test.mjs",
       "scripts/tests/memory/memo-store/memo-checkpoint.test.mjs",

@@ -67,7 +67,9 @@ func (i *Index) SearchIDs(ctx context.Context, query string, limit int) ([]strin
 }
 
 // SearchIDsFiltered applies space, scope/principal, and supersede validity
-// predicates in SQL before ordering and truncating the candidate set.
+// predicates before truncating the candidate set. FTS5 ranks the matching rows
+// first, then only a bounded top window is joined and filtered; if that window
+// cannot supply enough valid rows the full joined query runs for exact parity.
 func (i *Index) SearchIDsFiltered(ctx context.Context, query string, filter SearchFilter, limit int) ([]string, error) {
 	match := buildFTSMatch(query)
 	if match == "" {
@@ -76,37 +78,50 @@ func (i *Index) SearchIDsFiltered(ctx context.Context, query string, filter Sear
 	if limit <= 0 {
 		limit = 200
 	}
-	clauses := []string{"events_fts MATCH ?"}
-	args := []any{match}
+	clauses := []string{}
+	filterArgs := []any{}
 	if filter.SpaceKey != "" {
 		clauses = append(clauses, "e.space_key = ?")
-		args = append(args, filter.SpaceKey)
+		filterArgs = append(filterArgs, filter.SpaceKey)
 	}
 	if filter.Scope != "" {
 		clauses = append(clauses, "e.scope = ?")
-		args = append(args, filter.Scope)
+		filterArgs = append(filterArgs, filter.Scope)
 	}
 	clauses = append(clauses, "(e.scope = 'project_shared' OR (e.agent <> '' AND e.agent = ?))")
-	args = append(args, filter.Agent)
+	filterArgs = append(filterArgs, filter.Agent)
 	if !filter.IncludeInvalid {
 		clauses = append(clauses, "e.is_superseded = 0")
 	}
-	args = append(args, limit)
-	sqlQuery := `SELECT e.event_id FROM events_fts JOIN events e ON e.event_id = events_fts.event_id WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY bm25(events_fts) LIMIT ?`
-	rows, err := i.db.QueryContext(ctx, sqlQuery, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+	queryIDs := func(sqlQuery string, args ...any) ([]string, error) {
+		rows, err := i.db.QueryContext(ctx, sqlQuery, args...)
+		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		defer rows.Close()
+		ids := []string{}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+		return ids, rows.Err()
 	}
-	return ids, rows.Err()
+	fastSQL := `SELECT e.event_id FROM (SELECT event_id, bm25(events_fts) AS rank FROM events_fts WHERE events_fts MATCH ? ORDER BY rank LIMIT ?) f JOIN events e ON e.event_id = f.event_id WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY f.rank LIMIT ?`
+	fastArgs := append([]any{match, limit}, filterArgs...)
+	fastArgs = append(fastArgs, limit)
+	if ids, err := queryIDs(fastSQL, fastArgs...); err == nil && len(ids) >= limit {
+		return ids, nil
+	} else if err != nil {
+		return nil, err
+	}
+	fallbackClauses := append([]string{"events_fts MATCH ?"}, clauses...)
+	fallbackArgs := append([]any{match}, filterArgs...)
+	fallbackArgs = append(fallbackArgs, limit)
+	sqlQuery := `SELECT e.event_id FROM events_fts JOIN events e ON e.event_id = events_fts.event_id WHERE ` + strings.Join(fallbackClauses, " AND ") + ` ORDER BY bm25(events_fts) LIMIT ?`
+	return queryIDs(sqlQuery, fallbackArgs...)
 }
 
 // Count returns the number of canonical events mirrored in the index.

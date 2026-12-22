@@ -3,12 +3,12 @@
   "dataset": "longmemeval_s_cleaned",
   "revision": "98d7416c24c778c2fee6e6f3006e7a073259d48f",
   "mode": "v10.3-stopword-damping",
-  "generatedAt": "2026-12-21T16:12:48.953Z",
+  "generatedAt": "2026-12-22T08:02:09.888Z",
   "total": 470,
   "hitAt5": 0.966,
   "recallAllAt5": 0.8404,
-  "p95LatencyMs": 61.23,
-  "meanLatencyMs": 47.104,
+  "p95LatencyMs": 61.713,
+  "meanLatencyMs": 37.577,
   "perQuestion": [
     {
       "questionId": "e47becba",
@@ -29,7 +29,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.039
+      "latencyMs": 41.528
     },
     {
       "questionId": "118b2229",
@@ -50,7 +50,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.542
+      "latencyMs": 29.316
     },
     {
       "questionId": "51a45a95",
@@ -71,7 +71,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.217
+      "latencyMs": 20.193
     },
     {
       "questionId": "58bf7951",
@@ -92,7 +92,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.254
+      "latencyMs": 29.527
     },
     {
       "questionId": "1e043500",
@@ -113,7 +113,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 58.108
+      "latencyMs": 28.662
     },
     {
       "questionId": "c5e8278d",
@@ -134,7 +134,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.734
+      "latencyMs": 24.396
     },
     {
       "questionId": "6ade9755",
@@ -155,7 +155,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 28.65
+      "latencyMs": 16.558
     },
     {
       "questionId": "6f9b354f",
@@ -176,7 +176,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 28.112
+      "latencyMs": 19.59
     },
     {
       "questionId": "58ef2f1c",
@@ -197,7 +197,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.78
+      "latencyMs": 22.322
     },
     {
       "questionId": "f8c5f88b",
@@ -218,7 +218,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.067
+      "latencyMs": 24.32
     },
     {
       "questionId": "5d3d2817",
@@ -239,7 +239,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.369
+      "latencyMs": 18.274
     },
     {
       "questionId": "7527f7e2",
@@ -260,7 +260,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.515
+      "latencyMs": 22.651
     },
     {
       "questionId": "c960da58",
@@ -282,7 +282,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 51.089
+      "latencyMs": 27.586
     },
     {
       "questionId": "3b6f954b",
@@ -304,7 +304,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 43.668
+      "latencyMs": 23.367
     },
     {
       "questionId": "726462e0",
@@ -325,7 +325,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.451
+      "latencyMs": 29.232
     },
     {
       "questionId": "94f70d80",
@@ -346,7 +346,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.921
+      "latencyMs": 34.276
     },
     {
       "questionId": "66f24dbb",
@@ -367,7 +367,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.386
+      "latencyMs": 29.036
     },
     {
       "questionId": "ad7109d1",
@@ -388,7 +388,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.976
+      "latencyMs": 28.865
     },
     {
       "questionId": "af8d2e46",
@@ -409,7 +409,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.921
+      "latencyMs": 27.598
     },
     {
       "questionId": "dccbc061",
@@ -430,7 +430,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.074
+      "latencyMs": 29.764
     },
     {
       "questionId": "c8c3f81d",
@@ -451,7 +451,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.76
+      "latencyMs": 28.47
     },
     {
       "questionId": "8ebdbe50",
@@ -472,7 +472,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.269
+      "latencyMs": 24.039
     },
     {
       "questionId": "6b168ec8",
@@ -493,7 +493,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.441
+      "latencyMs": 29.5
     },
     {
       "questionId": "75499fd8",
@@ -514,7 +514,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.223
+      "latencyMs": 26.029
     },
     {
       "questionId": "21436231",
@@ -535,7 +535,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 135.7
+      "latencyMs": 31.01
     },
     {
       "questionId": "95bcc1c8",
@@ -556,7 +556,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.422
+      "latencyMs": 31.439
     },
     {
       "questionId": "0862e8bf",
@@ -577,7 +577,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.432
+      "latencyMs": 33.819
     },
     {
       "questionId": "853b0a1d",
@@ -598,7 +598,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.673
+      "latencyMs": 37.917
     },
     {
       "questionId": "a06e4cfe",
@@ -619,7 +619,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 53.541
+      "latencyMs": 33.332
     },
     {
       "questionId": "37d43f65",
@@ -640,7 +640,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.907
+      "latencyMs": 34.963
     },
     {
       "questionId": "b86304ba",
@@ -661,7 +661,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.878
+      "latencyMs": 33.706
     },
     {
       "questionId": "d52b4f67",
@@ -682,7 +682,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 34.621
+      "latencyMs": 18.744
     },
     {
       "questionId": "25e5aa4f",
@@ -703,7 +703,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 31.676
+      "latencyMs": 24.339
     },
     {
       "questionId": "caf9ead2",
@@ -724,7 +724,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.187
+      "latencyMs": 37.729
     },
     {
       "questionId": "8550ddae",
@@ -745,7 +745,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.605
+      "latencyMs": 30.796
     },
     {
       "questionId": "60d45044",
@@ -766,7 +766,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.597
+      "latencyMs": 35.22
     },
     {
       "questionId": "3f1e9474",
@@ -787,7 +787,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.179
+      "latencyMs": 31.831
     },
     {
       "questionId": "86b68151",
@@ -808,7 +808,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.948
+      "latencyMs": 32.104
     },
     {
       "questionId": "577d4d32",
@@ -829,7 +829,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.864
+      "latencyMs": 37.071
     },
     {
       "questionId": "ec81a493",
@@ -850,7 +850,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 34.242
+      "latencyMs": 21.767
     },
     {
       "questionId": "15745da0",
@@ -871,7 +871,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.223
+      "latencyMs": 26.863
     },
     {
       "questionId": "e01b8e2f",
@@ -892,7 +892,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.631
+      "latencyMs": 32.844
     },
     {
       "questionId": "bc8a6e93",
@@ -913,7 +913,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.26
+      "latencyMs": 24.916
     },
     {
       "questionId": "ccb36322",
@@ -932,7 +932,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 43.604
+      "latencyMs": 34.277
     },
     {
       "questionId": "001be529",
@@ -953,7 +953,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.716
+      "latencyMs": 37.097
     },
     {
       "questionId": "b320f3f8",
@@ -974,7 +974,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.666
+      "latencyMs": 31.916
     },
     {
       "questionId": "19b5f2b3",
@@ -995,7 +995,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.752
+      "latencyMs": 28.06
     },
     {
       "questionId": "4fd1909e",
@@ -1016,7 +1016,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.139
+      "latencyMs": 19.953
     },
     {
       "questionId": "545bd2b5",
@@ -1037,7 +1037,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.426
+      "latencyMs": 32.65
     },
     {
       "questionId": "8a137a7f",
@@ -1058,7 +1058,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.486
+      "latencyMs": 28.77
     },
     {
       "questionId": "76d63226",
@@ -1079,7 +1079,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.682
+      "latencyMs": 44.226
     },
     {
       "questionId": "86f00804",
@@ -1100,7 +1100,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.476
+      "latencyMs": 22.449
     },
     {
       "questionId": "8e9d538c",
@@ -1121,7 +1121,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.198
+      "latencyMs": 35.641
     },
     {
       "questionId": "311778f1",
@@ -1142,7 +1142,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.918
+      "latencyMs": 31.135
     },
     {
       "questionId": "c19f7a0b",
@@ -1163,7 +1163,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.212
+      "latencyMs": 36.478
     },
     {
       "questionId": "4100d0a0",
@@ -1184,7 +1184,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.676
+      "latencyMs": 36.455
     },
     {
       "questionId": "29f2956b",
@@ -1205,7 +1205,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.885
+      "latencyMs": 31.594
     },
     {
       "questionId": "1faac195",
@@ -1226,7 +1226,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.284
+      "latencyMs": 23.951
     },
     {
       "questionId": "faba32e5",
@@ -1247,7 +1247,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.781
+      "latencyMs": 33.029
     },
     {
       "questionId": "f4f1d8a4",
@@ -1268,7 +1268,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.079
+      "latencyMs": 29.937
     },
     {
       "questionId": "c14c00dd",
@@ -1289,7 +1289,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.149
+      "latencyMs": 35.34
     },
     {
       "questionId": "36580ce8",
@@ -1310,7 +1310,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 33.392
+      "latencyMs": 25.708
     },
     {
       "questionId": "3d86fd0a",
@@ -1331,7 +1331,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 27.274
+      "latencyMs": 20.352
     },
     {
       "questionId": "a82c026e",
@@ -1352,7 +1352,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.661
+      "latencyMs": 22.828
     },
     {
       "questionId": "0a995998",
@@ -1377,7 +1377,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.46
+      "latencyMs": 33.465
     },
     {
       "questionId": "6d550036",
@@ -1401,7 +1401,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 36.639
+      "latencyMs": 32.286
     },
     {
       "questionId": "gpt4_59c863d7",
@@ -1426,7 +1426,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 38.372
+      "latencyMs": 29.465
     },
     {
       "questionId": "b5ef892d",
@@ -1450,7 +1450,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 46.702
+      "latencyMs": 38.352
     },
     {
       "questionId": "e831120c",
@@ -1473,7 +1473,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.851
+      "latencyMs": 42.23
     },
     {
       "questionId": "3a704032",
@@ -1498,7 +1498,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.31
+      "latencyMs": 37.81
     },
     {
       "questionId": "gpt4_d84a3211",
@@ -1522,7 +1522,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 50.274
+      "latencyMs": 39.489
     },
     {
       "questionId": "aae3761f",
@@ -1546,7 +1546,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 54.136
+      "latencyMs": 32.077
     },
     {
       "questionId": "gpt4_f2262a51",
@@ -1567,7 +1567,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 41.174
+      "latencyMs": 23.371
     },
     {
       "questionId": "dd2973ad",
@@ -1589,7 +1589,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 58.964
+      "latencyMs": 33.943
     },
     {
       "questionId": "c4a1ceb8",
@@ -1616,7 +1616,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.313
+      "latencyMs": 35.629
     },
     {
       "questionId": "gpt4_a56e767c",
@@ -1640,7 +1640,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 31.187
+      "latencyMs": 27
     },
     {
       "questionId": "6cb6f249",
@@ -1663,7 +1663,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.943
+      "latencyMs": 35.029
     },
     {
       "questionId": "46a3abf7",
@@ -1686,7 +1686,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.204
+      "latencyMs": 42.746
     },
     {
       "questionId": "36b9f61e",
@@ -1711,7 +1711,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.6
+      "latencyMs": 36.149
     },
     {
       "questionId": "28dc39ac",
@@ -1739,7 +1739,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 35.194
+      "latencyMs": 33.266
     },
     {
       "questionId": "gpt4_2f8be40d",
@@ -1763,7 +1763,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 42.481
+      "latencyMs": 34.65
     },
     {
       "questionId": "2e6d26dc",
@@ -1789,7 +1789,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 42.678
+      "latencyMs": 34.422
     },
     {
       "questionId": "gpt4_15e38248",
@@ -1814,7 +1814,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 47.896
+      "latencyMs": 36.812
     },
     {
       "questionId": "88432d0a",
@@ -1838,7 +1838,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 45.779
+      "latencyMs": 37.958
     },
     {
       "questionId": "80ec1f4f",
@@ -1863,7 +1863,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 73.563
+      "latencyMs": 38.827
     },
     {
       "questionId": "d23cf73b",
@@ -1890,7 +1890,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.655
+      "latencyMs": 41.219
     },
     {
       "questionId": "gpt4_7fce9456",
@@ -1919,7 +1919,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.319
+      "latencyMs": 52.441
     },
     {
       "questionId": "d682f1a2",
@@ -1943,7 +1943,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 44.104
+      "latencyMs": 40.782
     },
     {
       "questionId": "7024f17c",
@@ -1968,7 +1968,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.16
+      "latencyMs": 45.75
     },
     {
       "questionId": "gpt4_5501fe77",
@@ -1993,7 +1993,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.515
+      "latencyMs": 46.829
     },
     {
       "questionId": "gpt4_2ba83207",
@@ -2020,7 +2020,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.71
+      "latencyMs": 41.858
     },
     {
       "questionId": "2318644b",
@@ -2043,7 +2043,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.634
+      "latencyMs": 38.212
     },
     {
       "questionId": "2ce6a0f2",
@@ -2068,7 +2068,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 54.595
+      "latencyMs": 33.338
     },
     {
       "questionId": "gpt4_d12ceb0e",
@@ -2092,7 +2092,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 40.994
+      "latencyMs": 30.973
     },
     {
       "questionId": "00ca467f",
@@ -2117,7 +2117,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.852
+      "latencyMs": 33.923
     },
     {
       "questionId": "b3c15d39",
@@ -2140,7 +2140,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.148
+      "latencyMs": 44.512
     },
     {
       "questionId": "gpt4_31ff4165",
@@ -2167,7 +2167,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 41.783
+      "latencyMs": 52.622
     },
     {
       "questionId": "eeda8a6d",
@@ -2190,7 +2190,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.088
+      "latencyMs": 74.723
     },
     {
       "questionId": "2788b940",
@@ -2217,7 +2217,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.165
+      "latencyMs": 32.119
     },
     {
       "questionId": "60bf93ed",
@@ -2240,7 +2240,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.272
+      "latencyMs": 35.616
     },
     {
       "questionId": "9d25d4e0",
@@ -2265,7 +2265,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.082
+      "latencyMs": 36.507
     },
     {
       "questionId": "129d1232",
@@ -2290,7 +2290,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.644
+      "latencyMs": 38.636
     },
     {
       "questionId": "60472f9c",
@@ -2315,7 +2315,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.486
+      "latencyMs": 29.098
     },
     {
       "questionId": "gpt4_194be4b3",
@@ -2341,7 +2341,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 48.018
+      "latencyMs": 27.044
     },
     {
       "questionId": "a9f6b44c",
@@ -2365,7 +2365,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 64.35
+      "latencyMs": 29.037
     },
     {
       "questionId": "d851d5ba",
@@ -2392,7 +2392,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.264
+      "latencyMs": 25.459
     },
     {
       "questionId": "5a7937c8",
@@ -2417,7 +2417,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.811
+      "latencyMs": 23.976
     },
     {
       "questionId": "gpt4_ab202e7f",
@@ -2445,7 +2445,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.886
+      "latencyMs": 39.317
     },
     {
       "questionId": "gpt4_e05b82a6",
@@ -2472,7 +2472,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.581
+      "latencyMs": 36.9
     },
     {
       "questionId": "gpt4_731e37d7",
@@ -2498,7 +2498,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 41.989
+      "latencyMs": 33.617
     },
     {
       "questionId": "edced276",
@@ -2521,7 +2521,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.1
+      "latencyMs": 30.561
     },
     {
       "questionId": "10d9b85a",
@@ -2543,7 +2543,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 35.129
+      "latencyMs": 31.064
     },
     {
       "questionId": "e3038f8c",
@@ -2569,7 +2569,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.253
+      "latencyMs": 53.535
     },
     {
       "questionId": "2b8f3739",
@@ -2593,7 +2593,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 60.598
+      "latencyMs": 44.073
     },
     {
       "questionId": "1a8a66a6",
@@ -2618,7 +2618,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 36.53
+      "latencyMs": 34.082
     },
     {
       "questionId": "c2ac3c61",
@@ -2641,7 +2641,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.526
+      "latencyMs": 32.668
     },
     {
       "questionId": "bf659f65",
@@ -2666,7 +2666,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.507
+      "latencyMs": 27.012
     },
     {
       "questionId": "gpt4_372c3eed",
@@ -2690,7 +2690,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 55.151
+      "latencyMs": 36.319
     },
     {
       "questionId": "gpt4_2f91af09",
@@ -2715,7 +2715,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.619
+      "latencyMs": 37.589
     },
     {
       "questionId": "81507db6",
@@ -2743,7 +2743,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.995
+      "latencyMs": 34.195
     },
     {
       "questionId": "8a2466db",
@@ -2764,7 +2764,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.789
+      "latencyMs": 28.853
     },
     {
       "questionId": "06878be2",
@@ -2785,7 +2785,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.584
+      "latencyMs": 28.893
     },
     {
       "questionId": "75832dbd",
@@ -2804,7 +2804,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 44.588
+      "latencyMs": 31.903
     },
     {
       "questionId": "0edc2aef",
@@ -2825,7 +2825,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.031
+      "latencyMs": 35.76
     },
     {
       "questionId": "35a27287",
@@ -2846,7 +2846,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.401
+      "latencyMs": 35.822
     },
     {
       "questionId": "32260d93",
@@ -2867,7 +2867,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.916
+      "latencyMs": 43.085
     },
     {
       "questionId": "195a1a1b",
@@ -2888,7 +2888,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.552
+      "latencyMs": 33.233
     },
     {
       "questionId": "afdc33df",
@@ -2909,7 +2909,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.969
+      "latencyMs": 29.968
     },
     {
       "questionId": "caf03d32",
@@ -2931,7 +2931,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 44.575
+      "latencyMs": 43.858
     },
     {
       "questionId": "54026fce",
@@ -2952,7 +2952,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.691
+      "latencyMs": 35.962
     },
     {
       "questionId": "06f04340",
@@ -2971,7 +2971,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 48.584
+      "latencyMs": 28.356
     },
     {
       "questionId": "6b7dfb22",
@@ -2992,7 +2992,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 88.227
+      "latencyMs": 33.514
     },
     {
       "questionId": "1a1907b4",
@@ -3013,7 +3013,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 58.271
+      "latencyMs": 38.923
     },
     {
       "questionId": "09d032c9",
@@ -3032,7 +3032,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 65.146
+      "latencyMs": 31.975
     },
     {
       "questionId": "38146c39",
@@ -3053,7 +3053,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 61.23
+      "latencyMs": 29.437
     },
     {
       "questionId": "d24813b1",
@@ -3074,7 +3074,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.551
+      "latencyMs": 29.941
     },
     {
       "questionId": "57f827a0",
@@ -3095,7 +3095,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.993
+      "latencyMs": 71.172
     },
     {
       "questionId": "95228167",
@@ -3116,7 +3116,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.467
+      "latencyMs": 40.736
     },
     {
       "questionId": "505af2f5",
@@ -3137,7 +3137,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.034
+      "latencyMs": 30.484
     },
     {
       "questionId": "75f70248",
@@ -3158,7 +3158,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.845
+      "latencyMs": 33.228
     },
     {
       "questionId": "d6233ab6",
@@ -3177,7 +3177,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 47.982
+      "latencyMs": 40.27
     },
     {
       "questionId": "1da05512",
@@ -3198,7 +3198,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.214
+      "latencyMs": 37.479
     },
     {
       "questionId": "fca70973",
@@ -3219,7 +3219,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.823
+      "latencyMs": 29.024
     },
     {
       "questionId": "b6025781",
@@ -3240,7 +3240,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.613
+      "latencyMs": 32.437
     },
     {
       "questionId": "a89d7624",
@@ -3261,7 +3261,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.005
+      "latencyMs": 35.015
     },
     {
       "questionId": "b0479f84",
@@ -3282,7 +3282,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.582
+      "latencyMs": 30.669
     },
     {
       "questionId": "1d4e3b97",
@@ -3303,7 +3303,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.202
+      "latencyMs": 34.701
     },
     {
       "questionId": "07b6f563",
@@ -3324,7 +3324,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.587
+      "latencyMs": 30.07
     },
     {
       "questionId": "1c0ddc50",
@@ -3345,7 +3345,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.134
+      "latencyMs": 34.875
     },
     {
       "questionId": "0a34ad58",
@@ -3366,7 +3366,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.356
+      "latencyMs": 31.848
     },
     {
       "questionId": "d3ab962e",
@@ -3388,7 +3388,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 50.837
+      "latencyMs": 33.945
     },
     {
       "questionId": "2311e44b",
@@ -3411,7 +3411,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.896
+      "latencyMs": 32.379
     },
     {
       "questionId": "cc06de0d",
@@ -3434,7 +3434,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.078
+      "latencyMs": 30.453
     },
     {
       "questionId": "a11281a2",
@@ -3457,7 +3457,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.144
+      "latencyMs": 28.634
     },
     {
       "questionId": "4f54b7c9",
@@ -3480,7 +3480,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.73
+      "latencyMs": 28.889
     },
     {
       "questionId": "85fa3a3f",
@@ -3503,7 +3503,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.005
+      "latencyMs": 31.57
     },
     {
       "questionId": "9aaed6a3",
@@ -3526,7 +3526,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.131
+      "latencyMs": 23.561
     },
     {
       "questionId": "1f2b8d4f",
@@ -3549,7 +3549,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.683
+      "latencyMs": 32.768
     },
     {
       "questionId": "e6041065",
@@ -3572,7 +3572,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.105
+      "latencyMs": 26.825
     },
     {
       "questionId": "51c32626",
@@ -3595,7 +3595,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.609
+      "latencyMs": 21.459
     },
     {
       "questionId": "d905b33f",
@@ -3617,7 +3617,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 44.982
+      "latencyMs": 30.18
     },
     {
       "questionId": "7405e8b1",
@@ -3640,7 +3640,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.273
+      "latencyMs": 32.779
     },
     {
       "questionId": "f35224e0",
@@ -3663,7 +3663,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.443
+      "latencyMs": 47.313
     },
     {
       "questionId": "6456829e",
@@ -3686,7 +3686,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.106
+      "latencyMs": 38.073
     },
     {
       "questionId": "a4996e51",
@@ -3709,7 +3709,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.055
+      "latencyMs": 35.752
     },
     {
       "questionId": "3c1045c8",
@@ -3731,7 +3731,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 45.995
+      "latencyMs": 37.878
     },
     {
       "questionId": "60036106",
@@ -3754,7 +3754,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.087
+      "latencyMs": 33.5
     },
     {
       "questionId": "681a1674",
@@ -3777,7 +3777,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 29.576
+      "latencyMs": 14.223
     },
     {
       "questionId": "e25c3b8d",
@@ -3800,7 +3800,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.138
+      "latencyMs": 29.57
     },
     {
       "questionId": "4adc0475",
@@ -3823,7 +3823,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.2
+      "latencyMs": 32.182
     },
     {
       "questionId": "4bc144e2",
@@ -3846,7 +3846,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.341
+      "latencyMs": 26.214
     },
     {
       "questionId": "ef66a6e5",
@@ -3869,7 +3869,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.836
+      "latencyMs": 26.505
     },
     {
       "questionId": "5025383b",
@@ -3892,7 +3892,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.527
+      "latencyMs": 27.866
     },
     {
       "questionId": "a1cc6108",
@@ -3914,7 +3914,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 40.061
+      "latencyMs": 23.816
     },
     {
       "questionId": "9ee3ecd6",
@@ -3938,7 +3938,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 50.947
+      "latencyMs": 28.687
     },
     {
       "questionId": "3fdac837",
@@ -3961,7 +3961,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.635
+      "latencyMs": 34.172
     },
     {
       "questionId": "91b15a6e",
@@ -3984,7 +3984,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.835
+      "latencyMs": 34.263
     },
     {
       "questionId": "27016adc",
@@ -4007,7 +4007,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.161
+      "latencyMs": 37.622
     },
     {
       "questionId": "720133ac",
@@ -4030,7 +4030,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.994
+      "latencyMs": 30.027
     },
     {
       "questionId": "77eafa52",
@@ -4053,7 +4053,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.315
+      "latencyMs": 29.763
     },
     {
       "questionId": "8979f9ec",
@@ -4076,7 +4076,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.8
+      "latencyMs": 30.299
     },
     {
       "questionId": "0100672e",
@@ -4099,7 +4099,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.44
+      "latencyMs": 30.548
     },
     {
       "questionId": "a96c20ee",
@@ -4122,7 +4122,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.471
+      "latencyMs": 26.398
     },
     {
       "questionId": "92a0aa75",
@@ -4144,7 +4144,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 50.423
+      "latencyMs": 31.2
     },
     {
       "questionId": "3fe836c9",
@@ -4167,7 +4167,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.244
+      "latencyMs": 27.953
     },
     {
       "questionId": "1c549ce4",
@@ -4190,7 +4190,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.185
+      "latencyMs": 34.972
     },
     {
       "questionId": "6c49646a",
@@ -4213,7 +4213,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.721
+      "latencyMs": 29.818
     },
     {
       "questionId": "1192316e",
@@ -4236,7 +4236,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.331
+      "latencyMs": 30.548
     },
     {
       "questionId": "0ea62687",
@@ -4259,7 +4259,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.86
+      "latencyMs": 29.983
     },
     {
       "questionId": "67e0d0f2",
@@ -4282,7 +4282,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.147
+      "latencyMs": 32.716
     },
     {
       "questionId": "bb7c3b45",
@@ -4305,7 +4305,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.032
+      "latencyMs": 25.076
     },
     {
       "questionId": "ba358f49",
@@ -4328,7 +4328,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.173
+      "latencyMs": 26.558
     },
     {
       "questionId": "61f8c8f8",
@@ -4351,7 +4351,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.257
+      "latencyMs": 30.104
     },
     {
       "questionId": "60159905",
@@ -4374,7 +4374,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.293
+      "latencyMs": 29.316
     },
     {
       "questionId": "ef9cf60a",
@@ -4397,7 +4397,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.026
+      "latencyMs": 26.574
     },
     {
       "questionId": "73d42213",
@@ -4420,7 +4420,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 91.959
+      "latencyMs": 34.669
     },
     {
       "questionId": "bc149d6b",
@@ -4443,7 +4443,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 59.169
+      "latencyMs": 32.309
     },
     {
       "questionId": "099778bb",
@@ -4466,7 +4466,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.476
+      "latencyMs": 35.324
     },
     {
       "questionId": "09ba9854",
@@ -4489,7 +4489,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.186
+      "latencyMs": 37.058
     },
     {
       "questionId": "d6062bb9",
@@ -4512,7 +4512,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.607
+      "latencyMs": 53.702
     },
     {
       "questionId": "157a136e",
@@ -4534,7 +4534,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.735
+      "latencyMs": 34.951
     },
     {
       "questionId": "c18a7dc8",
@@ -4556,7 +4556,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 45.724
+      "latencyMs": 33.011
     },
     {
       "questionId": "a3332713",
@@ -4579,7 +4579,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.573
+      "latencyMs": 45.87
     },
     {
       "questionId": "55241a1f",
@@ -4602,7 +4602,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.046
+      "latencyMs": 30.292
     },
     {
       "questionId": "a08a253f",
@@ -4625,7 +4625,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.54
+      "latencyMs": 26.949
     },
     {
       "questionId": "f0e564bc",
@@ -4648,7 +4648,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.544
+      "latencyMs": 33.083
     },
     {
       "questionId": "078150f1",
@@ -4671,7 +4671,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.9
+      "latencyMs": 31.171
     },
     {
       "questionId": "8cf4d046",
@@ -4695,7 +4695,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 54.136
+      "latencyMs": 31.301
     },
     {
       "questionId": "a346bb18",
@@ -4718,7 +4718,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 53.346
+      "latencyMs": 30.183
     },
     {
       "questionId": "37f165cf",
@@ -4741,7 +4741,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.096
+      "latencyMs": 32.396
     },
     {
       "questionId": "8e91e7d9",
@@ -4761,7 +4761,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 45.623
+      "latencyMs": 31.602
     },
     {
       "questionId": "87f22b4a",
@@ -4784,7 +4784,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.153
+      "latencyMs": 58.315
     },
     {
       "questionId": "e56a43b9",
@@ -4807,7 +4807,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.632
+      "latencyMs": 31.125
     },
     {
       "questionId": "efc3f7c2",
@@ -4830,7 +4830,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.931
+      "latencyMs": 33.294
     },
     {
       "questionId": "21d02d0d",
@@ -4853,7 +4853,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.302
+      "latencyMs": 30.391
     },
     {
       "questionId": "gpt4_59149c77",
@@ -4876,7 +4876,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.507
+      "latencyMs": 45.063
     },
     {
       "questionId": "gpt4_f49edff3",
@@ -4901,7 +4901,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.838
+      "latencyMs": 52.282
     },
     {
       "questionId": "71017276",
@@ -4922,7 +4922,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.429
+      "latencyMs": 33.854
     },
     {
       "questionId": "b46e15ed",
@@ -4949,7 +4949,7 @@
       "hitAt5": true,
       "recallAllAt5": false,
       "skippedSessions": 1,
-      "latencyMs": 41.546
+      "latencyMs": 54.695
     },
     {
       "questionId": "gpt4_fa19884c",
@@ -4972,7 +4972,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.557
+      "latencyMs": 37.991
     },
     {
       "questionId": "0bc8ad92",
@@ -4996,7 +4996,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 46.05
+      "latencyMs": 36.292
     },
     {
       "questionId": "af082822",
@@ -5017,7 +5017,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.608
+      "latencyMs": 33.9
     },
     {
       "questionId": "gpt4_4929293a",
@@ -5040,7 +5040,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.414
+      "latencyMs": 57.08
     },
     {
       "questionId": "gpt4_b5700ca9",
@@ -5061,7 +5061,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.797
+      "latencyMs": 41.555
     },
     {
       "questionId": "9a707b81",
@@ -5085,7 +5085,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 34.297
+      "latencyMs": 39.625
     },
     {
       "questionId": "gpt4_1d4ab0c9",
@@ -5108,7 +5108,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.468
+      "latencyMs": 32.491
     },
     {
       "questionId": "gpt4_e072b769",
@@ -5129,7 +5129,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.573
+      "latencyMs": 33.071
     },
     {
       "questionId": "0db4c65d",
@@ -5152,7 +5152,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.971
+      "latencyMs": 35.223
     },
     {
       "questionId": "gpt4_1d80365e",
@@ -5175,7 +5175,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.141
+      "latencyMs": 33.91
     },
     {
       "questionId": "gpt4_7f6b06db",
@@ -5198,7 +5198,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 52.673
+      "latencyMs": 40.437
     },
     {
       "questionId": "gpt4_6dc9b45b",
@@ -5219,7 +5219,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.443
+      "latencyMs": 29.62
     },
     {
       "questionId": "gpt4_8279ba02",
@@ -5240,7 +5240,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 32.973
+      "latencyMs": 30.692
     },
     {
       "questionId": "gpt4_18c2b244",
@@ -5265,7 +5265,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 63.013
+      "latencyMs": 61.713
     },
     {
       "questionId": "gpt4_a1b77f9c",
@@ -5295,7 +5295,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 48.498
+      "latencyMs": 46.264
     },
     {
       "questionId": "gpt4_1916e0ea",
@@ -5318,7 +5318,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.974
+      "latencyMs": 39.679
     },
     {
       "questionId": "gpt4_7a0daae1",
@@ -5341,7 +5341,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.209
+      "latencyMs": 29.159
     },
     {
       "questionId": "gpt4_468eb063",
@@ -5360,7 +5360,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 40.133
+      "latencyMs": 30.061
     },
     {
       "questionId": "gpt4_7abb270c",
@@ -5387,7 +5387,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.638
+      "latencyMs": 32.32
     },
     {
       "questionId": "gpt4_1e4a8aeb",
@@ -5410,7 +5410,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.398
+      "latencyMs": 30.804
     },
     {
       "questionId": "gpt4_4fc4f797",
@@ -5433,7 +5433,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.483
+      "latencyMs": 37.717
     },
     {
       "questionId": "4dfccbf7",
@@ -5456,7 +5456,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.29
+      "latencyMs": 46.119
     },
     {
       "questionId": "gpt4_61e13b3c",
@@ -5479,7 +5479,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.754
+      "latencyMs": 41.082
     },
     {
       "questionId": "gpt4_45189cb4",
@@ -5503,7 +5503,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 37.642
+      "latencyMs": 35.322
     },
     {
       "questionId": "2ebe6c90",
@@ -5526,7 +5526,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.647
+      "latencyMs": 33.566
     },
     {
       "questionId": "gpt4_e061b84f",
@@ -5547,7 +5547,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 47.057
+      "latencyMs": 38.527
     },
     {
       "questionId": "370a8ff4",
@@ -5570,7 +5570,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.47
+      "latencyMs": 31.766
     },
     {
       "questionId": "gpt4_d6585ce8",
@@ -5598,7 +5598,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 49.076
+      "latencyMs": 36.055
     },
     {
       "questionId": "gpt4_4ef30696",
@@ -5621,7 +5621,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.729
+      "latencyMs": 41.115
     },
     {
       "questionId": "gpt4_ec93e27f",
@@ -5644,7 +5644,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.075
+      "latencyMs": 31.801
     },
     {
       "questionId": "6e984301",
@@ -5667,7 +5667,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.018
+      "latencyMs": 38.353
     },
     {
       "questionId": "8077ef71",
@@ -5688,7 +5688,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 34.785
+      "latencyMs": 21.909
     },
     {
       "questionId": "gpt4_f420262c",
@@ -5715,7 +5715,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.23
+      "latencyMs": 32.724
     },
     {
       "questionId": "gpt4_8e165409",
@@ -5738,7 +5738,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.021
+      "latencyMs": 32.352
     },
     {
       "questionId": "gpt4_74aed68e",
@@ -5761,7 +5761,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.979
+      "latencyMs": 32.69
     },
     {
       "questionId": "bcbe585f",
@@ -5782,7 +5782,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.183
+      "latencyMs": 26.348
     },
     {
       "questionId": "gpt4_21adecb5",
@@ -5805,7 +5805,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.533
+      "latencyMs": 29.976
     },
     {
       "questionId": "5e1b23de",
@@ -5826,7 +5826,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 34.612
+      "latencyMs": 24.978
     },
     {
       "questionId": "gpt4_98f46fc6",
@@ -5849,7 +5849,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.892
+      "latencyMs": 27.368
     },
     {
       "questionId": "gpt4_af6db32f",
@@ -5870,7 +5870,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.021
+      "latencyMs": 23.06
     },
     {
       "questionId": "eac54adc",
@@ -5893,7 +5893,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.958
+      "latencyMs": 28.012
     },
     {
       "questionId": "gpt4_7ddcf75f",
@@ -5914,7 +5914,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.591
+      "latencyMs": 32.242
     },
     {
       "questionId": "gpt4_a2d1d1f6",
@@ -5935,7 +5935,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.55
+      "latencyMs": 29.546
     },
     {
       "questionId": "gpt4_85da3956",
@@ -5956,7 +5956,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.232
+      "latencyMs": 22.546
     },
     {
       "questionId": "gpt4_b0863698",
@@ -5977,7 +5977,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.416
+      "latencyMs": 27.731
     },
     {
       "questionId": "gpt4_68e94287",
@@ -6000,7 +6000,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.597
+      "latencyMs": 28.093
     },
     {
       "questionId": "gpt4_e414231e",
@@ -6024,7 +6024,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 44.397
+      "latencyMs": 28.027
     },
     {
       "questionId": "gpt4_7ca326fa",
@@ -6049,7 +6049,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.593
+      "latencyMs": 19.809
     },
     {
       "questionId": "gpt4_7bc6cf22",
@@ -6070,7 +6070,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.322
+      "latencyMs": 33.658
     },
     {
       "questionId": "2ebe6c92",
@@ -6092,7 +6092,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 35.948
+      "latencyMs": 22.728
     },
     {
       "questionId": "gpt4_e061b84g",
@@ -6115,7 +6115,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 50.388
+      "latencyMs": 30.702
     },
     {
       "questionId": "71017277",
@@ -6136,7 +6136,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.173
+      "latencyMs": 23.478
     },
     {
       "questionId": "b46e15ee",
@@ -6161,7 +6161,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 44.157
+      "latencyMs": 29.373
     },
     {
       "questionId": "gpt4_d6585ce9",
@@ -6187,7 +6187,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 42.363
+      "latencyMs": 32.826
     },
     {
       "questionId": "gpt4_1e4a8aec",
@@ -6207,7 +6207,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 36.603
+      "latencyMs": 25.547
     },
     {
       "questionId": "gpt4_f420262d",
@@ -6236,7 +6236,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.182
+      "latencyMs": 33.603
     },
     {
       "questionId": "gpt4_59149c78",
@@ -6256,7 +6256,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 43.162
+      "latencyMs": 33.627
     },
     {
       "questionId": "gpt4_e414231f",
@@ -6279,7 +6279,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 32.839
+      "latencyMs": 27.822
     },
     {
       "questionId": "gpt4_4929293b",
@@ -6300,7 +6300,7 @@
       "hitAt5": false,
       "recallAllAt5": false,
       "skippedSessions": 1,
-      "latencyMs": 41.21
+      "latencyMs": 39.027
     },
     {
       "questionId": "gpt4_468eb064",
@@ -6319,7 +6319,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 44.207
+      "latencyMs": 28.259
     },
     {
       "questionId": "gpt4_fa19884d",
@@ -6342,7 +6342,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.604
+      "latencyMs": 32.314
     },
     {
       "questionId": "9a707b82",
@@ -6363,7 +6363,7 @@
       "hitAt5": false,
       "recallAllAt5": false,
       "skippedSessions": 1,
-      "latencyMs": 47.895
+      "latencyMs": 39.764
     },
     {
       "questionId": "eac54add",
@@ -6383,7 +6383,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 39.216
+      "latencyMs": 29.939
     },
     {
       "questionId": "4dfccbf8",
@@ -6405,7 +6405,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 53.551
+      "latencyMs": 38.625
     },
     {
       "questionId": "0bc8ad93",
@@ -6429,7 +6429,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 49.49
+      "latencyMs": 33.209
     },
     {
       "questionId": "6e984302",
@@ -6452,7 +6452,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.598
+      "latencyMs": 29.449
     },
     {
       "questionId": "gpt4_8279ba03",
@@ -6471,7 +6471,7 @@
       "matchedSessionIds": [],
       "hitAt5": false,
       "recallAllAt5": false,
-      "latencyMs": 31.904
+      "latencyMs": 19.884
     },
     {
       "questionId": "gpt4_b5700ca0",
@@ -6492,7 +6492,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.873
+      "latencyMs": 40.797
     },
     {
       "questionId": "gpt4_68e94288",
@@ -6514,7 +6514,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 34.612
+      "latencyMs": 26.577
     },
     {
       "questionId": "gpt4_2655b836",
@@ -6538,7 +6538,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 44.903
+      "latencyMs": 35.963
     },
     {
       "questionId": "gpt4_2487a7cb",
@@ -6561,7 +6561,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.254
+      "latencyMs": 33.75
     },
     {
       "questionId": "gpt4_76048e76",
@@ -6584,7 +6584,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.797
+      "latencyMs": 30.525
     },
     {
       "questionId": "gpt4_2312f94c",
@@ -6607,7 +6607,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 31.839
+      "latencyMs": 23.772
     },
     {
       "questionId": "0bb5a684",
@@ -6630,7 +6630,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.66
+      "latencyMs": 31.563
     },
     {
       "questionId": "08f4fc43",
@@ -6653,7 +6653,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.068
+      "latencyMs": 30.72
     },
     {
       "questionId": "2c63a862",
@@ -6676,7 +6676,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.781
+      "latencyMs": 33.2
     },
     {
       "questionId": "gpt4_385a5000",
@@ -6699,7 +6699,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 34.867
+      "latencyMs": 25.541
     },
     {
       "questionId": "2a1811e2",
@@ -6722,7 +6722,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.48
+      "latencyMs": 34.368
     },
     {
       "questionId": "bbf86515",
@@ -6745,7 +6745,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.642
+      "latencyMs": 27.084
     },
     {
       "questionId": "gpt4_5dcc0aab",
@@ -6773,7 +6773,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 40.532
+      "latencyMs": 24.712
     },
     {
       "questionId": "gpt4_0b2f1d21",
@@ -6796,7 +6796,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.176
+      "latencyMs": 26.363
     },
     {
       "questionId": "f0853d11",
@@ -6819,7 +6819,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.633
+      "latencyMs": 33.787
     },
     {
       "questionId": "gpt4_6ed717ea",
@@ -6842,7 +6842,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.759
+      "latencyMs": 30.679
     },
     {
       "questionId": "gpt4_70e84552",
@@ -6865,7 +6865,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 32.812
+      "latencyMs": 20.77
     },
     {
       "questionId": "a3838d2b",
@@ -6895,7 +6895,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 48.229
+      "latencyMs": 48.639
     },
     {
       "questionId": "gpt4_93159ced",
@@ -6917,7 +6917,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 46.72
+      "latencyMs": 30.017
     },
     {
       "questionId": "gpt4_2d58bcd6",
@@ -6940,7 +6940,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.717
+      "latencyMs": 28.327
     },
     {
       "questionId": "gpt4_65aabe59",
@@ -6963,7 +6963,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.218
+      "latencyMs": 30.959
     },
     {
       "questionId": "982b5123",
@@ -6987,7 +6987,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 42.195
+      "latencyMs": 27.321
     },
     {
       "questionId": "b9cfe692",
@@ -7012,7 +7012,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.576
+      "latencyMs": 29.828
     },
     {
       "questionId": "gpt4_4edbafa2",
@@ -7035,7 +7035,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.309
+      "latencyMs": 40.113
     },
     {
       "questionId": "c8090214",
@@ -7058,7 +7058,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.595
+      "latencyMs": 26.907
     },
     {
       "questionId": "gpt4_483dd43c",
@@ -7081,7 +7081,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.526
+      "latencyMs": 29.602
     },
     {
       "questionId": "e4e14d04",
@@ -7104,7 +7104,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.663
+      "latencyMs": 34.636
     },
     {
       "questionId": "c9f37c46",
@@ -7127,7 +7127,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.661
+      "latencyMs": 37.322
     },
     {
       "questionId": "gpt4_2c50253f",
@@ -7151,7 +7151,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 40.506
+      "latencyMs": 27.88
     },
     {
       "questionId": "dcfa8644",
@@ -7174,7 +7174,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.843
+      "latencyMs": 33.758
     },
     {
       "questionId": "gpt4_b4a80587",
@@ -7197,7 +7197,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.356
+      "latencyMs": 39.057
     },
     {
       "questionId": "gpt4_9a159967",
@@ -7222,7 +7222,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.039
+      "latencyMs": 29.976
     },
     {
       "questionId": "cc6d1ec1",
@@ -7245,7 +7245,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.508
+      "latencyMs": 27.063
     },
     {
       "questionId": "gpt4_8c8961ae",
@@ -7268,7 +7268,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.534
+      "latencyMs": 42.104
     },
     {
       "questionId": "gpt4_d9af6064",
@@ -7291,7 +7291,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.596
+      "latencyMs": 36.286
     },
     {
       "questionId": "gpt4_7de946e7",
@@ -7314,7 +7314,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.748
+      "latencyMs": 53.217
     },
     {
       "questionId": "d01c6aa8",
@@ -7337,7 +7337,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.436
+      "latencyMs": 33.903
     },
     {
       "questionId": "993da5e2",
@@ -7360,7 +7360,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.696
+      "latencyMs": 42.387
     },
     {
       "questionId": "a3045048",
@@ -7383,7 +7383,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.884
+      "latencyMs": 27.183
     },
     {
       "questionId": "gpt4_d31cdae3",
@@ -7406,7 +7406,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.534
+      "latencyMs": 27.231
     },
     {
       "questionId": "gpt4_cd90e484",
@@ -7429,7 +7429,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.653
+      "latencyMs": 30.232
     },
     {
       "questionId": "gpt4_88806d6e",
@@ -7451,7 +7451,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 42.644
+      "latencyMs": 58.591
     },
     {
       "questionId": "gpt4_4cd9eba1",
@@ -7474,7 +7474,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.219
+      "latencyMs": 30.897
     },
     {
       "questionId": "gpt4_93f6379c",
@@ -7498,7 +7498,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 38.288
+      "latencyMs": 19.718
     },
     {
       "questionId": "b29f3365",
@@ -7521,7 +7521,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.397
+      "latencyMs": 29.296
     },
     {
       "questionId": "gpt4_2f56ae70",
@@ -7545,7 +7545,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 53.393
+      "latencyMs": 24.603
     },
     {
       "questionId": "6613b389",
@@ -7569,7 +7569,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 40.641
+      "latencyMs": 29.213
     },
     {
       "questionId": "gpt4_78cf46a3",
@@ -7592,7 +7592,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.902
+      "latencyMs": 33.455
     },
     {
       "questionId": "gpt4_0a05b494",
@@ -7615,7 +7615,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.608
+      "latencyMs": 36.288
     },
     {
       "questionId": "gpt4_1a1dc16d",
@@ -7638,7 +7638,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.536
+      "latencyMs": 40.422
     },
     {
       "questionId": "gpt4_2f584639",
@@ -7661,7 +7661,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.047
+      "latencyMs": 48.718
     },
     {
       "questionId": "gpt4_213fd887",
@@ -7684,7 +7684,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.529
+      "latencyMs": 51.704
     },
     {
       "questionId": "gpt4_5438fa52",
@@ -7706,7 +7706,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.202
+      "latencyMs": 41.956
     },
     {
       "questionId": "gpt4_c27434e8",
@@ -7729,7 +7729,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.427
+      "latencyMs": 31.357
     },
     {
       "questionId": "gpt4_fe651585",
@@ -7752,7 +7752,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 31.885
+      "latencyMs": 53.067
     },
     {
       "questionId": "8c18457d",
@@ -7775,7 +7775,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.073
+      "latencyMs": 97.542
     },
     {
       "questionId": "6a1eabeb",
@@ -7798,7 +7798,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.152
+      "latencyMs": 43.558
     },
     {
       "questionId": "6aeb4375",
@@ -7821,7 +7821,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.678
+      "latencyMs": 43.733
     },
     {
       "questionId": "830ce83f",
@@ -7844,7 +7844,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.732
+      "latencyMs": 35.703
     },
     {
       "questionId": "852ce960",
@@ -7867,7 +7867,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.713
+      "latencyMs": 40.899
     },
     {
       "questionId": "945e3d21",
@@ -7890,7 +7890,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.996
+      "latencyMs": 84.616
     },
     {
       "questionId": "d7c942c3",
@@ -7913,7 +7913,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.569
+      "latencyMs": 53.407
     },
     {
       "questionId": "71315a70",
@@ -7936,7 +7936,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.445
+      "latencyMs": 46.65
     },
     {
       "questionId": "89941a93",
@@ -7959,7 +7959,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.252
+      "latencyMs": 33.737
     },
     {
       "questionId": "ce6d2d27",
@@ -7982,7 +7982,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.568
+      "latencyMs": 48.423
     },
     {
       "questionId": "9ea5eabc",
@@ -8005,7 +8005,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.424
+      "latencyMs": 43.028
     },
     {
       "questionId": "07741c44",
@@ -8028,7 +8028,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.502
+      "latencyMs": 40.047
     },
     {
       "questionId": "a1eacc2a",
@@ -8051,7 +8051,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.17
+      "latencyMs": 42.441
     },
     {
       "questionId": "184da446",
@@ -8074,7 +8074,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.364
+      "latencyMs": 43.02
     },
     {
       "questionId": "031748ae",
@@ -8097,7 +8097,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.985
+      "latencyMs": 51.975
     },
     {
       "questionId": "4d6b87c8",
@@ -8120,7 +8120,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.34
+      "latencyMs": 45.851
     },
     {
       "questionId": "0f05491a",
@@ -8143,7 +8143,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.043
+      "latencyMs": 54.311
     },
     {
       "questionId": "08e075c7",
@@ -8166,7 +8166,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.532
+      "latencyMs": 49.806
     },
     {
       "questionId": "f9e8c073",
@@ -8189,7 +8189,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.106
+      "latencyMs": 52.275
     },
     {
       "questionId": "41698283",
@@ -8212,7 +8212,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.141
+      "latencyMs": 33.515
     },
     {
       "questionId": "2698e78f",
@@ -8235,7 +8235,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.991
+      "latencyMs": 35.826
     },
     {
       "questionId": "b6019101",
@@ -8258,7 +8258,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.076
+      "latencyMs": 32.372
     },
     {
       "questionId": "45dc21b6",
@@ -8281,7 +8281,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.474
+      "latencyMs": 42.161
     },
     {
       "questionId": "5a4f22c0",
@@ -8304,7 +8304,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.178
+      "latencyMs": 32.298
     },
     {
       "questionId": "6071bd76",
@@ -8327,7 +8327,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 65.563
+      "latencyMs": 36.337
     },
     {
       "questionId": "e493bb7c",
@@ -8350,7 +8350,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.538
+      "latencyMs": 30.253
     },
     {
       "questionId": "618f13b2",
@@ -8373,7 +8373,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.525
+      "latencyMs": 41.674
     },
     {
       "questionId": "72e3ee87",
@@ -8396,7 +8396,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.415
+      "latencyMs": 38.218
     },
     {
       "questionId": "c4ea545c",
@@ -8419,7 +8419,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.761
+      "latencyMs": 41.737
     },
     {
       "questionId": "01493427",
@@ -8442,7 +8442,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.499
+      "latencyMs": 38.531
     },
     {
       "questionId": "6a27ffc2",
@@ -8465,7 +8465,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.883
+      "latencyMs": 30.687
     },
     {
       "questionId": "2133c1b5",
@@ -8488,7 +8488,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.429
+      "latencyMs": 45.494
     },
     {
       "questionId": "18bc8abd",
@@ -8511,7 +8511,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.805
+      "latencyMs": 46.623
     },
     {
       "questionId": "db467c8c",
@@ -8535,7 +8535,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 48.574
+      "latencyMs": 44.275
     },
     {
       "questionId": "7a87bd0c",
@@ -8558,7 +8558,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.585
+      "latencyMs": 50.418
     },
     {
       "questionId": "e61a7584",
@@ -8581,7 +8581,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.102
+      "latencyMs": 30.69
     },
     {
       "questionId": "1cea1afa",
@@ -8604,7 +8604,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 41.568
+      "latencyMs": 27.603
     },
     {
       "questionId": "ed4ddc30",
@@ -8627,7 +8627,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.731
+      "latencyMs": 31.555
     },
     {
       "questionId": "8fb83627",
@@ -8650,7 +8650,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.255
+      "latencyMs": 206.532
     },
     {
       "questionId": "b01defab",
@@ -8673,7 +8673,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 38.506
+      "latencyMs": 32.281
     },
     {
       "questionId": "22d2cb42",
@@ -8696,7 +8696,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 37.348
+      "latencyMs": 22.066
     },
     {
       "questionId": "0e4e4c46",
@@ -8719,7 +8719,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.377
+      "latencyMs": 41.96
     },
     {
       "questionId": "4b24c848",
@@ -8742,7 +8742,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 40.403
+      "latencyMs": 29.771
     },
     {
       "questionId": "7e974930",
@@ -8765,7 +8765,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 58.365
+      "latencyMs": 38.619
     },
     {
       "questionId": "603deb26",
@@ -8788,7 +8788,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.179
+      "latencyMs": 35.157
     },
     {
       "questionId": "59524333",
@@ -8811,7 +8811,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.796
+      "latencyMs": 28.494
     },
     {
       "questionId": "5831f84d",
@@ -8834,7 +8834,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.457
+      "latencyMs": 28.634
     },
     {
       "questionId": "eace081b",
@@ -8857,7 +8857,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.193
+      "latencyMs": 39.61
     },
     {
       "questionId": "affe2881",
@@ -8880,7 +8880,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.558
+      "latencyMs": 29.215
     },
     {
       "questionId": "50635ada",
@@ -8903,7 +8903,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.219
+      "latencyMs": 27.558
     },
     {
       "questionId": "e66b632c",
@@ -8926,7 +8926,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.012
+      "latencyMs": 30.48
     },
     {
       "questionId": "0ddfec37",
@@ -8949,7 +8949,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 53.064
+      "latencyMs": 42.92
     },
     {
       "questionId": "f685340e",
@@ -8972,7 +8972,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.596
+      "latencyMs": 32.299
     },
     {
       "questionId": "cc5ded98",
@@ -8995,7 +8995,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.921
+      "latencyMs": 46.133
     },
     {
       "questionId": "dfde3500",
@@ -9018,7 +9018,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 43.879
+      "latencyMs": 38.562
     },
     {
       "questionId": "69fee5aa",
@@ -9041,7 +9041,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.739
+      "latencyMs": 57.384
     },
     {
       "questionId": "7401057b",
@@ -9064,7 +9064,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.882
+      "latencyMs": 32.876
     },
     {
       "questionId": "cf22b7bf",
@@ -9087,7 +9087,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.539
+      "latencyMs": 27.661
     },
     {
       "questionId": "a2f3aa27",
@@ -9110,7 +9110,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.875
+      "latencyMs": 33.066
     },
     {
       "questionId": "c7dc5443",
@@ -9133,7 +9133,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 46.992
+      "latencyMs": 56.8
     },
     {
       "questionId": "06db6396",
@@ -9156,7 +9156,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.586
+      "latencyMs": 23.777
     },
     {
       "questionId": "3ba21379",
@@ -9179,7 +9179,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 39.282
+      "latencyMs": 27.662
     },
     {
       "questionId": "9bbe84a2",
@@ -9202,7 +9202,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.935
+      "latencyMs": 32.218
     },
     {
       "questionId": "10e09553",
@@ -9225,7 +9225,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.868
+      "latencyMs": 32.285
     },
     {
       "questionId": "dad224aa",
@@ -9248,7 +9248,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 35.869
+      "latencyMs": 77.964
     },
     {
       "questionId": "ba61f0b9",
@@ -9271,7 +9271,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 44.069
+      "latencyMs": 37.596
     },
     {
       "questionId": "42ec0761",
@@ -9294,7 +9294,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 36.618
+      "latencyMs": 28.215
     },
     {
       "questionId": "5c40ec5b",
@@ -9318,7 +9318,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 39.205
+      "latencyMs": 46.713
     },
     {
       "questionId": "c6853660",
@@ -9341,7 +9341,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.848
+      "latencyMs": 32.713
     },
     {
       "questionId": "26bdc477",
@@ -9364,7 +9364,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.26
+      "latencyMs": 71.151
     },
     {
       "questionId": "0977f2af",
@@ -9386,7 +9386,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": false,
-      "latencyMs": 43.825
+      "latencyMs": 52.033
     },
     {
       "questionId": "89941a94",
@@ -9409,7 +9409,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.064
+      "latencyMs": 44.916
     },
     {
       "questionId": "07741c45",
@@ -9432,7 +9432,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 42.346
+      "latencyMs": 39.943
     },
     {
       "questionId": "7161e7e2",
@@ -9453,7 +9453,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.004
+      "latencyMs": 37.863
     },
     {
       "questionId": "c4f10528",
@@ -9474,7 +9474,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.569
+      "latencyMs": 42.682
     },
     {
       "questionId": "89527b6b",
@@ -9495,7 +9495,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.478
+      "latencyMs": 44.234
     },
     {
       "questionId": "e9327a54",
@@ -9516,7 +9516,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 53.108
+      "latencyMs": 40.555
     },
     {
       "questionId": "4c36ccef",
@@ -9537,7 +9537,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.409
+      "latencyMs": 35.411
     },
     {
       "questionId": "6ae235be",
@@ -9558,7 +9558,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.012
+      "latencyMs": 39.966
     },
     {
       "questionId": "7e00a6cb",
@@ -9579,7 +9579,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 48.913
+      "latencyMs": 57.795
     },
     {
       "questionId": "1903aded",
@@ -9600,7 +9600,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 47.979
+      "latencyMs": 49.98
     },
     {
       "questionId": "ceb54acb",
@@ -9621,7 +9621,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.105
+      "latencyMs": 53.241
     },
     {
       "questionId": "f523d9fe",
@@ -9642,7 +9642,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 69.03
+      "latencyMs": 62.88
     },
     {
       "questionId": "0e5e2d1a",
@@ -9663,7 +9663,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 62
+      "latencyMs": 59.461
     },
     {
       "questionId": "fea54f57",
@@ -9684,7 +9684,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.64
+      "latencyMs": 52.364
     },
     {
       "questionId": "cc539528",
@@ -9705,7 +9705,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.349
+      "latencyMs": 50.131
     },
     {
       "questionId": "dc439ea3",
@@ -9726,7 +9726,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.651
+      "latencyMs": 48.87
     },
     {
       "questionId": "18dcd5a5",
@@ -9747,7 +9747,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 64.194
+      "latencyMs": 50.76
     },
     {
       "questionId": "488d3006",
@@ -9768,7 +9768,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 62.07
+      "latencyMs": 57.701
     },
     {
       "questionId": "58470ed2",
@@ -9789,7 +9789,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.678
+      "latencyMs": 48.829
     },
     {
       "questionId": "8cf51dda",
@@ -9810,7 +9810,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.072
+      "latencyMs": 60.771
     },
     {
       "questionId": "1d4da289",
@@ -9831,7 +9831,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.16
+      "latencyMs": 65.672
     },
     {
       "questionId": "8464fc84",
@@ -9852,7 +9852,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.676
+      "latencyMs": 50.604
     },
     {
       "questionId": "8aef76bc",
@@ -9873,7 +9873,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.767
+      "latencyMs": 56.227
     },
     {
       "questionId": "71a3fd6b",
@@ -9894,7 +9894,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.293
+      "latencyMs": 61.617
     },
     {
       "questionId": "2bf43736",
@@ -9915,7 +9915,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 63.949
+      "latencyMs": 62.6
     },
     {
       "questionId": "70b3e69b",
@@ -9936,7 +9936,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 69.723
+      "latencyMs": 68.314
     },
     {
       "questionId": "8752c811",
@@ -9957,7 +9957,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.923
+      "latencyMs": 56.743
     },
     {
       "questionId": "3249768e",
@@ -9978,7 +9978,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.869
+      "latencyMs": 55.518
     },
     {
       "questionId": "1b9b7252",
@@ -9999,7 +9999,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 65.676
+      "latencyMs": 61.563
     },
     {
       "questionId": "1568498a",
@@ -10020,7 +10020,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 51.137
+      "latencyMs": 49.632
     },
     {
       "questionId": "6222b6eb",
@@ -10041,7 +10041,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 74.866
+      "latencyMs": 74.867
     },
     {
       "questionId": "e8a79c70",
@@ -10062,7 +10062,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 58.619
+      "latencyMs": 58.68
     },
     {
       "questionId": "d596882b",
@@ -10083,7 +10083,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.357
+      "latencyMs": 61.757
     },
     {
       "questionId": "e3fc4d6e",
@@ -10104,7 +10104,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 55.303
+      "latencyMs": 70.296
     },
     {
       "questionId": "51b23612",
@@ -10125,7 +10125,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 45.532
+      "latencyMs": 51.135
     },
     {
       "questionId": "3e321797",
@@ -10146,7 +10146,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 59.055
+      "latencyMs": 62.505
     },
     {
       "questionId": "e982271f",
@@ -10167,7 +10167,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 59.088
+      "latencyMs": 52.122
     },
     {
       "questionId": "352ab8bd",
@@ -10188,7 +10188,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 61.288
+      "latencyMs": 56.118
     },
     {
       "questionId": "fca762bc",
@@ -10209,7 +10209,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 58.319
+      "latencyMs": 66.407
     },
     {
       "questionId": "7a8d0b71",
@@ -10230,7 +10230,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.101
+      "latencyMs": 58.089
     },
     {
       "questionId": "a40e080f",
@@ -10251,7 +10251,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 67.418
+      "latencyMs": 54.579
     },
     {
       "questionId": "8b9d4367",
@@ -10272,7 +10272,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 65.528
+      "latencyMs": 58.887
     },
     {
       "questionId": "5809eb10",
@@ -10293,7 +10293,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.498
+      "latencyMs": 54.547
     },
     {
       "questionId": "41275add",
@@ -10314,7 +10314,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.964
+      "latencyMs": 57.065
     },
     {
       "questionId": "4388e9dd",
@@ -10335,7 +10335,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 49.509
+      "latencyMs": 64.942
     },
     {
       "questionId": "4baee567",
@@ -10357,7 +10357,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 55.307
+      "latencyMs": 52.454
     },
     {
       "questionId": "561fabcd",
@@ -10379,7 +10379,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 2,
-      "latencyMs": 51.817
+      "latencyMs": 49.497
     },
     {
       "questionId": "b759caee",
@@ -10400,7 +10400,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 64.292
+      "latencyMs": 68.207
     },
     {
       "questionId": "ac031881",
@@ -10421,7 +10421,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 54.953
+      "latencyMs": 65.062
     },
     {
       "questionId": "28bcfaac",
@@ -10442,7 +10442,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 57.819
+      "latencyMs": 76.379
     },
     {
       "questionId": "16c90bf4",
@@ -10463,7 +10463,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 61.748
+      "latencyMs": 81.659
     },
     {
       "questionId": "c8f1aeed",
@@ -10484,7 +10484,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 64.685
+      "latencyMs": 69.823
     },
     {
       "questionId": "eaca4986",
@@ -10505,7 +10505,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 50.271
+      "latencyMs": 56.35
     },
     {
       "questionId": "c7cf7dfd",
@@ -10527,7 +10527,7 @@
       "hitAt5": true,
       "recallAllAt5": true,
       "skippedSessions": 1,
-      "latencyMs": 62.556
+      "latencyMs": 55.468
     },
     {
       "questionId": "e48988bc",
@@ -10548,7 +10548,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 60.708
+      "latencyMs": 61.585
     },
     {
       "questionId": "1de5cff2",
@@ -10569,7 +10569,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.681
+      "latencyMs": 55.228
     },
     {
       "questionId": "65240037",
@@ -10590,7 +10590,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 56.261
+      "latencyMs": 62.45
     },
     {
       "questionId": "778164c6",
@@ -10611,7 +10611,7 @@
       ],
       "hitAt5": true,
       "recallAllAt5": true,
-      "latencyMs": 52.109
+      "latencyMs": 53.1
     }
   ]
 }

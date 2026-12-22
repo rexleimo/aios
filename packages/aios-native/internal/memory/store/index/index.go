@@ -61,7 +61,9 @@ func Open(memoRoot string) (*Index, error) {
 }
 
 func (i *Index) open() error {
-	dsn := i.Path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	// The derived index is rebuildable from canonical events, and access counters
+	// are best-effort telemetry; disabling fsync avoids per-search WAL sync cost.
+	dsn := i.Path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(OFF)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return err

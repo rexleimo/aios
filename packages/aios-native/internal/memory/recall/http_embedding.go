@@ -298,8 +298,12 @@ func decodeRerank(raw []byte, count int) ([]float64, error) {
 	return scores, nil
 }
 
-// ResolveReranker resolves the explicit reranker adapter; off by default.
-func ResolveReranker(raw string) (Reranker, error) {
+// ResolveRerankerWithEnv resolves the explicit reranker adapter using the
+// supplied environment lookup. It never performs network calls during setup.
+func ResolveRerankerWithEnv(raw string, lookup func(string) string) (Reranker, error) {
+	if lookup == nil {
+		lookup = os.Getenv
+	}
 	value := rootLower(trim(raw))
 	switch value {
 	case "", "off", "none":
@@ -307,17 +311,22 @@ func ResolveReranker(raw string) (Reranker, error) {
 	case RerankerHashName:
 		return HashLexicalReranker{}, nil
 	case RerankerHTTPName, LocalHTTPName, "openai-compatible", "openai":
-		url := strings.TrimSpace(os.Getenv(RerankerURLEnv))
+		url := strings.TrimSpace(lookup(RerankerURLEnv))
 		if url == "" {
 			return nil, fmt.Errorf("%s requires %s", RerankerEnv, RerankerURLEnv)
 		}
 		return &HTTPReranker{
 			BaseURL: url,
-			Model:   strings.TrimSpace(os.Getenv(RerankerModelEnv)),
-			APIKey:  strings.TrimSpace(os.Getenv(RerankerAPIKeyEnv)),
+			Model:   strings.TrimSpace(lookup(RerankerModelEnv)),
+			APIKey:  strings.TrimSpace(lookup(RerankerAPIKeyEnv)),
 		}, nil
 	}
 	return nil, fmt.Errorf("%s must be \"%s\", \"%s\" or unset (got \"%s\")", RerankerEnv, RerankerHashName, RerankerHTTPName, value)
+}
+
+// ResolveReranker resolves the explicit reranker adapter; off by default.
+func ResolveReranker(raw string) (Reranker, error) {
+	return ResolveRerankerWithEnv(raw, os.Getenv)
 }
 
 func contentDigest(text string) string {

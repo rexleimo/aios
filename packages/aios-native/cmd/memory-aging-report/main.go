@@ -110,11 +110,50 @@ func main() {
 		})
 	}
 	report := aging.EvaluateShadowReport(input, now)
+	evidence := struct {
+		AccessCountAtLeast2     int `json:"accessCountAtLeast2"`
+		AccessCountAtLeast2Warm int `json:"accessCountAtLeast2Warm"`
+		PinnedEvents            int `json:"pinnedEvents"`
+		PinnedWarm              int `json:"pinnedWarm"`
+		HandoffEvents           int `json:"handoffEvents"`
+		HandoffWarm             int `json:"handoffWarm"`
+	}{}
+	for _, event := range input {
+		cfg := aging.ConfigFor(event.Scope, event.Tier)
+		score := aging.Score(aging.Input{
+			Salience:     1.0,
+			LastUpdated:  event.LastUpdated,
+			AccessCount:  event.AccessCount,
+			LastAccessed: event.LastAccessed,
+			Now:          now,
+			Config:       cfg,
+		})
+		warm := cfg.Immortal || !aging.IsCold(score)
+		if event.AccessCount >= 2 {
+			evidence.AccessCountAtLeast2++
+			if warm {
+				evidence.AccessCountAtLeast2Warm++
+			}
+		}
+		if event.Tier == "pinned" {
+			evidence.PinnedEvents++
+			if warm {
+				evidence.PinnedWarm++
+			}
+		}
+		if event.Tier == "handoff" {
+			evidence.HandoffEvents++
+			if warm {
+				evidence.HandoffWarm++
+			}
+		}
+	}
 	encoded, err := json.MarshalIndent(map[string]any{
 		"workspace":      root,
 		"evaluatedAt":    now.Format(time.RFC3339),
 		"sourceEvents":   len(events),
 		"accessedEvents": len(stats),
+		"evidence":       evidence,
 		"shadow":         report,
 	}, "", "  ")
 	if err != nil {
