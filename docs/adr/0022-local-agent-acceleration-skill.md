@@ -72,6 +72,7 @@
 - 预检输出在管理接口返回前脱敏，环境变量只接受 `${NAME}` 引用，保存时要求预检通过、确认标记和 revision 一致。
 - Bot Host 以同一 `local-agents.json` 作为 worker 配置，并监听文件变化热加载后续任务可用的 worker。
 - 配置变更不会改写已开始任务的策略快照，工作型运行继续沿用隔离 worktree 与人工采纳门。
+- Shell browser acceptance 覆盖 Composer 中默认策略与单任务覆盖的选择器、Bot desk 请求体和任务返回快照。
 
 首切片不需要真实 Qwen 服务或扣费调用。真实本地 agent 适配在 fixture 闭环通过后，用用户在 GUI 中登记的 CLI 做一次显式预检和人工批准的 smoke 验证。
 

@@ -61,7 +61,8 @@ AIOS 根据 GUI 中启用的任务级本地 Agent 加速策略，在新任务系
 - Configuration seam: `scripts/lib/bot/local-agent-config.mjs` verifies CLI entry validation, environment-reference-only secrets, preflight gating, confirmation and revision checks, redacted output, and removal.
 - Runtime seam: Bot `setAcceleration` and `send` actions verify that the GUI default is persisted, the task override is snapshotted, and the injected prompt contains only the approved profile and mode.
 - UI seam: the Composer exposes one default selector and one per-task selector. The Skills page exposes CLI editing, preflight output, confirmation, and removal. The default selector writes through the Bot desk API, while the task selector is sent only with the current `send` request.
-- Regression command: `node --test scripts/tests/bot/acceleration-policy.test.mjs scripts/tests/bot/desk.test.mjs`.
+- Browser acceptance seam: `scripts/tests/tooling/shell/browser/bot-acceleration.test.mjs` mounts the real `BotProvider` and `Composer`, selects the GUI default, selects a per-task override, submits a task, and asserts the public Bot bridge payloads and returned task snapshot.
+- Regression commands: `node --test scripts/tests/bot/acceleration-policy.test.mjs scripts/tests/bot/desk.test.mjs` and `node --test scripts/tests/tooling/shell/browser/bot-acceleration.test.mjs`.
 
 ## walkthroughs
 
