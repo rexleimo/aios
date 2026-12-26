@@ -9,6 +9,7 @@ import { evaluateAction, validateTaskWorker } from './policy.mjs';
 import { runClient } from './runtime/clients.mjs';
 import { requestCheck, decideCheck } from './runtime/backends/approval.mjs';
 import { prepareInputs, proposal } from './runtime/desk/changes.mjs';
+import { buildAccelerationSystemPrompt } from './acceleration-policy.mjs';
 
 const APPROVABLE_REASONS = new Set(['path-outside-workspace']);
 
@@ -29,6 +30,15 @@ function gitOutput(cwd, args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
   if (result.status !== 0) return '';
   return String(result.stdout || '');
+}
+
+function workerEnv(entry) {
+  const env = {};
+  for (const [key, value] of Object.entries(entry?.env || {})) {
+    const match = /^\$\{([A-Z_][A-Z0-9_]*)\}$/u.exec(String(value));
+    if (match) env[key] = process.env[match[1]] || '';
+  }
+  return env;
 }
 
 export function computeDiff(workspace) {
@@ -91,7 +101,8 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     }
     const task = {
       id: newId('task'),
-      ...(desk && { threadId: desk.threadId, model: desk.model, context:desk.context, proposals:[] }),
+      ...(desk && { threadId: desk.threadId, model: desk.model, context:desk.context,
+        accelerationPolicy: desk.accelerationPolicy, proposals:[] }),
       title: String(title || prompt || '未命名任务').slice(0, 160),
       files,
       prompt: String(prompt || ''),
@@ -157,7 +168,11 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     const binding = (task.approvedActionBindings || []).find((entry) => entry.actionId === actionId);
     const hasApprovalId = (task.approvedActions || []).includes(actionId);
     const isApproved = hasApprovalId && actionBindingMatches(binding, action, kind);
-    const verdict = evaluateAction({ ...action, kind }, turnState.workspace, { approved: isApproved });
+    const readOnly = task.accelerationPolicy?.enabled === true && task.accelerationPolicy.mode === 'analysis'
+      && ['write-file', 'delete-file'].includes(kind);
+    const verdict = readOnly
+      ? { decision: 'blocked', reason: 'analysis-mode-read-only' }
+      : evaluateAction({ ...action, kind }, turnState.workspace, { approved: isApproved });
     const actionRecord = {
       id: actionId,
       kind,
@@ -364,10 +379,12 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
       cwd: task.workspace,
       env: {
         ...process.env,
+        ...workerEnv(worker),
         AIOS_WORKSPACE: task.workspace,
         AIOS_TASK_ID: task.id,
         AIOS_TASK_TITLE: task.title,
-        AIOS_TASK_PROMPT: turn > 1 ? `${task.prompt}\n\n(继续已批准操作)` : task.prompt,
+        AIOS_TASK_PROMPT: [buildAccelerationSystemPrompt(task.accelerationPolicy),
+          turn > 1 ? `${task.prompt}\n\n(继续已批准操作)` : task.prompt].filter(Boolean).join('\n\n'),
         AIOS_TURN: String(turn),
         AIOS_APPROVED_ACTIONS: JSON.stringify(task.approvedActions || []),
       },
@@ -503,6 +520,11 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     running.clear();
   }
 
+  function reloadWorkers(nextWorkers = []) {
+    byId.clear();
+    for (const worker of nextWorkers) byId.set(worker.id, worker);
+  }
+
   function interrupt(task) {
     if (regressions.has(task.id)) {
       regressions.get(task.id).abort();
@@ -518,5 +540,5 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
     return true;
   }
 
-  return { createTask, approveTask, getTask, startTaskTurn, interrupt, shutdown };
+  return { createTask, approveTask, getTask, startTaskTurn, interrupt, shutdown, reloadWorkers };
 }

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { resolveInsideWorkspace } from '../policy.mjs';
+import { buildAccelerationSystemPrompt } from '../acceleration-policy.mjs';
 
 const profiles = {
   claude: ['-p', '--tools', '', '--strict-mcp-config', '--setting-sources', 'user',
@@ -61,6 +62,7 @@ function request(task) {
     if (!fs.statSync(file).isFile() || fs.statSync(file).size > 64000) throw new Error('invalid-input-file');
     return { path: name, content: fs.readFileSync(file, 'utf8') };
   });
+  const accelerationPrompt = buildAccelerationSystemPrompt(task.accelerationPolicy);
   return 'Do not invoke tools. Answer this task using provided data. Return only JSON ' +
     '{"summary":"answer in user language","writes":[{"path":"relative/file","content":"complete new text"}]}. ' +
     'Use writes only if requested. Only update supplied files or create new files. No dot paths. ' +
@@ -70,6 +72,7 @@ function request(task) {
     (task.threadId && task.workerId === 'codex'
       ? 'For a full project regression request, return "command":["npm","run","test:regression"] with "writes":[] and a short summary requesting approval. AIOS runs the current project only after the user approves.\n'
       : '') +
+    (accelerationPrompt ? `\n${accelerationPrompt}\n` : '') +
     JSON.stringify({ task: task.prompt, files, conversation:task.context });
 }
 

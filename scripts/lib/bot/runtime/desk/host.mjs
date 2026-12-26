@@ -40,7 +40,8 @@ export async function startDesktopHost({project,dir,pluginRoot,keepAlive=false})
     } catch { /* stale owner recovery on next start */ }
   }
   process.once('exit',release);
-  const service = createBotService({stateDir:dir, projectDir:project, port:0, desktopOnly:true,pluginRoot});
+  const workerConfigPath = path.join(pluginRoot, 'local-agents.json');
+  const service = createBotService({stateDir:dir, projectDir:project, port:0, desktopOnly:true,pluginRoot,workerConfigPath});
   const info=await service.start();
   service.store.state.desktopProject = project;
   service.store.save();

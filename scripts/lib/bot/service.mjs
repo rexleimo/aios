@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { createStore, newId, nowIso, appendConversation } from './store.mjs';
@@ -111,12 +112,13 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
   desktopOnly = false, pluginRoot = stateDir } = {}) {
   const store = createStore({ stateDir });
   const project = projectDir || process.cwd();
-  const workerLoad = loadWorkers(workerConfigPath);
+  const configuredWorkerPath = workerConfigPath || '';
+  const workerLoad = loadWorkers(configuredWorkerPath);
   const notify = notifier || bestEffortNotify;
   for (const rejected of workerLoad.rejected) {
     store.audit('worker-config-rejected', rejected);
   }
-  const workers = workerConfigPath ? workerLoad.workers : discoverClients();
+  const workers = configuredWorkerPath && workerLoad.workers.length ? workerLoad.workers : discoverClients();
   for (const task of store.state.tasks) {
     if (['running', 'queued', 'checkpoint'].includes(task.status)) {
       task.status = 'failed';
@@ -126,6 +128,49 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
     }
   }
   const runner = createWorkerRunner({ store, projectDir: project, workers, notify });
+  let workerWatcher;
+  let workerReloadTimer;
+  let workerPollTimer;
+  let workerSignature = '';
+  function reloadWorkers() {
+    if (!configuredWorkerPath) return;
+    const next = loadWorkers(configuredWorkerPath).workers;
+    const resolved = next.length ? next : discoverClients();
+    workers.splice(0, workers.length, ...resolved);
+    runner.reloadWorkers(workers);
+  }
+  if (configuredWorkerPath) {
+    if (process.platform === 'win32') {
+      // Windows fs.watch can assert when a temporary parent directory is removed
+      // during test or desktop shutdown. Polling keeps the same hot-reload seam
+      // without holding a native directory watcher over the project lifecycle.
+      try {
+        const stat = fs.statSync(configuredWorkerPath);
+        workerSignature = `${stat.mtimeMs}:${stat.size}`;
+      } catch { /* the file may not exist until the first GUI save */ }
+      workerPollTimer = setInterval(() => {
+        let signature = '';
+        try {
+          const stat = fs.statSync(configuredWorkerPath);
+          signature = `${stat.mtimeMs}:${stat.size}`;
+        } catch { /* the file may not exist until the first GUI save */ }
+        if (signature && signature !== workerSignature) {
+          workerSignature = signature;
+          clearTimeout(workerReloadTimer);
+          workerReloadTimer = setTimeout(reloadWorkers, 50);
+        }
+      }, 100);
+      workerPollTimer.unref?.();
+    } else {
+      try {
+        workerWatcher = fs.watch(path.dirname(configuredWorkerPath), { persistent: false }, (_event, name) => {
+          if (String(name || '') !== path.basename(configuredWorkerPath)) return;
+          clearTimeout(workerReloadTimer);
+          workerReloadTimer = setTimeout(reloadWorkers, 50);
+        });
+      } catch { /* the parent directory may be created by the first GUI save */ }
+    }
+  }
   const triggers = createTriggerService({ store, notify });
   const desk = createDesk({store,project,workers,runner,triggers,pluginRoot});
   let server = null;
@@ -503,6 +548,9 @@ export function createBotService({ stateDir, projectDir, workerConfigPath = '', 
   async function stop() {
     desk.close();
     triggers.stop();
+    clearTimeout(workerReloadTimer);
+    clearInterval(workerPollTimer);
+    workerWatcher?.close();
     runner.shutdown();
     if (!server) return;
     server.closeIdleConnections?.();

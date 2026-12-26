@@ -8,6 +8,7 @@ import { readSkills } from './resource-client';
 import { SkillActionDialog, type SkillSelection } from './skill-action-dialog';
 import type { InstalledSkill, SkillInventory } from './resource-types';
 import { useResourceInventory } from './use-resource-inventory';
+import { LocalAgentPanel } from './local-agent-panel';
 
 const OWNERSHIP: Record<string, string> = { owned: t("AIOS 持有"), external: t("外部持有，不覆盖"), conflict: t("内容冲突，不覆盖"),
   linked: t("链接目录，请管理源"), unverified: t("旧安装，归属待验证"), error: t("读取异常") };
@@ -28,6 +29,7 @@ export function SkillsPanel() {
         {state.status === 'loading' && <Loading label={t("正在读取 Skills 清单…")} />}
         {state.status === 'error' && <ErrorState message={`${state.unsupported ? t("当前运行时不支持技能清单：") : t("技能清单读取失败：")}${state.error}`} onRetry={refresh} />}
       </div>
+      <LocalAgentPanel />
       {state.status === 'ready' && (
         <>
           {state.data.warnings.length > 0 && <Panel className="mb-4 p-4"><h2 className="text-sm font-semibold">{t("清单读取警告（可能不完整）")}</h2>

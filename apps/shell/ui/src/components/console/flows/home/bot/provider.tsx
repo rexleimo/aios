@@ -145,6 +145,7 @@ function useDesk({workspace,storageId,active,activity,navigate}:Props) {
     const plugin=desk.plugins.find(p=>p.id===message.plugin);
     const target=overrides?.workerId || worker?.id;
     const next=await mutate({action:'send',threadId:current.id||undefined,...message,text,
+      accelerationOverride:message.accelerationOverride || 'inherit',
       model:target==='claude'?(overrides?.model ?? model):'default',workerId:target,sha256:plugin?.sha256});
     if (!next?.selected) return;
     save(prev=>{

@@ -3,9 +3,11 @@ import { runCapabilityJson } from './capability.mjs';
 
 const identifier = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/iu.test(value) && value !== '..';
 export const loadManagement = options => runCapabilityJson(['skill', 'list', '--json'], options);
+export const loadLocalAgents = options => runCapabilityJson(['bot', 'local-agents', 'list', '--json'], options);
 
 export function loadManagementResource(resource, options) {
   if (resource === 'skills') return loadManagement(options);
+  if (resource === 'local-agents') return loadLocalAgents(options);
   if (resource === 'agents') return runCapabilityJson(['agents', 'list', '--json'], options);
   if (resource === 'integrations') return runCapabilityJson(['integration', 'list', '--json'], options);
   return null;
@@ -14,6 +16,21 @@ export function loadManagementResource(resource, options) {
 export function buildManagementArgv(body, inventory) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'expected an object' };
   const { resource, action } = body;
+  if (resource === 'local-agents') {
+    if (!['preflight', 'save', 'remove'].includes(action)) return { error: 'unknown local-agent action' };
+    if (action === 'remove') {
+      if (typeof body.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/iu.test(body.id)) return { error: 'invalid local-agent id' };
+      const argv = ['bot', 'local-agents', 'remove', '--id', body.id, '--json'];
+      if (body.expectedRevision !== undefined) argv.push('--expected-revision', body.expectedRevision);
+      return { argv, writes: true };
+    }
+    if (!body.entry || typeof body.entry !== 'object' || Array.isArray(body.entry)) return { error: 'invalid local-agent entry' };
+    const encoded = JSON.stringify(body.entry);
+    if (encoded.length > 12000) return { error: 'local-agent entry too large' };
+    const argv = ['bot', 'local-agents', action, '--entry', encoded, '--json'];
+    if (body.expectedRevision !== undefined) argv.push('--expected-revision', body.expectedRevision);
+    return { argv, writes: action === 'save' };
+  }
   if (resource === 'agents') return action === 'doctor'
     ? { argv: ['agents', 'doctor', '--json'], writes: false }
     : { error: 'unsupported agent action' };
@@ -58,7 +75,7 @@ export async function executeManagement(body, options) {
   const built = buildManagementArgv(body, inventory);
   if ('error' in built) return { status: 400, body: built };
   if (built.writes && body.confirm !== true) return { status: 409, body: { error: 'confirmation-required' } };
-  if (built.writes && body.resource === 'skills' && !body.expectedRevision) return { status: 409, body: { error: 'preview-required' } };
+  if (built.writes && ['skills', 'local-agents'].includes(body.resource) && !body.expectedRevision) return { status: 409, body: { error: 'preview-required' } };
   const result = await runCapabilityJson(built.argv, options);
   return { status: result.ok ? 200 : 502, body: result };
 }

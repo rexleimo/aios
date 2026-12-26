@@ -2,6 +2,11 @@ import { t as tr } from '../../../../../i18n/t.mjs';
 
 export type Stage = 'queued' | 'running' | 'checkpoint' | 'needs_you' | 'completed' | 'failed' | 'paused' | 'cancelled';
 export type Mode = 'task' | 'chat' | 'plugin';
+export type AccelerationMode = 'analysis' | 'work';
+export type AccelerationOverride = 'inherit' | 'off' | AccelerationMode;
+export type AccelerationPolicy = {
+  enabled:boolean; profileId:string; workerId:string; mode:AccelerationMode; scope:string; reason?:string;
+};
 export type Tab = 'track' | 'diff' | 'log';
 export type Sheet = 'sessions' | 'inbox' | 'clock' | 'plugins' | 'handoff' | 'memory' | 'guide' | 'apply' | 'context' | 'rename' | 'remove' | 'about';
 export type Check = {
@@ -26,16 +31,18 @@ export type Thread = { id:string; title:string; turns:Turn[] };
 export type Plugin = { id:string; permissions:string[]; runtime:string; sha256:string; warning?:string; error?:string };
 export type Desk = {
   threads:Thread[]; selected?:string; models:string[];
-  workers:{id:string;admitted:boolean;reason?:string}[];
+  workers:{id:string;admitted:boolean;reason?:string;source?:string}[];
+  acceleration:AccelerationPolicy;
   inbox:{id:string;title:string;body:string;taskId?:string;approvalId?:string;createdAt:string}[];
   schedules:{id:string;title:string;dueAt:string;enabled:boolean;repeat:string;lastFiredAt?:string}[];
   plugins:Plugin[]; inspected?:Plugin;
   notes:{id:string;content:string;source:string}[];
 };
-export type Draft = { text:string; files:string[]; noteId?:string; mode: Mode; plugin?:string };
+export type Draft = { text:string; files:string[]; noteId?:string; mode: Mode; plugin?:string; accelerationOverride?:AccelerationOverride };
 export type Dispatch = Record<string,unknown> & {action:string};
 export const emptyDraft = ():Draft => ({text:'',files:[],mode:'chat'});
-export const emptyDesk = ():Desk => ({threads:[],models:['default'],workers:[],inbox:[],schedules:[],plugins:[],notes:[]});
+export const emptyDesk = ():Desk => ({threads:[],models:['default'],workers:[],inbox:[],schedules:[],plugins:[],notes:[],
+  acceleration:{enabled:false,profileId:'',workerId:'',mode:'work',scope:'project'}});
 export function stageLabel(stage: Stage) {
   return tr('bot.'+({queued:'queued',running:'working',checkpoint:'working',needs_you:'approval',
     failed:'failed',completed:'done',paused:'paused',cancelled:'denied'} as const)[stage]);

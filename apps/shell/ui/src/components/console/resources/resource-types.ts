@@ -88,3 +88,38 @@ export interface AgentInventory {
   agents: AgentRow[];
   strict: { blocked: boolean; blockedAgentIds: string[]; rule: string };
 }
+
+export interface LocalAgent {
+  id: string;
+  command: string;
+  args: string[];
+  preflightArgs: string[];
+  env: Record<string, string>;
+  verified: boolean;
+  permissionSeam: string;
+  preflight: { status: string; exitCode: number | null } | null;
+}
+export interface LocalAgentInventory {
+  ok: true;
+  schema: 'local-agent.inventory.v1';
+  configPath: string;
+  revision: string;
+  agents: LocalAgent[];
+}
+export interface LocalAgentEntry {
+  id: string;
+  command: string;
+  args: string[];
+  preflightArgs: string[];
+  env: Record<string, string>;
+}
+export interface LocalAgentPreflightReport {
+  ok: boolean;
+  status: string;
+  revision?: string;
+  exitCode?: number | null;
+  error?: string;
+  stdout?: string;
+  stderr?: string;
+  entry?: LocalAgent & { preflight?: { status: string; exitCode: number | null } };
+}

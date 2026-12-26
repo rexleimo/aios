@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/t.mjs';
-import type { AgentInventory, SkillActionReport, SkillInventory, SkillRequest } from './resource-types';
+import type { AgentInventory, LocalAgentEntry, LocalAgentInventory, LocalAgentPreflightReport, SkillActionReport, SkillInventory, SkillRequest } from './resource-types';
 
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
@@ -11,7 +11,7 @@ export class ResourceReadError extends Error {
 }
 
 // The outer ok means JSON was readable, not that the command's verdict passed.
-async function requestManagement(init: RequestInit, resource?: 'skills' | 'agents'): Promise<unknown> {
+async function requestManagement(init: RequestInit, resource?: 'skills' | 'agents' | 'local-agents'): Promise<unknown> {
   const response = await fetch(`/api/manage${resource ? `?resource=${resource}` : ''}`, { cache: 'no-store', ...init });
   let envelope: unknown;
   try { envelope = await response.json(); }
@@ -64,6 +64,24 @@ function parseAgents(data: unknown): AgentInventory {
 
 export async function readAgents(signal?: AbortSignal): Promise<AgentInventory> {
   return parseAgents(await requestManagement({ signal }, 'agents'));
+}
+
+export async function readLocalAgents(signal?: AbortSignal): Promise<LocalAgentInventory> {
+  const data = await requestManagement({ signal }, 'local-agents');
+  if (!record(data) || data.ok !== true || data.schema !== 'local-agent.inventory.v1'
+    || typeof data.configPath !== 'string' || typeof data.revision !== 'string' || !Array.isArray(data.agents)) {
+    throw new ResourceReadError(t("本地 Agent 配置字段不完整，不能把读取异常当作空清单。"));
+  }
+  return data as unknown as LocalAgentInventory;
+}
+
+export async function runLocalAgentAction(action: 'preflight' | 'save' | 'remove', input: LocalAgentEntry | { id: string },
+  preview?: LocalAgentPreflightReport): Promise<LocalAgentPreflightReport> {
+  const body = { resource: 'local-agents', action, ...(input as Record<string, unknown>),
+    ...(preview ? { confirm: true, expectedRevision: preview.revision } : {}) };
+  const data = await requestManagement({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!record(data) || typeof data.ok !== 'boolean') throw new Error(t("本地 Agent 操作没有返回可验证的结果。"));
+  return data as unknown as LocalAgentPreflightReport;
 }
 
 export async function runAgentDoctor(): Promise<AgentInventory> {

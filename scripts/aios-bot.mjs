@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { discoverClients, publicWorkers } from './lib/bot/runtime/clients.mjs';
 import { autostart } from './lib/bot/runtime/autostart.mjs';
 import { pluginCommand } from './lib/bot/runtime/plugins.mjs';
+import { defaultLocalAgentConfigPath, listLocalAgents, removeLocalAgent, runLocalAgentPreflight, saveLocalAgent } from './lib/bot/local-agent-config.mjs';
 
 import { createBotService } from './lib/bot/service.mjs';
 
@@ -153,7 +154,7 @@ async function runStart(flags) {
   const projectDir = path.resolve(String(flags.project || process.cwd()));
   const host = String(flags.host || '127.0.0.1');
   const port = parsePort(flags.port, 17890);
-  const workerConfigPath = flags['worker-config'] ? path.resolve(String(flags['worker-config'])) : '';
+  const workerConfigPath = flags['worker-config'] ? path.resolve(String(flags['worker-config'])) : defaultLocalAgentConfigPath({ ...process.env, AIOS_BOT_STATE_DIR: stateDir });
   const service = createBotService({ stateDir, projectDir, workerConfigPath, host, port });
   const info = await service.start();
   writePidFile(pidFile, {
@@ -246,6 +247,7 @@ function usage() {
   process.stdout.write('aios bot desktop-start [--project DIR] [--state-dir DIR]  Start the desktop background service without opening a window\n');
   process.stdout.write('aios bot plugin pack --runtime node-v1|wasm-v1|litebox-v1 --id ID --file SOURCE --out BUNDLE [--inbox]\n');
   process.stdout.write('aios bot workers | autostart [status|enable|disable] [--dry-run] | plugin [runtimes|list|inspect|install|run|remove] [--file FILE] [--trust SHA256] [--id ID] [--input TEXT]\n');
+  process.stdout.write('aios bot local-agents [list|preflight|save|remove] [--entry JSON] [--id ID] [--expected-revision SHA256] [--confirm] [--json]\n');
   process.stdout.write('Usage: aios bot [start|status|stop] [--state-dir DIR] [--project DIR] [--host 127.0.0.1] [--port PORT] [--worker-config FILE] [--no-open] [--json]\n');
 }
 
@@ -269,6 +271,19 @@ export async function runBot(argv) {
   }
   const action = argv[1] && !argv[1].startsWith('--') ? argv[1] : undefined;
   if (command === 'workers') return console.log(JSON.stringify({ workers: publicWorkers(discoverClients()) }));
+  if (command === 'local-agents') {
+    const file = defaultLocalAgentConfigPath({ ...process.env, AIOS_BOT_STATE_DIR: stateDir });
+    const entry = flags.entry ? JSON.parse(String(flags.entry)) : {};
+    let result;
+    if (!action || action === 'list') result = listLocalAgents(file);
+    else if (action === 'preflight') result = { ...runLocalAgentPreflight(entry), revision: listLocalAgents(file).revision };
+    else if (action === 'save') result = saveLocalAgent(entry, { file, expectedRevision: String(flags['expected-revision'] || ''), confirm: flags.confirm === true });
+    else if (action === 'remove') result = removeLocalAgent(flags.id, { file, expectedRevision: String(flags['expected-revision'] || ''), confirm: flags.confirm === true });
+    else throw new Error('unknown local-agent action');
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
   if (command === 'plugin') return console.log(JSON.stringify(await pluginCommand(action, flags, stateDir)));
   if (command === 'autostart') {
     const result = autostart(action || 'status', {

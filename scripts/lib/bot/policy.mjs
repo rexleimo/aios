@@ -38,6 +38,9 @@ export function sanitizeWorkerEntry(entry, index = 0) {
   if (args.some(isDangerousArg)) return { ok: false, id, reason: 'dangerous-bypass-arg' };
   const verified = entry.verified === true;
   const permissionSeam = String(entry.permissionSeam || 'none');
+  const env = entry.env && typeof entry.env === 'object' && !Array.isArray(entry.env)
+    ? Object.fromEntries(Object.entries(entry.env).filter(([key, value]) => /^[A-Z_][A-Z0-9_]{0,63}$/u.test(key)
+      && /^\$\{[A-Z_][A-Z0-9_]*\}$/u.test(String(value)))) : {};
   return {
     ok: true,
     worker: {
@@ -46,6 +49,7 @@ export function sanitizeWorkerEntry(entry, index = 0) {
       args,
       verified,
       permissionSeam,
+      env,
       admitted: verified && permissionSeam !== 'none',
       source: 'config',
     },

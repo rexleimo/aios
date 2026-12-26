@@ -6,7 +6,7 @@ import { agentInventory, revision, skillInventory, skillReport } from './resourc
 
 const bundle = await build({ entryPoints: [path.resolve(import.meta.dirname, '../../../../../apps/shell/ui/src/components/console/resources/resource-client.ts')],
   bundle: true, write: false, platform: 'node', format: 'esm' });
-const { canApplyPreview, readAgents, readSkills, ResourceReadError, runAgentDoctor, runSkillAction } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
+const { canApplyPreview, readAgents, readLocalAgents, readSkills, ResourceReadError, runAgentDoctor, runLocalAgentAction, runSkillAction } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 const request = { resource: 'skills', action: 'install', name: 'hello', kind: 'builtin', scope: 'global', clients: ['claude'] };
 function mockFetch(t, data, { status = 200, wrapped = true } = {}) {
   const calls = [];
@@ -35,6 +35,16 @@ test('agent doctor returns a blocked verdict as a real report, without clients o
   assert.equal(report.strict.blocked, true);
   assert.equal(calls[0].url, '/api/manage?resource=agents');
   assert.deepEqual(JSON.parse(calls[1].init.body), { resource: 'agents', action: 'doctor' });
+});
+
+test('local-agent inventory and save preserve the preflight revision boundary', async t => {
+  const inventory = { ok: true, schema: 'local-agent.inventory.v1', configPath: '/state/local-agents.json', revision, agents: [] };
+  const calls = mockFetch(t, inventory);
+  assert.deepEqual(await readLocalAgents(), inventory);
+  const entry = { id: 'qwen-local', command: 'qwen', args: [], preflightArgs: ['--help'], env: {} };
+  await runLocalAgentAction('save', entry, { ok: true, status: 'passed', revision });
+  assert.equal(calls[0].url, '/api/manage?resource=local-agents');
+  assert.deepEqual(JSON.parse(calls[1].init.body), { resource: 'local-agents', action: 'save', ...entry, confirm: true, expectedRevision: revision });
 });
 
 test('HTTP unsupported, command failure, malformed fields, and a genuinely empty list are distinct', async t => {

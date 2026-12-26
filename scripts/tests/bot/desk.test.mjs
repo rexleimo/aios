@@ -50,7 +50,7 @@ async function fixture(t) {
     assert.equal(response.status, status, action + ' ' + (data.error || ''));
     return data;
   }
-  return { call, file, restart: async () => { await service.stop(); await start(); } };
+  return { call, file, workerConfigPath, restart: async () => { await service.stop(); await start(); } };
 }
 
 async function waiting(call) {
@@ -160,4 +160,51 @@ test('only the selected file and workspace are eligible for a decision',async t=
   await call('archive',{threadId},409);
   await call('approve',{threadId,runId,approvalId,decision:'deny'});
   assert.equal((await call('archive',{threadId})).threads.length,0);
+});
+
+test('GUI default acceleration persists and a task snapshots its override', async t => {
+  const { call } = await fixture(t);
+  const enabled = await call('setAcceleration', {
+    policy: { enabled: true, profileId: 'fixture', workerId: 'fixture', mode: 'work', scope: 'project' },
+  });
+  assert.equal(enabled.acceleration.enabled, true);
+  assert.equal(enabled.acceleration.workerId, 'fixture');
+  await call('send', { mode: 'task', text: 'use local acceleration', files: ['hello.js'], workerId: 'fixture', accelerationOverride: 'analysis' });
+  const state = await call();
+  assert.equal(state.threads[0].turns[0].acceleration.mode, 'analysis');
+  assert.equal(state.threads[0].turns[0].acceleration.profileId, 'fixture');
+});
+
+test('analysis acceleration blocks file actions at the runtime gate', async t => {
+  const { call } = await fixture(t);
+  await call('setAcceleration', {
+    policy: { enabled: true, profileId: 'fixture', workerId: 'fixture', mode: 'work', scope: 'project' },
+  });
+  await call('send', { mode: 'task', text: 'analyze only', files: ['hello.js'], workerId: 'fixture', accelerationOverride: 'analysis' });
+  let run;
+  for (let i = 0; i < 90; i++) {
+    const state = await call();
+    run = state.threads[0].turns[0];
+    if (run.status === 'needs_you') break;
+    await delay(100);
+  }
+  assert.equal(run.status, 'needs_you');
+  assert.equal(run.events.some(event => event.type === 'action-observed' && event.decision === 'blocked'), true);
+  assert.doesNotMatch(run.diff, /after/);
+});
+
+test('local agent worker configuration hot reloads without restarting the desk', async t => {
+  const { call, workerConfigPath } = await fixture(t);
+  const replacement = [{ id: 'fixture-reloaded', verified: true, permissionSeam: 'fixture',
+    command: process.execPath, args: ['-e', 'process.stdout.write(JSON.stringify({type:"result",summary:"reloaded"}))'] }];
+  fs.writeFileSync(workerConfigPath, JSON.stringify(replacement));
+  for (let i = 0; i < 30; i++) {
+    const state = await call();
+    if (state.workers.some(worker => worker.id === 'fixture-reloaded')) {
+      assert.equal(state.workers.some(worker => worker.id === 'fixture'), false);
+      return;
+    }
+    await delay(50);
+  }
+  assert.fail('expected local agent worker configuration to hot reload');
 });

@@ -18,6 +18,13 @@ export function defaultState() {
     triggers: [],
     plugins: [],
     audit: [],
+    accelerationPolicy: {
+      enabled: false,
+      profileId: '',
+      workerId: '',
+      mode: 'work',
+      scope: 'project',
+    },
   };
 }
 
@@ -74,6 +81,9 @@ export function createStore({ stateDir }) {
   const loaded = readJson(statePath, null);
   const state = { ...defaultState(), ...(loaded && typeof loaded === 'object' ? loaded : {}) };
   state.schemaVersion = 1;
+  if (!state.accelerationPolicy || typeof state.accelerationPolicy !== 'object') {
+    state.accelerationPolicy = defaultState().accelerationPolicy;
+  }
   for (const key of ['conversations', 'memories', 'tasks', 'inbox', 'triggers', 'plugins', 'audit']) {
     if (!Array.isArray(state[key])) state[key] = [];
   }

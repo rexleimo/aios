@@ -17,9 +17,20 @@ function injected(responses = []) {
 
 test('resource reads are closed CLI mappings, with unknown resources rejected before execution', async () => {
   const { calls, options } = injected();
-  for (const resource of ['skills', 'agents', 'integrations']) await loadManagementResource(resource, options);
+  for (const resource of ['skills', 'local-agents', 'agents', 'integrations']) await loadManagementResource(resource, options);
   assert.equal(loadManagementResource('--live', options), null);
-  assert.deepEqual(calls, [['skill', 'list', '--json'], ['agents', 'list', '--json'], ['integration', 'list', '--json']]);
+  assert.deepEqual(calls, [['skill', 'list', '--json'], ['bot', 'local-agents', 'list', '--json'], ['agents', 'list', '--json'], ['integration', 'list', '--json']]);
+});
+
+test('local-agent edits use preflight first, then confirmation and a current revision', async () => {
+  const { calls, options } = injected();
+  const entry = { id: 'qwen-local', command: 'qwen', args: ['--json'], preflightArgs: ['--help'], env: { QWEN_API_KEY: '${QWEN_API_KEY}' } };
+  const preflight = await executeManagement({ resource: 'local-agents', action: 'preflight', entry }, options);
+  assert.equal(preflight.status, 200);
+  assert.deepEqual(calls[0], ['bot', 'local-agents', 'preflight', '--entry', JSON.stringify(entry), '--json']);
+  assert.equal((await executeManagement({ resource: 'local-agents', action: 'save', entry }, options)).status, 409);
+  assert.equal((await executeManagement({ resource: 'local-agents', action: 'save', entry, confirm: true }, options)).status, 409);
+  assert.ok(buildManagementArgv({ resource: 'local-agents', action: 'remove', id: '../escape' }, inventory).error);
 });
 
 test('agent doctor is read-only and independent of skill inventory or client selection; no CRUD/live actions', async () => {

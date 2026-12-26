@@ -41,6 +41,24 @@
 
 ## 技能系统
 
+### 本地 Agent 加速技能（local agent acceleration skill）
+
+**定义**：AIOS 根据 GUI 中启用的任务级加速策略，在新任务的系统提示词中注入安全委派规则，再把任务转换为结构化 brief，交给用户在 GUI 中预先登记并通过预检的本地 CLI agent。策略支持只读分析和隔离 worktree 工作两种模式；工作型结果先保留在隔离 worktree，由用户在 GUI 审阅 diff 与证据后采纳。默认策略和单任务覆盖由同一份配置解析，不要求用户重复输入技能名称。
+
+**为什么**：GPT 类模型的慢任务可以把执行工作交给本地 Qwen 等 agent，同时保留 AIOS 的任务记录、权限门、失败证据和人工采纳边界。任务级注入让多个 Skills 共用一次加速策略，GUI 仍保留单任务覆盖，CLI 契约也允许接入不同本地 agent 框架。
+
+### 本地 CLI agent 准入（local CLI agent admission）
+
+**定义**：GUI 保存的本地 CLI 配置必须先通过预检并经用户确认，才能进入技能可选池。预检至少核对命令存在、参数模板可启动、输出契约可解析、权限接缝有效，以及是否包含 `--yolo` / `--dangerously-*` 等绕过参数；失败配置只显示原因，不参与执行。配置只保存环境变量引用，不保存明文凭据。
+
+**为什么**：自定义命令具有真实进程和文件副作用。把准入变成运行时可验证状态，沿用现有 Bot worker 的 `verified`、`permissionSeam`、危险参数拒绝和 `Needs you` 语义，避免技能文案承担安全保证。
+
+### 加速技能运行结果（acceleration run result）
+
+**定义**：每次加速运行记录技能配置版本、执行模式、CLI 身份、结构化 brief、启动/退出证据、NDJSON 进度与结果、worktree、journal、diff、验证结果和人工采纳状态。启动或运行失败 fail-closed，保留证据并进入 `Needs you`；不自动回放工具动作或切回原 agent。
+
+**为什么**：加速只有在结果可追溯、失败可恢复和变更可审阅时才是可交付能力。现有 Bot 已有隔离 worktree、journal、diff 和人工审批收件箱，这条术语把它们固定为技能验收面。
+
 ### 需求准备度（requirements readiness）
 
 **定义**：需求阶段显式报告的 `ready|blocked` 结论，附决策依赖、正常/失败路径、可行性和已有用户对齐依据；Rex 验证结构与状态一致性，关键未决项不允许推进。
