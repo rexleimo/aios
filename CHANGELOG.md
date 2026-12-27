@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.2] - 2026-12-27
+
+- Fixed browser MCP profile configuration to use a stable CDP endpoint for local browser handoff.
+- Added a verified browser MCP handshake and health path for the desktop runtime.
+
 ## [10.5.1] - 2026-12-27
 
 - Fixed Windows desktop bundle staging against the canonical source tree.

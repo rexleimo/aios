@@ -2,11 +2,13 @@
   "profiles": {
     "default": {
       "name": "default",
-      "userDataDir": ".browser-profiles/default"
+      "userDataDir": ".browser-profiles/default",
+      "cdpPort": 9224
     },
     "local": {
       "name": "local",
-      "userDataDir": ".browser-profiles/local"
+      "userDataDir": ".browser-profiles/local",
+      "cdpPort": 9224
     }
   }
 }
