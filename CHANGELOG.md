@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.4] - 2026-12-28
+
+- Fixed workflow planning to resolve the installed native runtime separately from arbitrary project roots.
+- Added regression coverage for temp/project roots so planning, hooks, and adapters no longer fail with a missing native runtime.
+- Kept the release preflight projection check deterministic without replacing user-authored CLAUDE.md or GEMINI.md content.
+
 ## [10.5.3] - 2026-12-28
 
 - Fixed Windows browser MCP startup fallback and verified repeated launch, navigation, and health checks.

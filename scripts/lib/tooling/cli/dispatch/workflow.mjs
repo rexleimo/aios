@@ -10,7 +10,14 @@ function moduleRoot() {
 }
 
 function resolveInstallation(rootDir = '') {
-  if (rootDir) return rootDir;
+  const candidates = [rootDir, moduleRoot()];
+  const envRoot = resolveStableAiosRoot({ rootDir: '' }).root;
+  if (envRoot) candidates.push(envRoot);
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const resolved = path.resolve(candidate);
+    if (resolveNativeRuntime(resolved, { service: 'shell', command: 'cli' })) return resolved;
+  }
   const fallback = moduleRoot();
   return resolveStableAiosRoot({ rootDir: fallback }).root || fallback;
 }

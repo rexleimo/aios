@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -32,5 +33,21 @@ test('native planning transport ignores a stale AIOS_ROOT_DIR when no root is su
   } finally {
     if (previous === undefined) delete process.env.AIOS_ROOT_DIR;
     else process.env.AIOS_ROOT_DIR = previous;
+  }
+});
+
+test('native workflow separates an arbitrary project root from its installation root', () => {
+  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-project-root-'));
+  fs.cpSync(path.join(process.cwd(), 'agent-sources'), path.join(projectRoot, 'agent-sources'), { recursive: true });
+  try {
+    const result = callNativeWorkflow('recipes.list', {
+      rootDir: projectRoot,
+      evidenceRoot: projectRoot,
+      generatedAt: new Date().toISOString(),
+      agentCatalogue: null,
+    }, { rootDir: projectRoot });
+    assert.ok(Array.isArray(result.recipes));
+  } finally {
+    fs.rmSync(projectRoot, { recursive: true, force: true });
   }
 });
