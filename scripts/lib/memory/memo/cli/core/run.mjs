@@ -13,6 +13,7 @@ import {
   resolveActiveSpace,
   writeActiveSpaceToState,
 } from './workspace-state.mjs';
+import { resolveStableAiosRoot } from '../../../../foundation/platform/aios-runtime-root.mjs';
 import { handleMemoAddCommand, handleMemoListCommand, handleMemoRecallCommand, handleMemoSearchCommand } from '../commands/ops/events.mjs';
 import { handleMemoHygieneCommand } from '../commands/review/hygiene.mjs';
 import { handleMemoPinCommand } from '../commands/curate/pin.mjs';
@@ -70,9 +71,10 @@ export async function runMemo(rawOptions = {}, {
   }
 
   if (primary === 'gui') {
+    const runtimeRoot = resolveStableAiosRoot({ rootDir: DEFAULT_AIOS_ROOT_DIR }).root || DEFAULT_AIOS_ROOT_DIR;
     const plan = buildMemoGuiLaunchPlan(argv, {
       workspaceRoot,
-      aiosRootDir: process.env.AIOS_ROOT_DIR || DEFAULT_AIOS_ROOT_DIR,
+      aiosRootDir: runtimeRoot,
     });
     await runMemoGuiServer(plan);
     return;

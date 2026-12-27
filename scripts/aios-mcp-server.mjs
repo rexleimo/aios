@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { resolveStableAiosRoot } from './lib/foundation/platform/aios-runtime-root.mjs';
 
 /* 中文注释：12 个工具定义，每个都是标准 MCP inputSchema 格式。 */
 const TOOLS = [
@@ -225,12 +226,10 @@ function makeError(id, code, message) {
 /* 中文注释：resolve AIOS root — 查找 aios 安装路径 */
 function resolveAiosRoot() {
   /* 从环境变量或脚本自身路径推断 */
-  if (process.env.AIOS_ROOT && existsSync(process.env.AIOS_ROOT)) return process.env.AIOS_ROOT;
   const scriptDir = path.dirname(new URL(import.meta.url).pathname.replace(/^file:\/\//, ''));
   /* scripts/aios-mcp-server.mjs 的上级目录就是 aios root */
   const candidate = path.resolve(scriptDir, '..');
-  if (existsSync(path.join(candidate, 'scripts', 'aios.mjs'))) return candidate;
-  return process.cwd();
+  return resolveStableAiosRoot({ rootDir: process.env.AIOS_ROOT || candidate }).root || process.cwd();
 }
 
 /* 中文注释：context_pack handler — 调用 aios context:pack 或直接用 ContextDB CLI */

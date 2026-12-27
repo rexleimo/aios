@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { detectHookClient, runUserPromptSubmitHook } from './user-prompt-submit.mjs';
+import { resolveStableAiosRoot } from '../../platform/aios-runtime-root.mjs';
 
 async function main() {
   const chunks = [];
@@ -16,9 +17,10 @@ async function main() {
   const stdinText = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const fallbackRoot = path.resolve(here, '../../../../..');
   const defaultRoot = process.env.CLAUDE_PROJECT_DIR
-    || process.env.AIOS_ROOT
-    || path.resolve(here, '../../../../..');
+    || resolveStableAiosRoot({ rootDir: process.env.AIOS_ROOT || fallbackRoot }).root
+    || fallbackRoot;
 
   let cwd = defaultRoot;
   let payload = {};

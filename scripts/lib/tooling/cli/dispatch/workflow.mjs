@@ -3,9 +3,20 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolveContextDbRuntime, resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
+import { resolveStableAiosRoot } from '../../../foundation/platform/aios-runtime-root.mjs';
+
+function moduleRoot() {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+}
+
+function resolveInstallation(rootDir = '') {
+  if (rootDir) return rootDir;
+  const fallback = moduleRoot();
+  return resolveStableAiosRoot({ rootDir: fallback }).root || fallback;
+}
 
 export function callNativeWorkflow(operation, input = {}, { rootDir = process.cwd() } = {}) {
-  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const installation = resolveInstallation(rootDir);
   const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
   const child = spawnSync(binary, ['cli', 'workflow-sdk'], {
@@ -29,7 +40,7 @@ export function callNativeWorkflow(operation, input = {}, { rootDir = process.cw
 
 // Transport only: all planning aliases, policy and state belong to the Go host.
 export function callNativePlanningTool(name, args) {
-  const root = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const root = resolveInstallation();
   const binary = resolveNativeRuntime(root, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
   const child = spawnSync(binary, ['cli', 'workflow-mcp'], {
@@ -43,7 +54,7 @@ export function callNativePlanningTool(name, args) {
 }
 
 export function runNativePlanCommand(options, { rootDir, stdout, stderr, stdinText }) {
-  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const installation = resolveInstallation(rootDir);
   const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
   const hookStdin = options.subcommand === 'hook-user-prompt'
@@ -59,7 +70,7 @@ export function runNativePlanCommand(options, { rootDir, stdout, stderr, stdinTe
 }
 
 export function runNativeContextDbCommand(args = [], { rootDir, projectRoot, stdout = process.stdout, stderr = process.stderr } = {}) {
-  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const installation = resolveInstallation(rootDir);
   let runtime;
   try {
     runtime = resolveContextDbRuntime(installation);
