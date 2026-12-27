@@ -15,6 +15,7 @@ import { inspectProjectionDelivery } from './aggregate/projection-drift-gate.mjs
 import { inspectTokenDiscipline, printTokenDisciplineReport } from '../../execution/token-discipline/index.mjs';
 import { reconcileLegacyWorkflowSurface } from '../../execution/workflows/surface/rex-workflow-surface-lifecycle.mjs';
 import { runNativeOnlyDoctor } from './aggregate/native-only.mjs';
+import { inspectRuntimeOwner } from './runtime-owner.mjs';
 import { addDoctorCheck, countEffectiveWarnLines, logSkippedGate, printCaptured, printDoctorCheckSummary } from './aggregate/reporting.mjs';
 
 export { countEffectiveWarnLines } from './aggregate/reporting.mjs';
@@ -53,7 +54,8 @@ export async function runDoctorSuite({
   io.log(`DryRun: ${dryRun}`);
 
   if (nativeOnly) {
-    return runNativeOnlyDoctor({
+    const runtimeOwner = inspectRuntimeOwner({ rootDir, fix, dryRun, io });
+    const nativeResult = await runNativeOnlyDoctor({
       rootDir,
       projectRoot,
       client,
@@ -63,7 +65,22 @@ export async function runDoctorSuite({
       env,
       io,
     });
+    if (!runtimeOwner.ok) {
+      io.log('[warn] runtime-owner issues remain; rerun doctor --fix or inspect the listed paths');
+      nativeResult.exitCode = 1;
+    }
+    return nativeResult;
   }
+
+  const runtimeOwner = inspectRuntimeOwner({ rootDir, fix, dryRun, io });
+  addDoctorCheck(checks, {
+    id: 'doctor:runtime-owner',
+    item: 'stable AIOS runtime owner and client entrypoints',
+    status: runtimeOwner.ok ? 'ok' : 'error',
+    fix: runtimeOwner.ok ? 'Runtime owner is converged.' : 'Run: aios doctor --fix',
+    note: `issues=${runtimeOwner.issues.length}; changed=${runtimeOwner.changed.length}`,
+  });
+  if (!runtimeOwner.ok) effectiveWarns += 1;
 
   io.log('');
   io.log('== doctor-rex-harness ==');

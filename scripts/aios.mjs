@@ -68,6 +68,14 @@ async function main(argv = process.argv) {
     runCodemapHookGate({ argv: args, rootDir, projectRoot: hookProjectRoot });
   }
 
+  // Keep the native-Go doctor as the primary owner, but run the lightweight
+  // runtime-owner repair before passthrough so stale shims and duplicate Codex
+  // hooks cannot survive an otherwise-green doctor run.
+  if (args[0] === 'doctor' && (args.includes('--fix') || !args.includes('--json'))) {
+    const { inspectRuntimeOwner } = await import('./lib/environment/doctor/runtime-owner.mjs');
+    inspectRuntimeOwner({ rootDir, fix: args.includes('--fix'), dryRun: args.includes('--dry-run') });
+  }
+
   // Native-Go-first fast passthrough: avoid loading Commander or Node dispatch
   // modules when a verified `aios-native` binary owns the invoked command.
   const passthrough = await tryNativeCliPassthrough({
