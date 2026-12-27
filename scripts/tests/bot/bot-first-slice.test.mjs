@@ -17,7 +17,7 @@ test('统一入口提供 Bot 帮助和管理界面入口', () => {
   assert.match(bot.stdout, /start.*status.*stop/s);
   const help = spawnSync(process.execPath, [CLI, '--help'], options);
   assert.match(help.stdout, /aios bot/);
-  assert.match(help.stdout, /aios tui/);
+  assert.match(help.stdout, /aios tui.*Deprecated alias/u);
 });
 
 test('交互式 aios 和 aios bot 复用原有桌面启动器，不打开独立地址', () => {

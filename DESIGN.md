@@ -21,7 +21,6 @@
 本契约约束下列界面源文件（由 `git ls-files` 实测，非举例）。**框架按路径划分，不再有一行笼统的「框架：react」**——那行曾与第 13 行互相矛盾，读者按哪一句办都会错：
 
 - `docs-site/`、`packages/debug-hub/`、`scripts/lib/memory/genealogy-gui/`：无框架，纯 CSS + 单文件 HTML
-- `scripts/lib/execution/tui-ink/**`：React（Ink 终端渲染，16 个 tsx）
 - `apps/shell/ui/**`：Next.js 16 + React 19 + **Tailwind 4**（CSS-first）+ 无头组件库（Radix UI、TanStack Table）。约定见 `apps/shell/README.md`；裁决见 `docs/adr/0007-aios-perceived-surface-and-desktop-shell.md`
 
 三条共用本文件的视觉语言（token、字体、主题、对比度、焦点可见性），只有实现栈不同。
@@ -30,7 +29,6 @@
 - `docs-site/assets/redesign/{tokens,shell,home,pages,components,footer}.css`
 - `packages/debug-hub/src/ui.html`
 - `scripts/lib/memory/genealogy-gui/index.html`
-- `scripts/lib/execution/tui-ink/**`（16 个 tsx）
 - `apps/shell/ui/src/app/globals.css`、`apps/shell/ui/src/app/layout.tsx`、`apps/shell/ui/src/app/(console)/**`、`apps/shell/ui/src/components/console/**`、`apps/shell/ui/src/components/ui/**`（当前唯一 Console 界面；`apps/shell/ui/src/lib/console-navigation.ts` 拥有路径与可读标签，`proxy.ts` 只做请求判定，不含视觉）
 
 **不在范围内**（实测排除，每项都有理由，配置在 `config/design-contract/exclusions.json`）：

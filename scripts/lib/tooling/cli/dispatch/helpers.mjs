@@ -1,9 +1,5 @@
 // scripts/lib/tooling/cli/dispatch/helpers.mjs — 分发器辅助函数
-// 从 dispatch.mjs 拆分出：printHelp、applyResultExitCode、runInteractiveTui
-
-import path from 'node:path';
-import { existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+// 从 dispatch.mjs 拆分出：printHelp、applyResultExitCode、runDesktopApp
 
 import { getCodemapHelpText, getCommandHelpText, getInternalHelpText, getMemoHelpText, getRootHelpText } from '../help/help.mjs';
 import { runNativeMemoHelp } from './memory.mjs';
@@ -50,34 +46,14 @@ export function applyResultExitCode(result) {
 }
 
 /** TUI 是交互入口；非 TTY 下直接降级为 help，避免自动化环境挂起 */
-function runInteractiveTui({ rootDir, projectRoot, stderr = process.stderr }) {
-  const cliPath = path.join(rootDir, 'scripts/lib/execution/tui-ink/app/cli.tsx');
-  const tsxCliPath = path.join(rootDir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-
-  if (!existsSync(tsxCliPath)) {
-    stderr.write(`[err] missing TUI runtime dependency: ${tsxCliPath}\n`);
-    stderr.write('[hint] Reinstall AIOS, or run from the install root: npm install --include=dev\n');
-    process.exitCode = 1;
-    return;
-  }
-
+/** GUI is the only interactive surface. aios tui remains a compatibility alias. */
+async function runDesktopApp({ rootDir, projectRoot, stderr = process.stderr }) {
+  stderr.write('[info] aios tui is retired; opening the AIOS GUI instead.\n');
   process.env.AIOS_ROOT_DIR = rootDir;
   process.env.AIOS_PROJECT_ROOT = projectRoot;
-
-  const result = spawnSync(process.execPath, [tsxCliPath, cliPath], {
-    windowsHide: true,
-    stdio: 'inherit',
-    env: process.env,
-  });
-  if (result.error) {
-    stderr.write(`[err] failed to start AIOS TUI: ${result.error.message}\n`);
-    process.exitCode = 1;
-    return;
-  }
-  const status = result.status ?? (result.signal ? 1 : 0);
-  if (status !== 0) {
-    process.exitCode = status;
-  }
+  const { runApp } = await import('../../../../aios-app.mjs');
+  const app = await runApp({ rootDir });
+  process.exitCode = app?.exitCode ?? 0;
 }
 
-export { printHelp, runInteractiveTui };
+export { printHelp, runDesktopApp };

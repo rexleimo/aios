@@ -1,5 +1,5 @@
 // scripts/lib/tooling/cli/dispatch/dispatch.mjs — barrel index + 剩余的 createAiosDispatch 路由逻辑
-// 原文件 425 行拆分为 helpers.mjs（printHelp/applyResultExitCode/runInteractiveTui）+ 本文件（路由表）
+// 原文件 425 行拆分为 helpers.mjs（printHelp/applyResultExitCode/runDesktopApp）+ 本文件（路由表）
 
 import { chooseInteractiveCommand } from '../commander/interactive.mjs';
 import { runMemoryFamilyCommand } from './memory.mjs';
@@ -7,7 +7,7 @@ import { runInternal } from './internal.mjs';
 import { runInterceptionCommand } from './interception.mjs';
 import { runCanvasCommand, runRefsCommand } from './offload.mjs';
 import { buildTeamRuntimeEnv, getRuntimeVersion, resolveRuntimeWorkspace } from './runtime.mjs';
-import { printHelp, applyResultExitCode, runInteractiveTui } from './helpers.mjs';
+import { printHelp, applyResultExitCode, runDesktopApp } from './helpers.mjs';
 import { getRootHelpText } from '../help/help.mjs';
 import { applyProjectRootFlag } from '../project-root.mjs';
 
@@ -39,13 +39,13 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
 
     if (parsed.mode === 'interactive') {
       if (!process.stdin.isTTY || !process.stdout.isTTY) {
-        stderr.write('[warn] interactive TUI requires a TTY\n');
+        stderr.write('[warn] interactive command selection requires a TTY\n');
         stdout.write(getRootHelpText());
         process.exitCode = 1;
         return;
       }
       if (parsed.command === 'tui') {
-        runInteractiveTui({ ...context, stderr });
+        await runDesktopApp({ ...context, stderr });
         return;
       }
       parsed = await chooseInteractiveCommand();
@@ -76,7 +76,7 @@ export function createAiosDispatch({ rootDir, projectRoot, stdout = process.stdo
     }
 
     if (parsed.mode === 'interactive') {
-      runInteractiveTui(context);
+      await runDesktopApp(context);
       return;
     }
 

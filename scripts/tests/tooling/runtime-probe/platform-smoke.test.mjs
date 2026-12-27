@@ -160,13 +160,11 @@ describe('REQUIRED: py/py3 — Cross-Platform Safety', () => {
     );
   });
 
-  it('dispatch starts TUI through local tsx cli instead of npx shell', () => {
-    // TUI startup moved out of dispatch.mjs into dispatch/helpers.mjs when the
-    // 425-line barrel was split; assert against the module that owns the launch.
+  it('dispatch opens the GUI for the retired TUI alias', () => {
     const content = fs.readFileSync(path.join(rootDir, 'scripts', 'lib', 'tooling', 'cli', 'dispatch', 'helpers.mjs'), 'utf8');
-    assert.ok(content.includes("node_modules', 'tsx', 'dist', 'cli.mjs'"), 'should resolve local tsx cli');
-    assert.ok(content.includes('spawnSync(process.execPath'), 'should launch local tsx with node');
-    assert.ok(!content.includes('npx tsx'), 'should not depend on npx for TUI startup');
+    assert.ok(content.includes('../../../../aios-app.mjs'), 'should resolve the desktop GUI entry');
+    assert.ok(content.includes('runDesktopApp'), 'should launch the GUI compatibility alias');
+    assert.ok(!content.includes('tui-ink'), 'should not retain the retired TUI implementation path');
   });
 });
 

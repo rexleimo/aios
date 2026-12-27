@@ -1,13 +1,13 @@
 /* 中文注释：帮助文案显式暴露 interception doctor/proof，让用户能直接验证压缩链路。 */
 export function getRootHelpText() {
-  return `AIOS unified entry (Node-first CLI + TUI)
+  return `AIOS unified entry (GUI + CLI)
 
 Usage:
   aios                         Open the AIOS desktop Bot from an interactive terminal
   aios bot                     Open the same desktop workspace
   aios bot autostart           Manage desktop background startup at login
   aios bot [start|status|stop] Manage the standalone chat service
-  aios tui                     Open the original management interface
+  aios tui                     Deprecated alias; open the AIOS GUI
   aios --version
   aios <command> [options]
 

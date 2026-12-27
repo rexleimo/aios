@@ -1,4 +1,4 @@
-AIOS unified entry (Node-first CLI + TUI)
+AIOS unified entry (GUI + CLI)
 
 Usage:
   aios

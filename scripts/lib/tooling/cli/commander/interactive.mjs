@@ -6,11 +6,6 @@ import { parseArgs } from '../parse-args.mjs';
 
 const INTERACTIVE_COMMANDS = [
   {
-    name: 'tui',
-    summary: 'Open the AIOS TUI',
-    argv: [],
-  },
-  {
     name: 'doctor',
     summary: 'Verify AIOS installation and repo health',
     argv: ['doctor'],
@@ -56,13 +51,6 @@ export async function chooseInteractiveCommand({ selectFn = select, color = chal
     choices: createInteractiveChoices({ color }),
   });
   const item = INTERACTIVE_COMMANDS.find((candidate) => candidate.name === chosen);
-  if (!item || item.name === 'tui') {
-    return {
-      mode: 'interactive',
-      help: false,
-      command: 'tui',
-      options: {},
-    };
-  }
+  if (!item) return parseArgs(['help']);
   return parseArgs(item.argv);
 }

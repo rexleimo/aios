@@ -17,8 +17,6 @@ export const LOG_AUDIT_EXCLUDE_GLOBS = [
   '!scripts/materialize-release-local-outputs.mjs',
   '!scripts/perf-orchestrate-learn-eval-smoke.mjs',
   '!scripts/perf-team-status-watch-smoke.mjs',
-  '!scripts/lib/execution/tui-ink/app/cli.tsx',
-  '!scripts/lib/execution/tui-ink/app/index.tsx',
 ];
 
 export const QUALITY_FAILURE_CATEGORY_BY_LABEL = {

@@ -44,19 +44,6 @@ test('AIOS exposes only the Rex workflow surface', async () => {
     assert.doesNotMatch(definition.capabilities.join(','), /superpowers/iu);
   }
 
-  const uiFiles = [
-    'scripts/lib/execution/tui-ink/views/types.ts',
-    'scripts/lib/execution/tui-ink/hooks/useSetupOptions.ts',
-    'scripts/lib/execution/tui-ink/screens/setup/SetupScreen.tsx',
-    'scripts/lib/execution/tui-ink/screens/setup/UpdateScreen.tsx',
-    'scripts/lib/execution/tui-ink/screens/setup/UninstallScreen.tsx',
-    'scripts/lib/execution/tui-ink/screens/ops/DoctorScreen.tsx',
-  ];
-  for (const relativePath of uiFiles) {
-    const source = await readFile(path.join(rootDir, relativePath), 'utf8');
-    assert.doesNotMatch(source, /superpowers/iu, `${relativePath} still renders a legacy workflow choice`);
-  }
-
   const logs = [];
   await runDoctorSuite({
     rootDir,

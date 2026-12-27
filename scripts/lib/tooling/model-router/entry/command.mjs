@@ -20,7 +20,6 @@ import {
 } from '../routing/availability.mjs';
 import { getProviderForModel, listGatewayModels, loadProviders } from '../providers/registry.mjs';
 import { importProvidersFromClients } from '../providers/import.mjs';
-import { runTui } from '../tui.mjs';
 import { runModelRouterWorkerCommand } from '../../../execution/harness/worker/cli.mjs';
 import { getClientRoleMatrix, resolveModelForClientRole } from '../routing/client-role-matrix.mjs';
 import {
@@ -105,10 +104,6 @@ const COMMAND_HANDLERS = Object.freeze({
     }, null, 2));
 
     return { exitCode: 0 };
-  },
-
-  async 'tui'({ io }) {
-    return runTui({ io });
   },
 
   ...GROUP_COMMAND_HANDLERS,

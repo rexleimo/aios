@@ -11,7 +11,7 @@ export function createAiosProgram({ version = 'unknown', dispatch } = {}) {
 
   const program = new Command()
     .name('aios')
-    .description('AIOS unified entry (Node-first CLI + TUI)')
+    .description('AIOS unified entry (GUI + CLI)')
     .version(`AIOS ${version}`, '-V, --version', 'Print the installed AIOS version')
     .option('-v, --legacy-version', 'Print the installed AIOS version')
     .helpOption(false)

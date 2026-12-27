@@ -112,7 +112,7 @@ test('interactive command picker returns a parsed command choice', async () => {
   assert.match(promptConfig.message, /AIOS/);
   assert.deepEqual(
     promptConfig.choices.map((choice) => choice.value),
-    ['tui', 'doctor', 'setup', 'help']
+    ['doctor', 'setup', 'help']
   );
 });
 

@@ -32,8 +32,12 @@ async function main(argv = process.argv) {
     return runBot(args.slice(1));
   }
   if (args.length === 1 && args[0] === 'tui') {
-    const { createAiosDispatch } = await import('./lib/tooling/cli/dispatch/dispatch.mjs');
-    return createAiosDispatch({ rootDir, projectRoot })({ mode: 'interactive', command: 'tui', options: {} });
+    process.stderr.write('[info] aios tui is retired; opening the AIOS GUI instead.\n');
+    process.env.AIOS_PROJECT_ROOT = projectRoot;
+    const { runApp } = await import('./aios-app.mjs');
+    const app = await runApp({ rootDir });
+    process.exitCode = app?.exitCode ?? 0;
+    return;
   }
   if (args[0] === 'client-check' && args[1] === 'codex' && args.length === 2) {
     const { checkCodex } = await import('./lib/clients/continuity/codex-check.mjs');
