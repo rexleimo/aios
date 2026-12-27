@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.3] - 2026-12-28
+
+- Fixed Windows browser MCP startup fallback and verified repeated launch, navigation, and health checks.
+- Centralized stable AIOS runtime-owner resolution and repaired stale installed/native manifest paths.
+- Removed duplicate stale Codex workflow hooks and added doctor auto-repair for stale shims and hooks.
+- Retired the local ZCode entrypoint; documented OpenCode as unavailable when no real CLI is installed.
+
 ## [10.5.2] - 2026-12-27
 
 - Fixed browser MCP profile configuration to use a stable CDP endpoint for local browser handoff.
