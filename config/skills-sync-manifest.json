@@ -130,7 +130,7 @@
         "project"
       ],
       "defaultInstall": {
-        "global": true,
+        "global": false,
         "project": false
       },
       "tags": [
