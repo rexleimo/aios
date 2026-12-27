@@ -348,7 +348,12 @@ func modeWithIsolation(base string, isolated bool) string {
 
 func (m *Manager) launchLocalWithIsolation(ctx context.Context, profileName, execPath, baseDir string, headless, isolateOnLock bool) (cdpTransport, string, process.OwnedRun, string, bool, error) {
 	transport, baseURL, run, err := launchLocalChromium(ctx, execPath, baseDir, headless, m.cfg.HTTPClient)
-	if err == nil || !isolateOnLock || !lockErrorRe.MatchString(err.Error()) {
+	// On Windows Chrome can exit cleanly when an existing browser master owns
+	// the profile, without writing the lock text to stderr. Treat that exact
+	// "exited before DevTools" symptom as profile occupancy too, so the
+	// configured isolate-on-lock policy actually gets a chance to recover.
+	occupied := err != nil && (lockErrorRe.MatchString(err.Error()) || strings.Contains(err.Error(), "browser exited before DevTools ready"))
+	if err == nil || !isolateOnLock || !occupied {
 		return transport, baseURL, run, baseDir, false, err
 	}
 	isolatedDir, isoErr := createIsolatedUserDataDir(baseDir, profileName)
