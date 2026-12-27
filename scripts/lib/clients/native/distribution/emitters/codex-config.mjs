@@ -14,6 +14,7 @@ import { isVolatileAiosRoot } from '../../../../foundation/platform/aios-runtime
 import { resolveBrowserRuntime, resolveMemoryRuntime } from '../../../../foundation/platform/native-runtime.mjs';
 import { buildAiosShellMcpServer } from '../../../../foundation/interception/transport/mcp/proxy/proxy-config.mjs';
 import { buildAuthToolsMcpServer } from '../../../../tooling/components/browser/mcp/mcp-server-builders.mjs';
+import { resolveDefaultCdpUrl } from '../../../../tooling/components/browser/runtime/runtime-paths.mjs';
 import { readTomlEntries } from '../../../mcp/formats/toml-editor.mjs';
 
 const MANAGED_BEGIN = '# >>> aios-managed-begin (AIOS codex trust + MCP; do not edit inside) >>>';
@@ -51,6 +52,7 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {}, workflow =
   // Codex 只加载三个工作流工具，不把通用管理命令加入默认上下文。
   const root = path.resolve(rootDir);
   const browser = resolveBrowserRuntime(root);
+  const browserCdpUrl = resolveDefaultCdpUrl(root);
   const shell = buildAiosShellMcpServer({ rootDir: root });
   const memory = resolveMemoryRuntime(root);
   const auth = buildAuthToolsMcpServer(root, existingAuth);
@@ -75,7 +77,7 @@ export function buildManagedCodexConfig({ rootDir, existingAuth = {}, workflow =
   lines.push('startup_timeout_sec = 60');
   lines.push('');
   lines.push('[mcp_servers.mcp-browser-use.env]');
-  lines.push('BROWSER_USE_CDP_URL = "http://127.0.0.1:9222"');
+  lines.push(`BROWSER_USE_CDP_URL = ${tomlBasic(browserCdpUrl)}`);
   lines.push('');
   lines.push('[mcp_servers.aios-auth-tools]');
   lines.push('type = "stdio"');

@@ -340,3 +340,19 @@ test('syncCodexHomeConfig(workflowOnly): CRLF 注释配置重复同步仍幂等�
   assert.equal(second.status, 'reused');
   assert.equal(files.get(target), afterFirst, '第二次同步必须逐字节不变');
 });
+
+test('buildManagedCodexConfig: browser CDP URL follows canonical profile config', () => {
+  const root = mkdtempSync(path.join(temporaryRoot(), 'aios-codex-cdp-config-'));
+  installSelectorArtifact(root);
+  try {
+    mkdirSync(path.join(root, 'config'), { recursive: true });
+    writeFileSync(path.join(root, 'config', 'browser-profiles.json'), JSON.stringify({
+      profiles: { default: { cdpPort: 9444 } },
+    }));
+    const config = buildManagedCodexConfig({ rootDir: root });
+    assert.ok(config.includes('BROWSER_USE_CDP_URL = \"http://127.0.0.1:9444\"'));
+    assert.ok(!config.includes('BROWSER_USE_CDP_URL = \"http://127.0.0.1:9222\"'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
