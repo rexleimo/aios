@@ -165,6 +165,7 @@
       "scripts/tests/execution/team/ecc-uplift.test.mjs",
       "scripts/tests/execution/team/team-pi-worker.test.mjs",
       "scripts/tests/execution/team/team-watchdog.test.mjs",
+      "scripts/tests/execution/workflow/native-workflow-root.test.mjs",
       "scripts/tests/execution/workflow/workflow-shell-syntax.test.mjs",
       "scripts/tests/foundation/context/context-lifecycle-benchmark.test.mjs",
       "scripts/tests/foundation/context/context-lifecycle-differential.test.mjs",

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolveContextDbRuntime, resolveNativeRuntime } from '../../../foundation/platform/native-runtime.mjs';
 
 export function callNativeWorkflow(operation, input = {}, { rootDir = process.cwd() } = {}) {
-  const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
   const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
   const child = spawnSync(binary, ['cli', 'workflow-sdk'], {
@@ -43,7 +43,7 @@ export function callNativePlanningTool(name, args) {
 }
 
 export function runNativePlanCommand(options, { rootDir, stdout, stderr, stdinText }) {
-  const installation = process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+  const installation = rootDir || process.env.AIOS_ROOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
   const binary = resolveNativeRuntime(installation, { service: 'shell', command: 'cli' });
   if (!binary) throw new Error('Native planning runtime unavailable; build or update the native runtime.');
   const hookStdin = options.subcommand === 'hook-user-prompt'
