@@ -191,8 +191,9 @@ test('continuity upgrades one legacy hook and uninstalls only unchanged groups',
   const user = group('custom');
   const legacy = group('node E:/aios/scripts/aios.mjs plan hook-user-prompt --client codex');
   const current = group('node "E:/aios/scripts/aios.mjs" client-hook codex');
+  const staleCurrent = group('node C:/Users/Administrator/.rexcil/aios/scripts/aios.mjs plan hook-user-prompt --client codex');
   const content = { hooks: { UserPromptSubmit: [current], Stop: [current] } };
-  let value = JSON.stringify({ hooks: { UserPromptSubmit: [user, legacy] }, permissions: {} });
+  let value = JSON.stringify({ hooks: { UserPromptSubmit: [user, legacy, staleCurrent] }, permissions: {} });
   const ops = { readTextTarget: async () => value, writeTextTarget: async (_, text) => { value = text; } };
   const args = ['test-hooks.json', content, ops, new Map(), {}];
   await applyJsonTopLevelMergeOperation(...args);

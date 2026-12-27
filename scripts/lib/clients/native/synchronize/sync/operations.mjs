@@ -34,11 +34,15 @@ function stripHookGroups(parsed, content, uninstall) {
     if (!Array.isArray(hooks[event]) || !Array.isArray(groups)) continue;
     const owned = uninstall ? [...groups] : [];
     if (event === 'UserPromptSubmit') {
-      for (const group of groups) {
+      for (const group of hooks[event]) {
         const cmd = group.hooks?.[0]?.command;
-        if (!cmd?.endsWith('" client-hook codex')) continue;
-        const command = cmd.replace('node "', 'node ').replace('" client-hook codex', ' plan hook-user-prompt --client codex');
-        owned.push({ hooks: [{ type: 'command', command }] });
+        if (typeof cmd !== 'string') continue;
+        // AIOS owns both the current client-hook form and the legacy
+        // plan-hook form. Remove every managed variant before re-adding one
+        // canonical fragment so stale install roots cannot accumulate.
+        if (cmd.includes('client-hook codex') || cmd.includes('plan hook-user-prompt --client codex')) {
+          owned.push(group);
+        }
       }
     }
     const remain = hooks[event].filter(g => !owned.some(x =>
