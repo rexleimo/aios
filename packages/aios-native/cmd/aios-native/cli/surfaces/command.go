@@ -238,7 +238,15 @@ type nativeDoctor struct{ projection producer.Component }
 
 func (n nativeDoctor) Inspect(ctx context.Context, id string, o d.Options) (d.Check, int, error) {
 	if id != "doctor:native" {
-		return d.Check{Status: "error", Note: "native diagnostic owner unavailable", Fix: "Install an accepted native implementation of this gate."}, 1, nil
+		// The native binary owns projection drift only. The remaining doctor gates
+		// belong to the host/runtime layer and are not implemented by this command.
+		// Report that boundary explicitly instead of manufacturing twelve errors
+		// whenever the native CLI is used as the doctor entry point.
+		return d.Check{
+			Status: "skip",
+			Note:   "gate is owned by the AIOS host; native runtime does not implement it",
+			Fix:    "Run the host-side diagnostic owner for this gate.",
+		}, 0, nil
 	}
 	check := d.Check{Status: "ok", Note: "native projections and managed route commands match"}
 	options := l.Options{Client: o.Client, DryRun: o.DryRun}

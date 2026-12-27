@@ -19,6 +19,8 @@ import {
 import { normalizeInstallMode, normalizeScope, normalizeSelectedSkills, resolveHomeMap } from '../normalizers.mjs';
 import { assertProjectScopeAllowed } from '../safety.mjs';
 import { archiveRenamedSkillInstalls } from './renamed-installs.mjs';
+import { skillDigest } from './inventory.mjs';
+import { writeInstalledSkillMetadata } from '../../../skills/install/install-metadata.mjs';
 
 export async function installContextDbSkills({
   rootDir,
@@ -65,12 +67,6 @@ export async function installContextDbSkills({
 
     for (const entry of entries) {
       const targetPath = path.join(targetRoot, entry.name);
-      const expectedCopyMetadata = buildExpectedInstallMetadata({
-        entry,
-        clientName,
-        scope: normalizedScope,
-        installMode: normalizedInstallMode,
-      });
       const managedCopy = matchesManagedInstall(targetPath, entry, clientName, normalizedScope);
       const managedLink = isManagedLinkInstall(targetPath, entry);
       const legacyLink = isLegacyManagedLinkInstall(targetPath, entry);
@@ -108,6 +104,13 @@ export async function installContextDbSkills({
 
       const materialized = materializeCatalogEntry({ rootDir, entry, clientName });
       try {
+        const expectedCopyMetadata = buildExpectedInstallMetadata({
+          entry,
+          clientName,
+          scope: normalizedScope,
+          installMode: normalizedInstallMode,
+          contentFingerprint: skillDigest(materialized.directoryPath),
+        });
         if (!fs.existsSync(targetPath)) {
           installCopyTarget({ targetPath, materializedPath: materialized.directoryPath, metadata: expectedCopyMetadata });
           io.log(`[copy] ${clientName} skill installed (${normalizedScope}): ${entry.name}`);
@@ -118,6 +121,7 @@ export async function installContextDbSkills({
           const currentSnapshot = snapshotDirectory(targetPath, targetPath, new Map(), new Set(['.aios-skill-install.json']));
           const expectedSnapshot = snapshotDirectory(materialized.directoryPath, materialized.directoryPath, new Map());
           if (snapshotsEqual(currentSnapshot, expectedSnapshot)) {
+            writeInstalledSkillMetadata(targetPath, expectedCopyMetadata);
             io.log(`[ok] ${clientName} skill already installed (${normalizedScope}): ${entry.name}`);
             reused += 1;
             continue;

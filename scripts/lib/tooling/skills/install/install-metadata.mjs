@@ -52,6 +52,7 @@ export function buildInstalledSkillMetadata({
   scope,
   installMode,
   catalogSource,
+  contentFingerprint = '',
   generatedAt = new Date().toISOString(),
 } = {}) {
   return {
@@ -64,6 +65,7 @@ export function buildInstalledSkillMetadata({
     scope: String(scope || '').trim(),
     installMode: String(installMode || '').trim(),
     catalogSource: String(catalogSource || '').trim(),
+    contentFingerprint: String(contentFingerprint || '').trim(),
     generatedAt,
   };
 }

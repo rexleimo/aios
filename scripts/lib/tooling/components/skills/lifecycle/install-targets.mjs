@@ -27,7 +27,7 @@ import { arePathsEqual } from '../path-utils.mjs';
 export { INSTALLED_SKILL_META_FILE };
 export { hashFileBuffer, snapshotDirectory, snapshotsEqual };
 
-export function buildExpectedInstallMetadata({ entry, clientName, scope, installMode }) {
+export function buildExpectedInstallMetadata({ entry, clientName, scope, installMode, contentFingerprint = '' }) {
   return buildInstalledSkillMetadata({
     skillName: entry.name,
     relativeSkillPath: entry.relativeSkillPath,
@@ -35,6 +35,7 @@ export function buildExpectedInstallMetadata({ entry, clientName, scope, install
     scope,
     installMode,
     catalogSource: entry.source,
+    contentFingerprint,
   });
 }
 

@@ -13,7 +13,1397 @@
     "qoder": ".qoder/skills",
     "agents": ".agents/skills"
   },
-  "skills": [],
+  "skills": [
+    {
+      "relativeSkillPath": "aios-codemap-ops",
+      "installCatalogName": "aios-codemap-ops",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "codemap",
+        "code-review",
+        "crg",
+        "reference"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-harness",
+      "installCatalogName": "aios-harness",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Design the operating contract for a planned long-running or recurring workflow, then host execution, evidence, checkpoints, and recovery through AIOS and the current Rex Command. Use only for an explicit resumable objective. Without AIOS, use harness-init-runner.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "harness"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-interception-runtime",
+      "installCatalogName": "aios-interception-runtime",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "RTK + Caveman community token compression tools install and config guide. RTK (github.com/rtk-ai/rtk) compresses command output 60-90%. Caveman (github.com/JuliusBrussee/caveman) cuts output tokens ~75%. Both run locally, no external services. The AIOS native interception runtime is deprecated.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "token",
+        "compression",
+        "rtk",
+        "caveman",
+        "community"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-offload-recall",
+      "installCatalogName": "aios-offload-recall",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when recalling prior AIOS tool/browser outputs from offloaded refs; inspect Mermaid canvas first, then read only matching node-level evidence.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "token",
+        "offload",
+        "recall"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-project-system",
+      "installCatalogName": "aios-project-system",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when operating in the aios repository and needing the canonical architecture, memory schema, MCP browser tool behavior, and execution constraints before changing workflows.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "repo"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-work-dispatch",
+      "installCatalogName": "aios-work-dispatch",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Decide when a coding agent may use aios work for independent parallel work, preview the dispatch, and require explicit approval before live model execution. TRIGGER: aios work、parallel dispatch、并发派发、independent work items、独立工作项并行、多 agent 派发、multi-agent dispatch",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "workflow",
+        "parallel",
+        "safety",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "aios-workflow-router",
+      "installCatalogName": "aios-workflow-router",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Route AIOS host dispositions and execute the current rex-harness software Capability Command. 语义判断路由（不依赖关键词表）：按 workflow-policy 的结构化 Decision 路由，按显式声明的 intent/命令前缀（/plan /single /implement /review /debug /team /harness）与当前 Capability Command 执行。TRIGGER: 需要路由 disposition、需要执行 rex Capability Command、显式 intent 声明",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "workflow",
+        "routing",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "awesome-design-md",
+      "installCatalogName": "awesome-design-md",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Create a DESIGN.md style baseline BEFORE building UI. Use FIRST when no design draft exists — installs a proven visual style, then invoke `frontend-design` to implement. For borrowing a known product style, getting consistent typography/colors/spacing, or needing a fast visual starting point.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "design",
+        "ui",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "cap-commit-push",
+      "installCatalogName": "cap-commit-push",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when the user sends `cap` or asks for a fast commit-and-push shortcut for current repository changes.",
+      "clients": [
+        "codex",
+        "claude",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "git",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "contextdb-autopilot",
+      "installCatalogName": "contextdb-autopilot",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Automatic ContextDB session lifecycle — init, session events, checkpoints, and continuity artifacts. Use when you need AIOS context persistence without prompt injection. NOT for general task execution — only for ContextDB session management. TRIGGER: contextdb、session persist、checkpoint save.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "contextdb"
+      ]
+    },
+    {
+      "relativeSkillPath": "debug-hub",
+      "installCatalogName": "debug-hub",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Evidence-first debugging WITH MCP tools. Use when debug_hub MCP server is available. Inject log calls, collect via HTTP API (port 39200), analyze through MCP tools, clean up when done. If debug_hub MCP is unavailable, use `debug` skill (bundled Python collector) instead.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "debug",
+        "verification"
+      ]
+    },
+    {
+      "relativeSkillPath": "design-contract",
+      "installCatalogName": "design-contract",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Create or verify a project's DESIGN.md and MOTION.md instead of assuming one exists. Use when a project has no design or motion contract, when a contract may have drifted from the rules it claims to follow, or when you need to know which rules are actually enforced here. Runs a generator that measures the project and a checker that refuses unanswered decisions.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "frontend",
+        "design",
+        "motion",
+        "contract"
+      ]
+    },
+    {
+      "relativeSkillPath": "find-skills",
+      "installCatalogName": "find-skills",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "discovery"
+      ]
+    },
+    {
+      "relativeSkillPath": "frontend-design",
+      "installCatalogName": "frontend-design",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Build production-grade frontend UI with distinctive design. Use AFTER establishing design direction — if no DESIGN.md exists, invoke `awesome-design-md` first to create one, then use this skill to implement. For web components, pages, landing pages, dashboards, React components, HTML/CSS layouts, or styling any web UI.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "frontend",
+        "design",
+        "ui",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "grill",
+      "installCatalogName": "grill",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "/grill <需求> — 按决策依赖澄清需求，先查事实、一次一题，推演正常/失败路径并记录可行性依据；关键未决项阻止实施，已有决定与授权直接复用。TRIGGER: /grill、grill、需求澄清、requirements clarification",
+      "clients": [
+        "codex",
+        "claude",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "workflow",
+        "requirements",
+        "grilling"
+      ]
+    },
+    {
+      "relativeSkillPath": "harness-init-runner",
+      "installCatalogName": "harness-init-runner",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Initialize a lightweight repo-local Node.js harness (harness/ + .harness/) WITHOUT AIOS dependency. Use ONLY when you need a standalone, portable harness. If AIOS is installed, use `aios-harness` instead — it has rex Command hosting, ContextDB integration, and checkpoint recovery.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": [
+        "harness",
+        "bootstrap",
+        "runner",
+        "cli",
+        "node",
+        "agents"
+      ]
+    },
+    {
+      "relativeSkillPath": "implement-spec",
+      "installCatalogName": "implement-spec",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "/implement-spec <spec> — 把一份已带验收标准与工作项图的 spec（docs/plans/ 或 /spec 产出）整份实现完整：任务图取前沿并发执行、集成分支收口、/review 审查收尾。TRIGGER: /implement-spec、implement spec、实现整份 spec、spec 并行实现、并行落地",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "workflow",
+        "delivery",
+        "parallel",
+        "worktree"
+      ]
+    },
+    {
+      "relativeSkillPath": "memo",
+      "installCatalogName": "memo",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "AIOS project memory — read/write/search your own memory using the memo capabilities. You (the model) decide what to remember, what to correct, and what was useful; the harness only executes your decision. Use when you want to recall prior work, persist a durable fact, supersede a wrong one, or mark a recalled memory useful. TRIGGER: 记忆、memory、memo、remember、recall、记住、之前、结论",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "memory",
+        "memo"
+      ]
+    },
+    {
+      "relativeSkillPath": "model-router",
+      "installCatalogName": "model-router",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "当需要调度不同模型执行子任务时使用。根据任务类型匹配模型能力，自动选择最优模型并生成调用指令。TRIGGER: 模型调度、model dispatch、选模型、分派任务、多模型协作、路由到模型",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "model-router",
+        "orchestration",
+        "dispatch",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "portrait-916",
+      "installCatalogName": "portrait-916",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "人像生图默认 9:16 竖幅规则。TRIGGER: 人像生图、portrait generation、人像、portrait、人脸、9:16、竖幅人像、韩系人像、网红人像",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": [
+        "portrait",
+        "image",
+        "generation",
+        "9x16"
+      ]
+    },
+    {
+      "relativeSkillPath": "pre-edit-safety-gate",
+      "installCatalogName": "pre-edit-safety-gate",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Prepare a safe, current, and maintainable code change before editing. Use before a cohesive code or workflow change to assess the request and existing structure, then choose a local change, reuse, extension, or necessary refactor with clear ownership. Do not use to block ordinary TDD or authorized refactors.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "safety",
+        "edit",
+        "architecture",
+        "maintainability",
+        "essential"
+      ]
+    },
+    {
+      "relativeSkillPath": "promo-video-pipeline",
+      "installCatalogName": "promo-video-pipeline",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "把 Remotion 宣传片按分镜拆成独立工作项并行派发子代理，主线程先冻结共享组件，合并后以真实渲染证据作为完成门。TRIGGER: 宣传片、promo video、分镜并行派发、remotion render、视频渲染、video pipeline、scene 并行产出、AIOS promo、timeline.json 分镜",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "grok",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": true
+      },
+      "tags": [
+        "general",
+        "video",
+        "remotion",
+        "parallel",
+        "workflow",
+        "verification"
+      ]
+    },
+    {
+      "relativeSkillPath": "retro",
+      "installCatalogName": "retro",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "复盘一次会话，产出「该改环境而不是改代码」的改进候选：只提案不改文件，每条候选必须带源引用，按严重度列表交用户挑选。TRIGGER: /retro、retro、复盘、retrospective、环境改进",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "retro",
+        "environment"
+      ]
+    },
+    {
+      "relativeSkillPath": "rexai-image-generation",
+      "installCatalogName": "rexai-image-generation",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when the user wants to generate an image, edit an image, create visual artwork, produce text-to-image output, transform an existing image with image-to-image, or asks for 生图, 生成图片, 文生图, 图生图, text-to-image, image-to-image, AI image, picture generation, image result, image edit, or visual generation.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": [
+        "image",
+        "generation",
+        "rexai"
+      ]
+    },
+    {
+      "relativeSkillPath": "search-first",
+      "installCatalogName": "search-first",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Research-before-building workflow. Use when adding new behavior, dependencies, or integrations to avoid reinventing and to stay compatible across codex/claude/gemini/opencode.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "research"
+      ]
+    },
+    {
+      "relativeSkillPath": "security-scan",
+      "installCatalogName": "security-scan",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Lightweight security hygiene for agent configs (skills/hooks/MCP/settings). Use before enabling automation, after config changes, and before release.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "security"
+      ]
+    },
+    {
+      "relativeSkillPath": "seo-geo-page-optimization",
+      "installCatalogName": "seo-geo-page-optimization",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when improving a single page for SEO and AI answer-engine visibility (GEO), especially when you need faster first-screen conversion and clearer traffic funnels.",
+      "clients": [
+        "codex",
+        "claude",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": [
+        "content",
+        "seo"
+      ]
+    },
+    {
+      "relativeSkillPath": "skill-constraints",
+      "installCatalogName": "skill-constraints",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Enforce browser automation safety constraints — tool usage order, anti-detection rules, screenshot discipline, and human-in-the-loop checks. Use when setting up or verifying browser/MCP tool operations, NOT for every skill execution.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "safety"
+      ]
+    },
+    {
+      "relativeSkillPath": "skill-opt-lite",
+      "installCatalogName": "skill-opt-lite",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "agents",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Train and optimize skill documents using the SkillOpt methodology — the agent acts as both target and optimizer, running tasks, reflecting on failures, proposing edits, and validating improvements in a self-contained training loop. TRIGGER: optimize skill, train skill, improve skill, skill training, skill optimization, SkillOpt, skill evolution, skill iteration loop, skill feedback loop, skill tuning.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "skill",
+        "training",
+        "optimization",
+        "SkillOpt",
+        "iteration"
+      ]
+    },
+    {
+      "relativeSkillPath": "typesafe-ai",
+      "installCatalogName": "typesafe-ai",
+      "repoTargets": [
+        "claude",
+        "codex",
+        "opencode",
+        "hermes",
+        "grok",
+        "pi",
+        "gemini",
+        "workbuddy",
+        "zcode",
+        "qoder",
+        "agents"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "",
+      "clients": [
+        "claude",
+        "codex",
+        "opencode",
+        "hermes",
+        "grok",
+        "pi",
+        "gemini",
+        "workbuddy",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "aios",
+        "integration",
+        "typesafe-ai"
+      ]
+    },
+    {
+      "relativeSkillPath": "verification-loop",
+      "installCatalogName": "verification-loop",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Evidence-before-assertions workflow. Use before claiming work is done, before release, and after any behavior change in scripts/skills/MCP.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "verification"
+      ]
+    },
+    {
+      "relativeSkillPath": "versioning-by-impact",
+      "installCatalogName": "versioning-by-impact",
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "targetRelativePathBySurface": {},
+      "description": "Use when completing a task and deciding whether repository changes require a semantic version bump and changelog entry before commit/push.",
+      "clients": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes",
+        "workbuddy",
+        "pi",
+        "zcode",
+        "qoder"
+      ],
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "defaultInstall": {
+        "global": true,
+        "project": false
+      },
+      "tags": [
+        "general",
+        "release"
+      ]
+    },
+    {
+      "relativeSkillPath": ".system/skill-creator",
+      "installCatalogName": null,
+      "repoTargets": [
+        "codex",
+        "claude",
+        "gemini",
+        "opencode",
+        "hermes"
+      ],
+      "targetRelativePathBySurface": {
+        "codex": ".system/skill-creator",
+        "claude": "skill-creator",
+        "gemini": "skill-creator",
+        "opencode": "skill-creator",
+        "hermes": "skill-creator"
+      },
+      "description": "Guide for creating effective skills. This skill should be used when users want to create a new skill (or update an existing skill) that extends the agent's capabilities with specialized knowledge, workflows, or tool integrations.",
+      "clients": [],
+      "scopes": [],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": []
+    },
+    {
+      "relativeSkillPath": ".system/skill-installer",
+      "installCatalogName": null,
+      "repoTargets": [
+        "codex"
+      ],
+      "targetRelativePathBySurface": {
+        "codex": ".system/skill-installer"
+      },
+      "description": "Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path. Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos).",
+      "clients": [],
+      "scopes": [],
+      "defaultInstall": {
+        "global": false,
+        "project": false
+      },
+      "tags": []
+    }
+  ],
   "legacyReplaceable": [
     ".agents/skills/typesafe-ai",
     ".claude/skills/skill-creator",
