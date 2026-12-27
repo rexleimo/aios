@@ -141,7 +141,10 @@ export function buildUiCommand({ mode = 'dev', port, uiDir, existsImpl } = {}) {
   const bin = path.join(uiDir, NEXT_BIN_REL_PATH);
   const args =
     resolvedMode === 'build'
-      ? [bin, 'build']
+      // Next 16's Turbopack build currently exits before its CSS worker connects
+      // on the supported Windows toolchain. Keep production builds deterministic
+      // until that upstream path is reliable in this repository.
+      ? [bin, 'build', '--webpack']
       : [bin, resolvedMode, '-p', String(chosen), '-H', UI_BIND_HOST];
   return { command: process.execPath, args, uiDir, port: chosen, mode: resolvedMode };
 }

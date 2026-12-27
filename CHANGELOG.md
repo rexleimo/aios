@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.1] - 2026-12-27
+
+- Fixed Windows desktop bundle staging against the canonical source tree.
+- Hardened local-agent configuration and Bot/Console client handling.
+- Stabilized Windows UI builds, installer extraction, and shell launch behavior.
+
 ## [10.5.0] - 2026-12-22
 
 - Added TrustClass boundaries and SanitizeIngress sanitization for memory writes and recall pipelines.

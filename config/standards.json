@@ -593,12 +593,20 @@
         "count": 12
       },
       {
+        "path": "apps/shell/ui/src/components/console/resources",
+        "count": 9
+      },
+      {
         "path": "apps/shell/ui/src/lib",
         "count": 9
       },
       {
         "path": "apps/shell/ui/src/lib/data",
         "count": 12
+      },
+      {
+        "path": "scripts/lib/bot",
+        "count": 10
       },
       {
         "path": "scripts/lib/clients/native/distribution/emitters",
@@ -631,6 +639,10 @@
       {
         "path": "scripts/tests/tooling/shell",
         "count": 12
+      },
+      {
+        "path": "scripts/tests/tooling/shell/browser",
+        "count": 9
       },
       {
         "path": "landing/assets/media/aios",

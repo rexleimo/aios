@@ -8,7 +8,7 @@ import { Badge, Button, Modal, Panel, Select } from '../console-ui';
 import { ClientUpdateDialog, type UpdatePreview } from './client-update-dialog';
 import { useClientManagement, type ClientConnection, type ClientInstallation } from './use-client-management';
 import { connectionMutationBlocked, connectionSummary, installationSummary, updatePreviewSupported } from './client-management-model.mjs';
-import { AgentProfiles } from './agent-profiles';
+import { AgentProfiles } from './agent-profiles.tsx';
 import { ClientLogo } from './client-logo';
 import { SectionHeader } from '../../ui/section-shell';
 

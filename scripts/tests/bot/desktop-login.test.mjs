@@ -17,7 +17,8 @@ test('login targets the original desktop, recovers a stale owner and never opens
   fs.mkdirSync(lock, { recursive:true });
   fs.writeFileSync(path.join(lock,'pid'),'2147483646');
   const env = { ...process.env, HOME:home, USERPROFILE:home, APPDATA:home,
-    AIOS_DESK_HOME:root, AIOS_PROJECT_ROOT:project, AIOS_BOT_DISABLE_DESKTOP_NOTIFY:'1' };
+    AIOS_DESK_HOME:root, AIOS_PROJECT_ROOT:project, AIOS_BOT_DISABLE_DESKTOP_NOTIFY:'1',
+    FORCE_COLOR:'0', NO_COLOR:'1' };
   const owner = () => JSON.parse(fs.readFileSync(path.join(dir,'owner.json'),'utf8'));
   t.after(async () => {
     if (fs.existsSync(path.join(dir,'owner.json'))) {

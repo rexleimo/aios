@@ -44,8 +44,10 @@
     "concurrency": 4,
     "files": [
       "scripts/tests/bot/bot-first-slice.test.mjs",
+      "scripts/tests/bot/acceleration-policy.test.mjs",
       "scripts/tests/bot/desk.test.mjs",
       "scripts/tests/bot/desktop-login.test.mjs",
+      "scripts/tests/bot/local-agent-config.test.mjs",
       "scripts/tests/bot/regression.test.mjs",
       "scripts/tests/bot/runtime.test.mjs",
       "scripts/tests/client-capability-scorecard.test.mjs",
@@ -382,6 +384,7 @@
       "scripts/tests/tooling/search/search-budget.test.mjs",
       "scripts/tests/tooling/search/search.test.mjs",
       "scripts/tests/tooling/shell/browser/clients-resources/clients-resources.test.mjs",
+      "scripts/tests/tooling/shell/browser/bot-acceleration.test.mjs",
       "scripts/tests/tooling/shell/browser/console-hydration.test.mjs",
       "scripts/tests/tooling/shell/browser/intent-routing.test.mjs",
       "scripts/tests/tooling/shell/browser/plugin-panel.test.mjs",

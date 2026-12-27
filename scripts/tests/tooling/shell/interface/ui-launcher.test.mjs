@@ -51,7 +51,7 @@ test('the server binds loopback only: next start defaults to 0.0.0.0', () => {
 
 test('build carries no port; dev and start carry exactly one -p', () => {
 	const built = buildUiCommand({ mode: 'build', uiDir: FAKE_UI });
-	assert.deepEqual(built.args.slice(1), ['build'], 'build has nothing to bind, so no host either');
+	assert.deepEqual(built.args.slice(1), ['build', '--webpack'], 'build has no host and uses the stable production compiler');
 	assert.equal(built.port, UI_DEFAULT_PORT, 'the plan still resolves a port, but build does not pass it');
 
 	const start = buildUiCommand({ mode: 'start', port: '3210', uiDir: FAKE_UI });

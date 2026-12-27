@@ -33,7 +33,10 @@ const TREE = [
   'package.json', 'package-lock.json',
   'README.md', 'README-zh.md', 'skills-lock.json',
   'vendor', 'client-sources', 'agent-sources', 'skill-sources', 'rex-harness',
-  'config', 'scripts', 'mcp-server', 'src', 'packages/debug-hub',
+  // mcp-server was retired from the canonical source tree. Keep the staging
+  // manifest aligned with the source of truth instead of failing every bundle
+  // build on a path that only exists in legacy installations.
+  'config', 'scripts', 'src', 'packages/debug-hub',
   'apps/shell/README.md', 'apps/shell/data', UI_REL,
   'dist/native',
 ];

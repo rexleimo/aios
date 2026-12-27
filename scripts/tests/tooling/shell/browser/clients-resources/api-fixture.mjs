@@ -14,6 +14,8 @@ export function clientResourceState(options = {}) {
     preset: { name: 'aios-search', entry: { type: 'stdio', command: '/fixture/runtime/node', args: ['/fixture/runtime/aios-search-mcp.mjs'] },
       requiredEnv: ['DEEPSEEK_API_KEY'], description: 'Local DeepSeek Search / Fetch fixture; no generation model.',
       costNotice: 'Search / Fetch may incur charges when used; preview and install are offline.' },
+    localAgents: { ok: true, schema: 'local-agent.inventory.v1', configPath: '/fixture/.aios/local-agents.json',
+      revision: 'a'.repeat(64), agents: [] },
     ...options,
   };
 }
@@ -51,9 +53,12 @@ export async function handleClientResourceRequest({ request, url, respond, fail,
   if (url.pathname === '/api/manage') {
     if (request.method() === 'GET') {
       const resource = url.searchParams.get('resource');
-      assert.ok(['skills', 'agents'].includes(resource));
+      assert.ok(['skills', 'agents', 'local-agents'].includes(resource));
       state.manageReads.push(resource);
-      await respond({ ok: true, data: resource === 'skills' ? state.skillInventory : state.agentInventory });
+      const data = resource === 'skills' ? state.skillInventory
+        : resource === 'agents' ? state.agentInventory
+          : state.localAgents;
+      await respond({ ok: true, data });
     } else {
       assert.equal(request.method(), 'POST');
       const body = request.postDataJSON();

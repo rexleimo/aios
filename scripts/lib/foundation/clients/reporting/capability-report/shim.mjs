@@ -59,7 +59,7 @@ async function fileExists(filePath) {
     }
     return true;
   } catch (error) {
-    if (['EACCES', 'ENOENT', 'ENOTDIR'].includes(error?.code)) return false;
+    if (['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR'].includes(error?.code)) return false;
     throw error;
   }
 }

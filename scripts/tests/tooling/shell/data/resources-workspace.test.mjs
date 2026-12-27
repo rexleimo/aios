@@ -5,6 +5,14 @@ import { build } from 'esbuild';
 import { browserRuntime } from '../browser/gateway-fixture.mjs';
 import { agentInventory, revision, skillInventory, skillReport } from './resources-fixtures.mjs';
 
+const localAgents = {
+  ok: true,
+  schema: 'local-agent.inventory.v1',
+  configPath: '/fixture/.aios/local-agents.json',
+  revision,
+  agents: [],
+};
+
 const facts = {
   kind: 'aios.console-facts.v1', rootDir: '/fixture', generatedAt: agentInventory.generatedAt,
   clients: [{ clientId: 'claude', installed: true, services: 1, scopes: [], landingTokens: [], configFiles: [], unreadable: [], declaredOnly: false }],
@@ -47,8 +55,8 @@ async function offlinePage(t, reads = {}) {
   const network = [];
   await page.route('**/*', route => { network.push(route.request().url()); return route.abort(); });
   await page.setContent('<style>[role=tabpanel][data-state=inactive]{display:none} [role=dialog]{position:fixed;inset:5%;overflow:auto;background:white;z-index:50} svg{max-width:24px}</style><div id="root"></div>');
-  await page.evaluate(({ skills, agents, reads }) => {
-    window.fixture = { reads: { skills: { data: skills }, agents: { data: agents }, ...reads }, actions: [], calls: [], pending: [], unexpected: [] };
+  await page.evaluate(({ skills, agents, localAgents, reads }) => {
+    window.fixture = { reads: { skills: { data: skills }, agents: { data: agents }, 'local-agents': { data: localAgents }, ...reads }, actions: [], calls: [], pending: [], unexpected: [] };
     // Never delegate to native fetch: even unexpected requests fail inside this fixture.
     window.fetch = async (input, init = {}) => {
       const url = new URL(String(input), 'https://offline.invalid');
@@ -57,7 +65,7 @@ async function offlinePage(t, reads = {}) {
       window.fixture.calls.push(call);
       const resource = url.searchParams.get('resource');
       let spec;
-      if (url.pathname === '/api/manage' && call.method === 'GET' && ['skills', 'agents'].includes(resource)) spec = window.fixture.reads[resource];
+      if (url.pathname === '/api/manage' && call.method === 'GET' && ['skills', 'agents', 'local-agents'].includes(resource)) spec = window.fixture.reads[resource];
       else if (url.pathname === '/api/manage' && call.method === 'POST') spec = window.fixture.actions.shift();
       if (!spec) {
         window.fixture.unexpected.push(call);
@@ -67,7 +75,7 @@ async function offlinePage(t, reads = {}) {
       if (spec.failure) throw new Error(spec.failure);
       return Response.json(spec.raw ? spec.data : { ok: true, data: spec.data }, { status: spec.status || 200 });
     };
-  }, { skills: skillInventory, agents: agentInventory, reads });
+  }, { skills: skillInventory, agents: agentInventory, localAgents, reads });
   t.after(async () => {
     const unexpected = await page.evaluate(() => window.fixture.unexpected);
     await context.close();

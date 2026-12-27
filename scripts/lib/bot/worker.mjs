@@ -376,6 +376,7 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
       return;
     }
     const child = spawn(worker.command, worker.args, {
+      windowsHide: true,
       cwd: task.workspace,
       env: {
         ...process.env,
@@ -389,7 +390,6 @@ export function createWorkerRunner({ store, projectDir, workers, notify }) {
         AIOS_APPROVED_ACTIONS: JSON.stringify(task.approvedActions || []),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
     });
     turnState.child = child;
     running.set(task.id, child);

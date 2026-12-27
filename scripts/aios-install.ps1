@@ -298,7 +298,11 @@ try {
   Download-File -Url $assetUrl -OutFile $zipPath
 
   Write-Host "+ extract -> $extract"
-  Expand-Archive -LiteralPath $zipPath -DestinationPath $extract -Force
+  # Windows PowerShell 5.1's Expand-Archive asks for the .NET 6 three-argument
+  # overload and fails before extraction. The two-argument API is available on
+  # the supported Windows PowerShell runtime and this destination is unique per run.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extract)
 
   # Detect archive layout: prefer aios/ prefix, fall back to root
   $candidate = Join-Path $extract "aios"

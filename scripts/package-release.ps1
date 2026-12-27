@@ -202,7 +202,11 @@ try {
   Invoke-Checked -Command "node" -Arguments @((Join-Path $RootDir "scripts/write-release-archive.mjs"), "--tree", (Join-Path $extractDir "aios"), "--out", $zip, "--format", "zip")
 
   $zipExtract = Join-Path $tmp "zip-check"
-  Expand-Archive -LiteralPath $zip -DestinationPath $zipExtract -Force
+  # Windows PowerShell 5.1's Expand-Archive asks for the .NET 6 three-argument
+  # overload and fails before extraction. The two-argument API is available on
+  # the supported Windows PowerShell runtime and this destination is unique per run.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $zipExtract)
   if (-not (Test-Path -LiteralPath (Join-Path $zipExtract "aios/rex-harness/src/index.mjs"))) {
     throw "Release ZIP did not materialize rex-harness/src/index.mjs"
   }

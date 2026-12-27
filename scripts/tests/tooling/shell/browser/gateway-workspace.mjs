@@ -601,6 +601,9 @@ export async function runGatewayBrowserChecks(t, { baseUrl, token }) {
       }
     }
     await page.goto(`${baseUrl}/gateway?ws=browser-fixture`);
+    if (new URL(page.url()).pathname !== '/routing') {
+      await page.waitForURL(url => new URL(url).pathname === '/routing', { timeout: 30_000 });
+    }
     assert.equal(new URL(page.url()).pathname, '/routing');
     assert.equal(new URL(page.url()).searchParams.get('ws'), 'browser-fixture');
     await page.setViewportSize({ width: 1440, height: 1000 });
