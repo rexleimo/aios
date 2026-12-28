@@ -15,7 +15,6 @@ Usage:
 Optional environment variables:
   AIOS_REPO           GitHub repo, default: rexleimo/aios
   AIOS_INSTALL_DIR    install dir, default: ~/.rexcil/aios
-  AIOS_STATE_DIR      state dir for installer-owned config, default: parent of install dir
   AIOS_WRAP_MODE      all|repo-only|opt-in|off (default: opt-in)
   AIOS_ASSET_URL      override aios.tar.gz URL for offline install tests
   AIOS_RELEASE_TAG    exact release tag to download (preferred over releases/latest,
@@ -204,11 +203,6 @@ if [[ -n "${retired:-}" && -e "$retired" ]]; then
   fi
 fi
 
-# Child wrappers must use this newly installed runtime, never an inherited
-# AIOS_ROOT left behind by an older installation or an enclosing shell.
-AIOS_RUNTIME_ROOT="$(cd "$AIOS_INSTALL_DIR" && pwd -P)"
-AIOS_STATE_DIR="${AIOS_STATE_DIR:-$(dirname "$AIOS_RUNTIME_ROOT")}"
-
 root_package_json="$AIOS_INSTALL_DIR/package.json"
 root_tsx_bin="$AIOS_INSTALL_DIR/node_modules/.bin/tsx"
 if [[ -f "$root_package_json" ]]; then
@@ -242,52 +236,15 @@ if [[ -f "$ui_package" && -f "$ui_launcher" ]]; then
   fi
 fi
 
-shell_installer="$AIOS_INSTALL_DIR/scripts/install-contextdb-shell.sh"
-if [[ -f "$shell_installer" ]]; then
-  echo "+ install shell integration (zsh): $shell_installer --mode $AIOS_WRAP_MODE --force"
-  AIOS_ROOT_DIR="$AIOS_RUNTIME_ROOT" AIOS_ROOT="$AIOS_RUNTIME_ROOT" ROOTPATH="$AIOS_RUNTIME_ROOT" \
-    bash "$shell_installer" --mode "$AIOS_WRAP_MODE" --force
+agent_detector="$AIOS_INSTALL_DIR/scripts/detect-agents.mjs"
+if [[ -f "$agent_detector" ]]; then
+  echo "+ detect locally installed agent clients"
+  node "$agent_detector"
 else
-  echo "[warn] missing shell installer: $shell_installer" >&2
+  echo "[warn] missing agent detector: $agent_detector" >&2
 fi
 
-privacy_installer="$AIOS_INSTALL_DIR/scripts/install-privacy-guard.sh"
-if [[ -f "$privacy_installer" ]]; then
-  if command -v node >/dev/null 2>&1; then
-    echo "+ init privacy guard: $privacy_installer"
-    set +e
-    AIOS_ROOT_DIR="$AIOS_RUNTIME_ROOT" AIOS_ROOT="$AIOS_RUNTIME_ROOT" ROOTPATH="$AIOS_RUNTIME_ROOT" \
-      REXCIL_HOME="${REXCIL_HOME:-$AIOS_STATE_DIR}" \
-      bash "$privacy_installer" --enable
-    status=$?
-    set -e
-    if [[ $status -ne 0 ]]; then
-      echo "[warn] privacy guard init failed (exit=$status); you can retry later:" >&2
-      echo "  aios privacy init" >&2
-    fi
-  else
-    echo "[warn] node not found; skip privacy guard init" >&2
-  fi
-fi
-
-workflow_reconciler="$AIOS_INSTALL_DIR/scripts/reconcile-rex-workflow-surface.mjs"
-if [[ -f "$workflow_reconciler" ]]; then
-  echo "+ reconcile AIOS-managed legacy workflow projections"
-  workflow_reconcile_args=(--root "$AIOS_INSTALL_DIR")
-  node "$workflow_reconciler" "${workflow_reconcile_args[@]}"
-else
-  echo "[warn] missing Rex workflow reconciler: $workflow_reconciler" >&2
-fi
-
-rex_projector="$AIOS_INSTALL_DIR/scripts/install-rex-client-projections.mjs"
-if [[ -f "$rex_projector" ]]; then
-  echo "+ install Rex workflow skills for all supported clients"
-  node "$rex_projector" --root "$AIOS_INSTALL_DIR" --client all --scope global
-else
-  echo "[warn] missing Rex client skill projector: $rex_projector" >&2
-fi
-
-rc_file="${ZDOTDIR:-$HOME}/.zshrc"
+echo "[info] Shell runtime and privacy guard were left uninstalled; review the preview before authorizing writes."
 
 echo ""
 echo "[ok] Installed AIOS:"
@@ -295,6 +252,7 @@ echo "  Repo:        $AIOS_REPO"
 echo "  Install dir: $AIOS_INSTALL_DIR"
 echo ""
 echo "Next:"
-echo "  1) source \"$rc_file\""
-echo "  2) aios doctor # verify"
-echo "  3) aios        # opens the TUI"
+echo "  1) node \"$AIOS_INSTALL_DIR/scripts/aios.mjs\" doctor"
+echo "  2) node \"$AIOS_INSTALL_DIR/scripts/aios.mjs\" setup --components shell --dry-run"
+echo "  3) node \"$AIOS_INSTALL_DIR/scripts/aios.mjs\" setup --components shell --yes"
+echo "  4) open aios Console to choose clients and review integrations"

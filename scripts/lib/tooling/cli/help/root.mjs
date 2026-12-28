@@ -63,7 +63,7 @@ Examples:
   aios setup --components skills --rex-projection-mode full --force
   Setup defaults to full. Use entry-only for the workflow entry alone.
   Update defaults to auto and preserves the existing projection mode.
-  aios update --components shell,skills,native --skip-doctor
+  aios update --components shell,skills,native --skip-doctor --yes
   aios uninstall --components shell,skills,native
   aios doctor --strict --native --verbose --profile standard
   aios doctor --native --fix --dry-run

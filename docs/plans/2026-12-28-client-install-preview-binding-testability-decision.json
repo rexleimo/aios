@@ -1,0 +1,20 @@
+{
+  "kind": "behavior-delta",
+  "decisionRef": "artifact:docs/plans/2026-12-28-client-install-preview-binding-testability-decision.json",
+  "redCandidate": {
+    "publicEntry": "client setup action preview and apply authorization gate",
+    "setup": "Issue a preview for a fixed client setup argv, then attempt apply with missing, expired, cross-client, changed-argv, and matching preview IDs.",
+    "command": {
+      "executable": "node",
+      "args": [
+        "--test",
+        "scripts/tests/tooling/shell/desktop/client-install-preview.test.mjs"
+      ],
+      "cwd": "/Users/rexleimo/coding/aios"
+    },
+    "expected": "Only a fresh matching preview ID with explicit confirmation authorizes client setup apply; failed previews issue no approval.",
+    "observed": "The focused test exits 1 because the client install preview gate module does not exist yet.",
+    "failureReason": "The action route currently has confirmation-only protection and no preview store or digest binding for client setup apply.",
+    "receiptRef": "receipt:087b79c0-b785-43e9-a903-d1345b9eb605"
+  }
+}

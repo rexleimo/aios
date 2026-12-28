@@ -364,6 +364,16 @@ test('parseArgs normalizes setup options', () => {
   assert.equal(result.options.client, 'all');
 });
 
+test('parseArgs accepts setup skip-doctor for a reviewed client install', () => {
+  const result = parseArgs(['setup', '--components', 'skills,native,agents', '--client', 'codex', '--skip-doctor']);
+  assert.equal(result.options.skipDoctor, true);
+});
+
+test('parseArgs carries explicit runtime write confirmation for setup and update', () => {
+  assert.equal(parseArgs(['setup', '--components', 'shell', '--yes']).options.yes, true);
+  assert.equal(parseArgs(['update', '--components', 'shell', '--yes']).options.yes, true);
+});
+
 test('parseArgs enables runtime self-update for aios update by default', () => {
   const result = parseArgs(['update', '--components', 'skills', '--skip-self-update']);
   assert.equal(result.command, 'update');

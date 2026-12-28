@@ -491,40 +491,15 @@ try {
     }
   }
 
-  $shellInstaller = Join-Path $InstallDir "scripts/install-contextdb-shell.ps1"
-  if (Test-Path -LiteralPath $shellInstaller) {
-    Write-Host "+ install PowerShell integration: $shellInstaller --mode $WrapMode --force"
-    Invoke-Checked -Command "powershell" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $shellInstaller, "--mode", $WrapMode, "--force")
+  $agentDetector = Join-Path $InstallDir "scripts/detect-agents.mjs"
+  if (Test-Path -LiteralPath $agentDetector) {
+    Write-Host "+ detect locally installed agent clients"
+    Invoke-Checked -Command "node" -Arguments @($agentDetector)
   } else {
-    Write-Host "[warn] missing shell installer: $shellInstaller"
+    Write-Host "[warn] missing agent detector: $agentDetector"
   }
 
-  $privacyInstaller = Join-Path $InstallDir "scripts/install-privacy-guard.ps1"
-  if (Test-Path -LiteralPath $privacyInstaller) {
-    try {
-      Write-Host "+ init privacy guard: $privacyInstaller --enable"
-      Invoke-Checked -Command "powershell" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $privacyInstaller, "--enable")
-    } catch {
-      Write-Host ("[warn] privacy guard init skipped: {0}" -f $_.Exception.Message)
-    }
-  }
-
-  $workflowReconciler = Join-Path $InstallDir "scripts/reconcile-rex-workflow-surface.mjs"
-  if (Test-Path -LiteralPath $workflowReconciler) {
-    Write-Host "+ reconcile AIOS-managed legacy workflow projections"
-    $workflowReconcilerArgs = @($workflowReconciler, "--root", $InstallDir)
-    Invoke-Checked -Command "node" -Arguments $workflowReconcilerArgs
-  } else {
-    Write-Host "[warn] missing Rex workflow reconciler: $workflowReconciler"
-  }
-
-  $rexProjector = Join-Path $InstallDir "scripts/install-rex-client-projections.mjs"
-  if (Test-Path -LiteralPath $rexProjector) {
-    Write-Host "+ install Rex workflow skills for all supported clients"
-    Invoke-Checked -Command "node" -Arguments @($rexProjector, "--root", $InstallDir, "--client", "all", "--scope", "global")
-  } else {
-    Write-Host "[warn] missing Rex client skill projector: $rexProjector"
-  }
+  Write-Host "[info] Shell runtime and privacy guard were left uninstalled; review the preview before authorizing writes."
 
   Write-Host ""
   Write-Host "[ok] Installed AIOS:"
@@ -532,9 +507,10 @@ try {
   Write-Host ("  Install dir: {0}" -f $InstallDir)
   Write-Host ""
   Write-Host "Next:"
-  Write-Host "  1) . `$PROFILE"
-  Write-Host "  2) aios doctor # verify"
-  Write-Host "  3) aios        # opens the TUI"
+  Write-Host ("  1) node `"{0}`" doctor" -f (Join-Path $InstallDir "scripts/aios.mjs"))
+  Write-Host ("  2) node `"{0}`" setup --components shell --dry-run" -f (Join-Path $InstallDir "scripts/aios.mjs"))
+  Write-Host ("  3) node `"{0}`" setup --components shell --yes" -f (Join-Path $InstallDir "scripts/aios.mjs"))
+  Write-Host "  4) open aios Console to choose clients and review integrations"
 }
 finally {
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

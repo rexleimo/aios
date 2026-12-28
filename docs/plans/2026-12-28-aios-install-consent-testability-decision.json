@@ -1,0 +1,20 @@
+{
+  "kind": "behavior-delta",
+  "decisionRef": "artifact:docs/plans/2026-12-28-aios-install-consent-testability-decision.json",
+  "redCandidate": {
+    "publicEntry": "release installer source contract",
+    "setup": "Read both published one-liner installers through the release test entry and assert that they invoke the read-only client detector without invoking the all-client Rex projector.",
+    "command": {
+      "executable": "node",
+      "args": [
+        "--test",
+        "scripts/tests/foundation/release/installer-consent.test.mjs"
+      ],
+      "cwd": "/Users/rexleimo/coding/aios"
+    },
+    "expected": "Both installers contain the client detection entry and contain no automatic all-client skill projection.",
+    "observed": "The assertion exits 1 because the installers do not contain detect-agents.mjs and still contain the automatic projector path.",
+    "failureReason": "The current release installers still perform the client-wide Rex projection and have no read-only detection step, so the requested consent boundary is absent.",
+    "receiptRef": "receipt:7e6b0ba4-8257-47a7-b9c9-f8e802ca4d39"
+  }
+}

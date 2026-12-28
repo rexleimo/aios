@@ -104,7 +104,7 @@ export function McpWizard({
       }}
       wide
       title={t("添加 MCP 服务")}
-      description={t("第三步跑真实 `aios mcp add --dry-run`：它不改文件，只告诉你打算写什么。真正写入需要你单独授权。")}
+      description={t("先按客户端选择一个可写落点，再跑真实 `aios mcp add --dry-run`。预览不改文件，真正写入只会在你确认这个客户端后发生。")}
     >
       <ol className="mb-7 flex items-center justify-between gap-2 border-b border-[var(--rw-grid,var(--color-rex-border))] pb-5">
         {STEP_LABELS.map((label, index) => (
@@ -131,7 +131,7 @@ export function McpWizard({
             </p>
           ) : (
             <>
-              <h3 className="text-sm font-medium">{t("写进哪个落点？")}</h3>
+              <h3 className="text-sm font-medium">{t("授权哪个客户端落点？")}</h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 {landingOptions.map((option) => (
                   <label

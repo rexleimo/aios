@@ -1,0 +1,20 @@
+{
+  "kind": "behavior-delta",
+  "decisionRef": "artifact:docs/plans/2026-12-28-runtime-install-consent-testability-decision.json",
+  "redCandidate": {
+    "publicEntry": "shell runtime setup lifecycle and runtime setup action API",
+    "setup": "Run shell setup without --yes with installer dependencies instrumented, then build the runtime preview and apply action argv from the public action allowlist.",
+    "command": {
+      "executable": "node",
+      "args": [
+        "--test",
+        "scripts/tests/tooling/shell/desktop/runtime-install-consent.test.mjs"
+      ],
+      "cwd": "/Users/rexleimo/coding/aios"
+    },
+    "expected": "Shell runtime and privacy guard writes are refused until explicit confirmation, runtime preview/apply actions use fixed shell setup argv, and one-liner installers contain no automatic shell or privacy installer invocation.",
+    "observed": "The focused test exits 1 because shell setup proceeds without confirmation, runtime setup action IDs are absent, and both one-liner installers still invoke shell and privacy installer scripts.",
+    "failureReason": "The requested user-authorization boundary is missing for the shell runtime and privacy guard. The public action allowlist and installers still encode automatic writes.",
+    "receiptRef": "receipt:1b8d275c-0cb0-410c-bc98-4967a0ea6695"
+  }
+}

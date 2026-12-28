@@ -162,7 +162,7 @@ export async function runDoctorSuite({
       id: 'doctor:shell',
       item: 'ContextDB shell wrappers and runtime',
       status: shellResult.effectiveWarnings > 0 ? 'warn' : 'ok',
-      fix: 'Run: aios setup --components shell',
+      fix: 'Preview with: aios setup --components shell --dry-run; apply with --yes after review',
       note: `effectiveWarnings=${shellResult.effectiveWarnings}`,
     });
   } else {

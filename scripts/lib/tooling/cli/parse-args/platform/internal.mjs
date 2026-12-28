@@ -27,6 +27,7 @@ function buildInternalCli(target, action) {
     ['--dry-run', 'Preview without writing'],
     ['--force', 'Force operation'],
     ['--update', 'Update mode'],
+    ['--yes', 'Confirm shell runtime or privacy guard writes'],
   ];
 
   for (const [flags, desc] of commonOptions) {
@@ -110,6 +111,7 @@ export function parseInternalArgs(argv) {
     if (flags.dryRun) options.dryRun = true;
     if (flags.force) options.force = true;
     if (flags.update) options.update = true;
+    if (flags.yes) options.yes = true;
     if (flags.mode) {
       options.mode = target === 'privacy'
         ? parsePrivacyMode(flags.mode)

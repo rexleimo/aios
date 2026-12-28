@@ -11,6 +11,7 @@ import { connectionMutationBlocked, connectionSummary, installationSummary, upda
 import { AgentProfiles } from './agent-profiles.tsx';
 import { ClientLogo } from './client-logo';
 import { SectionHeader } from '../../ui/section-shell';
+import { ClientIntegration, RuntimeIntegration } from './client-integration';
 
 const CONNECTABLE = new Set(['claude', 'codex', 'pi']);
 const sourceLabel = (source: ClientInstallation['source']) => typeof source === 'string' ? source : source?.label || source?.kind || t("来源未知");
@@ -118,6 +119,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
         </dl>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rex-border pt-4">
           <Button size="sm" variant="outline" disabled={!fact} onClick={() => onDetails(id)}>{t("配置详情")}</Button>
+          <ClientIntegration client={id} available={installed?.installed === true || fact?.installed === true} />
           <Button size="sm" variant="outline" disabled={state.busy || !installed?.update?.supported} onClick={() => installed && void previewUpdate(installed)}>{t("预览客户端更新")}</Button>
           {connected && <Button size="sm" variant="danger" onClick={() => state.gateway && setConnection({ id, connected: true, target, port: state.gateway.port, revision: state.targetRevision })}>{t("断开并还原")}</Button>}
           {installed && !installed.update?.supported && <p className="min-w-0 text-[11px] leading-5 text-rex-text-muted">{installed.update?.reason || t("此安装来源尚无受支持的更新方式。")}</p>}
@@ -128,6 +130,13 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
 
   return <div className="space-y-5">
 <SectionHeader eyebrow={t('console.eyebrow.clients')} title={t("Agent 客户端")} description={t("打开「接入」后，网关的模型会作为可选项出现在 agent 的模型列表里；也可在此直接选模型。点开查看配置落点与版本细节。")} action={<Button variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>} />
+    <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+      <div className="min-w-0">
+        <p className="font-medium text-rex-text-body">{t("AIOS 运行时接入")}</p>
+        <p className="mt-1 max-w-2xl leading-6 text-rex-text-muted">{t("Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。")}</p>
+      </div>
+      <RuntimeIntegration />
+    </Panel>
     {state.loading && <p role="status" className="text-xs text-rex-text-muted">{t("正在读取客户端安装、网关与模型目录…")}</p>}
     {Object.entries(state.errors).map(([label, error]) => <p key={label} role="alert" className="text-xs leading-6 text-rex-danger">{label}{t("未读到：")}{error}</p>)}
     {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}

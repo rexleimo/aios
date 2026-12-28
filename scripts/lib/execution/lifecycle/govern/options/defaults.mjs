@@ -12,6 +12,7 @@ export function createDefaultSetupOptions() {
     applyClientCostSettings: false,
     skipPlaywrightInstall: false,
     skipDoctor: false,
+    dryRun: false,
     yes: false,
     retry: false,
     force: false,
@@ -35,6 +36,7 @@ export function createDefaultUpdateOptions() {
     withPlaywrightInstall: false,
     skipDoctor: false,
     dryRun: false,
+    yes: false,
   };
 }
 

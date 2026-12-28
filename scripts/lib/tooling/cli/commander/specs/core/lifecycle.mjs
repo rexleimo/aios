@@ -56,6 +56,7 @@ export const LIFECYCLE_COMMAND_SPECS = [
       ['--adopt-legacy-superpowers', 'Explicit cleanup; preview first with the standalone reconciler --dry-run'],
       ['--with-playwright-install', 'Force browser-use runtime installation'],
       ['--skip-doctor', 'Skip post-update doctor checks'],
+      ['--yes', 'Confirm Shell runtime and privacy guard writes'],
     ],
   },
   {

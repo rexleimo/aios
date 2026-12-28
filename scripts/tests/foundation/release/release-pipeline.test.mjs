@@ -351,13 +351,14 @@ test('one-liner installers bootstrap root runtime dependencies for direct releas
   assert.match(installSh, /node_modules\/\.bin\/tsx/);
   assert.match(installPs1, /npm install --include=dev/);
   assert.match(installPs1, /node_modules\/\.bin\/tsx\.cmd/);
-  assert.match(installSh, /reconcile-rex-workflow-surface\.mjs/);
-  assert.match(installPs1, /reconcile-rex-workflow-surface\.mjs/);
-  assert.match(installSh, /install-rex-client-projections\.mjs/);
-  assert.match(installPs1, /install-rex-client-projections\.mjs/);
-  assert.match(installSh, /--client all --scope global/);
-  assert.match(installPs1, /--client", "all", "--scope", "global"/);
-  assert.match(installSh, /workflow_reconcile_args=\(--root "\$AIOS_INSTALL_DIR"\)/);
+  assert.match(installSh, /detect-agents\.mjs/);
+  assert.match(installPs1, /detect-agents\.mjs/);
+  assert.doesNotMatch(installSh, /reconcile-rex-workflow-surface\.mjs/);
+  assert.doesNotMatch(installPs1, /reconcile-rex-workflow-surface\.mjs/);
+  assert.doesNotMatch(installSh, /install-rex-client-projections\.mjs/);
+  assert.doesNotMatch(installPs1, /install-rex-client-projections\.mjs/);
+  assert.doesNotMatch(installSh, /--client all --scope global/);
+  assert.doesNotMatch(installPs1, /--client", "all", "--scope", "global"/);
   // Console UI is built at install time from the source the archive ships.
   assert.match(installSh, /npm ci --prefix "\$ui_root"/);
   assert.match(installSh, /node "\$ui_launcher" build --root "\$AIOS_INSTALL_DIR"/);
@@ -462,24 +463,14 @@ test('Bash installer can use a local asset URL for install smoke tests', async (
   assert.match(installSh, /if \[ -n "\$\{AIOS_ASSET_URL:-\}" \]; then[\s\S]*elif \[ -n "\$\{AIOS_RELEASE_TAG:-\}" \]; then[\s\S]*asset_url="https:\/\/github\.com\/\$\{AIOS_REPO\}\/releases\/download\/\$\{AIOS_RELEASE_TAG\}\/aios\.tar\.gz"[\s\S]*else[\s\S]*asset_url="https:\/\/github\.com\/\$\{AIOS_REPO\}\/releases\/latest\/download\/aios\.tar\.gz"/u);
 });
 
-bashInstallerTest('Bash installer isolates nested runtime and privacy paths from inherited host paths', async () => {
+bashInstallerTest('Bash installer defers shell runtime and privacy writes', async () => {
   const workspaceRoot = process.cwd();
   const rootDir = await makeTemp('rex-installer-nested-env-');
   const packageRoot = path.join(rootDir, 'package', 'aios');
   const assetPath = path.join(rootDir, 'aios.tar.gz');
   const installDir = path.join(rootDir, 'installed', 'aios');
 
-  await writeFixtureFile(
-    packageRoot,
-    'scripts/install-contextdb-shell.sh',
-    '#!/usr/bin/env bash\nprintf "%s|%s|%s\\n" "$AIOS_ROOT_DIR" "$AIOS_ROOT" "$ROOTPATH" > "$(dirname "$0")/shell-env.txt"\n',
-  );
-  await writeFixtureFile(
-    packageRoot,
-    'scripts/install-privacy-guard.sh',
-    '#!/usr/bin/env bash\nprintf "%s|%s|%s|%s\\n" "$AIOS_ROOT_DIR" "$AIOS_ROOT" "$ROOTPATH" "$REXCIL_HOME" > "$(dirname "$0")/privacy-env.txt"\n',
-  );
-
+  await mkdir(packageRoot, { recursive: true });
   assertOk(run(TAR, ['-czf', assetPath, '-C', path.join(rootDir, 'package'), 'aios']));
 
   const result = run('bash', [path.join(workspaceRoot, 'scripts', 'aios-install.sh')], {
@@ -488,31 +479,15 @@ bashInstallerTest('Bash installer isolates nested runtime and privacy paths from
       AIOS_ASSET_URL: `file://${assetPath}`,
       AIOS_INSTALL_DIR: installDir,
       AIOS_WRAP_MODE: 'off',
-      AIOS_ROOT_DIR: '/unexpected/host/runtime',
-      AIOS_ROOT: '/unexpected/host/runtime',
-      ROOTPATH: '/unexpected/host/runtime',
-      AIOS_STATE_DIR: '',
-      REXCIL_HOME: '',
     },
   });
 
   assertOk(result);
-  // The installer is a POSIX script, so on Windows it reports the MSYS form of
-  // the install dir. Same directory, different spelling — compare in the
-  // shell's own form rather than node's.
-  const installDirAsShellSees = toPosixPath(installDir);
-  const homeDirAsShellSees = toPosixPath(path.dirname(installDir));
-  assert.equal(
-    await readFile(path.join(installDir, 'scripts', 'shell-env.txt'), 'utf8'),
-    `${installDirAsShellSees}|${installDirAsShellSees}|${installDirAsShellSees}\n`,
-  );
-  assert.equal(
-    await readFile(path.join(installDir, 'scripts', 'privacy-env.txt'), 'utf8'),
-    `${installDirAsShellSees}|${installDirAsShellSees}|${installDirAsShellSees}|${homeDirAsShellSees}\n`,
-  );
+  assert.match(result.stdout, /setup --components shell --dry-run/u);
+  assert.doesNotMatch(result.stdout, /install shell integration|init privacy guard/u);
 });
 
-windowsInstallerTest('PowerShell installer smoke extracts local asset and installs shell wrapper', async () => {
+windowsInstallerTest('PowerShell installer smoke extracts local asset and defers shell writes', async () => {
   const workspaceRoot = process.cwd();
   const rootDir = await makeTemp('rex-installer-smoke-');
   const packageRoot = path.join(rootDir, 'package', 'aios');
@@ -521,26 +496,6 @@ windowsInstallerTest('PowerShell installer smoke extracts local asset and instal
 
   await writeFixtureFile(packageRoot, 'package.json', '{"name":"installer-smoke","type":"module"}\n');
   await writeFixtureFile(packageRoot, 'node_modules/.bin/tsx.cmd', '@echo off\r\nexit /b 0\r\n');
-  await writeFixtureFile(
-    packageRoot,
-    'scripts/aios.ps1',
-    `Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-$capture = Join-Path (Split-Path -Parent $PSScriptRoot) 'shell-capture.txt'
-Set-Content -LiteralPath $capture -Value ($args -join "\`n") -Encoding utf8
-exit 0
-`
-  );
-  await writeFixtureFile(
-    packageRoot,
-    'scripts/install-contextdb-shell.ps1',
-    await readFile(path.join(workspaceRoot, 'scripts', 'install-contextdb-shell.ps1'), 'utf8')
-  );
-  await writeFixtureFile(
-    packageRoot,
-    'scripts/lib/environment/powershell/aios-internal-wrapper.ps1',
-    await readFile(path.join(workspaceRoot, 'scripts', 'lib', 'environment', 'powershell', 'aios-internal-wrapper.ps1'), 'utf8')
-  );
 
   const zipResult = run('powershell', [
     '-NoProfile',
@@ -558,9 +513,8 @@ exit 0
   });
 
   assertOk(result);
-  assert.match(result.stdout, /install PowerShell integration: .*--mode opt-in --force/);
-  const captured = (await readFile(path.join(installDir, 'shell-capture.txt'), 'utf8')).replace(/^\uFEFF/u, '');
-  assert.deepEqual(captured.split(/\r?\n/).filter(Boolean), ['internal', 'shell', 'install', '--mode', 'opt-in', '--force']);
+  assert.match(result.stdout, /setup --components shell --dry-run/u);
+  assert.doesNotMatch(result.stdout, /install PowerShell integration|init privacy guard/u);
 });
 
 windowsInstallerTest('PowerShell one-liner installer tolerates successful native stderr', async () => {
@@ -621,8 +575,8 @@ test('PowerShell installer fails fast when native setup commands fail', async ()
   assert.match(installPs1, /\$ErrorActionPreference = 'Continue'/);
   assert.match(installPs1, /Invoke-Checked -Command "npm" -Arguments @\("install", "--include=dev", "--engine-strict=false"\)/);
   assert.match(installPs1, /AIOS runtime deps install did not produce expected TUI runner/);
-  assert.match(installPs1, /Invoke-Checked -Command "powershell" -Arguments @\("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", \$shellInstaller, "--mode", \$WrapMode, "--force"\)/);
-  assert.match(installPs1, /Invoke-Checked -Command "powershell" -Arguments @\("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", \$privacyInstaller, "--enable"\)/);
+  assert.doesNotMatch(installPs1, /\$shellInstaller|\$privacyInstaller/u);
+  assert.match(installPs1, /detect-agents\.mjs/u);
 });
 
 test('one-liner installers do not auto-run client setup or native enhancements', async () => {

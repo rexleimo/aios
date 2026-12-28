@@ -69,7 +69,7 @@ export const ACTIONS = Object.freeze({
     needsClient: true,
     okExitCodes: [0],
     argv: ({ cli, client }) =>
-      client ? [cli, 'setup', '--dry-run', '--client', client] : null,
+      client ? [cli, 'setup', '--dry-run', '--components', 'skills,native,agents', '--skip-doctor', '--client', client] : null,
   },
   'client.setup.apply': {
     label: t("安装 / 修复"),
@@ -78,7 +78,25 @@ export const ACTIONS = Object.freeze({
     confirm: true,
     needsClient: true,
     okExitCodes: [0],
-    argv: ({ cli, client }) => (client ? [cli, 'setup', '--client', client, '--yes'] : null),
+    argv: ({ cli, client }) => (client ? [cli, 'setup', '--components', 'skills,native,agents', '--skip-doctor', '--client', client, '--yes'] : null),
+  },
+  'runtime.setup.preview': {
+    label: t("预览运行时接入"),
+    detail: t("aios setup --dry-run：只预览 Shell runtime 和 privacy guard，不写用户目录。"),
+    kind: 'read-only',
+    confirm: false,
+    needsClient: false,
+    okExitCodes: [0],
+    argv: ({ cli }) => [cli, 'setup', '--dry-run', '--components', 'shell', '--skip-doctor'],
+  },
+  'runtime.setup.apply': {
+    label: t("安装运行时接入"),
+    detail: t("将 Shell runtime 和 privacy guard 写入用户目录，必须先预览并明确确认。"),
+    kind: 'mutating',
+    confirm: true,
+    needsClient: false,
+    okExitCodes: [0],
+    argv: ({ cli }) => [cli, 'setup', '--components', 'shell', '--skip-doctor', '--yes'],
   },
 });
 

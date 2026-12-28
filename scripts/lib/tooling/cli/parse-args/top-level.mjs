@@ -72,6 +72,7 @@ function getCommandProgram(command, defaults) {
       .option('--apply-client-cost-settings', 'Apply client cost settings')
       .option('--skip-playwright-install', 'Skip Playwright install')
       .option('--with-playwright-install', 'Include Playwright install')
+      .option('--skip-doctor', 'Skip post-setup doctor')
       // 中文注释（2026-10-27 P0）：`--yes/--retry/--force` 在 specs 里已对外承诺，
       // `setup.mjs` 也真读 `options.yes/retry/force`——但本解析器从未声明它们。
       // 于是 `aios setup --yes` 在“丢掉未知 flag”的旧行为下一直是静默空操作。现在补齐声明，
@@ -82,9 +83,8 @@ function getCommandProgram(command, defaults) {
     if (command === 'update') {
       program
         .option('--self-update', 'Update Hermes CLI itself')
-        .option('--skip-self-update', 'Skip self-update')
-      .option('--check', 'Check for a compatible AIOS update without installing')
-      .option('--skip-doctor', 'Skip post-update doctor');
+      .option('--skip-self-update', 'Skip self-update')
+      .option('--check', 'Check for a compatible AIOS update without installing');
     }
   }
 
@@ -210,8 +210,8 @@ export function parseTopLevelArgs(command, argv) {
       if (flags.applyClientCostSettings) options.applyClientCostSettings = true;
       if (flags.skipPlaywrightInstall) options.skipPlaywrightInstall = true;
       if (flags.withPlaywrightInstall) options.withPlaywrightInstall = true;
+      if (flags.skipDoctor) options.skipDoctor = true;
       if (command === 'update') {
-        if (flags.skipDoctor) options.skipDoctor = true;
         if (flags.selfUpdate !== undefined) options.selfUpdate = flags.selfUpdate;
         if (flags.check) options.check = true;
         if (flags.skipSelfUpdate) options.selfUpdate = false;

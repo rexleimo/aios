@@ -36,6 +36,7 @@ Options:
   --adopt-legacy-superpowers     Explicit cleanup; preview first with the standalone reconciler --dry-run
   --skip-playwright-install     Skip browser-use runtime installation (legacy flag name)
   --skip-doctor
+  --yes                       Confirm Shell runtime and privacy guard writes
   -h, --help
 `;
     case 'update':
@@ -55,6 +56,7 @@ Options:
   --adopt-legacy-superpowers     Explicit cleanup; preview first with the standalone reconciler --dry-run
   --with-playwright-install     Force browser-use runtime installation (legacy flag name)
   --skip-doctor
+  --yes                         Confirm Shell runtime and privacy guard writes
   -h, --help
 `;
     case 'uninstall':

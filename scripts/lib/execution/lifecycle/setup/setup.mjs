@@ -50,6 +50,7 @@ export function normalizeSetupOptions(rawOptions = {}) {
     applyClientCostSettings: Boolean(rawOptions.applyClientCostSettings ?? defaults.applyClientCostSettings),
     skipPlaywrightInstall: Boolean(rawOptions.skipPlaywrightInstall ?? defaults.skipPlaywrightInstall),
     skipDoctor: Boolean(rawOptions.skipDoctor ?? defaults.skipDoctor),
+    dryRun: Boolean(rawOptions.dryRun ?? defaults.dryRun),
     yes: Boolean(rawOptions.yes ?? defaults.yes),
     retry: Boolean(rawOptions.retry ?? defaults.retry),
     force: Boolean(rawOptions.force ?? defaults.force),
@@ -75,6 +76,7 @@ export function planSetup(rawOptions = {}) {
   if (options.applyClientCostSettings) args.push('--apply-client-cost-settings');
   if (options.skipPlaywrightInstall) args.push('--skip-playwright-install');
   if (options.skipDoctor) args.push('--skip-doctor');
+  if (options.dryRun) args.push('--dry-run');
   if (options.yes) args.push('--yes');
   if (options.retry) args.push('--retry');
   if (options.force) args.push('--force');
@@ -87,6 +89,12 @@ export function planSetup(rawOptions = {}) {
 
 export async function runSetup(rawOptions = {}, { rootDir, projectRoot = rootDir, io = console, deps = {} } = {}) {
   const { options } = planSetup(rawOptions);
+  if (!options.dryRun && hasComponent(options.components, 'shell') && !options.yes) {
+    throw new Error(
+      'confirmation-required: shell runtime and privacy guard write to user shell profiles and runtime directories; '
+      + 'run a dry-run first, then repeat with --yes',
+    );
+  }
   const browserInstaller = deps.installBrowserMcp ?? installBrowserMcp;
   const browserDoctor = deps.doctorBrowserMcp ?? doctorBrowserMcp;
   const shellInstaller = deps.installContextDbShell ?? installContextDbShell;
@@ -97,6 +105,14 @@ export async function runSetup(rawOptions = {}, { rootDir, projectRoot = rootDir
   const rexSkillsInstaller = deps.installRexClientProjections ?? installRexClientProjections;
   const nativeInstaller = deps.installNativeEnhancements ?? installNativeEnhancements;
   const agentsInstaller = deps.installOrchestratorAgents ?? installOrchestratorAgents;
+  if (options.dryRun) {
+    const preview = planSetup(options).preview;
+    io.log(`[plan] ${preview}`);
+    io.log(`[plan] client=${options.client} scope=${options.scope}`);
+    io.log(`[plan] components=${options.components.join(',')}`);
+    io.log('[plan] no files will be written');
+    return { status: 'dry-run', options, preview };
+  }
   io.log(`Setup components: ${options.components.join(',')}`);
 
   // 幂等状态：--force 全量重装；--retry 只跑未完成/失败的 component；默认跳过已完成项。

@@ -59,6 +59,29 @@ test('runUpdate dry-run returns its plan before component updates', async () => 
   assert.match(logs.join('\n'), /^\[plan\] aios update/m);
 });
 
+test('runSetup dry-run returns its plan before workflow or component writes', async () => {
+  const calls = [];
+  const logs = [];
+  const result = await runSetup({ components: ['skills', 'native'], client: 'codex', dryRun: true }, {
+    rootDir: '/tmp/aios-test',
+    projectRoot: '/tmp/aios-test',
+    io: { log: (message) => logs.push(message) },
+    deps: {
+      reconcileRexWorkflowSurface: async () => { calls.push('reconcile'); },
+      installContextDbSkills: async () => { calls.push('skills'); },
+      installRexClientProjections: async () => { calls.push('rex-skills'); },
+      installNativeEnhancements: async () => { calls.push('native'); },
+    },
+  });
+
+  assert.deepEqual(calls, []);
+  assert.equal(result.status, 'dry-run');
+  assert.equal(result.options.dryRun, true);
+  assert.match(result.preview, /setup --components skills,native/);
+  assert.match(result.preview, /--client codex/);
+  assert.match(logs.join('\n'), /^\[plan\] aios setup/m);
+});
+
 test('planDoctor preserves strict and global security flags', () => {
   const plan = planDoctor({
     strict: true,

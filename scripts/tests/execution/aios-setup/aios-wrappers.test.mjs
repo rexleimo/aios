@@ -124,13 +124,13 @@ exit $global:LASTEXITCODE
   };
 }
 
-bashWrapperTest('install-contextdb-shell.sh forwards to internal shell install', async () => {
-  const { result, captured } = await runWrapper('scripts/install-contextdb-shell.sh', ['--mode', 'repo-only', '--force']);
+bashWrapperTest('install-contextdb-shell.sh forwards explicit consent to internal shell install', async () => {
+  const { result, captured } = await runWrapper('scripts/install-contextdb-shell.sh', ['--mode', 'repo-only', '--force', '--yes']);
   assert.equal(result.status, 0);
   assert.equal(captured[1], 'internal');
   assert.equal(captured[2], 'shell');
   assert.equal(captured[3], 'install');
-  assert.deepEqual(captured.slice(4), ['--mode', 'repo-only', '--force']);
+  assert.deepEqual(captured.slice(4), ['--mode', 'repo-only', '--force', '--yes']);
 });
 
 bashWrapperTest('update-contextdb-skills.sh forwards to internal skills update', async () => {

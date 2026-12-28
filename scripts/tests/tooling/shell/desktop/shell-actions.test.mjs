@@ -28,6 +28,8 @@ test('the action ids are a closed set', () => {
 		'doctor.run',
 		'client.setup.preview',
 		'client.setup.apply',
+		'runtime.setup.preview',
+		'runtime.setup.apply',
 	]);
 });
 
@@ -91,6 +93,8 @@ test('a preview writes nothing and the apply writes', () => {
 	assert.ok(preview.includes('--dry-run'), 'the preview must be a dry run by construction');
 	assert.equal(apply.includes('--dry-run'), false);
 	assert.ok(apply.includes('--yes'), 'the apply cannot wait for a prompt no one can answer');
+  assert.deepEqual(preview.slice(preview.indexOf('--components'), preview.indexOf('--client')), ['--components', 'skills,native,agents', '--skip-doctor']);
+  assert.deepEqual(apply.slice(apply.indexOf('--components'), apply.indexOf('--client')), ['--components', 'skills,native,agents', '--skip-doctor']);
 });
 
 test('a blocked verdict is a successful run, not a failed one', () => {

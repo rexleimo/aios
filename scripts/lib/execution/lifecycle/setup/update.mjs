@@ -73,6 +73,7 @@ export function buildPostSelfUpdateArgv(rawOptions = {}) {
   if (options.applyClientCostSettings) args.push('--apply-client-cost-settings');
   if (options.withPlaywrightInstall) args.push('--with-playwright-install');
   if (options.skipDoctor) args.push('--skip-doctor');
+  if (options.yes) args.push('--yes');
   return args;
 }
 
@@ -150,6 +151,7 @@ export function normalizeUpdateOptions(rawOptions = {}) {
     withPlaywrightInstall: Boolean(rawOptions.withPlaywrightInstall ?? defaults.withPlaywrightInstall),
     skipDoctor: Boolean(rawOptions.skipDoctor ?? defaults.skipDoctor),
     dryRun: Boolean(rawOptions.dryRun ?? defaults.dryRun),
+    yes: Boolean(rawOptions.yes ?? defaults.yes),
   };
 }
 
@@ -172,6 +174,7 @@ export function planUpdate(rawOptions = {}) {
   if (options.withPlaywrightInstall) args.push('--with-playwright-install');
   if (options.skipDoctor) args.push('--skip-doctor');
   if (options.dryRun) args.push('--dry-run');
+  if (options.yes) args.push('--yes');
   return {
     command: 'update',
     options,
@@ -188,6 +191,12 @@ export async function runUpdate(rawOptions = {}, { rootDir, projectRoot = rootDi
   if (options.dryRun) {
     io.log(`[plan] ${plan.preview}`);
     return plan;
+  }
+  if (hasComponent(options.components, 'shell') && !options.yes) {
+    throw new Error(
+      'confirmation-required: shell runtime and privacy guard write to user shell profiles and runtime directories; '
+      + 'run a dry-run first, then repeat with --yes',
+    );
   }
   const browserInstaller = deps.installBrowserMcp ?? installBrowserMcp;
   const browserDoctor = deps.doctorBrowserMcp ?? doctorBrowserMcp;

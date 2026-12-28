@@ -2,13 +2,26 @@ import path from 'node:path';
 
 import { loadWorkspaceConfig } from './runtime.mjs';
 
+function requireWriteConsent(options, subject) {
+  if (options.yes === true) return;
+  throw new Error(
+    `confirmation-required: ${subject} writes to user directories; review a setup preview, then rerun with --yes`,
+  );
+}
+
 export async function runInternal(options, { rootDir, projectRoot } = {}) {
   const { target, action } = options;
 
   if (target === 'shell') {
     const module = await import('../../components/shell.mjs');
-    if (action === 'install') return module.installContextDbShell({ rootDir, mode: options.mode ?? 'opt-in', force: Boolean(options.force), rcFile: options.rcFile });
-    if (action === 'update') return module.installContextDbShell({ rootDir, mode: options.mode ?? 'opt-in', force: true, rcFile: options.rcFile });
+    if (action === 'install') {
+      requireWriteConsent(options, 'Shell runtime');
+      return module.installContextDbShell({ rootDir, mode: options.mode ?? 'opt-in', force: Boolean(options.force), rcFile: options.rcFile });
+    }
+    if (action === 'update') {
+      requireWriteConsent(options, 'Shell runtime');
+      return module.installContextDbShell({ rootDir, mode: options.mode ?? 'opt-in', force: true, rcFile: options.rcFile });
+    }
     if (action === 'uninstall') return module.uninstallContextDbShell({ rcFile: options.rcFile });
     if (action === 'doctor') return module.doctorContextDbShell({ rcFile: options.rcFile });
   }
@@ -88,7 +101,10 @@ export async function runInternal(options, { rootDir, projectRoot } = {}) {
 
   if (target === 'privacy') {
     const module = await import('../../components/shell.mjs');
-    if (action === 'install') return module.installPrivacyGuard({ rootDir, enable: options.enable !== false, disable: Boolean(options.disable), mode: options.mode ?? '' });
+    if (action === 'install') {
+      requireWriteConsent(options, 'Privacy guard');
+      return module.installPrivacyGuard({ rootDir, enable: options.enable !== false, disable: Boolean(options.disable), mode: options.mode ?? '' });
+    }
   }
 
   if (target === 'codemap') {

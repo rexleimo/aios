@@ -8,7 +8,7 @@ import { getCodemapHelpText } from './codemap.mjs';
 export function getInternalHelpText(target, action) {
   if (target === 'shell' && (action === 'install' || action === 'update')) {
     return `Usage:
-  aios internal shell ${action} [--force] [--mode <all|repo-only|opt-in|off>] [--rc-file <path>]
+  aios internal shell ${action} [--force] [--mode <all|repo-only|opt-in|off>] [--rc-file <path>] [--yes]
 `;
   }
 
@@ -121,7 +121,7 @@ export function getInternalHelpText(target, action) {
 
   if (target === 'privacy' && action === 'install') {
     return `Usage:
-  aios internal privacy install [--enable] [--disable] [--mode <regex|ollama|hybrid>]
+  aios internal privacy install [--enable] [--disable] [--mode <regex|ollama|hybrid>] [--yes]
 `;
   }
 

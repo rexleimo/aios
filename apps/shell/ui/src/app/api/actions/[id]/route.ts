@@ -1,7 +1,7 @@
 // The one place the panel can cause something to happen.
 //
 // ADR 0007 decision 3: the capability process executes, the view only fetches. A click
-// arrives here as `POST /api/actions/<id>` with at most `{ client, confirm }`; the id
+// arrives here as `POST /api/actions/<id>` with fixed fields `{ client, confirm, previewId }`; the id
 // resolves to a fixed argv in `apps/shell/data/actions.mjs`, and nothing from the body
 // is ever interpolated into a command.
 //
@@ -22,9 +22,12 @@ import type { NextRequest } from 'next/server';
 
 import { ACTIONS, buildActionArgv, isSuccessfulExit, sseFrame } from '../../../../lib/actions.mjs';
 import { clearSnapshots } from '../../../../lib/data/snapshot-cache.mjs';
+import { createPreviewStore } from '../../preview-store.mjs';
+import { createSetupPreviewGate } from '../client-install-preview.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+const setupPreviews = createPreviewStore();
 
 function repoRoot(): string {
   return process.env.AIOS_PROJECT_ROOT ?? path.resolve(process.cwd(), '..', '..', '..');
@@ -59,19 +62,11 @@ export async function POST(
     return json(404, { error: 'unknown-action', id });
   }
 
-  let body: { client?: unknown; confirm?: unknown } = {};
+  let body: { client?: unknown; confirm?: unknown; previewId?: unknown } = {};
   try {
     body = (await request.json()) as typeof body;
   } catch {
     // An empty body is fine for actions that need nothing.
-  }
-
-  if (spec.confirm && body.confirm !== true) {
-    return json(409, {
-      error: 'confirmation-required',
-      id,
-      detail: 'this action writes outside the repository; send {"confirm": true}',
-    });
   }
 
   const root = repoRoot();
@@ -89,8 +84,9 @@ export async function POST(
     client = requested;
   }
 
+  const cliPath = path.join(root, 'scripts', 'aios.mjs');
   const argv = buildActionArgv(id, {
-    cli: path.join(root, 'scripts', 'aios.mjs'),
+    cli: cliPath,
     client,
   });
   if (!argv) {
@@ -100,20 +96,48 @@ export async function POST(
     return json(423, { error: 'capability-process-absent', detail: argv[0] });
   }
 
+  const previewGate = createSetupPreviewGate({
+    context: [root, cliPath],
+    previews: setupPreviews,
+    previewActions: ['client.setup.preview', 'runtime.setup.preview'],
+    applyActions: ['client.setup.apply', 'runtime.setup.apply'],
+  });
+  const authorization = previewGate.authorize({
+    id,
+    client,
+    confirm: body.confirm,
+    previewId: body.previewId,
+    argv,
+  });
+  if (!authorization.ok) {
+    if (authorization.error === 'confirmation-required') {
+      return json(409, {
+        error: 'confirmation-required',
+        id,
+        detail: 'this action writes outside the repository; send {"confirm": true}',
+      });
+    }
+    return json(409, {
+      error: 'preview-required',
+      id,
+      detail: 'Run a fresh setup preview, then explicitly approve the matching action.',
+    });
+  }
+
   // The CLI entry is a JavaScript file, not an executable: the runner is the current
   // Node. This is also why the argv from the allowlist starts with the script path.
-  const [cliPath, ...cliArgs] = argv;
+  const [runnerPath, ...cliArgs] = argv;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const encode = (chunk: string) => controller.enqueue(new TextEncoder().encode(chunk));
       encode(
         sseFrame('start', {
           id,
-          argv: [path.relative(root, cliPath), ...cliArgs],
+          argv: [path.relative(root, runnerPath), ...cliArgs],
         }),
       );
 
-      const child = spawn(process.execPath, [cliPath, ...cliArgs], {
+      const child = spawn(process.execPath, [runnerPath, ...cliArgs], {
         windowsHide: true,
         cwd: root,
         env: { ...process.env, AIOS_PROJECT_ROOT: root },
@@ -142,12 +166,12 @@ export async function POST(
         if (id === 'status.refresh') {
           clearSnapshots();
         }
-        encode(
-          sseFrame('result', {
-            exitCode: code ?? 1,
-            ok: isSuccessfulExit(id, code),
-          }),
-        );
+        const exitCode = code ?? 1;
+        encode(sseFrame('result', {
+          exitCode,
+          ok: isSuccessfulExit(id, code),
+          preview: previewGate.issue({ id, argv, exitCode }) ?? undefined,
+        }));
         controller.close();
       });
     },
