@@ -284,6 +284,7 @@ test('release scripts and CI require a materialized rex-harness submodule', asyn
   assert.match(releaseWorkflow, /npm --prefix packages\/debug-hub run build/u);
   for (const workflowName of [
     'ci-main.yml',
+    'ci-macos.yml',
     'codeql.yml',
     'contextdb-quality.yml',
     'pages.yml',
