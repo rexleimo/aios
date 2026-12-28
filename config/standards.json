@@ -214,6 +214,10 @@
         "reason": "CLI entry surface; moves break package.json bin + hook/docs references"
       },
       {
+        "path": ".github/workflows",
+        "reason": "GitHub Actions discovers workflow files from this flat entry directory; each independent workflow is a top-level YAML surface"
+      },
+      {
         "path": "skill-sources",
         "reason": "skill registry surface (one dir per skill)"
       },
