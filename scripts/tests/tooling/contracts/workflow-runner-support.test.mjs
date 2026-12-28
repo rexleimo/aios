@@ -66,6 +66,13 @@ test('every chromium-installing CI job pins an Ubuntu image Playwright supports'
   }
 });
 
+test('native runtime pins the macOS runner while retaining both Go lines', async () => {
+  const raw = await readFile(path.join('.github', 'workflows', 'ci-main.yml'), 'utf8');
+  const native = YAML.parse(raw).jobs?.['native-runtime'];
+  assert.deepEqual(native?.strategy?.matrix?.os, ['ubuntu-latest', 'macos-15', 'windows-latest']);
+  assert.deepEqual(native?.strategy?.matrix?.go, ['1.25.x', '1.26.x']);
+});
+
 test('the support set is pinned versions, never a floating tag', () => {
   assert.equal(PLAYWRIGHT_SUPPORTED_UBUNTU.includes('ubuntu-24.04'), true);
   assert.equal(PLAYWRIGHT_SUPPORTED_UBUNTU.some((image) => /latest/u.test(image)), false);
