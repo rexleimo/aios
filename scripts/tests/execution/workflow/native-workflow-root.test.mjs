@@ -51,3 +51,31 @@ test('native workflow separates an arbitrary project root from its installation 
     fs.rmSync(projectRoot, { recursive: true, force: true });
   }
 });
+
+test('native workflow uses a valid environment installation before the source fallback', () => {
+  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-project-root-'));
+  const installationRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-install-root-'));
+  fs.cpSync(path.join(process.cwd(), 'agent-sources'), path.join(projectRoot, 'agent-sources'), { recursive: true });
+  const target = path.join(installationRoot, 'dist', 'native', `${process.platform}-${process.arch}`);
+  const binary = path.join(target, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native');
+  fs.mkdirSync(target, { recursive: true });
+  fs.copyFileSync(path.join(process.cwd(), 'dist', 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'aios-native.exe' : 'aios-native'), binary);
+  fs.copyFileSync(path.join(process.cwd(), 'dist', 'native', `${process.platform}-${process.arch}`, 'capabilities.json'), path.join(target, 'capabilities.json'));
+  fs.symlinkSync(path.join(process.cwd(), 'rex-harness'), path.join(installationRoot, 'rex-harness'), process.platform === 'win32' ? 'junction' : 'dir');
+  const previous = process.env.AIOS_ROOT_DIR;
+  try {
+    process.env.AIOS_ROOT_DIR = installationRoot;
+    const result = callNativeWorkflow('recipes.list', {
+      rootDir: projectRoot,
+      evidenceRoot: projectRoot,
+      generatedAt: new Date().toISOString(),
+      agentCatalogue: null,
+    }, { rootDir: projectRoot });
+    assert.ok(Array.isArray(result.recipes));
+  } finally {
+    if (previous === undefined) delete process.env.AIOS_ROOT_DIR;
+    else process.env.AIOS_ROOT_DIR = previous;
+    fs.rmSync(projectRoot, { recursive: true, force: true });
+    fs.rmSync(installationRoot, { recursive: true, force: true });
+  }
+});

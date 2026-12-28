@@ -10,7 +10,10 @@ function moduleRoot() {
 }
 
 function resolveInstallation(rootDir = '') {
-  const candidates = [rootDir, moduleRoot()];
+  const environmentRoots = ['AIOS_ROOT_DIR', 'AIOS_ROOT', 'ROOTPATH', 'AIOS_INSTALL_DIR']
+    .map((key) => process.env[key])
+    .filter(Boolean);
+  const candidates = [rootDir, ...environmentRoots, moduleRoot()];
   const envRoot = resolveStableAiosRoot({ rootDir: '' }).root;
   if (envRoot) candidates.push(envRoot);
   for (const candidate of candidates) {
