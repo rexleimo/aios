@@ -24,7 +24,7 @@ test('Windows channel uses existing workflow without changing main smoke or stab
   const desktop = parse(fs.readFileSync('.github/workflows/desktop-release.yml', 'utf8'));
   assert.deepEqual(stable.on.push.tags, ['v*']);
   assert.deepEqual(desktop.on.push.tags, ['desktop-v*']);
-  assert.equal(fs.readdirSync('.github/workflows').length, 8);
+  assert.equal(fs.readdirSync('.github/workflows').length, 9);
 });
 
 function scenario(t, { tag = 'windows-v8.2.1', version = '8.2.1', changelog = true } = {}) {
