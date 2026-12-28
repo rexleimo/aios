@@ -22,16 +22,18 @@ test('bare aios without a TTY prints the root help and exits 1, never a Referenc
     const result = spawnSync(process.execPath, [cliPath], {
       encoding: 'utf8',
       cwd: repoRoot,
+      stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 60_000,
       env: {
         ...process.env,
         HOME: home,
         USERPROFILE: home,
         AIOS_PROJECT_ROOT: home,
+        AIOS_CLI_FORCE_NODE: '1',
       },
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /\[warn\] interactive TUI requires a TTY/u);
+    assert.match(result.stderr, /\[warn\] interactive command selection requires a TTY/u);
     assert.match(result.stdout, /AIOS unified entry/u);
     assert.match(result.stdout, /Usage:/u);
     for (const stream of [result.stdout, result.stderr]) {
