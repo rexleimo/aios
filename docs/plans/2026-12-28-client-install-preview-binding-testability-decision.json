@@ -8,7 +8,7 @@
       "executable": "node",
       "args": [
         "--test",
-        "scripts/tests/tooling/shell/desktop/client-install-preview.test.mjs"
+        "scripts/tests/tooling/shell/desktop/consent/client-install-preview.test.mjs"
       ],
       "cwd": "/Users/rexleimo/coding/aios"
     },

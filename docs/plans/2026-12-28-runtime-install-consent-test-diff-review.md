@@ -9,6 +9,6 @@
 
 ## 验证命令
 
-`node --test scripts/tests/tooling/shell/desktop/runtime-install-consent.test.mjs scripts/tests/tooling/shell/desktop/client-install-preview.test.mjs scripts/tests/tooling/shell/desktop/shell-actions.test.mjs scripts/tests/foundation/release/installer-consent.test.mjs scripts/tests/execution/aios-setup/aios-wrappers.test.mjs`
+`node --test scripts/tests/tooling/shell/desktop/consent/runtime-install-consent.test.mjs scripts/tests/tooling/shell/desktop/consent/client-install-preview.test.mjs scripts/tests/tooling/shell/desktop/shell-actions.test.mjs scripts/tests/foundation/release/consent/installer-consent.test.mjs scripts/tests/execution/aios-setup/aios-wrappers.test.mjs`
 
 该命令退出 0，覆盖 5 个受影响测试文件。

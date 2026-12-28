@@ -49,7 +49,7 @@ jobs:
       - name: Install contextdb shell
         id: install
         shell: pwsh
-        run: .\scripts\install-contextdb-shell.ps1 --mode repo-only --force
+        run: .\scripts\install-contextdb-shell.ps1 --mode repo-only --force --yes --yes
 
       - name: Shell doctor (internal)
         shell: pwsh

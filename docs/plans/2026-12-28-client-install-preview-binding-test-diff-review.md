@@ -10,4 +10,4 @@
 
 `receipt:4603fe71-f070-4dd2-a089-3bfdd10bac90`
 
-命令是 `node --test scripts/tests/tooling/shell/desktop/client-install-preview.test.mjs`，退出码为 0。
+命令是 `node --test scripts/tests/tooling/shell/desktop/consent/client-install-preview.test.mjs`，退出码为 0。

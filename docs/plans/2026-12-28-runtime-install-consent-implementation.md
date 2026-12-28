@@ -23,6 +23,6 @@
 
 ## 验证入口
 
-`node --test scripts/tests/tooling/shell/desktop/runtime-install-consent.test.mjs`
+`node --test scripts/tests/tooling/shell/desktop/consent/runtime-install-consent.test.mjs`
 
 该测试覆盖 setup/update/internal 的无确认拒绝、固定 runtime action argv、预览 ID 绑定以及一键安装器旁路检查。

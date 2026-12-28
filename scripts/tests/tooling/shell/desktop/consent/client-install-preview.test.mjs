@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createClientInstallPreviewGate } from '../../../../../apps/shell/ui/src/app/api/actions/client-install-preview.mjs';
+import { createClientInstallPreviewGate } from '../../../../../../apps/shell/ui/src/app/api/actions/client-install-preview.mjs';
 
 const context = ['/fake/project', '/fake/scripts/aios.mjs'];
 const argvFor = (client, dryRun) => [
@@ -62,7 +62,7 @@ test('client setup preview never issues approval for a failed command', () => {
 });
 
 test('actions route returns a preview id and refuses cross-client or direct apply', async (t) => {
-  const routeUrl = new URL('../../../../../apps/shell/ui/src/app/api/actions/[id]/route.ts', import.meta.url);
+  const routeUrl = new URL('../../../../../../apps/shell/ui/src/app/api/actions/[id]/route.ts', import.meta.url);
   const executable = stripTypeScriptTypes(readFileSync(routeUrl, 'utf8'), { sourceUrl: routeUrl.href })
     .replace(/from '(\.[^']+)'/gu, (_match, specifier) => `from '${new URL(specifier, routeUrl).href}'`);
   const { POST } = await import(`data:text/javascript;base64,${Buffer.from(executable).toString('base64')}`);

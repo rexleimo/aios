@@ -8,7 +8,7 @@
       "executable": "node",
       "args": [
         "--test",
-        "scripts/tests/foundation/release/installer-consent.test.mjs"
+        "scripts/tests/foundation/release/consent/installer-consent.test.mjs"
       ],
       "cwd": "/Users/rexleimo/coding/aios"
     },

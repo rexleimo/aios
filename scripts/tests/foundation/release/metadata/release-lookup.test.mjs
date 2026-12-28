@@ -5,7 +5,7 @@ import {
   fetchStableReleases,
   pickNewestStableRelease,
   resolveNewestStableRelease,
-} from '../../../lib/execution/lifecycle/release/release-lookup.mjs';
+} from '../../../../lib/execution/lifecycle/release/release-lookup.mjs';
 
 function fakeFetch(payload, { ok = true, status = 200 } = {}) {
   const calls = [];
@@ -108,7 +108,7 @@ const ATOM_SAMPLE = [
 ].join('');
 
 test('the feed parser reads the real atom shape, not the API url shape', async () => {
-  const { parseReleasesFeed } = await import('../../../lib/execution/lifecycle/release/release-lookup.mjs');
+  const { parseReleasesFeed } = await import('../../../../lib/execution/lifecycle/release/release-lookup.mjs');
   const releases = parseReleasesFeed(ATOM_SAMPLE);
   assert.deepEqual(releases.map((r) => r.tag), ['v6.10.0', 'v6.9.0', 'v7.0.0-beta.1'],
     '公告页里 prerelease 也在列；是否算稳定版由 classifyTag 判断，不在解析阶段丢信息');
@@ -137,7 +137,7 @@ test('a token from the environment is sent as a bearer header', async () => {
 });
 
 test('resolveReleaseToken prefers an explicit env token and treats a missing gh CLI as no token', async () => {
-  const { resolveReleaseToken } = await import('../../../lib/execution/lifecycle/release/release-lookup.mjs');
+  const { resolveReleaseToken } = await import('../../../../lib/execution/lifecycle/release/release-lookup.mjs');
   assert.equal(resolveReleaseToken({ env: { AIOS_RELEASE_TOKEN: 'a', GITHUB_TOKEN: 'b' } }), 'a',
     'AIOS 自己的变量优先：全局 GITHUB_TOKEN 可能是别的仓库的权限');
   assert.equal(resolveReleaseToken({ env: {} }), null, '没有 gh CLI 注入时不猜测凭据');

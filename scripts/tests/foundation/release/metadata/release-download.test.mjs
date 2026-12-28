@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { downloadReleaseAsset, verifyDownloadedArchive } from '../../../lib/execution/lifecycle/release/release-download.mjs';
+import { downloadReleaseAsset, verifyDownloadedArchive } from '../../../../lib/execution/lifecycle/release/release-download.mjs';
 
 const TMP_BASE = await fs.realpath(os.tmpdir());
 

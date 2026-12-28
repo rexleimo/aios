@@ -4,10 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ACTIONS, buildActionArgv } from '../../../../../apps/shell/ui/src/lib/actions.mjs';
-import { runSetup } from '../../../../../scripts/lib/execution/lifecycle/setup/setup.mjs';
-import { runUpdate } from '../../../../../scripts/lib/execution/lifecycle/setup/update.mjs';
-import { runInternal } from '../../../../../scripts/lib/tooling/cli/dispatch/internal.mjs';
+import { ACTIONS, buildActionArgv } from '../../../../../../apps/shell/ui/src/lib/actions.mjs';
+import { runSetup } from '../../../../../../scripts/lib/execution/lifecycle/setup/setup.mjs';
+import { runUpdate } from '../../../../../../scripts/lib/execution/lifecycle/setup/update.mjs';
+import { runInternal } from '../../../../../../scripts/lib/tooling/cli/dispatch/internal.mjs';
 
 test('shell setup refuses writes without explicit confirmation before invoking installers', async () => {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'aios-runtime-consent-'));
