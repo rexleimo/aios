@@ -66,14 +66,15 @@ test('every chromium-installing CI job pins an Ubuntu image Playwright supports'
   }
 });
 
-test('native runtime pins the macOS runner while retaining both Go lines', async () => {
+test('required CI avoids cancellation-prone macOS lanes', async () => {
   const raw = await readFile(path.join('.github', 'workflows', 'ci-main.yml'), 'utf8');
   const workflow = YAML.parse(raw);
   const native = workflow.jobs?.['native-runtime'];
-  assert.deepEqual(native?.strategy?.matrix?.os, ['ubuntu-latest', 'macos-15', 'windows-latest']);
+  assert.deepEqual(native?.strategy?.matrix?.os, ['ubuntu-latest', 'windows-latest']);
   assert.deepEqual(native?.strategy?.matrix?.go, ['1.25.x', '1.26.x']);
-  assert.equal(native?.['continue-on-error'], "${{ startsWith(matrix.os, 'macos') }}");
-  assert.equal(workflow.jobs?.['native-browser-quality']?.['continue-on-error'], "${{ startsWith(matrix.os, 'macos') }}");
+  assert.deepEqual(workflow.jobs?.['native-browser-quality']?.strategy?.matrix?.os, ['ubuntu-24.04', 'windows-latest']);
+  assert.equal(native?.['continue-on-error'], undefined);
+  assert.equal(workflow.jobs?.['native-browser-quality']?.['continue-on-error'], undefined);
 });
 
 test('the support set is pinned versions, never a floating tag', () => {
