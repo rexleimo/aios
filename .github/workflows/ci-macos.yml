@@ -24,7 +24,6 @@ jobs:
     continue-on-error: true
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         go: ["1.25.x", "1.26.x"]
     runs-on: macos-15
