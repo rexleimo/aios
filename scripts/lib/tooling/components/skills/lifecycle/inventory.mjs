@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ALL_CLIENTS, CLIENT_DEFINITIONS } from '../../../../foundation/clients/registry.mjs';
+import { detectAgents } from '../../../../environment/aios-init/agent-config.mjs';
 import { loadSkillsCatalog, resolveTargetRoot } from '../catalog.mjs';
 import { resolveHomeMap } from '../normalizers.mjs';
 import { resolveExternalSkillRegistry } from '../external/external-registry.mjs';
@@ -10,6 +11,11 @@ import { readInstalledSkillMetadata, INSTALLED_SKILL_META_FILE, GENERATED_SKILL_
 
 export const safeSkillName = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/iu.test(value) && value !== '..';
 const ignored = new Set([INSTALLED_SKILL_META_FILE, GENERATED_SKILL_META_FILE, '.git']);
+
+export function resolveDetectedClients(options = {}) {
+  const detected = Array.isArray(options.detectedClients) ? options.detectedClients : detectAgents();
+  return new Set(detected.filter(client => ALL_CLIENTS.includes(client)));
+}
 
 export function skillDigest(directory) {
   const hash = createHash('sha256');
@@ -33,10 +39,11 @@ export function skillContext(options = {}) {
   const projectRoot = path.resolve(options.projectRoot || rootDir);
   const registryRoot = options.registryRoot || resolveExternalSkillRegistry(options);
   const homes = resolveHomeMap(options.homeMap, options.env);
+  const detectedClients = resolveDetectedClients(options);
   const warnings = [];
   let catalog = [];
   try { catalog = loadSkillsCatalog(rootDir); } catch (error) { warnings.push({ kind: 'catalog-unavailable', reason: error.message }); }
-  return { rootDir, projectRoot, registryRoot, homes, catalog, warnings };
+  return { rootDir, projectRoot, registryRoot, homes, catalog, detectedClients, warnings };
 }
 
 export function targetFor(context, client, scope, name = '') {
@@ -68,16 +75,17 @@ export function readSkillDirectories(root, warnings) {
 
 export async function listManagedSkills(options = {}) {
   const context = skillContext(options);
-  const clients = ALL_CLIENTS.map(id => ({ id, command: CLIENT_DEFINITIONS[id].commandName,
+  const clients = ALL_CLIENTS.filter(id => context.detectedClients.has(id)).map(id => ({ id, command: CLIENT_DEFINITIONS[id].commandName,
     capabilities: CLIENT_DEFINITIONS[id].capabilities,
     roots: { global: targetFor(context, id, 'global'), project: targetFor(context, id, 'project') } }));
   const available = context.catalog.map(entry => ({ name: entry.name, kind: 'builtin', source: entry.source,
-    description: entry.description, clients: entry.clients, scopes: entry.scopes, version: null }));
+    description: entry.description, clients: entry.clients.filter(client => context.detectedClients.has(client)), scopes: entry.scopes, version: null }))
+    .filter(entry => entry.clients.length > 0);
   for (const name of readSkillDirectories(context.registryRoot, context.warnings)) {
     const location = path.join(context.registryRoot, name);
     const state = inspectSkill(location);
     available.push({ name, kind: 'external', source: state.metadata?.catalogSource || location,
-      clients: [...ALL_CLIENTS], scopes: ['global', 'project'], version: state.metadata?.sourceVersion || null,
+      clients: clients.map(client => client.id), scopes: ['global', 'project'], version: state.metadata?.sourceVersion || null,
       ownership: state.ownership });
   }
   const skills = [];

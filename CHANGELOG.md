@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.7] - 2026-12-29
+
+- Limit the Skills inventory, candidates, and write paths to Agent clients detected on the local machine.
+- Disable Skills installation when no supported Agent is detected and reject undetected client requests at the management boundary.
+
 ## [10.5.6] - 2026-12-29
 
 - Make the desktop GUI mandatory in Bash and PowerShell installers so a release cannot silently become CLI-only.

@@ -36,7 +36,7 @@ export function buildManagementArgv(body, inventory) {
     : { error: 'unsupported agent action' };
   if (!['skills', 'integrations'].includes(resource)) return { error: 'unknown management resource or action' };
   const clients = Array.isArray(body.clients) ? [...new Set(body.clients)] : [];
-  if (!clients.length || clients.some(id => !inventory.clients?.some(client => client.id === id))) return { error: 'choose known clients' };
+  if (!clients.length || clients.some(id => !inventory.clients?.some(client => client.id === id))) return { error: 'choose detected clients' };
   if (resource === 'skills') {
     if (!['install', 'sync', 'remove'].includes(action)) return { error: 'unknown skill action' };
     if (!identifier(body.name)) return { error: 'invalid skill name' };

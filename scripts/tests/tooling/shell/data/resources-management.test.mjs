@@ -84,6 +84,11 @@ test('invalid targets, names and flag-looking sources cannot become arbitrary ar
     ['skill', 'install', 'hello', '--client', 'claude,pi', '--scope', 'global', '--kind', 'external', '--json', '--source', '/fixture/hello', '--dry-run']);
 });
 
+test('skill writes reject clients absent from the detected inventory', () => {
+  const detectedOnly = { ...inventory, clients: [{ id: 'claude' }] };
+  assert.equal(buildManagementArgv({ ...request, clients: ['pi'] }, detectedOnly).error, 'choose detected clients');
+});
+
 test('inventory failure blocks writes and domain stale-preview verdicts survive the transport envelope', async () => {
   const failed = injected([{ ok: false, error: 'inventory unavailable' }]);
   assert.equal((await executeManagement({ ...request, confirm: true, expectedRevision: revision }, failed.options)).status, 502);

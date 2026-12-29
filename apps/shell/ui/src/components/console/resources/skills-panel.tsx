@@ -19,12 +19,13 @@ export function SkillsPanel() {
   const [dialog, setDialog] = useState<{ inventory: SkillInventory; selection: SkillSelection } | null>(null);
   const open = (selection: SkillSelection) => { if (state.status === 'ready') setDialog({ inventory: state.data, selection }); };
   const rows = state.status === 'ready' ? state.data.skills.filter(row => clientFilter === 'all' || row.client === clientFilter) : [];
+  const detectedClients = state.status === 'ready' ? state.data.clients : [];
   return (
     <>
       <Heading eyebrow={t('console.eyebrow.skills')} title={t("技能来自哪里，落在哪些客户端。")}
         description={t('resources.skills.lead')}
         actions={<><Button variant="outline" onClick={refresh} disabled={state.status === 'loading'}>{t("刷新技能清单")}</Button>
-          <Button onClick={() => open({ action: 'install' })} disabled={state.status !== 'ready'}>{t("安装技能")}</Button></>} />
+          <Button onClick={() => open({ action: 'install' })} disabled={state.status !== 'ready' || detectedClients.length === 0}>{t("安装技能")}</Button></>} />
       <div aria-live="polite" aria-busy={state.status === 'loading'}>
         {state.status === 'loading' && <Loading label={t("正在读取 Skills 清单…")} />}
         {state.status === 'error' && <ErrorState message={`${state.unsupported ? t("当前运行时不支持技能清单：") : t("技能清单读取失败：")}${state.error}`} onRetry={refresh} />}
@@ -43,7 +44,8 @@ export function SkillsPanel() {
             {rows.length === 0 ? <Empty icon={BookOpen} title={t("清单中没有匹配的技能落点")}><p>{t("这不表示没有可安装技能，也不能据此判断客户端是否支持技能。")}</p></Empty>
               : <ul className="divide-y divide-rex-border">{rows.map((row, index) => <SkillRow key={`${row.client}/${row.scope}/${row.path}/${index}`} row={row} onAction={open} />)}</ul>}
           </Panel>
-          <p className="mt-4 text-xs leading-6 text-rex-text-muted">{t("本次目录提供")} {state.data.available.length}  {t("个可选来源。清单的客户端根目录不是已安装或运行中的证明；加载状态未提供证据时显示「未知」。")}</p>
+          {detectedClients.length === 0 && <Panel className="mt-4 p-4 text-xs leading-6 text-rex-text-muted">{t("本机没有检测到受支持的 Agent。安装 Agent 后刷新此页面，Skills 才会出现可选客户端和安装入口。")}</Panel>}
+          <p className="mt-4 text-xs leading-6 text-rex-text-muted">{t("本次目录提供")} {state.data.available.length}  {t("个可选来源。客户端列表只包含本机检测到的 Agent；加载状态未提供证据时显示「未知」。")}</p>
         </>
       )}
       {dialog && <SkillActionDialog inventory={dialog.inventory} selection={dialog.selection} onClose={() => setDialog(null)} onChanged={refresh} />}

@@ -4,15 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { listManagedSkills, manageSkill } from '../../../../lib/tooling/components/skills/lifecycle/management.mjs';
+import { ALL_CLIENTS } from '../../../../lib/foundation/clients/registry.mjs';
 
 function sandbox(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-skill-management-'));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aios-skill-management-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const source = path.join(root, 'source', 'hello');
   fs.mkdirSync(source, { recursive: true });
   fs.writeFileSync(path.join(source, 'SKILL.md'), '---\nname: hello\ndescription: A test skill\n---\nOriginal content\n');
   return { rootDir: root, projectRoot: path.join(root, 'project'), registryRoot: path.join(root, 'registry'),
-    homeMap: { claude: path.join(root, 'claude'), pi: path.join(root, 'pi') }, source };
+    homeMap: { claude: path.join(root, 'claude'), pi: path.join(root, 'pi') }, detectedClients: [...ALL_CLIENTS], source };
 }
 
 test('skill lifecycle: preview, distribute, conflict protection and selected removal', async (t) => {
@@ -55,4 +56,21 @@ test('unknown targets, traversal and unmanaged collisions fail without changing 
   assert.equal(result.ok, false);
   assert.equal(result.results[0].status, 'external');
   assert.equal(fs.readFileSync(path.join(ownDir, 'SKILL.md'), 'utf8'), 'User owned');
+});
+
+test('skill inventory and writes only accept detected clients', async (t) => {
+  const options = sandbox(t);
+  options.detectedClients = ['claude'];
+  const inventory = await listManagedSkills(options);
+  assert.deepEqual(inventory.clients.map(client => client.id), ['claude']);
+  await assert.rejects(
+    manageSkill({ action: 'install', source: options.source, name: 'hello', clients: ['pi'], scope: 'global' }, options),
+    /choose detected clients explicitly/u,
+  );
+  assert.equal(fs.existsSync(path.join(options.homeMap.pi, 'skills', 'hello')), false);
+
+  options.detectedClients = [];
+  const empty = await listManagedSkills(options);
+  assert.deepEqual(empty.clients, []);
+  assert.deepEqual(empty.available, []);
 });

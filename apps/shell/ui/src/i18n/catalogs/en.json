@@ -1600,5 +1600,7 @@
   "先查看 Shell runtime 和 privacy guard 的只读预览，再授权写入用户目录。": "Review a read-only Shell runtime and privacy guard preview before authorizing writes to user directories.",
   "确认后只写入 Shell runtime 和 privacy guard 所需的用户 shell 配置与运行时目录，不会注入客户端上下文、Skill 或 MCP。": "After confirmation, only the user shell configuration and runtime directories needed by Shell runtime and privacy guard are written. Client context, Skills, and MCP are not injected.",
   "AIOS 运行时接入": "AIOS runtime setup",
-  "Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。": "Shell runtime and privacy guard write to user directories. The installer only installs the runtime and detects clients. Preview before authorizing."
+  "Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。": "Shell runtime and privacy guard write to user directories. The installer only installs the runtime and detects clients. Preview before authorizing.",
+  "本机没有检测到受支持的 Agent。安装 Agent 后刷新此页面，Skills 才会出现可选客户端和安装入口。": "No supported Agent was detected on this machine. Install an Agent and refresh this page to show its Skills options and install entry.",
+  "个可选来源。客户端列表只包含本机检测到的 Agent；加载状态未提供证据时显示「未知」。": "available sources. The client list contains only Agents detected on this machine. A load state without evidence is shown as unknown."
 }

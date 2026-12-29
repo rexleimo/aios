@@ -68,6 +68,9 @@ function replaceTarget(target, source, metadata, context) {
 export async function manageSkill(input, options = {}) {
   validate(input);
   const context = skillContext(options);
+  if (input.clients.some(client => !context.detectedClients.has(client))) {
+    throw new Error('choose detected clients explicitly');
+  }
   if (input.action === 'diagnose') return listManagedSkills(options);
   const dryRun = input.dryRun === true;
   let resolved;
