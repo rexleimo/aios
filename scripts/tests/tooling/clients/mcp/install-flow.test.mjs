@@ -4,7 +4,10 @@ import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
 
 const url = new URL('../../../../../apps/shell/ui/src/components/console/flows/mcp-install-flow.ts', import.meta.url);
-const source = stripTypeScriptTypes(fs.readFileSync(url, 'utf8'), { sourceUrl: url.href });
+const source = stripTypeScriptTypes(fs.readFileSync(url, 'utf8').replace(
+  "../../../i18n/t.mjs",
+  new URL('../../../../../apps/shell/ui/src/i18n/t.mjs', import.meta.url).href,
+), { sourceUrl: url.href });
 const { createMcpInstallFlow } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const input = { client: 'claude', scope: 'home', name: 'aios-search', entry: { type: 'stdio', command: 'node', args: ['/fake/search.mjs'] } };
 const preview = { ok: true, exitCode: 0, preview: { id: 'one', expiresAt: 600_000 },

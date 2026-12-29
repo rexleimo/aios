@@ -8,7 +8,7 @@ import test from 'node:test';
 const ui = new URL('../../../../../apps/shell/ui/src/', import.meta.url);
 const url = new URL('app/api/mcp/route.ts', ui);
 let source = fs.readFileSync(url, 'utf8');
-for (const specifier of ['../../../lib/data/mcp.mjs', '../../../lib/data/capability.mjs', './action-service.mjs', './preview-store.mjs']) {
+for (const specifier of ['../../../lib/data/mcp.mjs', '../../../lib/data/clients.mjs', '../../../lib/data/capability.mjs', './action-service.mjs', './preview-store.mjs']) {
   source = source.replace(JSON.stringify(specifier).replaceAll('"', "'"), JSON.stringify(new URL(specifier, url).href));
 }
 const { GET, POST, DELETE } = await import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source, { sourceUrl: url.href })).toString('base64')}`);
@@ -22,6 +22,11 @@ function fixture(t) {
   Object.assign(process.env, { AIOS_PROJECT_ROOT: root, HOME: root, AIOS_HOME: path.join(root, 'state'), DEEPSEEK_API_KEY: secret });
   fs.mkdirSync(path.join(root, 'scripts'));
   fs.writeFileSync(path.join(root, 'scenario.json'), '{}');
+  fs.writeFileSync(path.join(root, 'scripts', 'aios-client-management.mjs'), `
+    if (process.argv[2] === 'inventory') {
+      console.log(JSON.stringify({ ok: true, clients: [{ id: 'claude', installed: true, executable: '/fixture/bin/claude' }] }));
+    }
+  `);
   fs.writeFileSync(path.join(root, 'scripts', 'aios.mjs'), `
     import fs from 'node:fs'; import path from 'node:path';
     const root = process.env.AIOS_PROJECT_ROOT;
