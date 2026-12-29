@@ -167,8 +167,8 @@ jobs:
           Source: "$root/bin/aios-console.exe"; DestDir: "{app}"; Flags: ignoreversion
           Source: "$root/runtime/*"; DestDir: "{app}/runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
-          Name: "{autoprograms}/AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
-          Name: "{autodesktop}/AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
+          Name: "{autoprograms}\AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
+          Name: "{autodesktop}\AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
           "@ | Set-Content -LiteralPath $iss -Encoding UTF8
           $iscc = Join-Path ($env:ProgramFiles + ' (x86)') 'Inno Setup 6\ISCC.exe'
           & $iscc $iss
