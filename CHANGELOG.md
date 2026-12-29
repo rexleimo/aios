@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.5] - 2026-12-29
+
+- Moved macOS native runtime and browser quality checks into an independent advisory workflow.
+- Kept Linux and Windows coverage as the required `ci-main` gate while retaining macOS 1.25 and 1.26 coverage.
+
 ## [10.5.4] - 2026-12-28
 
 - Fixed workflow planning to resolve the installed native runtime separately from arbitrary project roots.
