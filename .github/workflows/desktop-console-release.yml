@@ -75,9 +75,19 @@ jobs:
         run: node packages/aios-native/build.mjs --target "${{ matrix.target }}"
 
       - name: Stage Console runtime
+        if: ${{ matrix.package != 'exe' }}
         shell: bash
         run: |
-          node scripts/prepare-console-package.mjs             --target "${{ matrix.target }}"             --output "$RUNNER_TEMP/aios-console/runtime"
+          node scripts/prepare-console-package.mjs \
+            --target "${{ matrix.target }}" \
+            --output "$RUNNER_TEMP/aios-console/runtime"
+
+      - name: Stage Console runtime on Windows
+        if: ${{ matrix.package == 'exe' }}
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'aios-console\runtime'
+          node scripts/prepare-console-package.mjs --target "${{ matrix.target }}" --output $output
 
       - name: Build native Console launcher
         shell: bash
@@ -170,10 +180,6 @@ jobs:
           Name: "{autoprograms}\AIOS Desktop Console"; Filename: "{app}\aios-console.exe"
           Name: "{autodesktop}\AIOS Desktop Console"; Filename: "{app}\aios-console.exe"
           "@ | Set-Content -LiteralPath $iss -Encoding UTF8
-          $runtime = Join-Path $root 'runtime'
-          Write-Host "Console package root: $root"
-          Write-Host "Runtime exists: $(Test-Path -LiteralPath $runtime)"
-          Get-ChildItem -LiteralPath $root -Recurse -File | Select-Object -First 20 -ExpandProperty FullName
           $iscc = Join-Path ($env:ProgramFiles + ' (x86)') 'Inno Setup 6\ISCC.exe'
           & $iscc $iss
 
