@@ -92,7 +92,7 @@ jobs:
           go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/aios-console/bin/$name" ./cmd/aios-console-launcher
 
       - name: Build Linux package
-        if: ${{ matrix.package }} == 'deb'
+        if: ${{ matrix.package == 'deb' }}
         shell: bash
         run: |
           root="$RUNNER_TEMP/deb-root"
@@ -122,7 +122,7 @@ jobs:
           dpkg-deb --build "$root" "$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.deb"
 
       - name: Build macOS package
-        if: ${{ matrix.package }} == 'dmg'
+        if: ${{ matrix.package == 'dmg' }}
         shell: bash
         run: |
           app="$RUNNER_TEMP/AIOS.app"
@@ -147,7 +147,7 @@ jobs:
           hdiutil create -volname "AIOS Desktop Console" -srcfolder "$app" -format UDZO -ov "$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg"
 
       - name: Build Windows installer
-        if: ${{ matrix.package }} == 'exe'
+        if: ${{ matrix.package == 'exe' }}
         shell: pwsh
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'aios-console'
