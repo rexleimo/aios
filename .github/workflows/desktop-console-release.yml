@@ -88,7 +88,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/aios-console/bin"
           name="aios-console"
           if [[ "$GOOS" == "windows" ]]; then name="$name.exe"; fi
-          go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/aios-console/bin/$name" ./packages/aios-native/cmd/aios-console-launcher
+          cd packages/aios-native
+          go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/aios-console/bin/$name" ./cmd/aios-console-launcher
 
       - name: Build Linux package
         if: ${{ matrix.package }} == 'deb'
