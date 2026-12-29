@@ -13,7 +13,7 @@ faq:
   - q: 제 코드는 안전한가요?
     a: "안전합니다. 기억·로그·검증 근거 전부 당신의 기계 안에 머무릅니다. 코드나 프롬프트 데이터를 외부 서버로 보내지 않습니다."
   - q: AIOS는 어떻게 설치하나요?
-    a: "명령 한 줄입니다: curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash, 그 뒤 프로젝트에서 aios init --all. 30 초면 끝납니다."
+    a: "명령 한 줄입니다: https://github.com/rexleimo/aios/releases/latest, 그 뒤 프로젝트에서 aios init --all. 30 초면 끝납니다."
 ---
 
 <!-- ============================================================
@@ -42,7 +42,7 @@ faq:
       </div>
 
       <div class="rex-hero__install" role="group" aria-label="한 줄 설치">
-        <code class="rex-hero__install-cmd" id="hero-install-cmd">curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash</code>
+        <code class="rex-hero__install-cmd" id="hero-install-cmd">https://github.com/rexleimo/aios/releases/latest</code>
         <button class="rex-hero__install-copy" type="button" data-copy-target="hero-install-cmd">Copy</button>
       </div>
       <script>

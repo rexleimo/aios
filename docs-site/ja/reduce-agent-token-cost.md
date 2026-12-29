@@ -32,7 +32,7 @@ schema_type: techarticle
 
 ```bash
 # Install AIOS locally
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+https://github.com/rexleimo/aios/releases/latest
 source ~/.zshrc
 aios init --all
 

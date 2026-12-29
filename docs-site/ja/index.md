@@ -13,7 +13,7 @@ faq:
   - q: コードはプライベートに保たれますか？
     a: "はい。記憶・ログ・検証証拠のすべてがあなたのマシン上に残ります。コードやプロンプトデータを外部サーバーに送ることはありません。"
   - q: AIOS はどうインストールしますか？
-    a: "コマンド一行です: curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash、その後プロジェクトで aios init --all。30 秒以内で終わります。"
+    a: "コマンド一行です: https://github.com/rexleimo/aios/releases/latest、その後プロジェクトで aios init --all。30 秒以内で終わります。"
 ---
 
 <!-- ============================================================
@@ -43,7 +43,7 @@ faq:
       </div>
 
       <div class="rex-hero__install" role="group" aria-label="一行インストール">
-        <code class="rex-hero__install-cmd" id="hero-install-cmd">curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash</code>
+        <code class="rex-hero__install-cmd" id="hero-install-cmd">https://github.com/rexleimo/aios/releases/latest</code>
         <button class="rex-hero__install-copy" type="button" data-copy-target="hero-install-cmd">Copy</button>
       </div>
       <script>

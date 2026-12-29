@@ -40,7 +40,7 @@ ContextDB는 **pull 기반**입니다: 어떤 것도 모든 프롬프트에 주�
 
 ```bash
 # 1. Install and initialize in your project root
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+https://github.com/rexleimo/aios/releases/latest
 source ~/.zshrc
 aios init --all
 

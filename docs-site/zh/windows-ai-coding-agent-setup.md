@@ -22,7 +22,7 @@ schema_type: techarticle
 
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 ```
 
 然后重载 profile 让 `aios` 命令生效：

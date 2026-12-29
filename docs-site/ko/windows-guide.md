@@ -23,7 +23,7 @@ Node.js 24 LTS를 사용합니다. execution policy로 설치가 막히면 조�
 ## 설치와 PowerShell profile reload
 
 ~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 . $PROFILE
 ~~~
 

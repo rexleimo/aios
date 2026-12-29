@@ -23,21 +23,12 @@
 
 吉祥物另有透明底版本 `aios-mark-transparent.png`。两款均保留供使用吉祥物的其他素材引用。
 
-## 桌面图标
+## Desktop package assets
 
-A 字标的打包图标落在 `apps/shell/src-tauri/icons/`：
-
-| 文件 | 用途 |
-| --- | --- |
-| `16x16.png` / `32x32.png` | Windows 小图标 / Tauri 默认 |
-| `128x128.png` / `128x128@2x.png` | Linux / 高分屏 |
-| `256x256.png` / `512x512.png` | 商店 / 安装器 |
-| `icon.ico` | Windows（内嵌 6 个尺寸） |
-| `icon.icns` | macOS |
-
-页签图标 `apps/shell/ui/src/app/icon.png` 同样采用 A 字标。Tauri 要求打包用的 PNG 为 RGBA。
-
-所有图标都是**不签名**的（S2-3 已知边界）。
+The Console UI uses the A mark from `apps/shell/ui/public/aios-mark.png`. Release packages are
+built by `.github/workflows/desktop-console-release.yml` for macOS, Windows, and Linux and start
+the existing browser-based Console runtime. There is no separate native window shell or Tauri
+icon tree to maintain.
 
 ## 历史（legacy，不再用于产品）
 

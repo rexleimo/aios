@@ -12,7 +12,7 @@
 
 | 环节 | 事实 | 谁负责 |
 |---|---|---|
-| 1. 装了什么 | `scripts/package-release.sh` 的 `release_paths` 显式列出 `MOTION.md`、`DESIGN.md`、`vendor`。这是一个**白名单**，不在其中的文件不会进产物 | 发布脚本 |
+| 1. 装了什么 | 原生 Console 发布工作流先构建 UI，再运行发布内容检查。仓库契约文件由 `check-release-contents.mjs` 校验，不依赖源码归档白名单 | 发布门禁 |
 | 2. 读到了吗 | `frontend-design` 技能的「Read the project's contracts first / If this project ships the AIOS motion material」一节，要求实现前先跑 `check-motion-kit.mjs`，再按结果决定能不能用 `vendor/` 里的规范正文 | 技能投影（9 个客户端） |
 | 3. 交得出证据吗 | `check-motion-contract.mjs`（声明级）+ `check-motion-frame.mjs`（帧级）+ `check-release-contents.mjs`（产物自洽） | 门禁命令 |
 

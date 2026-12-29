@@ -4,7 +4,7 @@ description: Install AIOS on Windows with PowerShell, initialize a project, veri
 schema_type: howto
 howto_steps:
   - name: "Install and reload PowerShell"
-    text: "Run [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex, then reload the profile."
+    text: "Run https://github.com/rexleimo/aios/releases/latest, then reload the profile."
   - name: "Initialize and verify a project"
     text: "Run aios init --all from the project root, then aios doctor --native --verbose."
   - name: "Recover common failures"
@@ -33,7 +33,7 @@ Use Node.js 24 LTS. If the installer is blocked by an execution policy, follow y
 ## Install and reload PowerShell
 
 ~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 . $PROFILE
 ~~~
 

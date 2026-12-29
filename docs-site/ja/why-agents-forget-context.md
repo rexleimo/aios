@@ -40,7 +40,7 @@ ContextDB は**プルベース**です：何もすべてのプロンプトに注
 
 ```bash
 # 1. Install and initialize in your project root
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+https://github.com/rexleimo/aios/releases/latest
 source ~/.zshrc
 aios init --all
 

@@ -94,10 +94,10 @@ window.themeTitle = (m) => T("Theme: " + m, "主题：" + { system: "跟随系�
 
   <section id="install" style="padding-top:24px">
     <p class="eyebrow">第 1 步 · 安装</p>
-    <h2>一条命令装好。</h2>
-    <p class="sub">推荐用发布安装脚本；只在确实需要未发布源码时才 clone 仓库。macOS / Linux 与 Windows 各一条命令。</p>
-    <div class="install"><code id="cmd-install">curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash</code><button class="copy" data-copy="cmd-install">复制</button></div>
-    <p class="meta" style="margin-top:10px">Windows PowerShell：<code>irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex</code>，然后 <code>. $PROFILE</code>。</p>
+    <h2>下载桌面安装包。</h2>
+    <p class="sub">从最新 Release 下载对应系统的原生桌面包。安装包启动现有的浏览器 Console，不需要脚本或源码解压。</p>
+    <div class="install"><code id="cmd-install">https://github.com/rexleimo/aios/releases/latest</code><button class="copy" data-copy="cmd-install">复制</button></div>
+    <p class="meta" style="margin-top:10px">Windows、macOS、Linux 都从同一个 Release 页面选择对应安装包。</p>
     <pre><span class="c"># 检查 Node.js 版本</span>
 node -v   <span class="c"># 需要 v24 LTS</span>
 npm -v</pre>

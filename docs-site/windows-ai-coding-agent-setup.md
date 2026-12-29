@@ -22,7 +22,7 @@ Open PowerShell and run:
 
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 ```
 
 Then reload the profile so the `aios` command resolves:

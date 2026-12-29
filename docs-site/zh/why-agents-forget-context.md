@@ -40,7 +40,7 @@ ContextDB 是 **pull-based**：不会注入每条提示。Agent 在任务需要�
 
 ```bash
 # 1. 在项目根目录安装并初始化
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+https://github.com/rexleimo/aios/releases/latest
 source ~/.zshrc
 aios init --all
 

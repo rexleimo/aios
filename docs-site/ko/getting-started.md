@@ -26,7 +26,7 @@ npm -v
 === "macOS / Linux"
 
     ~~~bash
-    curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+    https://github.com/rexleimo/aios/releases/latest
     source ~/.zshrc
     ~~~
 
@@ -35,7 +35,7 @@ npm -v
 === "Windows PowerShell"
 
     ~~~powershell
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+    https://github.com/rexleimo/aios/releases/latest
     . $PROFILE
     ~~~
 

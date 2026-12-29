@@ -14,8 +14,8 @@ export const SUPPORTED_CLIENTS = [
 ] as const;
 
 export const INSTALL_COMMANDS = {
-  unix: 'curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash',
-  windows: 'irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex',
+  unix: 'https://github.com/rexleimo/aios/releases/latest',
+  windows: 'https://github.com/rexleimo/aios/releases/latest',
 } as const;
 
 export const HOME_COPY: Record<Locale, HomeLocaleCopy> = {
@@ -59,8 +59,8 @@ export const HOME_COPY: Record<Locale, HomeLocaleCopy> = {
       { id: 'planned', label: 'Planned', badge: 'Dependency tracked', summary: 'Persists an explicit work-item plan and coordinates Rex capability stages with concrete evidence.', steps: ['Persist scoped plan items and allowed writes', 'Dispatch sequential or independent parallel work', 'Verify acceptance receipts before settling'] },
     ],
     installEyebrow: 'Quick Start',
-    installTitle: 'One command to initialize your workspace',
-    installDesc: 'Install the `aios` CLI locally and run `aios init --all` inside your repository to configure client projections and memory.',
+    installTitle: 'Download the Desktop Console',
+    installDesc: 'Download the native package for your operating system from the latest Release. The Console opens the existing local browser interface and keeps client, Skill, runtime, privacy, and MCP writes behind confirmation.',
     latestPostsTitle: 'Latest from the Blog',
   },
   zh: {
@@ -103,8 +103,8 @@ export const HOME_COPY: Record<Locale, HomeLocaleCopy> = {
       { id: 'planned', label: 'Planned 规划', badge: '全链证据', summary: '针对多步骤、高风险或并行协作任务，持久化任务图并用 Rex 验收门禁收口。', steps: ['持久化结构化工作项与写入权限', '按依赖关系串行或并行派发执行', '核验真实测试与验收凭据后交付'] },
     ],
     installEyebrow: '快速开始',
-    installTitle: '一行命令，装好就能用',
-    installDesc: '安装后在项目根目录执行 `aios init --all` 与 `aios doctor`，立即为你的客户端装上记忆与可控工作流。',
+    installTitle: '下载桌面版 Console',
+    installDesc: '从最新 Release 下载对应操作系统的原生安装包。启动后进入现有的本地浏览器 Console，客户端、Skill、运行时、隐私和 MCP 写入都需要确认。',
     latestPostsTitle: '最新工程博客',
   },
   ja: {

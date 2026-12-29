@@ -25,7 +25,7 @@ git --version
 ## 安装并重新加载 PowerShell
 
 ~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 . $PROFILE
 ~~~
 

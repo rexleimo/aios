@@ -23,7 +23,7 @@ Node.js 24 LTS を使います。execution policy による制限がある場合
 ## Install と PowerShell profile
 
 ~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 . $PROFILE
 ~~~
 

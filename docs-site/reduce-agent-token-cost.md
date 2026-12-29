@@ -32,7 +32,7 @@ Cut those three and the bill drops without reducing the quality of the work.
 
 ```bash
 # Install AIOS locally
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
+https://github.com/rexleimo/aios/releases/latest
 source ~/.zshrc
 aios init --all
 

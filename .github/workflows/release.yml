@@ -116,8 +116,8 @@ jobs:
       - name: Ensure packaging deps
         run: |
           sudo apt-get update
-          # ripgrep: quality-gate log audit; zip: package-release; rsync: packaging helpers
-          sudo apt-get install -y rsync zip ripgrep unzip
+          # ripgrep is used for the release quality-gate log audit.
+          sudo apt-get install -y ripgrep
 
       - name: Install root deps
         run: |

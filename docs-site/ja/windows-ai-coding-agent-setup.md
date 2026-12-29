@@ -22,7 +22,7 @@ PowerShell を開いて実行：
 
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+https://github.com/rexleimo/aios/releases/latest
 ```
 
 次にプロファイルを再読み込みして `aios` コマンドを解決できるようにします：
