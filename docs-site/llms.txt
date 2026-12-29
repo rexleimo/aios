@@ -6,7 +6,7 @@
 -->
 # AIOS
 
-> Desktop-first, local-first control plane for Claude Code, Codex CLI, Gemini CLI, OpenCode, Hermes, Grok Build, WorkBuddy (CodeBuddy CLI), Pi, ZCode, and Qoder. Adds project memory (ContextDB), workflow routing, multi-agent coordination, verification gates, and preview-confirmed client/MCP writes around the coding clients you already use. Project memory, local receipts, and evidence stay on your machine. Version: v10.5.9 · Updated: 2026-12-29.
+> Desktop-first, local-first control plane for Claude Code, Codex CLI, Gemini CLI, OpenCode, Hermes, Grok Build, WorkBuddy (CodeBuddy CLI), Pi, ZCode, and Qoder. Adds project memory (ContextDB), workflow routing, multi-agent coordination, verification gates, and preview-confirmed client/MCP writes around the coding clients you already use. Project memory, local receipts, and evidence stay on your machine. Version: v10.5.10 · Updated: 2026-12-29.
 
 ## One-Line Definition
 AIOS is a desktop-first, local-first control plane that gives coding clients project memory, workflow routing, multi-agent coordination, verification evidence, and explicit authorization for client or MCP writes.
@@ -72,7 +72,7 @@ AIOS is a desktop-first, local-first control plane that gives coding clients pro
 
 ## Blog
 
-- v10.5.9 is a maintenance release — changelog only, see https://cli.rexai.top/changelog/
+- v10.5.10 is a maintenance release — changelog only, see https://cli.rexai.top/changelog/
 - https://cli.rexai.top/blog/2026-12-v1050-memory-trust-continuity/ — v10.5.0: Memory Trust, Tiers, and Continuity
 - https://cli.rexai.top/blog/2026-12-subtraction-and-blind-benchmark/ — v10.1.0: Subtracting Skills — What Sandbox Blind Benchmarks Showed After Trimming AIOS to a Single Entry
 - https://cli.rexai.top/blog/2026-12-v1000-rex-acceptance/ — v10.0.0: AIOS checks Rex acceptance before reporting success

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.10] - 2026-12-29
+
+- Clarify AIOS as a desktop-first control plane for coding agents.
+- Rewrite the English and Chinese README onboarding flow around Desktop Console, Agent detection, and explicit authorization.
+- Align the quick-start pages, home pages, and llms index with preview-confirmed client and MCP writes.
+
+
 ## [10.5.9] - 2026-12-29
 
 - Add a user-facing installation and authorization guide for the Desktop runtime.
