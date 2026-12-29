@@ -69,7 +69,7 @@ test('release workflow uses supported macOS runners', () => {
   const rows = workflow.jobs['native-build'].strategy.matrix.include;
   const runners = Object.fromEntries(rows.map(row => [row.target, row.runner]));
   assert.equal(runners['darwin-x64'], 'macos-15-intel');
-  assert.equal(runners['darwin-arm64'], 'macos-latest');
+  assert.equal(runners['darwin-arm64'], 'macos-15-intel');
   assert.ok(rows.every(row => !['macos-13', 'macos-14'].includes(row.runner)));
 });
 
