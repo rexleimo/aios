@@ -28,7 +28,7 @@ export function fixture({scenario='success',existing=true,shipped=false,oneLiner
   put(install,'.aios/空 [literal].txt','unicode-content');
  }
  const before=existing?inventory(install):[];
- const env={...process.env,TEMP:root,TMP:root,PSModuleAnalysisCachePath:path.join(root,'module-cache'),AIOS_SKIP_UI:'1'};
+ const env={...process.env,TEMP:root,TMP:root,PSModuleAnalysisCachePath:path.join(root,'module-cache')};
  const zip=spawnSync(ps,['-NoProfile','-NonInteractive','-Command',`Compress-Archive -LiteralPath ${quote(pkg)} -DestinationPath ${quote(asset)} -Force`],{env,encoding:'utf8',timeout:20000,windowsHide:true});assert.equal(zip.status,0,zip.stderr);
  const result=spawnSync(ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(import.meta.dirname,'invoke.ps1'),'-Installer',installer,'-InstallDir',install,'-Asset',asset,'-Scenario',scenario,...(oneLiner?['-OneLiner']:[])],{cwd:root,env,encoding:'utf8',timeout:30000,windowsHide:true,maxBuffer:2*1024*1024});
  assert.ok(!result.error,result.error?.message);

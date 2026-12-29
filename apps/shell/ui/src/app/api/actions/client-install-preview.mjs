@@ -1,5 +1,9 @@
 import { createPreviewStore, previewDigest } from '../preview-store.mjs';
 
+/** @typedef {{ issue: (input: { id: string, argv: string[], exitCode: number }) => { id: string, expiresAt: number } | null, consume: (id: string) => { digest: string } | null, revoke: (id: string) => void }} PreviewStore */
+/** @typedef {{ context: string[], now?: () => number, ttlMs?: number, previews?: PreviewStore, previewActions?: string[], applyActions?: string[] }} SetupPreviewGateOptions */
+/** @typedef {{ issue: (input: { id: string, argv: string[], exitCode: number }) => { id: string, expiresAt: number } | null, authorize: (input: { id: string, client?: string, confirm?: unknown, previewId?: unknown, argv: string[] }) => { ok: true } | { ok: false, error: string }, revoke: (previewId: unknown) => void }} SetupPreviewGate */
+
 function installDigest(argv, context) {
   // `--dry-run` and the non-interactive apply flag select the execution mode. The
   // client, component set, project and CLI path remain part of the bound command.
@@ -9,6 +13,8 @@ function installDigest(argv, context) {
 /**
  * Binds setup writes to a successful, recent dry-run with the same fixed argv.
  * The store is injectable so the route and focused tests share the same protocol.
+ * @param {SetupPreviewGateOptions} options
+ * @returns {SetupPreviewGate}
  */
 export function createSetupPreviewGate({
   context,

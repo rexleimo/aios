@@ -130,6 +130,13 @@ jobs:
         run: |
           npm ci --prefix apps/shell/ui
 
+      # The release installer builds the desktop UI from the shipped source.
+      # Keep the same build in the release gate so a TypeScript regression cannot
+      # reach users as an install-time failure after the workflow has passed.
+      - name: Build shell UI
+        run: |
+          node scripts/aios-ui.mjs build --root "$GITHUB_WORKSPACE"
+
       # Native-backed suites (planning, workflow, debug-hub) resolve the Go
       # runtime, but the qualified 4-target artifacts are only assembled after
       # the tests below. Build the host runtime first so those suites have a

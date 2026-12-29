@@ -220,21 +220,18 @@ else
   echo "[warn] missing root package.json; TUI dependencies may be unavailable: $root_package_json" >&2
 fi
 
-# Console UI 随 CLI 包发布；装完根依赖后在这里把它变成可用的 GUI。
-# AIOS_SKIP_UI=1 供无网络/纯 CLI 场景显式跳过；跳过时如实告知，不假装 GUI 可用。
+# 桌面 GUI 随安装包发布。安装完成前必须构建它，避免把 CLI-only 的残缺安装交给用户。
 ui_root="$AIOS_INSTALL_DIR/apps/shell/ui"
 ui_package="$ui_root/package.json"
 ui_launcher="$AIOS_INSTALL_DIR/scripts/aios-ui.mjs"
-if [[ -f "$ui_package" && -f "$ui_launcher" ]]; then
-  if [[ "${AIOS_SKIP_UI:-0}" == "1" ]]; then
-    echo "[info] AIOS_SKIP_UI=1; Console UI not built (aios ui will ask you to run ui:setup)"
-  else
-    echo "+ install Console UI deps: npm ci --prefix $ui_root"
-    npm ci --prefix "$ui_root" --engine-strict=false
-    echo "+ build Console UI: node scripts/aios-ui.mjs build"
-    node "$ui_launcher" build --root "$AIOS_INSTALL_DIR"
-  fi
+if [[ ! -f "$ui_package" || ! -f "$ui_launcher" ]]; then
+  echo "[error] Desktop GUI assets are missing from the release archive" >&2
+  exit 1
 fi
+echo "+ install Desktop GUI deps: npm ci --prefix $ui_root"
+npm ci --prefix "$ui_root" --engine-strict=false
+echo "+ build Desktop GUI: node scripts/aios-ui.mjs build"
+node "$ui_launcher" build --root "$AIOS_INSTALL_DIR"
 
 agent_detector="$AIOS_INSTALL_DIR/scripts/detect-agents.mjs"
 if [[ -f "$agent_detector" ]]; then

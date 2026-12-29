@@ -4,7 +4,7 @@
 
 - `setup` 与 `update` 的 Shell component 在没有 `--yes` 时于任何组件写入前拒绝。
 - `internal shell install/update` 与 `internal privacy install` 同样需要 `--yes`。
-- Bash 与 PowerShell 一键安装器只安装 AIOS 运行包、Console UI 和运行时依赖，并运行 `detect-agents.mjs`，不调用 Shell runtime 或 privacy guard 安装器。
+- Bash 与 PowerShell 一键安装器安装 AIOS 运行包、桌面 GUI（Console UI）和运行时依赖，并运行 `detect-agents.mjs`。桌面 GUI 是安装必选项，缺失或构建失败会终止安装，不再提供 CLI-only 跳过分支。安装器不调用 Shell runtime 或 privacy guard 安装器。
 - Console 提供 `runtime.setup.preview` 与 `runtime.setup.apply`。apply 的固定 argv、项目根目录和 CLI 路径绑定到一次性 preview ID，服务端拒绝缺失、过期、跨动作或参数漂移的凭据。
 
 ## 主要变更

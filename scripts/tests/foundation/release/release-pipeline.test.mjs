@@ -306,6 +306,7 @@ test('CI and release install the separate Console UI package before browser test
   // this separate package; omitting it makes CI red while local runs stay green.
   assert.match(ciWorkflow, /working-directory:\s+apps\/shell\/ui\s+run:\s+npm ci/u);
   assert.match(releaseWorkflow, /npm ci --prefix apps\/shell\/ui/u);
+  assert.match(releaseWorkflow, /node scripts\/aios-ui\.mjs build --root "\$GITHUB_WORKSPACE"/u);
 });
 
 test('release preflight names the Skill-training base and remedy in both shells', async () => {
@@ -363,10 +364,10 @@ test('one-liner installers bootstrap root runtime dependencies for direct releas
   // Console UI is built at install time from the source the archive ships.
   assert.match(installSh, /npm ci --prefix "\$ui_root"/);
   assert.match(installSh, /node "\$ui_launcher" build --root "\$AIOS_INSTALL_DIR"/);
-  assert.match(installSh, /AIOS_SKIP_UI/);
   assert.match(installPs1, /npm" -Arguments @\("ci", "--prefix", \$uiRoot/);
   assert.match(installPs1, /\$uiLauncher, "build", "--root", \$InstallDir/);
-  assert.match(installPs1, /AIOS_SKIP_UI/);
+  assert.doesNotMatch(installSh, /AIOS_SKIP_UI/);
+  assert.doesNotMatch(installPs1, /AIOS_SKIP_UI/);
   assert.doesNotMatch(installSh, /superpowers/iu);
   assert.doesNotMatch(installPs1, /superpowers/iu);
 });
@@ -472,6 +473,25 @@ bashInstallerTest('Bash installer defers shell runtime and privacy writes', asyn
   const installDir = path.join(rootDir, 'installed', 'aios');
 
   await mkdir(packageRoot, { recursive: true });
+  // The installer contract requires a desktop GUI in every release archive.
+  // Keep this smoke fixture minimal while still exercising the mandatory UI
+  // dependency install and build steps.
+  await mkdir(path.join(packageRoot, 'apps/shell/ui'), { recursive: true });
+  await mkdir(path.join(packageRoot, 'scripts'), { recursive: true });
+  await writeFile(path.join(packageRoot, 'apps/shell/ui/package.json'), JSON.stringify({
+    name: 'installer-smoke-ui',
+    private: true,
+    version: '0.0.0',
+    scripts: {},
+  }) + '\n');
+  await writeFile(path.join(packageRoot, 'apps/shell/ui/package-lock.json'), JSON.stringify({
+    name: 'installer-smoke-ui',
+    version: '0.0.0',
+    lockfileVersion: 3,
+    requires: true,
+    packages: { '': { name: 'installer-smoke-ui', version: '0.0.0' } },
+  }) + '\n');
+  await writeFile(path.join(packageRoot, 'scripts/aios-ui.mjs'), '#!/usr/bin/env node\nprocess.exit(0);\n');
   assertOk(run(TAR, ['-czf', assetPath, '-C', path.join(rootDir, 'package'), 'aios']));
 
   const result = run('bash', [path.join(workspaceRoot, 'scripts', 'aios-install.sh')], {
