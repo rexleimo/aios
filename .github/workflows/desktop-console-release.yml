@@ -1,0 +1,198 @@
+name: desktop-console-release
+
+# Native AIOS Console packages following the existing browser Console startup path.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-console-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+            package: deb
+          - target: darwin-x64
+            runner: macos-15-intel
+            goos: darwin
+            goarch: amd64
+            package: dmg
+          - target: darwin-arm64
+            runner: macos-latest
+            goos: darwin
+            goarch: arm64
+            package: dmg
+          - target: win32-x64
+            runner: windows-2022
+            goos: windows
+            goarch: amd64
+            package: exe
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Setup Go
+        uses: actions/setup-go@3041bf56c941b39c61721a86cd11f3bb1338122a # v5.2.0
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: packages/aios-native/go.sum
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Console UI dependencies
+        run: npm ci --prefix apps/shell/ui
+
+      - name: Build native runtime
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: node packages/aios-native/build.mjs --target "${{ matrix.target }}"
+
+      - name: Stage Console runtime
+        shell: bash
+        run: |
+          node scripts/prepare-console-package.mjs             --target "${{ matrix.target }}"             --output "$RUNNER_TEMP/aios-console/runtime"
+
+      - name: Build native Console launcher
+        shell: bash
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/aios-console/bin"
+          name="aios-console"
+          if [[ "$GOOS" == "windows" ]]; then name="$name.exe"; fi
+          go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/aios-console/bin/$name" ./packages/aios-native/cmd/aios-console-launcher
+
+      - name: Build Linux package
+        if: ${{ matrix.package }} == 'deb'
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/deb-root"
+          mkdir -p "$root/DEBIAN" "$root/usr/lib/aios-console" "$root/usr/bin" "$root/usr/share/applications"
+          cp -R "$RUNNER_TEMP/aios-console/runtime" "$root/usr/lib/aios-console/runtime"
+          cp "$RUNNER_TEMP/aios-console/bin/aios-console" "$root/usr/bin/aios-console"
+          chmod +x "$root/usr/bin/aios-console"
+          version="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
+          cat > "$root/DEBIAN/control" <<CONTROL
+          Package: aios-console
+          Version: $version
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: AIOS
+          Description: AIOS Desktop Console
+           Local-first AIOS Console for coding-agent project memory and authorization.
+          CONTROL
+          cat > "$root/usr/share/applications/aios-console.desktop" <<DESKTOP
+          [Desktop Entry]
+          Type=Application
+          Name=AIOS Desktop Console
+          Exec=/usr/bin/aios-console
+          Terminal=false
+          Categories=Development;
+          DESKTOP
+          dpkg-deb --build "$root" "$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.deb"
+
+      - name: Build macOS package
+        if: ${{ matrix.package }} == 'dmg'
+        shell: bash
+        run: |
+          app="$RUNNER_TEMP/AIOS.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp "$RUNNER_TEMP/aios-console/bin/aios-console" "$app/Contents/MacOS/AIOS"
+          chmod +x "$app/Contents/MacOS/AIOS"
+          cp -R "$RUNNER_TEMP/aios-console/runtime" "$app/Contents/Resources/runtime"
+          version="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
+          cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>AIOS</string>
+            <key>CFBundleDisplayName</key><string>AIOS Desktop Console</string>
+            <key>CFBundleIdentifier</key><string>top.rexai.aios.console</string>
+            <key>CFBundleExecutable</key><string>AIOS</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$version</string>
+            <key>CFBundleVersion</key><string>$version</string>
+          </dict></plist>
+          PLIST
+          hdiutil create -volname "AIOS Desktop Console" -srcfolder "$app" -format UDZO -ov "$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg"
+
+      - name: Build Windows installer
+        if: ${{ matrix.package }} == 'exe'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'aios-console'
+          $iss = Join-Path $env:RUNNER_TEMP 'aios-console.iss'
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          @"
+          [Setup]
+          AppName=AIOS Desktop Console
+          AppVersion=$version
+          DefaultDirName={autopf}/AIOS Desktop Console
+          OutputDir=$env:RUNNER_TEMP
+          OutputBaseFilename=AIOS-Console-win32-x64
+          ArchitecturesInstallIn64BitMode=x64
+          PrivilegesRequired=lowest
+          Uninstallable=yes
+          [Files]
+          Source: "$root/bin/aios-console.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "$root/runtime/*"; DestDir: "{app}/runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+          [Icons]
+          Name: "{autoprograms}/AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
+          Name: "{autodesktop}/AIOS Desktop Console"; Filename: "{app}/aios-console.exe"
+          "@ | Set-Content -LiteralPath $iss -Encoding UTF8
+          $iscc = Join-Path ($env:ProgramFiles + ' (x86)') 'Inno Setup 6\ISCC.exe'
+          & $iscc $iss
+
+      - name: Wait for the stable Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in $(seq 1 60); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then exit 0; fi
+            sleep 10
+          done
+          echo "Stable Release $GITHUB_REF_NAME did not appear in time" >&2
+          exit 1
+
+      - name: Upload native package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "${{ matrix.package }}" in
+            deb) asset="$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.deb" ;;
+            dmg) asset="$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg" ;;
+            exe) asset="$RUNNER_TEMP/AIOS-Console-win32-x64.exe" ;;
+          esac
+          test -f "$asset"
+          gh release upload "$GITHUB_REF_NAME" "$asset" --clobber

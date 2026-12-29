@@ -34,26 +34,16 @@ AIOS keeps its project memory, local receipts, and verification evidence on the 
 
 ## Install the Desktop Console
 
-The release installer installs the AIOS Desktop runtime and detects local Agent executables. It does not inject client context, Skills, MCP configuration, Shell runtime, or privacy guard automatically.
+Download the package for your operating system from the [latest Release](https://github.com/rexleimo/aios/releases/latest).
 
-### macOS and Linux
+| Platform | Package |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-~~~bash
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-source ~/.zshrc
-aios
-~~~
-
-### Windows PowerShell
-
-~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-. $PROFILE
-aios
-~~~
-
-The aios command opens the Desktop Console. Read the [installation and authorization guide](docs-site/installation.md) for the complete flow.
+Open the package to start the Desktop Console. It carries the Console runtime and opens the local browser-based interface. Read the [installation and authorization guide](docs-site/installation.md) for the complete flow.
 
 ## What happens after installation?
 

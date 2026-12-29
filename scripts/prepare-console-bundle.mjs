@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stage a self-contained capability tree for the Tauri desktop bundle.
+// Stage a self-contained capability tree for the AIOS Console package.
 //
 // The desktop installer must work with nothing else installed: one download, one
 // shortcut, a working Console. That means it has to carry the three layers that
@@ -8,12 +8,11 @@
 //   2. the built Console UI (apps/shell/ui/.next + its node_modules)
 //   3. a Node runtime and the verified pure-Go native runtime
 //
-// Everything lands in apps/shell/src-tauri/bundle/runtime/. tauri.conf.json declares
-// that directory as a bundle resource, and the Rust shell resolves its install root
-// there. `npm run ui:setup` / `ui:build` are reused as the owners of the UI build —
+// The caller chooses the package destination. The staged tree is consumed by the
+// browser Console launcher. `npm run ui:setup` / `ui:build` are reused as the owners of the UI build —
 // this script stages, it does not reimplement the build.
 //
-// Usage: node scripts/prepare-desktop-bundle.mjs [--root <dir>] [--node <path>] [--target <platform>-<arch>] [--platform <platform>] [--arch <arch>] [--json]
+// Usage: node scripts/prepare-console-bundle.mjs [--root <dir>] [--node <path>] [--target <platform>-<arch>] [--platform <platform>] [--arch <arch>] [--json]
 // Exit: 0 staged, 1 staging failed, 2 usage error.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,10 +21,10 @@ import { fileURLToPath } from 'node:url';
 import { resolveNativeRuntime } from './lib/foundation/platform/native-runtime.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RUNTIME_REL = path.join('apps', 'shell', 'src-tauri', 'bundle', 'runtime');
+const RUNTIME_REL = path.join('runtime');
 const UI_REL = path.join('apps', 'shell', 'ui');
 
-// Mirror of the CLI release tree (scripts/package-release.sh release_paths) plus the
+// Mirror of the runtime release tree (scripts/package-release.sh release_paths) plus the
 // additions a self-contained desktop needs: built UI, Node and native artifacts.
 const TREE = [
   'AGENTS.md', 'CHANGELOG.md', 'VERSION', '.nvmrc', '.node-version', '.npmrc',

@@ -15,24 +15,16 @@ description: "安装 AIOS 桌面运行时，查看检测到的编码 Agent，并
 
 ## 1. 安装桌面运行时
 
-### macOS 和 Linux
+请从[最新 Release](https://github.com/rexleimo/aios/releases/latest)下载对应系统的安装包。
 
-```bash
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-source ~/.zshrc  # 或实际管理 PATH 的 profile
-```
+| 平台 | 安装包 |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-### Windows PowerShell
-
-```powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-. $PROFILE
-```
-
-安装器会构建桌面 GUI 并运行本机 Agent 可执行文件检测。Shell runtime 和 privacy guard 会等你在 Console 查看预览后再安装。
-
-安装完成后，用 `aios` 或 `aios bot` 打开桌面 Console。
+打开安装包即可启动 Desktop Console。安装包自带 Console 运行时，并在系统浏览器中打开本地界面。它会运行本机 Agent 可执行文件检测，Shell runtime 和 privacy guard 会等你在 Console 查看预览后再安装。
 
 ## 2. 查看检测到的 Agent
 

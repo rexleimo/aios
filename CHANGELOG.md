@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.11] - 2026-12-29
+
+- Remove the Tauri desktop release path and obsolete native-shell packaging code.
+- Package the existing browser-based Desktop Console as Linux, macOS, and Windows native installers.
+- Stop publishing script installers and source archives as stable Release assets.
+
+
 ## [10.5.10] - 2026-12-29
 
 - Clarify AIOS as a desktop-first control plane for coding agents.

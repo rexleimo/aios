@@ -42,7 +42,7 @@ faq:
       </div>
 
       <div class="rex-hero__install" role="group" aria-label="One-line install">
-        <code class="rex-hero__install-cmd" id="hero-install-cmd">curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash</code>
+        <code class="rex-hero__install-cmd" id="hero-install-cmd">https://github.com/rexleimo/aios/releases/latest</code>
         <button class="rex-hero__install-copy" type="button" data-copy-target="hero-install-cmd">Copy</button>
       </div>
       <script>

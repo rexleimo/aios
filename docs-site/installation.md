@@ -15,24 +15,16 @@ The release installer installs the AIOS Desktop runtime and checks for coding-ag
 
 ## 1. Install the Desktop runtime
 
-### macOS and Linux
+Download the package for your operating system from the [latest Release](https://github.com/rexleimo/aios/releases/latest).
 
-```bash
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-source ~/.zshrc  # or the profile that owns your PATH
-```
+| Platform | Package |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-### Windows PowerShell
-
-```powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-. $PROFILE
-```
-
-The installer builds the Desktop GUI and runs the local Agent executable detector. It leaves Shell runtime and privacy guard uninstalled until you approve their preview in the Console.
-
-After installation, open the Desktop Console with `aios` or `aios bot`.
+Open the package to start the Desktop Console. The package carries the Console runtime and opens the local browser interface. It runs the local Agent executable detector and leaves Shell runtime and privacy guard uninstalled until you approve their preview in the Console.
 
 ## 2. Read the detected Agent list
 

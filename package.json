@@ -86,14 +86,9 @@
     "ui:start": "node scripts/aios-ui.mjs start",
     "ui:typecheck": "npm --prefix apps/shell/ui run typecheck",
     "test:shell": "node --test \"scripts/tests/tooling/shell/**/*.test.mjs\"",
-    "app": "node scripts/aios-app.mjs",
-    "shell:dev": "cargo run --manifest-path apps/shell/src-tauri/Cargo.toml",
-    "shell:build": "cargo build --release --manifest-path apps/shell/src-tauri/Cargo.toml",
-    "shell:test": "cargo test --manifest-path apps/shell/src-tauri/Cargo.toml",
-    "shell:bundle": "tauri build --bundles nsis --config apps/shell/src-tauri/tauri.conf.json"
+    "app": "node scripts/aios-app.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.4",
     "tsx": "^4.21.0"
   }
 }

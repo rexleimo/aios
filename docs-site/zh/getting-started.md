@@ -31,26 +31,16 @@ AIOS 是面向编码 Agent 的桌面优先、本地优先控制平面。它在�
 
 ## 安装桌面运行时
 
-=== "macOS / Linux"
+从[最新 Release](https://github.com/rexleimo/aios/releases/latest)下载对应系统的安装包。
 
-    ~~~bash
-    curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-    source ~/.zshrc
-    aios
-    ~~~
+| 平台 | 安装包 |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-    如果使用 bash，请重新加载实际管理 PATH 的 profile，例如 source ~/.bashrc。
-
-=== "Windows PowerShell"
-
-    ~~~powershell
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-    . $PROFILE
-    aios
-    ~~~
-
-aios 命令会打开桌面 Console。安装器同时运行本机 Agent 可执行文件检测。
+打开安装包即可启动 Desktop Console。安装包自带 Console 运行时，并在系统浏览器中打开本地界面。安装器同时运行本机 Agent 可执行文件检测。
 
 ## 完成首次启动流程
 

@@ -57,8 +57,9 @@ test('release workflow builds and explicitly assembles the approved four-target 
   assert.ok(workflow.jobs.build.needs.includes('native-build'));
   const steps = workflow.jobs.build.steps;
   const assembleIndex = steps.findIndex(step => String(step.run || '').includes('scripts/assemble-native-release.mjs'));
-  const packageIndex = steps.findIndex(step => String(step.run || '').includes('scripts/package-release.sh'));
-  assert.ok(assembleIndex >= 0 && packageIndex > assembleIndex, 'native assembly must precede universal packaging');
+  const releaseIndex = steps.findIndex(step => String(step.run || '').includes('gh release create'));
+  assert.ok(assembleIndex >= 0 && releaseIndex > assembleIndex, 'native assembly must precede the stable Release creation');
+  assert.equal(steps.findIndex(step => String(step.run || '').includes('scripts/package-release.sh')), -1, 'stable release must not publish source archives or script installers');
   const assembleRun = String(steps[assembleIndex].run || '');
   for (const key of releaseTargets) assert.ok(assembleRun.includes('--target ' + key), 'missing explicit target ' + key);
   assert.ok(steps.some(step => String(step.uses || '').includes('actions/download-artifact')));
@@ -78,8 +79,8 @@ test('release workflow explicitly declares every native target before universal 
   const steps = workflow.jobs.build.steps;
   const assembleIndex = steps.findIndex(step => String(step.run || '').includes('scripts/assemble-native-release.mjs'));
   const declareIndex = steps.findIndex(step => String(step.run || '').includes('scripts/prepare-native-release.mjs'));
-  const packageIndex = steps.findIndex(step => String(step.run || '').includes('scripts/package-release.sh'));
-  assert.ok(assembleIndex >= 0 && declareIndex > assembleIndex && packageIndex > declareIndex, 'canonical target declaration must follow aggregation and precede packaging');
+  const releaseIndex = steps.findIndex(step => String(step.run || '').includes('gh release create'));
+  assert.ok(assembleIndex >= 0 && declareIndex > assembleIndex && releaseIndex > declareIndex, 'canonical target declaration must follow aggregation and precede stable Release creation');
   const declareRun = String(steps[declareIndex].run || '');
   for (const key of releaseTargets) assert.ok(declareRun.includes('--target ' + key), 'missing canonical target declaration ' + key);
 });

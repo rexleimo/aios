@@ -31,26 +31,16 @@ Follow the [Installation and Authorization Flow](installation.md) for every scre
 
 ## Install the Desktop runtime
 
-=== "macOS / Linux"
+Download a package from the [latest Release](https://github.com/rexleimo/aios/releases/latest).
 
-    ~~~bash
-    curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-    source ~/.zshrc
-    aios
-    ~~~
+| Platform | Package |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-    Reload the profile that owns your PATH when you use bash, such as source ~/.bashrc.
-
-=== "Windows PowerShell"
-
-    ~~~powershell
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-    . $PROFILE
-    aios
-    ~~~
-
-The aios command opens the Desktop Console. The installer also runs the local Agent executable detector.
+Open the package to start the Desktop Console. The package carries the Console runtime and opens the local browser interface. The installer also runs the local Agent executable detector.
 
 ## Complete the first-launch flow
 

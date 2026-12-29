@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 /* 中文注释：这条门禁钉的是一个**用户可见**的事实，不是风格偏好：Windows 上父进程没有控制台时
-   （GUI 客户端 / Tauri 桌面壳 / detached 钩子 / 无窗口 MCP 宿主），child_process 不传
+   （GUI 客户端 / detached 钩子 / 无窗口 MCP 宿主），child_process 不传
    windowsHide 就会给子进程新建一个可见控制台窗口。命令一结束窗口销毁，用户看到的就是
    「执行某些 MCP 服务时一直在闪小黑窗」。实测对照（本机，2026-11-07）：
      - 空闲 7s：可见控制台窗口 0

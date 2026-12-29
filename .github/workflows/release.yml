@@ -275,10 +275,6 @@ jobs:
         run: |
           bash scripts/release-preflight.sh --tag "${GITHUB_REF_NAME}"
 
-      - name: Package release assets
-        run: |
-          bash scripts/package-release.sh --out dist/release
-
       - name: Replace a previous publication of this version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -303,8 +299,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            dist/release/aios.tar.gz \
-            dist/release/aios.zip \
-            dist/release/aios-install.sh \
-            dist/release/aios-install.ps1
+            --generate-notes

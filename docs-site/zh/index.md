@@ -40,7 +40,7 @@ faq:
       </div>
 
       <div class="rex-hero__install" role="group" aria-label="一行安装">
-        <code class="rex-hero__install-cmd" id="hero-install-cmd">curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash</code>
+        <code class="rex-hero__install-cmd" id="hero-install-cmd">https://github.com/rexleimo/aios/releases/latest</code>
         <button class="rex-hero__install-copy" type="button" data-copy-target="hero-install-cmd">复制</button>
       </div>
       <script>

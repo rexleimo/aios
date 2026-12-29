@@ -34,26 +34,16 @@ AIOS 的项目记忆、本地回执和验证证据保存在本机。发送给模
 
 ## 安装桌面 Console
 
-发布版安装器会安装 AIOS Desktop 运行时并检测本机 Agent 可执行文件。它不会自动注入客户端上下文、Skills、MCP 配置，也不会自动安装 Shell runtime 或 privacy guard。
+请从[最新 Release](https://github.com/rexleimo/aios/releases/latest)下载对应系统的安装包。
 
-### macOS 和 Linux
+| 平台 | 安装包 |
+| --- | --- |
+| macOS Apple Silicon | AIOS-Console-darwin-arm64.dmg |
+| macOS Intel | AIOS-Console-darwin-x64.dmg |
+| Windows x64 | AIOS-Console-win32-x64.exe |
+| Linux x64 | AIOS-Console-linux-x64.deb |
 
-~~~bash
-curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
-source ~/.zshrc
-aios
-~~~
-
-### Windows PowerShell
-
-~~~powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
-. $PROFILE
-aios
-~~~
-
-aios 命令会打开桌面 Console。完整步骤请查看[安装与授权流程](docs-site/zh/installation.md)。
+打开安装包即可启动 Desktop Console。安装包自带 Console 运行时，并在系统浏览器中打开本地界面。完整步骤请查看[安装与授权流程](docs-site/zh/installation.md)。
 
 ## 安装后会发生什么
 

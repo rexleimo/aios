@@ -26,11 +26,7 @@
       "scripts/tests/foundation/platform/native/memory-compat.test.mjs",
       "scripts/tests/foundation/platform/native/memory-mcp.test.mjs",
       "scripts/tests/foundation/release/fixtures/native-release-ci.test.mjs",
-      "scripts/tests/foundation/release/native-distribution.test.mjs",
-      "scripts/tests/foundation/release/fixtures/windows-publication/artifacts.test.mjs",
-      "scripts/tests/foundation/release/fixtures/windows-publication/channel.test.mjs",
-      "scripts/tests/foundation/release/fixtures/windows-publication/publication.test.mjs",
-      "scripts/tests/foundation/release/fixtures/windows-publication/review-repair.test.mjs"
+      "scripts/tests/foundation/release/native-distribution.test.mjs"
     ]
   },
   "unit": {
@@ -402,12 +398,9 @@
       "scripts/tests/tooling/shell/data/skill-management.test.mjs",
       "scripts/tests/tooling/shell/data/workspace-registry.test.mjs",
       "scripts/tests/tooling/shell/data/workspaces.test.mjs",
-      "scripts/tests/tooling/shell/desktop/app-launcher.test.mjs",
       "scripts/tests/tooling/shell/desktop/consent/client-install-preview.test.mjs",
       "scripts/tests/tooling/shell/desktop/consent/runtime-install-consent.test.mjs",
-      "scripts/tests/tooling/shell/desktop/desktop-bundle-staging.test.mjs",
       "scripts/tests/tooling/shell/desktop/shell-actions.test.mjs",
-      "scripts/tests/tooling/shell/desktop/shell-sidecar.test.mjs",
       "scripts/tests/tooling/shell/desktop/shell-trust.test.mjs",
       "scripts/tests/tooling/shell/groups/routing-groups-browser.test.mjs",
       "scripts/tests/tooling/shell/groups/routing-groups.test.mjs",

@@ -102,7 +102,6 @@ release_paths=(
   config scripts mcp-server src packages/debug-hub
   # 中文注释：Console UI 源码随 CLI 包发布。安装器在装完根依赖后跑 npm ci + next build，
   # 于是「下载即用」的用户拿到 GUI，而不是只拿到一个指向不存在目录的 aios ui 命令。
-  # src-tauri 桌面壳仍走独立的 desktop-v* 产物，不塞进 CLI 包。
   apps/shell/README.md apps/shell/ui
 )
 
