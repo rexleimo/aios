@@ -50,6 +50,7 @@ AIOS is a local-first agent workflow layer that gives coding CLIs (Claude Code, 
 
 ## Core Docs
 - https://cli.rexai.top/getting-started/ — 30-second install and first `aios doctor` run
+- https://cli.rexai.top/installation/ — Desktop installation, detected Agent states, and explicit client/MCP authorization
 - https://cli.rexai.top/workflow-policy/ — direct / guarded / planned route decisions
 - https://cli.rexai.top/use-cases/ — commands by intent
 - https://cli.rexai.top/architecture/ — runtime layers and Graph Engineering mapping

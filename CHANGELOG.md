@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.9] - 2026-12-29
+
+- Add a user-facing installation and authorization guide for the Desktop runtime.
+- Document detected Agent states, client integration previews, MCP confirmation steps, and blocked-write messages.
+- Link the guide from the README and documentation navigation, and expose it in the llms index.
+
 ## [10.5.8] - 2026-12-29
 
 - Unify client management and MCP candidates with the Agent executable inventory.

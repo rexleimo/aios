@@ -82,6 +82,7 @@ plugins:
             Home: 首页
             Blog: 博客
             Getting Started: 快速开始
+            Installation and Authorization Flow: 安装与授权流程
             Problem-First Guides: 问题导向指南
             Why Agents Forget Context: 为什么 Agent 会失忆
             Reduce Agent Token Costs: 降低 Token 成本
@@ -132,6 +133,7 @@ plugins:
             Home: ホーム
             Blog: ブログ
             Getting Started: クイックスタート
+            Installation and Authorization Flow: インストールと認可フロー
             Problem-First Guides: 問題ファーストガイド
             Why Agents Forget Context: エージェントがコンテキストを忘れる理由
             Reduce Agent Token Costs: Token コスト削減
@@ -182,6 +184,7 @@ plugins:
             Home: 홈
             Blog: 블로그
             Getting Started: 빠른 시작
+            Installation and Authorization Flow: 설치 및 권한 부여 흐름
             Problem-First Guides: 문제 우선 가이드
             Why Agents Forget Context: 에이전트가 컨텍스트를 잊는 이유
             Reduce Agent Token Costs: 토큰 비용 절감
@@ -270,6 +273,7 @@ nav:
   - Blog: https://cli.rexai.top/blog/
   - Getting Started:
       - Quick Start: getting-started.md
+      - Installation and Authorization Flow: installation.md
       - Windows Guide: windows-guide.md
       - Troubleshooting: troubleshooting.md
   - Problem-First Guides:

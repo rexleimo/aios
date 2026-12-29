@@ -16,7 +16,7 @@
 
 **它运行在你已有的 Agent 之上**——Codex CLI、Claude Code、Gemini CLI、OpenCode、Hermes、Grok、WorkBuddy、Pi、ZCode。AIOS 不是又一个 Agent 框架：Agent 还是你的 Agent，AIOS 只是在外围补上记忆、协调与验证这一层控制平面，且一切都在本地运行。
 
-[为什么需要 AIOS](#为什么需要-aios) · [30 秒安装](#30-秒安装) · [证据](#证据不是承诺) · [AIOS 文档站](https://cli.rexai.top/zh/) · [发布博客](https://cli.rexai.top/blog/zh/) · [RexAI 内容站](https://rexai.top) · [English README](README.md)
+[为什么需要 AIOS](#为什么需要-aios) · [30 秒安装](#30-秒安装) · [完整安装与授权说明](docs-site/zh/installation.md) · [证据](#证据不是承诺) · [AIOS 文档站](https://cli.rexai.top/zh/) · [发布博客](https://cli.rexai.top/blog/zh/) · [RexAI 内容站](https://rexai.top) · [English README](README.md)
 
 ![AIOS 架构总览](docs-site/assets/visual-architecture-overview.svg)
 
@@ -55,6 +55,8 @@ irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 |
 aios init --all
 aios doctor --native --verbose
 ```
+
+安装器只完成桌面运行时安装和本机 Agent 检测。客户端接入、Skill / 上下文注入、MCP、Shell runtime 与 privacy guard 都要在桌面 Console 中查看预览并明确确认。完整界面步骤见[安装与授权流程](docs-site/zh/installation.md)。
 
 需要项目级指引和记忆时，请在**项目根目录**执行。
 

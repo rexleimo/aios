@@ -19,6 +19,8 @@ howto_steps:
 
 AIOS makes your AI coding agent actually finish complex tasks — from a single sentence. Install the release, run `aios init --all` in your project root, then verify with `aios doctor --native --verbose`. That's it. You don't replace your coding client or change how you work. AIOS adds memory, verification, and coordination underneath.
 
+For the Desktop installation, Agent detection states, client integration, and MCP authorization, follow the [Installation and Authorization Flow](installation.md). The release installer does not automatically inject client context, Skills, or MCP configuration.
+
 ## What you need
 
 - Node.js 24 LTS and npm

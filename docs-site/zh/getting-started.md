@@ -9,6 +9,8 @@ description: "从零开始安装并验证 AIOS：用当前发布的命令完成�
 
 AIOS 是面向受支持编码客户端的本地工作流层。当前安装路径是：安装稳定版，在项目根目录执行 aios init --all，再用 aios doctor --native --verbose 查看结果。它会创建或更新项目指引和 ContextDB 注册表标记，不会取代你的客户端，也不会把所有历史事件塞进每个提示。
 
+桌面安装、Agent 检测状态、客户端接入和 MCP 授权请按[安装与授权流程](installation.md)操作。发布版安装器不会自动注入客户端上下文、Skills 或 MCP 配置。
+
 ## 准备工作
 
 - Node.js 24 LTS 和 npm
