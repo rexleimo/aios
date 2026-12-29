@@ -1,19 +1,19 @@
 ---
-title: AIOS — 本地优先 Graph Engine
-description: "面向 Codex / Claude Code / Gemini CLI 等十个客户端的本地优先 Graph Engine：把项目记忆、自适应路由、多 Agent 协作与验证门禁编排成可验证的 Agent 图，而不替换你现有的编码客户端，装上即用。"
+title: AIOS — 面向编码 Agent 的桌面控制平面
+description: "面向编码 Agent 的桌面优先、本地优先控制平面：提供项目记忆、工作流路由、多 Agent 协作，并让客户端和 MCP 写入经过预览与明确授权。"
 home: true
 schema_type: faq
 faq:
   - q: AIOS 是什么？
-    a: AIOS 是一个让你的 AI 编码助手真正完成复杂任务的工具。你只需说一句话描述需求，AIOS 自动补上记忆、验证和多 Agent 协作。支持 Codex、Claude Code、Gemini CLI、OpenCode、Hermes、Grok、WorkBuddy、Pi、ZCode、Qoder 共十个客户端。
+    a: AIOS 是面向编码 Agent 的桌面控制平面。它为 Codex、Claude Code、Gemini CLI、OpenCode、Hermes、Grok、WorkBuddy、Pi、ZCode 和 Qoder 增加项目记忆、工作流路由、多 Agent 协作与交付前验证。
   - q: AIOS 会替换我的编码客户端吗？
-    a: 不会。你继续用 Codex、Claude Code、Gemini CLI、OpenCode、Hermes、Grok、WorkBuddy、Pi、ZCode 或 Qoder，完全不变。十个客户端都拿到项目记忆、原生指令注入与 harness 驱动；子代理定义和 aios team 并行派发按客户端有差异，用 aios doctor --native --verbose 查看你这一个的支持程度。
+    a: 不会。你继续使用已经在用的编码客户端，AIOS 在外层增加本地控制层。运行 aios doctor --native --verbose 查看本机实际检测到的能力。
   - q: AIOS 怎么跨会话记住上下文？
     a: AIOS 把你的项目决策、约束和进度存在本地的 ContextDB 里。下次开会话，Agent 自动拉取相关内容，不用从零开始。
   - q: 我的代码安全吗？
-    a: 安全。所有东西——记忆、日志、验证证据——都在你的机器上。代码和提示数据不会发到任何外部服务器。
+    a: AIOS 的项目记忆、本地回执和验证证据保存在本机。发送给模型服务的请求仍遵循所选编码客户端的网络与隐私规则。
   - q: 怎么安装 AIOS？
-    a: 一行命令：curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash，然后在项目里执行 aios init --all。30 秒搞定。
+    a: 安装桌面运行时，运行 aios 打开 Console，查看已检测的 Agent，并从预览中授权需要的客户端或 MCP 写入。
 ---
 
 <!-- ============================================================
@@ -25,18 +25,17 @@ faq:
     <div class="rex-hero__content">
       <div class="rex-hero__badge">
         <svg class="rex-hero__badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-        本地优先 Graph Engine · v{{ aios_version }}
+        桌面控制平面 · v{{ aios_version }}
       </div>
 
-      <h1 class="rex-hero__title">给你的 AI 编码 Agent 一个本地优先的 Graph Engine。</h1>
+      <h1 class="rex-hero__title">给你已经在用的编码 Agent 一个桌面控制平面。</h1>
 
       <p class="rex-hero__sub">
-        AIOS 是一个本地优先的 Graph Engine。它保留你已经在使用的 Codex、Claude Code、Gemini CLI、OpenCode、Hermes、Grok（Grok Build）、WorkBuddy（codebuddy）、Pi、ZCode 或 Qoder，
-        再把跨会话项目记忆、自适应路由、多 Agent 协作与验证门禁编排成可验证的 Agent 图——不改变你的工作方式。
+        AIOS 为你已经使用的编码客户端增加本地项目记忆、清晰的工作流路由、多 Agent 协作和验证证据。桌面 Console 先检测可用 Agent，再让你预览并确认运行时、客户端、Skills 和 MCP 写入。
       </p>
 
       <div class="rex-hero__cta">
-        <a href="getting-started" class="md-button md-button--primary">30 秒安装</a>
+        <a href="getting-started" class="md-button md-button--primary">安装 AIOS Desktop</a>
         <a href="https://github.com/rexleimo/aios" class="md-button">查看 GitHub</a>
       </div>
 
@@ -216,11 +215,12 @@ faq:
 
 <div class="rex-install">
   <div class="rex-install__inner">
-    <h2 class="rex-install__title">30 秒，开始你的第一个一句话任务</h2>
-    <p class="rex-install__text">安装、初始化项目，然后直接告诉 Agent 你要什么。</p>
+    <h2 class="rex-install__title">从桌面 Console 开始</h2>
+    <p class="rex-install__text">安装运行时，查看已检测 Agent，只授权你需要的接入。</p>
     <div class="rex-install__cmds" role="group" aria-label="安装命令">
-      <code class="rex-install__cmd">aios init --all</code>
+      <code class="rex-install__cmd">aios</code>
       <code class="rex-install__cmd">aios doctor --native --verbose</code>
+      <code class="rex-install__cmd">aios init --all</code>
     </div>
     <a href="getting-started" class="md-button md-button--primary rex-install__cta">免费开始 <span aria-hidden="true">→</span></a>
   </div>

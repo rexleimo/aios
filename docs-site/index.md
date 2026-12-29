@@ -1,19 +1,19 @@
 ---
-title: AIOS — Local-First Graph Engine
-description: "A local-first Graph Engine for coding agents: project memory, adaptive routing, multi-agent teams, and verification on top of ten coding clients."
+title: AIOS — Desktop Control Plane for Coding Agents
+description: "A desktop-first, local-first control plane for coding agents with project memory, workflow routing, multi-agent coordination, and explicit authorization for client and MCP writes."
 home: true
 schema_type: faq
 faq:
   - q: What is AIOS?
-    a: "AIOS is a one-command layer that makes your AI coding agent (Codex, Claude Code, Gemini CLI, OpenCode, Hermes, Grok, WorkBuddy, Pi, ZCode, or Qoder) actually finish complex tasks. You describe what you need in one sentence; AIOS adds the memory, verification, and coordination the agent needs to get it right."
+    a: "AIOS is a desktop-first control plane for Codex, Claude Code, Gemini CLI, OpenCode, Hermes, Grok, WorkBuddy, Pi, ZCode, and Qoder. It adds project memory, workflow routing, coordination, and verification around the client you already use."
   - q: Does AIOS replace my coding client?
-    a: "No. You keep using Codex, Claude Code, Gemini CLI, OpenCode, Hermes, Grok, WorkBuddy, Pi, ZCode, or Qoder exactly as before. AIOS sits underneath and adds what they are missing — persistent memory across sessions, automatic task routing, and verification before delivery. All ten get project memory, native instructions, and harness driving; subagent definitions and `aios team` dispatch depend on the client. Run `aios doctor --native --verbose` to see what your client supports."
+    a: "No. You keep using the coding client you already use. AIOS adds a local control layer around it. Run aios doctor --native --verbose to see the capabilities detected on this machine."
   - q: How does AIOS remember context across sessions?
     a: "AIOS stores your project decisions, constraints, and progress in a local memory store called ContextDB. When you start a new session, the agent pulls only the relevant context instead of starting from scratch."
   - q: Is my code private with AIOS?
-    a: "Yes. Everything — memory, logs, verification evidence — stays on your machine. No code or prompt data is sent to any external server."
+    a: "AIOS keeps project memory, local receipts, and verification evidence on your machine. Requests sent to a model provider still follow the network and privacy rules of the selected coding client."
   - q: How do I install AIOS?
-    a: "One command: curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash, then aios init --all in your project. Takes under 30 seconds."
+    a: "Install the Desktop runtime, run aios to open the Console, review detected Agents, and authorize optional client or MCP writes from a preview."
 ---
 
 <!-- ============================================================
@@ -25,20 +25,19 @@ faq:
     <div class="rex-hero__content">
       <div class="rex-hero__badge">
         <svg class="rex-hero__badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-        LOCAL-FIRST GRAPH ENGINE · v{{ aios_version }}
+        DESKTOP CONTROL PLANE · v{{ aios_version }}
       </div>
 
-      <h1 class="rex-hero__title">A local-first Graph Engine for your AI coding agent.</h1>
+      <h1 class="rex-hero__title">A desktop control plane for the coding agent you already use.</h1>
 
       <p class="rex-hero__sub">
-        AIOS is a local-first Graph Engine for coding agents. It composes cross-session project memory,
-        adaptive routing, multi-agent collaboration, and verification into a verifiable graph on top of
-        ten coding clients — Codex, Claude Code, Gemini CLI, OpenCode, Hermes, Grok, WorkBuddy, Pi, ZCode, and Qoder —
-        without changing how you work.
+        AIOS gives the client you already use a local project memory, clear workflow routes, multi-agent coordination,
+        and verification evidence. The Desktop Console detects available Agents first, then lets you preview and
+        confirm optional runtime, client, Skills, and MCP writes.
       </p>
 
       <div class="rex-hero__cta">
-        <a href="getting-started" class="md-button md-button--primary">Install in 30 seconds</a>
+        <a href="getting-started" class="md-button md-button--primary">Install AIOS Desktop</a>
         <a href="https://github.com/rexleimo/aios" class="md-button">View on GitHub</a>
       </div>
 
@@ -223,11 +222,12 @@ faq:
 
 <div class="rex-install">
   <div class="rex-install__inner">
-    <h2 class="rex-install__title">30 seconds to your first one-sentence task</h2>
-    <p class="rex-install__text">Install, initialize in your project, and start telling your agent what to do.</p>
+    <h2 class="rex-install__title">Start with the Desktop Console</h2>
+    <p class="rex-install__text">Install the runtime, inspect detected Agents, and approve only the integrations you want.</p>
     <div class="rex-install__cmds" role="group" aria-label="Install commands">
-      <code class="rex-install__cmd">aios init --all</code>
+      <code class="rex-install__cmd">aios</code>
       <code class="rex-install__cmd">aios doctor --native --verbose</code>
+      <code class="rex-install__cmd">aios init --all</code>
     </div>
     <a href="getting-started" class="md-button md-button--primary rex-install__cta">Get Started Free <span aria-hidden="true">→</span></a>
   </div>

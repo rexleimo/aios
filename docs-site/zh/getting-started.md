@@ -1,37 +1,42 @@
 ---
-title: 快速开始：安装并验证 AIOS
-description: "从零开始安装并验证 AIOS：用当前发布的命令完成安装、执行 aios init 初始化项目指引，并逐项验证 ContextDB、客户端同步与本地安全检查是否全部通过。整个过程约 30 秒，出错时文档会指出下一步该看哪里，建议按顺序执行而不要跳步骤。"
+title: 快速开始：安装 AIOS Desktop
+description: "安装 AIOS 桌面运行时，检测本机编码 Agent，并通过预览和明确确认授权客户端或 MCP 写入。"
+schema_type: howto
+howto_steps:
+  - name: "安装 AIOS Desktop"
+    text: "运行 macOS/Linux Shell 安装器，或运行 Windows PowerShell 安装器。"
+  - name: "打开桌面 Console"
+    text: "运行 aios，查看本机 Agent 可执行文件检测结果。"
+  - name: "授权可选接入"
+    text: "只在需要时预览并确认运行时、客户端、Skills 或 MCP 写入。"
+  - name: "验证项目"
+    text: "完成 Console 设置后运行 aios doctor --native --verbose。"
 ---
 
 # 快速开始
 
 ## 一句话回答
 
-AIOS 是面向受支持编码客户端的本地工作流层。当前安装路径是：安装稳定版，在项目根目录执行 aios init --all，再用 aios doctor --native --verbose 查看结果。它会创建或更新项目指引和 ContextDB 注册表标记，不会取代你的客户端，也不会把所有历史事件塞进每个提示。
+AIOS 是面向编码 Agent 的桌面优先、本地优先控制平面。它在你已经使用的编码客户端外层增加项目记忆、工作流路由、多 Agent 协作和交付前验证。
 
-桌面安装、Agent 检测状态、客户端接入和 MCP 授权请按[安装与授权流程](installation.md)操作。发布版安装器不会自动注入客户端上下文、Skills 或 MCP 配置。
+首次安装请使用桌面 Console。安装器只安装 AIOS Desktop 运行时并检测本机 Agent 可执行文件。客户端接入、Skills、Shell runtime、privacy guard 和 MCP 配置都要经过预览和明确确认。
+
+每个界面状态和阻断条件请查看[安装与授权流程](installation.md)。
 
 ## 准备工作
 
 - Node.js 24 LTS 和 npm
-- Git
-- 至少一个受支持的客户端：codex、claude、gemini、opencode、hermes 或 grok（Grok Build）
-- 一个用于保存客户端指引和本地记忆的项目目录
+- 一个用于打开 Console 的项目目录
+- 需要接入时准备一个受支持的编码客户端
 
-先检查 Node.js：
-
-~~~bash
-node -v
-npm -v
-~~~
-
-## 安装稳定版
+## 安装桌面运行时
 
 === "macOS / Linux"
 
     ~~~bash
     curl -fsSL https://github.com/rexleimo/aios/releases/latest/download/aios-install.sh | bash
     source ~/.zshrc
+    aios
     ~~~
 
     如果使用 bash，请重新加载实际管理 PATH 的 profile，例如 source ~/.bashrc。
@@ -39,90 +44,59 @@ npm -v
 === "Windows PowerShell"
 
     ~~~powershell
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    irm https://github.com/rexleimo/aios/releases/latest/download/aios-install.ps1 | iex
     . $PROFILE
+    aios
     ~~~
 
-稳定版安装脚本是推荐路径。只有明确需要 main 分支未发布源码时才克隆仓库。
+aios 命令会打开桌面 Console。安装器同时运行本机 Agent 可执行文件检测。
 
-## 初始化项目
+## 完成首次启动流程
 
-在项目根目录执行：
+1. 打开 Agent 客户端页面。
+2. 查看已检测、未检测到程序和检测失败三种状态。
+3. 需要 Shell runtime 或 privacy guard 时打开运行时设置。
+4. 需要客户端或 MCP 接入时生成预览。
+5. 查看计划写入的文件、配置落点和客户端身份。
+6. 在对话框中确认预览。
+7. 选择最终安装操作。
+
+只有已安装且存在可写配置落点的 Agent 才会进入客户端或 MCP 候选列表。残留配置文件不会生成安装候选。
+
+没有检测到 Agent 时，Console 显示空状态并保持写入入口关闭。检测失败时，客户端和 MCP 写入会暂停，直到刷新成功。
+
+## 可选的项目初始化
+
+桌面 Console 是推荐的设置入口。需要创建项目标记、本地初始化 ContextDB 或预览自动化操作时，再使用 CLI。
+
+在项目根目录先查看计划：
 
 ~~~bash
-aios init --all
+aios init --dry-run
+~~~
+
+查看输出后，再初始化项目：
+
+~~~bash
+aios init
 aios doctor --native --verbose
 ~~~
 
-aios init 可以安全重复运行。它会写入当前项目集成标记，并同步仓库中存在的受支持客户端指引。该标记指向 .aios/context-db/index.json，这是 pull-based ContextDB 的本地注册表。
+项目初始化会创建本地注册表 .aios/context-db/index.json，并准备项目记忆面。客户端、Skills、运行时、privacy guard 和 MCP 写入仍使用 Console 的预览与确认流程。
 
-无人值守安装应明确授予每类外部权限：
-
-~~~bash
-node scripts/aios.mjs init --all --yes-compression-tools --yes-headroom-mcp
-~~~
-
-- --yes-compression-tools 授权无人值守安装 RTK、Caveman 和 Headroom 包。
-- --yes-headroom-mcp 授权为支持该路径的客户端写入用户级 Headroom MCP 注册。
-- --dry-run 只预览计划中的变化，不下载包，也不写入客户端配置。
-
-## 启动第一个客户端
-
-在同一个项目目录启动受支持的客户端：
-
-~~~bash
-codex
-# 或：claude
-# 或：gemini
-# 或：opencode
-# 或：hermes
-# 或：grok
-~~~
-
-客户端可以通过项目注册表寻找相关指引和记忆。ContextDB 是 pull-based 的：需要项目事实时使用统一搜索、memo、检查点或上下文包。
+aios init --all 是自动化兼容路径。它可以处理未安装的指定客户端，所以应先执行 --dry-run，确认范围后再使用。
 
 ## 验证安装
 
-启动客户端后再次运行诊断：
+完成 Console 或 CLI 设置后运行诊断：
 
 ~~~bash
 aios doctor --native --verbose
 ls .aios/context-db/
 ~~~
 
-以诊断输出中的实际检查项和路径为准。警告不等于某个供应商或客户端路由可用；要验证实时路由，请运行一个小任务并保留状态或验证输出。
-
-如果修改过 shell profile，请先重新加载：
-
-=== "macOS / Linux"
-
-    ~~~bash
-    source ~/.zshrc
-    ~~~
-
-=== "Windows PowerShell"
-
-    ~~~powershell
-    . $PROFILE
-    ~~~
-
-## 旧版兼容开关
-
-部分旧兼容脚本仍识别 .contextdb-enable 作为选择加入标记。它不是当前安装的主要路径。
-
-=== "macOS / Linux"
-
-    ~~~bash
-    touch .contextdb-enable
-    ~~~
-
-=== "Windows PowerShell"
-
-    ~~~powershell
-    New-Item -ItemType File -Path .contextdb-enable -Force
-    ~~~
-
-只有在旧包装器或兼容工作流明确要求时才使用它。当前项目应使用 aios init 和 .aios/context-db/index.json 标记。创建旧文件不会迁移现有记忆，也不能证明客户端已经同步。
+以 doctor 报告中的实际路径和检查项为准。配置文件可以继续用于诊断，但当对应 Agent 缺少可执行文件或无法验证时，写入入口仍会保持阻断。
 
 ## 保存并搜索项目决策
 
@@ -132,43 +106,43 @@ aios memo search "认证"
 aios memo storage status
 ~~~
 
-Memo 是本地项目数据。默认项目 memo 使用 .aios/memo/file/events.jsonl 下的 append-only JSONL。ContextDB 页面会解释存储、作用域、重建和上下文包。
+Memo 是本地项目数据。ContextDB 会在任务需要时取回相关项目事实。
 
-## 常见恢复命令
+## 常见恢复
 
 ~~~bash
 aios doctor --native --verbose
 aios doctor --native --fix
-node scripts/aios.mjs init --all --dry-run
+aios init --dry-run
 ~~~
 
-不确定客户端配置或包安装是否会变化时，先运行 dry run。向他人求助时保留诊断输出。
+所选客户端发生变化、配置版本发生变化或预览过期时，刷新 Console 并重新生成预览。
 
 ## 常见问题
 
-### AIOS 会取代 codex、claude 或其他客户端吗？
+### AIOS 会取代 Codex、Claude Code 或其他客户端吗？
 
-不会。你仍然启动底层客户端。AIOS 在外层增加本地记忆、工作流路由、可选工具和验证指引。
+不会。你仍然启动底层客户端，AIOS 在外层提供本地控制层。
 
-### aios init 会上传项目记忆吗？
+### 安装会写入所有客户端吗？
 
-项目注册表和 memo 文件是本地文件。客户端供应商以及可选包或 MCP 设置仍有各自的网络和供应商边界；本地安装不等于后续所有模型流量都留在本机。
+桌面安装器只安装 AIOS 运行时并检测 Agent 可执行文件。客户端和 MCP 候选来自检测结果，每次写入都需要查看预览并明确确认。
+
+### AIOS 会上传项目记忆吗？
+
+项目注册表、Memo 记录和验证证据是本地文件。客户端供应商和可选服务仍遵循各自的网络与供应商边界。
 
 ### 所有客户端都会共享同一份记忆吗？
 
-在集成受支持且已同步的前提下，同一项目中的客户端可以使用同一个 ContextDB 注册表。运行 aios doctor --native --verbose 查看实际配置。
-
-### 如何关闭当前项目的记忆？
-
-停止客户端，按照客户端指引移除或调整项目集成标记，并在删除前检查现有 .aios/ 数据。如果旧工作流使用了 .contextdb-enable，可以移除该文件；仅删除标记不会删除历史文件。
+同一项目中的受支持客户端可以使用同一个 ContextDB 注册表。运行 aios doctor --native --verbose 查看实际可用的接入。
 
 ## 下一步
 
 | 需求 | 页面 |
 | --- | --- |
+| 查看完整安装状态和确认步骤 | [安装与授权流程](installation.md) |
 | 了解项目记忆和统一搜索 | [ContextDB](contextdb.md) |
 | 选择 direct、guarded 或 planned | [工作流策略](workflow-policy.md) |
 | 并行运行独立工作 | [Agent Team](team-ops.md) |
 | 运行可恢复长任务 | [Solo Harness](solo-harness.md) |
 | 诊断安装失败 | [故障排查](troubleshooting.md) |
-| 按意图查看命令 | [按场景找命令](use-cases.md) |

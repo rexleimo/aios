@@ -6,10 +6,10 @@
 -->
 # AIOS
 
-> Local-first agent workflow layer for Claude Code, Codex CLI, Gemini CLI, OpenCode, Hermes, Grok Build, WorkBuddy (CodeBuddy CLI), Pi, ZCode, and Qoder. Adds cross-session project memory (ContextDB), adaptive workflow routing (noop/direct/guarded/planned), multi-agent collaboration, and verification gates on top of the coding clients you already use — without replacing them. Entirely local: memory, logs, and evidence stay on your machine. <!-- llms:version -->
+> Desktop-first, local-first control plane for Claude Code, Codex CLI, Gemini CLI, OpenCode, Hermes, Grok Build, WorkBuddy (CodeBuddy CLI), Pi, ZCode, and Qoder. Adds project memory (ContextDB), workflow routing, multi-agent coordination, verification gates, and preview-confirmed client/MCP writes around the coding clients you already use. Project memory, local receipts, and evidence stay on your machine. <!-- llms:version -->
 
 ## One-Line Definition
-AIOS is a local-first agent workflow layer that gives coding CLIs (Claude Code, Codex, Gemini CLI, OpenCode, Hermes, Grok, WorkBuddy, Pi, ZCode, Qoder) cross-session project memory, adaptive routing, multi-agent teams, and verification — same commands, now with a brain.
+AIOS is a desktop-first, local-first control plane that gives coding clients project memory, workflow routing, multi-agent coordination, verification evidence, and explicit authorization for client or MCP writes.
 
 ## Search Intents
 - what is AIOS
