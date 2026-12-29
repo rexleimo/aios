@@ -9,6 +9,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Add a user-facing installation and authorization guide for the Desktop runtime.
 - Document detected Agent states, client integration previews, MCP confirmation steps, and blocked-write messages.
 - Link the guide from the README and documentation navigation, and expose it in the llms index.
+- Align the ARM release runner with the working Desktop release label so the native asset is not lost to runner queue cancellation.
 
 ## [10.5.8] - 2026-12-29
 

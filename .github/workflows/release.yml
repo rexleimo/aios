@@ -27,7 +27,9 @@ jobs:
             goos: darwin
             goarch: amd64
           - target: darwin-arm64
-            runner: macos-15
+            # Keep ARM release builds on the runner label used by desktop-release.
+            # macos-15 can remain queued until GitHub cancels the job before it starts.
+            runner: macos-latest
             goos: darwin
             goarch: arm64
     runs-on: ${{ matrix.runner }}
