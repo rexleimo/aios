@@ -1602,5 +1602,15 @@
   "AIOS 运行时接入": "AIOS runtime setup",
   "Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。": "Shell runtime and privacy guard write to user directories. The installer only installs the runtime and detects clients. Preview before authorizing.",
   "本机没有检测到受支持的 Agent。安装 Agent 后刷新此页面，Skills 才会出现可选客户端和安装入口。": "No supported Agent was detected on this machine. Install an Agent and refresh this page to show its Skills options and install entry.",
-  "个可选来源。客户端列表只包含本机检测到的 Agent；加载状态未提供证据时显示「未知」。": "available sources. The client list contains only Agents detected on this machine. A load state without evidence is shown as unknown."
+  "个可选来源。客户端列表只包含本机检测到的 Agent；加载状态未提供证据时显示「未知」。": "available sources. The client list contains only Agents detected on this machine. A load state without evidence is shown as unknown.",
+  "检测失败 · 暂不允许写入，{value0}": "Detection failed · writes are paused, {value0}",
+  "未检测到程序 · 配置仅作参考，不会触发写入": "Program not detected · configuration is informational and cannot trigger writes",
+  "客户端检测失败，不能确认可写入哪个 Agent。请刷新客户端状态后重试。": "Client detection failed, so no Agent can be confirmed as writable. Refresh the client status and try again.",
+  "本机未检测到可用 Agent 或可写落点，所以这一步没法继续。残留配置不会触发写入。": "No usable Agent or writable landing was detected, so this step cannot continue. Stale configuration will not trigger writes.",
+  "Agent 检测失败，MCP 写入入口已暂停。刷新后仍失败时，请检查 PATH 和客户端权限。": "Agent detection failed, so MCP writes are paused. Check PATH and client permissions if refreshing does not help.",
+  "本机未检测到可用 Agent。残留配置可以查看，但不会出现在 MCP 安装候选中，也不会触发写入。": "No usable Agent was detected locally. Stale configuration remains viewable but cannot become an MCP install candidate or trigger a write.",
+  "所选客户端未检测到可执行程序，不能写入 MCP 配置。": "The selected client executable was not detected, so MCP configuration cannot be written.",
+  "客户端检测失败，暂不允许写入 MCP 配置。请刷新后重试。": "Client detection failed, so MCP configuration writes are paused. Refresh and try again.",
+  "Agent 检测失败，客户端写入入口已暂停。请刷新后重试。": "Agent detection failed, so client write actions are paused. Refresh and try again.",
+  "本机未检测到可用 Agent。残留配置只用于诊断，不会进入写入候选。": "No usable Agent was detected locally. Stale configuration is diagnostic only and cannot become a write candidate."
 }

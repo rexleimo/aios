@@ -38,7 +38,7 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
     [rows, clientFilter],
   );
   const summary = facts.services.summary as Record<string, unknown> | null;
-  const installed = facts.clients.filter((client) => client.installed);
+  const installed = facts.clients.filter((client) => client.agent.state === 'installed');
   // 落点状态的种类由数据决定，不写死四个卡片：今天没有 verified 落点时就不该出现一张绿卡。
   const landingTally = useMemo(() => {
     const tally = new Map<string, number>();
@@ -78,6 +78,13 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
           </Button></div>
         }
       />
+      {installed.length === 0 && (
+        <Panel className="mb-6 border-rex-orange/40 p-4 text-xs leading-6 text-rex-text-muted">
+          {facts.degraded.some((entry) => entry.item === 'clients')
+            ? t("Agent 检测失败，MCP 写入入口已暂停。刷新后仍失败时，请检查 PATH 和客户端权限。")
+            : t("本机未检测到可用 Agent。残留配置可以查看，但不会出现在 MCP 安装候选中，也不会触发写入。")}
+        </Panel>
+      )}
       {presetError && <p role="alert" className="mb-4 text-xs text-rex-danger">{presetError}</p>}
       {!facts.services.loaded ? (
         <Panel className="mb-6 border-rex-danger/40 p-5">
@@ -199,10 +206,11 @@ function CodeMapGuide({ facts, onInstall }: { facts: ConsoleFacts; onInstall: (c
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {CODE_MAP_CLIENTS.map((client) => {
-          const landing = facts.clients.find((item) => item.clientId === client.id)?.scopes.find((scope) => scope.scope === 'home');
+          const clientFact = facts.clients.find((item) => item.clientId === client.id);
+          const landing = clientFact?.scopes.find((scope) => scope.scope === 'home');
           const configured = facts.services.rows.some((row) => row.clientId === client.id && row.scope === 'home' && row.name === CODE_MAP_NAME);
           return (
-            <Button key={client.id} variant="outline" disabled={configured || !facts.services.loaded || !landing?.writable || landing.status === 'error'} onClick={() => onInstall(client.id)}>
+            <Button key={client.id} variant="outline" disabled={configured || clientFact?.agent.state !== 'installed' || !facts.services.loaded || !landing?.writable || landing.status === 'error'} onClick={() => onInstall(client.id)}>
               {configured ? t("{client} 已有配置", { client: client.label }) : t("配置 {client}", { client: client.label })}
             </Button>
           );

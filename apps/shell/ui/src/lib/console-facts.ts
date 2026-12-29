@@ -30,6 +30,15 @@ export interface FactLandingStatus {
   reason: string;
 }
 
+export type AgentExecutableState = 'installed' | 'missing' | 'unknown';
+
+export interface FactAgentExecutable {
+  state: AgentExecutableState;
+  reason: string | null;
+  executable: string | null;
+  version: string | null;
+}
+
 export interface FactClient {
   clientId: string;
   services: number;
@@ -39,6 +48,8 @@ export interface FactClient {
   unreadable: string[];
   /** 产品声明支持，但本机没有落点——这是一个需要解释的状态，不是错误。 */
   declaredOnly: boolean;
+  /** Agent 可执行文件检测结果。配置落点不能替代这个状态。 */
+  agent: FactAgentExecutable;
   installed: boolean;
 }
 

@@ -1,3 +1,5 @@
+import { t } from '../../../i18n/t.mjs';
+
 export interface McpActionResponse {
   ok?: boolean;
   exitCode?: number;
@@ -53,6 +55,8 @@ export function createMcpInstallFlow({
       && ['absent', 'owned'].includes(value.result.classification?.status || '');
   }
   function failure(value: McpActionResponse) {
+    if (value.error === 'client-not-installed') return t("所选客户端未检测到可执行程序，不能写入 MCP 配置。");
+    if (value.error === 'client-detection-failed') return t("客户端检测失败，暂不允许写入 MCP 配置。请刷新后重试。");
     return value.error || value.result?.reason || value.result?.status || 'MCP request failed';
   }
   return {

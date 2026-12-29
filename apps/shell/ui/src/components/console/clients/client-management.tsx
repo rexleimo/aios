@@ -25,7 +25,10 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   const [failure, setFailure] = useState('');
   const [update, setUpdate] = useState<UpdatePreview | null>(null);
   const [connection, setConnection] = useState<{ id: string; connected: boolean; target: string; port: number; revision: string | null } | null>(null);
-  const ids = [...new Set([...facts.clients.map(c => c.clientId), ...state.installations.map(c => c.id)])].filter(id => !NON_CLIENT_HOSTS.has(id));
+  // The console facts carry the single executable-inventory verdict. Do not add
+  // clients from a second response here, since stale config must not create a
+  // writable candidate when executable detection is missing or failed.
+  const ids = facts.clients.map(c => c.clientId).filter(id => !NON_CLIENT_HOSTS.has(id));
   const run = (operation: () => Promise<void>) => {
     setFailure(''); setNotice('');
     return operation().catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)));
@@ -37,18 +40,19 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   });
 
   const upgradable = state.installations.filter(c => c.update?.supported === true);
-  const configured = ids.filter(id => {
-    const installed = state.installations.find(c => c.id === id);
-    const gateway = state.gateway?.clients?.find(c => c.client === id);
-    return installed?.installed === true || gateway?.connected === true;
+  const detectedIds = ids.filter(id => {
+    const fact = facts.clients.find(c => c.clientId === id);
+    return fact?.agent.state === 'installed';
   });
-  const rest = ids.filter(id => !configured.includes(id));
-  const visibleIds = showRest ? ids : configured;
+  const rest = ids.filter(id => !detectedIds.includes(id));
+  const visibleIds = showRest ? ids : detectedIds;
 
   const renderRow = (id: string) => {
     const fact = facts.clients.find(c => c.clientId === id);
     const installed = state.installations.find(c => c.id === id);
     const gateway = state.gateway?.clients?.find(c => c.client === id) as ClientConnection | undefined;
+    const agentState = fact?.agent.state ?? 'unknown';
+    const agentDetected = agentState === 'installed';
     const connected = gateway?.connected === true;
     const current = gateway?.target || gateway?.defaultTarget || 'auto';
     const target = selected[id] ?? current;
@@ -63,7 +67,11 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
     const isOpen = expanded === id;
     const currentLabel = options.find(o => o.value === current)?.label || current;
     const version = installed?.version || (installed?.installed === true ? t("版本未读到") : '');
-    const statusText = connected
+    const statusText = agentState === 'unknown'
+      ? t("检测失败 · 暂不允许写入，{value0}", { value0: fact?.agent.reason || t("安装状态未验证（读取异常，不代表未安装）") })
+      : agentState === 'missing'
+        ? t("未检测到程序 · 配置仅作参考，不会触发写入")
+        : connected
       ? t("已接入 · {currentLabel}{value1}", { currentLabel: currentLabel, value1: nativeSupported ? t(" · 客户端自带模型列表") : '' })
       : (installed?.installed === true ? t("未接入 · 用 {value0} 自己的设置", { value0: clientLabel(id).name }) : t("未接入 · 本机未检测到程序"));
 
@@ -73,7 +81,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
     };
     const switchButton = (
       <button type="button" role="switch" aria-label={t("{value0} 接入网关", { value0: clientLabel(id).name })} aria-checked={connected}
-        disabled={state.loading || state.busy || !supported || unsafeConnection || !state.gateway || !connected && (!state.gateway.running || !state.gateway.ready || !state.targetRevision)}
+        disabled={state.loading || state.busy || !agentDetected || !supported || unsafeConnection || !state.gateway || !connected && (!state.gateway.running || !state.gateway.ready || !state.targetRevision)}
         onClick={(event) => { event.stopPropagation(); if (state.gateway) setConnection({ id, connected, target, port: state.gateway.port, revision: state.targetRevision }); }}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rex-cyan disabled:opacity-40 ${connected ? 'bg-rex-cyan' : 'bg-rex-border'}`}>
         <span aria-hidden="true" className={`h-5 w-5 rounded-full bg-rex-bg transition-transform motion-reduce:transition-none ${connected ? 'translate-x-5' : 'translate-x-0.5'}`} />
@@ -90,7 +98,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
           </span>
         </button>
         <div className="hidden w-56 shrink-0 sm:block" onClick={e => e.stopPropagation()}>
-          <Select aria-label={t("{value0} 模型", { value0: clientLabel(id).name })} value={target} onValueChange={applyTarget} options={options} disabled={state.loading || state.busy || state.targets.length === 0} />
+          <Select aria-label={t("{value0} 模型", { value0: clientLabel(id).name })} value={target} onValueChange={applyTarget} options={options} disabled={state.loading || state.busy || !agentDetected || state.targets.length === 0} />
         </div>
         {connected ? <Badge tone="ok">{t("已接入")}</Badge> : <Badge tone="neutral">{t("未接入")}</Badge>}
         {switchButton}
@@ -99,7 +107,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
 
       <div hidden={!isOpen} className="px-4 pb-4 sm:px-5">
         <div className="mb-3 sm:hidden" onClick={e => e.stopPropagation()}>
-          <Select aria-label={t("{value0} 默认目标", { value0: clientLabel(id).name })} value={target} onValueChange={value => setSelected(prev => ({ ...prev, [id]: value }))} options={options} disabled={!supported || state.loading || state.busy || state.targets.length === 0} />
+          <Select aria-label={t("{value0} 默认目标", { value0: clientLabel(id).name })} value={target} onValueChange={value => setSelected(prev => ({ ...prev, [id]: value }))} options={options} disabled={!agentDetected || !supported || state.loading || state.busy || state.targets.length === 0} />
         </div>
         <dl className="grid min-w-0 gap-x-5 gap-y-3 text-xs sm:grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-rex-text-muted">{t("默认目标")}</dt>
@@ -119,8 +127,8 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
         </dl>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rex-border pt-4">
           <Button size="sm" variant="outline" disabled={!fact} onClick={() => onDetails(id)}>{t("配置详情")}</Button>
-          <ClientIntegration client={id} available={installed?.installed === true || fact?.installed === true} />
-          <Button size="sm" variant="outline" disabled={state.busy || !installed?.update?.supported} onClick={() => installed && void previewUpdate(installed)}>{t("预览客户端更新")}</Button>
+          <ClientIntegration client={id} available={agentDetected} />
+          <Button size="sm" variant="outline" disabled={state.busy || !agentDetected || !installed?.update?.supported} onClick={() => installed && void previewUpdate(installed)}>{t("预览客户端更新")}</Button>
           {connected && <Button size="sm" variant="danger" onClick={() => state.gateway && setConnection({ id, connected: true, target, port: state.gateway.port, revision: state.targetRevision })}>{t("断开并还原")}</Button>}
           {installed && !installed.update?.supported && <p className="min-w-0 text-[11px] leading-5 text-rex-text-muted">{installed.update?.reason || t("此安装来源尚无受支持的更新方式。")}</p>}
         </div>
@@ -141,6 +149,11 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
     {Object.entries(state.errors).map(([label, error]) => <p key={label} role="alert" className="text-xs leading-6 text-rex-danger">{label}{t("未读到：")}{error}</p>)}
     {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}
     {notice && <p role="status" className="text-xs leading-6 text-rex-cyan">{notice}</p>}
+    {!state.loading && detectedIds.length === 0 && <Panel className="border-rex-orange/40 p-4 text-xs leading-6 text-rex-text-muted">
+      {facts.degraded.some((entry) => entry.item === 'clients')
+        ? t("Agent 检测失败，客户端写入入口已暂停。请刷新后重试。")
+        : t("本机未检测到可用 Agent。残留配置只用于诊断，不会进入写入候选。")}
+    </Panel>}
     {upgradable.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-rex-md border border-rex-orange/30 bg-rex-orange/5 px-4 py-2.5 text-xs text-rex-text-body"><span>{upgradable.length}  {t("个 Agent 有新版本：")}{upgradable.map(c => clientLabel(c.id).name).join('、')}</span><Button size="sm" variant="outline" onClick={() => upgradable.forEach(c => void previewUpdate(c))}>{t("全部更新")}</Button></div>}
     {ids.length === 0 && !state.loading && <Panel className="p-5 text-sm">{t("没有读到客户端条目，请检查上方读取结果。")}</Panel>}
 

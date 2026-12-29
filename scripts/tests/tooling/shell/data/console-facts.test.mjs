@@ -48,6 +48,7 @@ function fixtureRepo({ withMemoFile = true, withCapabilities = true } = {}) {
   // so the "which commands does the first screen spawn" assertions see nothing.
   fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
   fs.writeFileSync(path.join(root, 'scripts', 'aios.mjs'), '// fixture capability entry\n');
+  fs.writeFileSync(path.join(root, 'scripts', 'aios-client-management.mjs'), '// fixture client inventory entry\n');
   if (withCapabilities) {
     fs.mkdirSync(path.join(root, 'config'), { recursive: true });
     fs.writeFileSync(
@@ -114,7 +115,7 @@ function mcpPayload() {
 }
 
 /** 注入的取数替身：记录每一次 argv，好让「不许 spawn status」成为可检查的事实而不是口头承诺。 */
-function injectedRunner({ failMcp = false, rootHint } = {}) {
+function injectedRunner({ failMcp = false, failClients = false, rootHint } = {}) {
   const calls = [];
   const runImpl = async (_exe, argv) => {
     const args = argv.slice(1); // execFile's args array starts at the script path
@@ -122,6 +123,13 @@ function injectedRunner({ failMcp = false, rootHint } = {}) {
     if (args[0] === 'mcp') {
       if (failMcp) throw Object.assign(new Error('capability process absent'), { code: 'ENOENT' });
       return { stdout: JSON.stringify(mcpPayload()), stderr: '' };
+    }
+    if (args[0] === 'inventory') {
+      if (failClients) throw Object.assign(new Error('client inventory unavailable'), { code: 'ENOENT' });
+      return { stdout: JSON.stringify({ ok: true, clients: [
+        { id: 'claude', installed: true, version: '1.2.3', executable: { path: '/tools/claude' }, source: { kind: 'test', reason: null } },
+        { id: 'codex', installed: false, version: null, executable: null, source: { kind: 'missing', reason: 'No executable was found in absolute PATH entries.' } },
+      ] }), stderr: '' };
     }
     if (args[0] === 'memory') {
       return { stdout: JSON.stringify({ totals: { events: 3, spaces: 1, superseded: 0 }, spaces: [{ space: 'default', events: 3 }], pinned: [{ chars: 120 }] }), stderr: '' };
@@ -168,11 +176,7 @@ test('the first screen assembles every fact without ever spawning the evidence a
   assert.equal(facts.kind, CONSOLE_FACTS_KIND);
   // 允许的命令面是枚举出来的：多一条就要在这里说清它为什么上首屏。
   // 仍然绝对不允许 `status`——那个 2.7s 与首屏无关（阶段0 实测）。
-  assert.deepEqual(
-    calls,
-    ['mcp list --json', 'memory report --json', 'workspaces list --json'],
-    'the first screen reads three commands, not the status audit',
-  );
+  assert.deepEqual([...calls].sort(), ['inventory', 'mcp list --json', 'memory report --json', 'workspaces list --json'].sort(), 'the first screen reads the executable inventory and three capability commands');
   assert.ok(!calls.some((call) => call.includes('status')), 'aios status must stay off the first-screen path');
   assert.deepEqual(facts.degraded, []);
   assert.equal(facts.services.loaded, true);
@@ -188,9 +192,12 @@ test('clients come from the landing table; a declared-only client is not an erro
   assert.equal(facts.declaredClientCount, 3);
   const byId = new Map(facts.clients.map((client) => [client.clientId, client]));
   assert.equal(byId.get('claude').installed, true);
+  assert.equal(byId.get('claude').agent.state, 'installed');
   assert.equal(byId.get('claude').services, 2);
   assert.equal(byId.get('codex').installed, true, 'a landing that failed to read is still a landing on this machine');
+  assert.equal(byId.get('codex').agent.state, 'missing', 'a stale landing does not count as an installed Agent');
   assert.equal(byId.get('cursor').installed, false);
+  assert.equal(byId.get('cursor').agent.state, 'unknown', 'an undeclared executable is an unknown detection state');
   assert.equal(byId.get('cursor').declaredOnly, true);
   // 排序事实：命中的在前，只声明的沉底。
   assert.equal(facts.clients[0].installed, true);
@@ -222,6 +229,17 @@ test('a failed collector degrades into a named reason, never into an empty list 
   // 其余采集项不受牵连：这是「各自成功、各自失败」的实际含义。
   assert.equal(facts.memories.length, 3);
   assert.equal(facts.sessions.length, 1);
+});
+
+test('a failed executable inventory is distinct from a missing Agent and disables candidate state', async () => {
+  const root = fixtureRepo();
+  const { runImpl } = injectedRunner({ failClients: true });
+  const facts = await collectConsoleFacts({ rootDir: root, runImpl });
+
+  const claude = facts.clients.find((client) => client.clientId === 'claude');
+  assert.equal(claude.agent.state, 'unknown');
+  assert.match(claude.agent.reason, /CLIENT_MANAGEMENT_FAILED|capability|unavailable/i);
+  assert.ok(facts.degraded.some((entry) => entry.item === 'clients'));
 });
 
 test('a missing memo store is reported as absent, not as a user with no memory', async () => {

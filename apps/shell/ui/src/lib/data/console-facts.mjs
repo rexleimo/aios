@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadMcpList } from './mcp.mjs';
+import { loadClients } from './clients.mjs';
 import { listSessions, auditSessionStore } from './sessions.mjs';
 import { readMemoEvents, readPinnedMemo } from './memo-store.mjs';
 import { loadPluginPanelViews } from './plugin-contributions.mjs';
@@ -58,7 +59,31 @@ function readDeclaredClients(rootDir) {
  * `declaredOnly` 为真表示「产品说支持，但这台机器上没有它的落点」，
  * 这是一个需要解释的状态（路线图 P1-1），不是一个错误状态。
  */
-function buildClients({ landings, declared }) {
+function agentStatusFromInventory(clientId, inventory, inventoryError) {
+  if (inventoryError) return { state: 'unknown', reason: inventoryError, executable: null, version: null };
+  const item = inventory.find((entry) => entry.id === clientId);
+  if (!item) return { state: 'unknown', reason: 'No executable inventory entry exists for this client.', executable: null, version: null };
+  if (item.installed === true) return {
+    state: 'installed',
+    reason: null,
+    executable: item.executable?.path ?? null,
+    version: item.version ?? null,
+  };
+  if (item.installed === false) return {
+    state: 'missing',
+    reason: item.source?.reason ?? 'No executable was found in absolute PATH entries.',
+    executable: null,
+    version: null,
+  };
+  return {
+    state: 'unknown',
+    reason: item.source?.reason ?? 'Executable inspection failed; installation state cannot be verified.',
+    executable: null,
+    version: null,
+  };
+}
+
+function buildClients({ landings, declared, inventory = [], inventoryError = null }) {
   const byId = new Map();
   for (const landing of landings) {
     const id = String(landing.clientId ?? '');
@@ -91,13 +116,22 @@ function buildClients({ landings, declared }) {
   for (const id of declared) {
     if (!byId.has(id)) byId.set(id, { clientId: id, scopes: [], services: 0, landingTokens: [], configFiles: [], unreadable: [], declaredOnly: true });
   }
+  for (const item of inventory) {
+    const id = String(item?.id ?? '');
+    if (id && !byId.has(id)) byId.set(id, { clientId: id, scopes: [], services: 0, landingTokens: [], configFiles: [], unreadable: [], declaredOnly: true });
+  }
   const clients = [...byId.values()];
   for (const client of clients) {
     client.declaredOnly = client.declaredOnly === true || client.scopes.length === 0;
     // 排序事实：本机命中（有落点）的在前，只声明的沉底——这是 P1-2 的地基，不是猜测。
     client.installed = client.scopes.length > 0;
+    client.agent = agentStatusFromInventory(client.clientId, inventory, inventoryError);
   }
-  clients.sort((left, right) => (right.installed - left.installed) || left.clientId.localeCompare(right.clientId));
+  clients.sort((left, right) => (
+    (right.agent.state === 'installed') - (left.agent.state === 'installed')
+    || (right.installed - left.installed)
+    || left.clientId.localeCompare(right.clientId)
+  ));
   return clients;
 }
 
@@ -185,8 +219,9 @@ function buildProjects({ workspaces, rootDir }) {
  */
 export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, workspaces: workspacesInjected } = {}) {
   const startedAt = Date.now();
-  const [mcpResult, sessionsResult, memoResult, pinnedResult, memoryReportResult, declarationResult, workspacesResult, pluginViewsResult] = await Promise.all([
+  const [mcpResult, clientResult, sessionsResult, memoResult, pinnedResult, memoryReportResult, declarationResult, workspacesResult, pluginViewsResult] = await Promise.all([
     timed('mcp', () => loadMcpList({ rootDir, runImpl })),
+    timed('clients', () => loadClients({ rootDir, run: runImpl })),
     timed('sessions', async () => ({ rows: listSessions(rootDir), audit: auditSessionStore(rootDir) })),
     timed('memo', async () => readMemoEvents({ rootDir })),
     timed('pinned', async () => readPinnedMemo({ rootDir })),
@@ -202,12 +237,15 @@ export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, works
     timed('plugins', async () => loadPluginPanelViews({ rootDir })),
   ]);
 
-  const degraded = [mcpResult, sessionsResult, memoResult, pinnedResult, memoryReportResult, declarationResult, workspacesResult, pluginViewsResult]
+  const degraded = [mcpResult, clientResult, sessionsResult, memoResult, pinnedResult, memoryReportResult, declarationResult, workspacesResult, pluginViewsResult]
     .filter((entry) => !entry.ok)
     .map((entry) => ({ item: String(entry.item), error: String(entry.error ?? 'unknown failure') }));
   // 采集器自己也会返回 `{ ok:false }`（子进程跑了但没拿到 payload），那同样是降级。
   if (mcpResult.ok && mcpResult.value?.ok === false) {
     degraded.push({ item: 'mcp', error: String(mcpResult.value.error) });
+  }
+  if (clientResult.ok && clientResult.value?.ok === false) {
+    degraded.push({ item: 'clients', error: String(clientResult.value.error?.message ?? clientResult.value.error) });
   }
   if (memoryReportResult.ok && memoryReportResult.value?.ok === false) {
     degraded.push({ item: 'memoryReport', error: String(memoryReportResult.value.error) });
@@ -221,6 +259,10 @@ export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, works
   }
 
   const mcp = mcpResult.ok && mcpResult.value?.ok ? mcpResult.value : null;
+  const clientInventory = clientResult.ok && clientResult.value?.ok ? clientResult.value.clients : [];
+  const clientInventoryError = clientResult.ok && clientResult.value?.ok
+    ? null
+    : String(clientResult.value?.error?.message ?? clientResult.value?.error ?? clientResult.error ?? 'Client executable inventory failed.');
   const report = memoryReportResult.ok && memoryReportResult.value?.ok ? memoryReportResult.value.data : null;
   const sessionsPackage = sessionsResult.ok && sessionsResult.value ? sessionsResult.value : { rows: [], audit: null };
   const sessions = Array.isArray(sessionsPackage.rows) ? sessionsPackage.rows : [];
@@ -244,6 +286,8 @@ export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, works
       statusReason: landingStatus(landing).reason,
     })),
     declared: declared.clients,
+    inventory: clientInventory,
+    inventoryError: clientInventoryError,
   });
 
   return {
@@ -253,6 +297,7 @@ export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, works
     totalMs: Date.now() - startedAt,
     timings: [
       { item: 'mcp', ms: mcpResult.ms },
+      { item: 'clients', ms: clientResult.ms },
       { item: 'sessions', ms: sessionsResult.ms },
       { item: 'memo', ms: memoResult.ms },
       { item: 'pinned', ms: pinnedResult.ms },
@@ -265,7 +310,8 @@ export async function collectConsoleFacts({ rootDir = repoRoot(), runImpl, works
     pluginFailures: pluginViewsResult.ok && pluginViewsResult.value ? pluginViewsResult.value.failed : [],
     degraded,
     sources: [
-      { field: 'clients / services / issues', origin: 'node scripts/aios.mjs mcp list --json' },
+      { field: 'clients / services / issues', origin: 'node scripts/aios.mjs mcp list --json + aios-client-management inventory' },
+      { field: 'agentExecutables', origin: 'aios-client-management inventory → clients[].installed' },
       { field: 'declaredClients', origin: declared.file },
       { field: 'sessions / projects', origin: `${path.join(stateDir(rootDir), 'context-db', 'sessions')}` },
       { field: 'memories', origin: memoResult.ok ? memoResult.value?.file : 'unreadable' },

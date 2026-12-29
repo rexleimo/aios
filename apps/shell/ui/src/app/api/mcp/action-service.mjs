@@ -51,7 +51,7 @@ function projectResult(result) {
   };
 }
 
-export function createMcpActionService({ list, run, context, previews = createPreviewStore() }) {
+export function createMcpActionService({ list, run, detect, context, previews = createPreviewStore() }) {
   const reply = (status, body) => ({ status, body });
   return {
     cancel(id) { previews.revoke(id); },
@@ -66,6 +66,14 @@ export function createMcpActionService({ list, run, context, previews = createPr
       let listed;
       try { listed = await list(); } catch { return reply(502, { ok: false, error: 'mcp-list-failed' }); }
       if (!listed.ok) return reply(502, { ok: false, error: 'mcp-list-failed' });
+      if (action === 'add') {
+        let inventory;
+        try { inventory = await detect(); } catch { return reply(502, { ok: false, error: 'client-detection-failed' }); }
+        if (!inventory?.ok || !Array.isArray(inventory.clients)) return reply(502, { ok: false, error: 'client-detection-failed' });
+        const client = inventory.clients.find((entry) => entry?.id === body.client);
+        if (!client || client.installed === false) return reply(409, { ok: false, error: 'client-not-installed' });
+        if (client.installed !== true) return reply(409, { ok: false, error: 'client-detection-failed' });
+      }
       const landings = Array.isArray(listed.data?.landings) ? listed.data.landings : [];
       let built;
       try { built = buildMcpArgv(action, body, { landings }); } catch { return reply(400, { ok: false, error: 'invalid-action-arguments' }); }

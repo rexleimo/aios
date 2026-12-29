@@ -41,7 +41,8 @@ export function McpWizard({
   onDone: () => void;
   preset?: McpPreset;
 }) {
-  const installed = facts.clients.filter((client) => client.installed);
+  const installed = facts.clients.filter((client) => client.agent.state === 'installed');
+  const detectionFailed = facts.clients.some((client) => client.agent.state === 'unknown');
   // 落点候选来自刚读回来的事实，不是这个文件里的常量：writable 为假的落点直接不进候选。
   const landingOptions = installed.flatMap((client) =>
     client.scopes
@@ -126,8 +127,9 @@ export function McpWizard({
         <div className="space-y-4">
           {landingOptions.length === 0 ? (
             <p className="text-sm text-rex-text-muted">
-              
-              {t("本机没有可写的落点，所以这一步没法继续。每个落点的读取结果见服务清单。")}
+              {detectionFailed
+                ? t("客户端检测失败，不能确认可写入哪个 Agent。请刷新客户端状态后重试。")
+                : t("本机未检测到可用 Agent 或可写落点，所以这一步没法继续。残留配置不会触发写入。")}
             </p>
           ) : (
             <>

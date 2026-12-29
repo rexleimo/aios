@@ -304,6 +304,7 @@ function actionBridge(options) {
   }, { homeDir: root, projectRoot: root, env: { HOME: root, AIOS_HOME: path.join(root, 'state'), AIOS_MCP_EXPECTED_REVISION: revision }, stdout });
   const api = createMcpActionService({ context: [root, 'actual-cli'],
     list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home' }] } }),
+    detect: async () => ({ ok: true, clients: [{ id: 'claude', installed: true }] }),
     run: async (argv, revision) => {
       revisions.push(revision);
       let stdout = '';

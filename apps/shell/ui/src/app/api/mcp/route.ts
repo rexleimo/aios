@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { NextRequest } from 'next/server';
 import { loadMcpList } from '../../../lib/data/mcp.mjs';
+import { loadClients } from '../../../lib/data/clients.mjs';
 import { repoRoot, resolveCapabilityCli } from '../../../lib/data/capability.mjs';
 import { createMcpActionService } from './action-service.mjs';
 import { createPreviewStore } from './preview-store.mjs';
@@ -20,6 +21,7 @@ function service() {
   return createMcpActionService({
     context: [root, runtime.ok ? runtime.script : ''], previews,
     list: () => loadMcpList({ rootDir: root }),
+    detect: () => loadClients({ rootDir: root }),
     run: async (argv: string[], revision: string) => {
       if (!runtime.ok) throw new Error('runtime-unavailable');
       const env = { ...process.env, AIOS_PROJECT_ROOT: root, AIOS_MCP_EXPECTED_REVISION: revision };

@@ -12,6 +12,7 @@ function fixture({ preview = safe, exitCode = 0, writeResult, writeExitCode = ex
   const api = createMcpActionService({
     previews: createPreviewStore({ now }), context: ['/fake/project', '/fake/cli'],
     list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home', writable: true }] } }),
+    detect: async () => ({ ok: true, clients: [{ id: 'claude', installed: true }] }),
     run: async (argv, expectedRevision) => {
       calls.push({ argv, expectedRevision });
       if (!argv.includes('--dry-run') && failWrite) throw new Error('child vanished');
@@ -39,6 +40,35 @@ test('preview permits exactly one confirmed real add and forwards its revision',
   assert.equal(calls[1].argv.includes('--dry-run'), false);
   assert.equal((await api.post(request)).status, 409);
   assert.equal(calls.length, 2);
+});
+
+test('MCP add rejects a stale config when executable detection says missing', async () => {
+  const { api, calls } = fixture();
+  const guarded = createMcpActionService({
+    context: ['/fake/project', '/fake/cli'],
+    list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home', writable: true }] } }),
+    detect: async () => ({ ok: true, clients: [{ id: 'claude', installed: false }] }),
+    run: async (...args) => { calls.push(args); return { exitCode: 0, stdout: JSON.stringify(safe) }; },
+  });
+  const result = await guarded.post({ ...input, dryRun: true });
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error, 'client-not-installed');
+  assert.equal(calls.length, 0);
+  assert.equal((await api.post({ ...input, dryRun: true })).body.ok, true);
+});
+
+test('MCP add reports detection failure as unknown and does not run the child', async () => {
+  let calls = 0;
+  const api = createMcpActionService({
+    context: ['/fake/project', '/fake/cli'],
+    list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home', writable: true }] } }),
+    detect: async () => ({ ok: false, error: { code: 'CAPABILITY_FAILED', message: 'inventory unavailable' } }),
+    run: async () => { calls += 1; return { exitCode: 0, stdout: JSON.stringify(safe) }; },
+  });
+  const result = await api.post({ ...input, dryRun: true });
+  assert.equal(result.status, 502);
+  assert.equal(result.body.error, 'client-detection-failed');
+  assert.equal(calls, 0);
 });
 
 test('double submit consumes approval synchronously before listing/child execution', async () => {
@@ -112,7 +142,7 @@ test('uncertain child failure never reports success or reuses the preview', asyn
 
 test('raw entry/env, CLI diagnostic text and arbitrary messages are never reflected', async () => {
   const secret = 'SENTINEL_SECRET_123';
-  const api = createMcpActionService({ context: [], list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home' }] } }),
+  const api = createMcpActionService({ context: [], detect: async () => ({ ok: true, clients: [{ id: 'claude', installed: true }] }), list: async () => ({ ok: true, data: { landings: [{ clientId: 'claude', scope: 'home' }] } }),
     run: async () => ({ exitCode: 0, stderr: secret, stdout: JSON.stringify({ ...safe, message: secret, detail: secret, record: { entry: secret }, reason: `bad value ${secret}` }) }),
   });
   const result = await api.post({ ...input, dryRun: true, entry: { ...input.entry, env: { KEY: secret } } });
@@ -133,7 +163,7 @@ test('validation and listing failures consume the supplied preview before any re
   for (const failure of ['invalid-entry', 'serialization', 'list-false', 'list-throws']) {
     let fail = false;
     let writes = 0;
-    const api = createMcpActionService({ context: [],
+    const api = createMcpActionService({ context: [], detect: async () => ({ ok: true, clients: [{ id: 'claude', installed: true }] }),
       list: async () => {
         if (fail && failure === 'list-throws') throw new Error('fixture list failure');
         return { ok: !(fail && failure === 'list-false'), data: { landings: [{ clientId: 'claude', scope: 'home' }] } };

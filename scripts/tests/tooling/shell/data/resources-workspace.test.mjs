@@ -15,7 +15,7 @@ const localAgents = {
 
 const facts = {
   kind: 'aios.console-facts.v1', rootDir: '/fixture', generatedAt: agentInventory.generatedAt,
-  clients: [{ clientId: 'claude', installed: true, services: 1, scopes: [], landingTokens: [], configFiles: [], unreadable: [], declaredOnly: false }],
+  clients: [{ clientId: 'claude', installed: true, agent: { state: 'installed', reason: null, executable: '/fixture/bin/claude', version: '1.2.3' }, services: 1, scopes: [], landingTokens: [], configFiles: [], unreadable: [], declaredOnly: false }],
   degraded: [], services: { loaded: true, error: null, summary: { landings: 1 }, rows: [{
     id: 'offline-mcp', name: 'offline-mcp', clientId: 'claude', scope: 'global', file: '/fixture/mcp.json',
     format: 'json', writable: true, ownership: 'external', status: 'landing-unverified', statusReason: 'offline fixture', fields: [], lastVerifiedAt: null,
