@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           actual="$(go env GOOS GOARCH | tr '\n' ' ')"
           test "$actual" = "$EXPECTED_GOOS $EXPECTED_GOARCH "
-          node packages/aios-native/build.mjs --check
+          node packages/aios-native/build.mjs --check --target "$TARGET"
           binary="dist/native/$TARGET/aios-native"
           if [[ "$EXPECTED_GOOS" == "windows" ]]; then
             binary="$binary.exe"
