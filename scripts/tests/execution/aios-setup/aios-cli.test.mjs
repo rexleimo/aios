@@ -374,15 +374,6 @@ test('parseArgs carries explicit runtime write confirmation for setup and update
   assert.equal(parseArgs(['update', '--components', 'shell', '--yes']).options.yes, true);
 });
 
-test('parseArgs enables runtime self-update for aios update by default', () => {
-  const result = parseArgs(['update', '--components', 'skills', '--skip-self-update']);
-  assert.equal(result.command, 'update');
-  assert.equal(result.options.selfUpdate, false);
-
-  const defaultResult = parseArgs(['update', '--components', 'skills']);
-  assert.equal(defaultResult.options.selfUpdate, true);
-});
-
 test('parseArgs accepts the explicit legacy Superpowers adoption option for setup and update', () => {
   assert.equal(parseArgs(['setup', '--adopt-legacy-superpowers']).options.adoptLegacySuperpowers, true);
   assert.equal(parseArgs(['update', '--adopt-legacy-superpowers']).options.adoptLegacySuperpowers, true);

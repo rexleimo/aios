@@ -64,17 +64,6 @@ test('the instruction survives projection to the client roots', () => {
   }
 });
 
-test('the archive allowlist carries the material the contracts reference', () => {
-  const script = fs.readFileSync(path.join(REPO, 'scripts', 'package-release.sh'), 'utf8');
-  const allowlist = script.slice(script.indexOf('release_paths=('), script.indexOf(')', script.indexOf('release_paths=(')));
-  // Both entries were added after shipping defects. The allowlist is an
-  // explicit opt-in list, so anything a shipped contract points at has to be
-  // named here - silence means omission.
-  for (const entry of ['MOTION.md', 'DESIGN.md', 'vendor']) {
-    assert.match(allowlist, new RegExp(`(^|\\s)${entry.replace('.', '\\.')}(\\s|$)`, 'm'), `${entry} is not in release_paths`);
-  }
-});
-
 test('the contents check passes on this repository', () => {
   // Runs the real script, not a reimplementation: the point is that the
   // published contracts resolve against the published tree. The assertion is on

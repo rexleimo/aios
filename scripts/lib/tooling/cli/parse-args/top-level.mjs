@@ -82,9 +82,7 @@ function getCommandProgram(command, defaults) {
       .option('--force', 'Reinstall components even if already installed');
     if (command === 'update') {
       program
-        .option('--self-update', 'Update Hermes CLI itself')
-      .option('--skip-self-update', 'Skip self-update')
-      .option('--check', 'Check for a compatible AIOS update without installing');
+        .option('--check', 'Check for a compatible AIOS update without installing');
     }
   }
 
@@ -165,7 +163,6 @@ export function parseTopLevelArgs(command, argv) {
   const defaults = getDefaults(command);
   const options = { ...defaults };
   if (command === 'update') {
-    options.selfUpdate = true;
   }
   const rest = argv.slice(1);
   const help = rest.includes('-h') || rest.includes('--help');
@@ -212,9 +209,7 @@ export function parseTopLevelArgs(command, argv) {
       if (flags.withPlaywrightInstall) options.withPlaywrightInstall = true;
       if (flags.skipDoctor) options.skipDoctor = true;
       if (command === 'update') {
-        if (flags.selfUpdate !== undefined) options.selfUpdate = flags.selfUpdate;
         if (flags.check) options.check = true;
-        if (flags.skipSelfUpdate) options.selfUpdate = false;
       }
     }
 

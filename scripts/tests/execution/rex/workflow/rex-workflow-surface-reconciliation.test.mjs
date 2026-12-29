@@ -219,7 +219,6 @@ async function runIsolatedUpdateReconciliation({ reconcileOptions, adoptLegacySu
     await writeFile(path.join(runtimeRoot, 'scripts', 'aios.mjs'), '#!/usr/bin/env node\n', 'utf8');
     await runUpdate({
       components: ['skills'],
-      selfUpdate: false,
       skipDoctor: true,
       adoptLegacySuperpowers,
     }, {

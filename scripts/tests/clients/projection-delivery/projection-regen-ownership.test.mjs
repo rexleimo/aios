@@ -1,8 +1,7 @@
 /* 中文注释：工单 C6 的真正契约。`aios update` 早就在 skills 组件里重生投影
  * （runUpdate → installRexClientProjections），所以这里担保的是**那条既有路径**：
  * 它必须带调用方的项目根、必须在运行时替换之后跑。
- * 本轮我先犯过一次：在 self-update 里又加了一条"升级后刷新"，与既有路径变成两个 owner
- * 管同一条规则，而且新那条靠隐式 cwd 定位项目——已删除，测试改成守卫既有路径的时序与参数。 */
+ */
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -32,37 +31,10 @@ async function driftFixture() {
   return { root, installRoot, projectRoot };
 }
 
-test('aios update regenerates projections for the caller\'s project root, after the runtime update', async () => {
-  const calls = [];
-  await runUpdate({
-    selfUpdate: true,
-    components: ['skills'],
-    skipDoctor: true,
-  }, {
-    rootDir: '/tmp/aios-install',
-    projectRoot: '/tmp/my-project',
-    io: QUIET,
-    deps: {
-      updateHarnessRuntime: async () => {
-        calls.push('runtime');
-        return { updated: false, skipped: true };
-      },
-      installContextDbSkills: async () => {},
-      installRexClientProjections: async () => {
-        calls.push('projections');
-      },
-    },
-  });
-
-  assert.deepEqual(calls, ['runtime', 'projections'],
-    '源侧要到运行时替换之后才是新的；先重生就是把旧技能再拷一遍');
-});
-
 test('the regeneration is told which project, never the install root by accident', async () => {
   const seen = [];
   await runUpdate({
     components: ['skills'],
-    skipSelfUpdate: true,
     skipDoctor: true,
   }, {
     rootDir: '/tmp/aios-install',

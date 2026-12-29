@@ -1,7 +1,3 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-
 import {
   createDefaultUpdateOptions,
   hasComponent,
@@ -21,7 +17,6 @@ import { updateNativeEnhancements } from '../../../tooling/components/native.mjs
 import { doctorContextDbShell, installContextDbShell, installPrivacyGuard } from '../../../tooling/components/shell.mjs';
 import { doctorContextDbSkills, installContextDbSkills } from '../../../tooling/components/skills/skills.mjs';
 import { installRexClientProjections } from '../../../clients/rex-harness/client-projection.mjs';
-import { updateHarnessRuntime } from './self-update.mjs';
 import { resolveNewestStableRelease } from '../release/release-lookup.mjs';
 import { prepareRexWorkflowSurface } from '../../workflows/surface/rex-workflow-surface-lifecycle.mjs';
 import { checkForUpdate, renderUpdateNotice } from './update-notice.mjs';
@@ -50,73 +45,6 @@ async function runUpdateCheck({ rootDir, io, rawOptions }) {
   return { checkOnly: true, notice, exitCode: 0 };
 }
 
-/**
- * After a successful runtime replace, re-run update in a fresh Node process so
- * ESM module cache cannot keep pre-update compose/partials (e.g. retired
- * superpowers.md) while the on-disk install already deleted them.
- */
-export function buildPostSelfUpdateArgv(rawOptions = {}) {
-  const { options } = planUpdate({ ...rawOptions, selfUpdate: false });
-  const args = [
-    'update',
-    '--skip-self-update',
-    '--components', options.components.join(','),
-    '--mode', options.wrapMode,
-    '--client', options.client,
-    '--scope', options.scope,
-    '--install-mode', options.installMode,
-    '--token-profile', options.tokenProfile,
-  ];
-  if (options.rexProjectionMode !== 'auto') args.push('--rex-projection-mode', options.rexProjectionMode);
-  if (options.adoptLegacySuperpowers) args.push('--adopt-legacy-superpowers');
-  if (options.skills.length > 0) args.push('--skills', options.skills.join(','));
-  if (options.applyClientCostSettings) args.push('--apply-client-cost-settings');
-  if (options.withPlaywrightInstall) args.push('--with-playwright-install');
-  if (options.skipDoctor) args.push('--skip-doctor');
-  if (options.yes) args.push('--yes');
-  return args;
-}
-
-export function reexecUpdateAfterRuntimeReplace({
-  rootDir,
-  rawOptions = {},
-  io = console,
-  spawnImpl = spawnSync,
-  execPath = process.execPath,
-} = {}) {
-  const entry = path.join(path.resolve(rootDir), 'scripts', 'aios.mjs');
-  if (!existsSync(entry)) {
-    throw new Error(
-      `post-self-update re-exec entry missing after runtime replace: ${entry}. `
-      + 'The installer likely failed to replace the install tree (locked files, '
-      + 'or the working directory was inside the install tree on Windows). '
-      + 'Close other aios/node processes and re-run the installer manually.'
-    );
-  }
-  const args = buildPostSelfUpdateArgv(rawOptions);
-  io.log('[info] runtime files replaced; continuing update in a fresh process to reload modules');
-  io.log(`[info] ${execPath} ${entry} ${args.join(' ')}`);
-  const result = spawnImpl(execPath, [entry, ...args], {
-    windowsHide: true,
-    cwd: process.cwd(),
-    env: process.env,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  if (result.stdout) io.log(String(result.stdout).trimEnd());
-  if (result.stderr) {
-    if (typeof io.error === 'function') io.error(String(result.stderr).trimEnd());
-    else io.log(String(result.stderr).trimEnd());
-  }
-  if ((result.status ?? 1) !== 0) {
-    throw new Error(
-      result.error?.message
-        || `post-self-update component update failed with exit ${result.status ?? 1}`
-    );
-  }
-  return { reexec: true, exitCode: 0, args };
-}
-
 function isMissingBrowserMcpRuntimeError(error) {
   const message = error instanceof Error ? error.message : String(error || '');
   return message.includes('repository-local browser MCP is unavailable')
@@ -136,7 +64,6 @@ function logBrowserMcpRuntimeWarning(io, error) {
 export function normalizeUpdateOptions(rawOptions = {}) {
   const defaults = createDefaultUpdateOptions();
   return {
-    selfUpdate: Boolean(rawOptions.selfUpdate ?? defaults.selfUpdate),
     check: Boolean(rawOptions.check ?? defaults.check),
     components: normalizeComponents(rawOptions.components, defaults.components),
     wrapMode: normalizeWrapMode(rawOptions.wrapMode ?? defaults.wrapMode),
@@ -168,7 +95,6 @@ export function planUpdate(rawOptions = {}) {
   ];
   if (options.rexProjectionMode !== 'auto') args.push('--rex-projection-mode', options.rexProjectionMode);
   if (options.adoptLegacySuperpowers) args.push('--adopt-legacy-superpowers');
-  if (options.selfUpdate) args.push('--self-update');
   if (options.skills.length > 0) args.push('--skills', options.skills.join(','));
   if (options.applyClientCostSettings) args.push('--apply-client-cost-settings');
   if (options.withPlaywrightInstall) args.push('--with-playwright-install');
@@ -208,7 +134,6 @@ export async function runUpdate(rawOptions = {}, { rootDir, projectRoot = rootDi
   const rexSkillsInstaller = deps.installRexClientProjections ?? installRexClientProjections;
   const nativeUpdater = deps.updateNativeEnhancements ?? updateNativeEnhancements;
   const agentsInstaller = deps.installOrchestratorAgents ?? installOrchestratorAgents;
-  const runtimeUpdater = deps.updateHarnessRuntime ?? updateHarnessRuntime;
 
   // 中文注释：更新前先保证规划内核存在，避免更新完成后才在 workflow import 阶段失败。
   {
@@ -225,22 +150,6 @@ export async function runUpdate(rawOptions = {}, { rootDir, projectRoot = rootDi
     }
   }
 
-  if (options.selfUpdate) {
-    const runtimeResult = await runtimeUpdater({ rootDir, io });
-    // When the install tree was replaced, continue in a child process so native
-    // emitters re-read the new compose plan / partials from disk.
-    if (runtimeResult?.updated === true && runtimeResult?.skipped !== true) {
-      const reexec = deps.reexecUpdateAfterRuntimeReplace ?? reexecUpdateAfterRuntimeReplace;
-      return reexec({
-        rootDir,
-        projectRoot,
-        rawOptions,
-        io,
-        spawnImpl: deps.spawnImpl,
-        execPath: deps.execPath,
-      });
-    }
-  }
 
   io.log(`Update components: ${options.components.join(',')}`);
 

@@ -59,7 +59,9 @@ test('release workflow builds and explicitly assembles the approved four-target 
   const assembleIndex = steps.findIndex(step => String(step.run || '').includes('scripts/assemble-native-release.mjs'));
   const releaseIndex = steps.findIndex(step => String(step.run || '').includes('gh release create'));
   assert.ok(assembleIndex >= 0 && releaseIndex > assembleIndex, 'native assembly must precede the stable Release creation');
-  assert.equal(steps.findIndex(step => String(step.run || '').includes('scripts/package-release.sh')), -1, 'stable release must not publish source archives or script installers');
+  const workflowText = fs.readFileSync(path.resolve('.github/workflows/release.yml'), 'utf8');
+  assert.doesNotMatch(workflowText, /aios-install\.(?:sh|ps1)|aios\.(?:tar\.gz|zip)|scripts\/package-release\.(?:sh|ps1)/u,
+    'stable release must not publish retired script or archive assets');
   const assembleRun = String(steps[assembleIndex].run || '');
   for (const key of releaseTargets) assert.ok(assembleRun.includes('--target ' + key), 'missing explicit target ' + key);
   assert.ok(steps.some(step => String(step.uses || '').includes('actions/download-artifact')));

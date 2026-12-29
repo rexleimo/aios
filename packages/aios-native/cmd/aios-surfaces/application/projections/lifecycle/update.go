@@ -7,7 +7,8 @@ import (
 )
 
 // Update reapplies selected components without consulting or rewriting setup's
-// progress ledger. Runtime replacement/reexec belongs to distribution.
+// progress ledger. Native package installation is owned by the desktop
+// distribution workflow, while this service only updates project components.
 func (s Service) Update(ctx context.Context, raw Options) (Plan, error) {
 	if strings.TrimSpace(raw.RexProjectionMode) == "" {
 		raw.RexProjectionMode = "auto"

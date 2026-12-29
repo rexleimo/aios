@@ -187,7 +187,6 @@
       "scripts/tests/foundation/lifecycle-ops/competitor-iteration.test.mjs",
       "scripts/tests/foundation/lifecycle-ops/death-notice.test.mjs",
       "scripts/tests/foundation/lifecycle-ops/install-state.test.mjs",
-      "scripts/tests/foundation/lifecycle-ops/self-update-lifecycle.test.mjs",
       "scripts/tests/foundation/lifecycle-ops/update-notice.test.mjs",
       "scripts/tests/foundation/native/codex-config.test.mjs",
       "scripts/tests/foundation/native/native-agent-guidance.test.mjs",
@@ -224,10 +223,7 @@
       "scripts/tests/foundation/release/motion-material-discoverability.test.mjs",
       "scripts/tests/foundation/release/native-distribution.test.mjs",
       "scripts/tests/foundation/release/release-contents.test.mjs",
-      "scripts/tests/foundation/release/metadata/release-download.test.mjs",
       "scripts/tests/foundation/release/metadata/release-lookup.test.mjs",
-      "scripts/tests/foundation/release/release-pipeline.test.mjs",
-      "scripts/tests/foundation/release/consent/installer-consent.test.mjs",
       "scripts/tests/foundation/release/release-submodule-gate.test.mjs",
       "scripts/tests/foundation/site-content/pages-workflow.test.mjs",
       "scripts/tests/foundation/site-content/readme-funnel.test.mjs",
@@ -399,7 +395,6 @@
       "scripts/tests/tooling/shell/data/workspace-registry.test.mjs",
       "scripts/tests/tooling/shell/data/workspaces.test.mjs",
       "scripts/tests/tooling/shell/desktop/consent/client-install-preview.test.mjs",
-      "scripts/tests/tooling/shell/desktop/consent/runtime-install-consent.test.mjs",
       "scripts/tests/tooling/shell/desktop/shell-actions.test.mjs",
       "scripts/tests/tooling/shell/desktop/shell-trust.test.mjs",
       "scripts/tests/tooling/shell/groups/routing-groups-browser.test.mjs",
@@ -436,8 +431,7 @@
       "scripts/tests/tooling/workspace/handoff.test.mjs",
       "scripts/tests/tooling/workspace/pack-manifest.test.mjs",
       "scripts/tests/tooling/workspace/workspace-integration.test.mjs",
-      "scripts/tests/tooling/workspace/workspace.test.mjs",
-      "scripts/tests/foundation/release/fixtures/installer-s7/restore.test.mjs"
+      "scripts/tests/tooling/workspace/workspace.test.mjs"
     ]
   },
   "browser": {

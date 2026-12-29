@@ -88,11 +88,11 @@ export function validateOptions(opts) {
   ]);
 
   if (!validAgents.has(opts.agent)) {
-    throw new Error(`--agent must be one of: ${[...validAgents].join(', ')} (if you expect a newer client like pi-coding-agent, the AIOS runtime is stale — run: aios update --self-update)`);
+    throw new Error(`--agent must be one of: ${[...validAgents].join(', ')} (if you expect a newer client like pi-coding-agent, the AIOS runtime is stale — install the latest Desktop Console package)`);
   }
 
   if (!validCommands.has(opts.command)) {
-    throw new Error(`--command must be one of: ${[...validCommands].join(', ')} (if you expect a newer command like pi, the AIOS runtime is stale — run: aios update --self-update)`);
+    throw new Error(`--command must be one of: ${[...validCommands].join(', ')} (if you expect a newer command like pi, the AIOS runtime is stale — install the latest Desktop Console package)`);
   }
 
   if (CLIENT_DEFINITIONS[opts.command]) {

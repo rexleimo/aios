@@ -6,8 +6,6 @@ param(
   [string]$Client = 'all',
   [switch]$WithPlaywrightInstall,
   [switch]$SkipDoctor,
-  [switch]$SelfUpdate,
-  [switch]$SkipSelfUpdate,
   [switch]$Help,
   [Parameter(ValueFromRemainingArguments = $true)]
   [string[]]$ExtraArgs
@@ -24,8 +22,6 @@ if ($Help) {
   $forward += @('--components', $Components, '--mode', $Mode, '--client', $Client)
   if ($WithPlaywrightInstall) { $forward += '--with-playwright-install' }
   if ($SkipDoctor) { $forward += '--skip-doctor' }
-  if ($SelfUpdate) { $forward += '--self-update' }
-  if ($SkipSelfUpdate) { $forward += '--skip-self-update' }
   if ($ExtraArgs) { $forward += $ExtraArgs }
 }
 

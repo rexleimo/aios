@@ -107,7 +107,7 @@ export function readSharedMarkdownParts(rootDir) {
 }
 
 // 读取一组共享 native partials，按给定顺序返回非空段落，供能力感知渲染器选取。
-// Missing partials are skipped (not thrown): self-update can replace the install
+// Missing partials are skipped (not thrown): native packaging may omit optional projections.
 // tree mid-process while an older in-memory SHARED_SECTION_PLAN still names a
 // retired file such as superpowers.md.
 export function readNativePartials(rootDir, fileNames = []) {

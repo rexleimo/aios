@@ -6,24 +6,6 @@ import path from 'node:path';
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const targetKeys = ['darwin-arm64', 'linux-x64', 'win32-x64'];
 
-export function inspectOrExtractZip(filename, destination) {
-  const options = { encoding: 'utf8', windowsHide: true, timeout: 10000 };
-  const result = spawnSync('unzip', destination ? ['-q', filename, '-d', destination] : ['-Z', '-l', filename], options);
-  if (result.error?.code !== 'ENOENT') return result;
-  const script = `import os,stat,sys,zipfile
-with zipfile.ZipFile(sys.argv[1]) as archive:
- if len(sys.argv)>2:
-  archive.extractall(sys.argv[2])
-  for entry in archive.infolist():
-   mode=(entry.external_attr>>16)&0o777
-   if mode: os.chmod(os.path.join(sys.argv[2],entry.filename),mode)
- else:
-  for entry in archive.infolist(): print(stat.filemode(entry.external_attr>>16),entry.filename)
-`;
-  const fallback = spawnSync('python3', ['-c', script, filename, ...(destination ? [destination] : [])], options);
-  return { ...fallback, tool: 'Python stdlib zipfile (unzip absent: ENOENT)' };
-}
-
 export function writeFile(root, relative, value, options) {
   const filename = path.join(root, relative);
   fs.mkdirSync(path.dirname(filename), { recursive: true });
@@ -65,23 +47,6 @@ export function declareFixtureDistribution(root, targets) {
     schemaVersion: 1, runtime: 'aios-native', requiredTargets: targets.map(target => target.key),
     targets: Object.fromEntries(targets.map(target => [target.key, { platform: target.platform, arch: target.arch, capabilitiesSha256: sha256(fs.readFileSync(target.capabilityPath)) }])),
   }));
-}
-
-/** Inject a CRC-only mutation into a fixture copy of the writer, after real Git archive. */
-export function corruptArchiveWriter(source) {
-  const needle = "    git(['archive', '--format=' + format, '--output=' + pending, tree]);";
-  if (!source.includes(needle)) throw new Error('CRC fixture writer preimage mismatch');
-  const injection = `
-    if (format === 'zip') {
-      const bytes = fs.readFileSync(pending);
-      let offset = bytes.length - 22;
-      while (offset >= Math.max(0, bytes.length - 65557) && bytes.readUInt32LE(offset) !== 0x02014b50) offset--;
-      if (offset < 0) throw new Error('CRC fixture: no ZIP central directory');
-      bytes[offset + 16] ^= 1;
-      fs.writeFileSync(pending, bytes);
-    }`;
-  const modified = source.replace(needle, needle + injection);
-  return { content: modified, sha256: sha256(Buffer.from(modified)) };
 }
 
 export function copyReleaseOwner(root) {

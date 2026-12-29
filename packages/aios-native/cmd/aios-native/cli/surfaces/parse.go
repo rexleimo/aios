@@ -12,7 +12,7 @@ type parsed struct {
 	command, project                                               string
 	options                                                        l.Options
 	doctor                                                         d.Options
-	json, help, check, selfUpdate, skipSelfUpdate                  bool
+	json, help, check                                              bool
 	initAgent                                                      string
 	initAll, yesCompressionTools, yesHeadroomMCP, piCompatSelfHeal bool
 }
@@ -72,7 +72,7 @@ func parse(command string, args []string) (parsed, error) {
 			}
 			continue
 		}
-		allowed := member(name, "--dry-run", "--json") || lifecycle && member(name, "--yes", "--retry", "--force", "--adopt-legacy-superpowers", "--apply-client-cost-settings", "--skip-playwright-install", "--with-playwright-install") || command == "update" && member(name, "--self-update", "--skip-self-update", "--check", "--skip-doctor") || command == "doctor" && member(name, "--strict", "--native", "--verbose", "--fix", "--global-security") || command == "init" && member(name, "--all", "--yes", "--adopt-legacy-superpowers", "--yes-compression-tools", "--yes-headroom-mcp", "--pi-compat-self-heal")
+		allowed := member(name, "--dry-run", "--json") || lifecycle && member(name, "--yes", "--retry", "--force", "--adopt-legacy-superpowers", "--apply-client-cost-settings", "--skip-playwright-install", "--with-playwright-install") || command == "update" && member(name, "--check", "--skip-doctor") || command == "doctor" && member(name, "--strict", "--native", "--verbose", "--fix", "--global-security") || command == "init" && member(name, "--all", "--yes", "--adopt-legacy-superpowers", "--yes-compression-tools", "--yes-headroom-mcp", "--pi-compat-self-heal")
 		if !allowed {
 			if !strings.HasPrefix(name, "-") && (command == "uninstall" || command == "doctor") {
 				continue
@@ -128,10 +128,6 @@ func parse(command string, args []string) (parsed, error) {
 			p.doctor.GlobalSecurity = true
 		case "--check":
 			p.check = true
-		case "--self-update":
-			p.selfUpdate = true
-		case "--skip-self-update":
-			p.skipSelfUpdate = true
 		}
 	}
 	return p, nil

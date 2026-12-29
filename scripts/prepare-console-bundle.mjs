@@ -24,8 +24,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_REL = path.join('runtime');
 const UI_REL = path.join('apps', 'shell', 'ui');
 
-// Mirror of the runtime release tree (scripts/package-release.sh release_paths) plus the
-// additions a self-contained desktop needs: built UI, Node and native artifacts.
+// Stage the self-contained desktop runtime with the built UI, Node and native artifacts.
 const TREE = [
   'AGENTS.md', 'CHANGELOG.md', 'VERSION', '.nvmrc', '.node-version', '.npmrc',
   'MOTION.md', 'DESIGN.md',

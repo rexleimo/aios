@@ -55,14 +55,6 @@ export function applyComponentOption({ command, options, defaults, rest, index, 
     case '--skip-doctor':
       options.skipDoctor = true;
       return 0;
-    case '--self-update':
-      if (command !== 'update') return null;
-      options.selfUpdate = true;
-      return 0;
-    case '--skip-self-update':
-      if (command !== 'update') return null;
-      options.selfUpdate = false;
-      return 0;
     default:
       return null;
   }

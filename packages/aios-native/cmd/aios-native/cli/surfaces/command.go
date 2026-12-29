@@ -30,7 +30,6 @@ type Config struct {
 	Input                    io.ReadCloser
 	Lifecycle                *l.Service
 	Doctor                   *d.Service
-	Update                   UpdatePort
 	Owners                   *producer.Config
 	Initializer              l.InitPort
 	Initialization           *initialization.Config

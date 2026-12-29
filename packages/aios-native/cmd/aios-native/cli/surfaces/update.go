@@ -3,7 +3,6 @@ package surfaces
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,15 +11,10 @@ import (
 	"strings"
 	"time"
 
-	updateproducer "github.com/rexleimo/aios/packages/aios-native/cmd/aios-native/cli/surfaces/producers/update"
 	d "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/distribution"
 	l "github.com/rexleimo/aios/packages/aios-native/cmd/aios-surfaces/application/projections/lifecycle"
 )
 
-type UpdatePort interface {
-	Check(context.Context, string) (d.UpdatePlan, error)
-	Apply(context.Context, string, l.Options) error
-}
 type releaseReader struct{ client *http.Client }
 
 func (r releaseReader) List(ctx context.Context, repo string) ([]d.Release, error) {
@@ -51,6 +45,7 @@ func (r releaseReader) List(ctx context.Context, repo string) ([]d.Release, erro
 	}
 	return out, nil
 }
+
 func runUpdate(ctx context.Context, p parsed, c Config, service l.Service, install string) error {
 	options, err := l.Normalize(p.options, false)
 	if err != nil {
@@ -62,31 +57,20 @@ func runUpdate(ctx context.Context, p parsed, c Config, service l.Service, insta
 			return e
 		}
 		plan.Command = "update"
-		if p.selfUpdate && !p.skipSelfUpdate {
-			plan.Preview += " --self-update"
-		}
 		if p.json {
 			return json.NewEncoder(c.Output).Encode(plan)
 		}
-		_, err = fmt.Fprintf(c.Output, "[preview] update components: %s; self-update=%t; no changes applied\n", strings.Join(options.Components, ","), p.selfUpdate && !p.skipSelfUpdate)
+		_, err = fmt.Fprintf(c.Output, "[preview] update components: %s; no changes applied\n", strings.Join(options.Components, ","))
 		return err
 	}
-	if c.Update == nil {
-		c.Update = updateproducer.New(updateproducer.Config{ProjectRoot: service.ProjectRoot, Output: c.Output, Error: c.Error, RelocateCWD: true})
-	}
 	if p.check {
-		var plan d.UpdatePlan
-		if c.Update != nil {
-			plan, err = c.Update.Check(ctx, install)
-		} else {
-			raw, e := os.ReadFile(filepath.Join(install, "VERSION"))
-			if e != nil {
-				return e
-			}
-			plan, err = d.CheckUpdate(ctx, releaseReader{client: &http.Client{Timeout: 15 * time.Second}}, "rexleimo/aios", strings.TrimSpace(string(raw)))
+		raw, e := os.ReadFile(filepath.Join(install, "VERSION"))
+		if e != nil {
+			return e
 		}
-		if err != nil {
-			return err
+		plan, checkErr := d.CheckUpdate(ctx, releaseReader{client: &http.Client{Timeout: 15 * time.Second}}, "rexleimo/aios", strings.TrimSpace(string(raw)))
+		if checkErr != nil {
+			return checkErr
 		}
 		if p.json {
 			return json.NewEncoder(c.Output).Encode(plan)
@@ -95,29 +79,6 @@ func runUpdate(ctx context.Context, p parsed, c Config, service l.Service, insta
 			_, err = fmt.Fprintf(c.Output, "[info] update available: %s -> %s\n", plan.Current, plan.Release.Version)
 		} else {
 			_, err = fmt.Fprintf(c.Output, "[info] installed %s is not older than newest stable release %s\n", plan.Current, plan.Release.Version)
-		}
-		return err
-	}
-	if p.selfUpdate && !p.skipSelfUpdate {
-		if c.Update == nil {
-			return fmt.Errorf("native self-update composition unavailable: authenticated staging and post-install component owners must be bound before replacement")
-		}
-		if service.Workflow == nil {
-			return fmt.Errorf("native workflow preparation port unavailable")
-		}
-		if err = service.Workflow.Prepare(ctx, options.AdoptLegacySuperpowers); err != nil {
-			return err
-		}
-		err = c.Update.Apply(ctx, install, options)
-		var recovery *d.ReplacementError
-		if p.json && errors.As(err, &recovery) {
-			writeErr := json.NewEncoder(c.Output).Encode(struct {
-				Command  string    `json:"command"`
-				OK       bool      `json:"ok"`
-				Recovery d.Outcome `json:"recovery"`
-				Error    string    `json:"error"`
-			}{Command: "update", Recovery: recovery.Outcome, Error: recovery.Cause.Error()})
-			return errors.Join(err, writeErr)
 		}
 		return err
 	}

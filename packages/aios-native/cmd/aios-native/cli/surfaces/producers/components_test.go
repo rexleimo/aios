@@ -75,7 +75,7 @@ func TestPublicOriginalPreviewsNeedNoUnboundOwners(t *testing.T) {
 	for _, request := range []struct {
 		command string
 		args    []string
-	}{{"setup", []string{"--dry-run", "--client", "all", "--yes"}}, {"init", []string{"--all", "--dry-run"}}, {"uninstall", []string{"--components", "skills", "--client", "codex"}}, {"update", []string{"--dry-run", "--self-update"}}} {
+	}{{"setup", []string{"--dry-run", "--client", "all", "--yes"}}, {"init", []string{"--all", "--dry-run"}}, {"uninstall", []string{"--components", "skills", "--client", "codex"}}, {"update", []string{"--dry-run"}}} {
 		var out bytes.Buffer
 		service := l.Service{Components: p.New(p.Config{ProjectRoot: root}), Reader: progress.State{}, Writer: progress.State{}}
 		if err = cli.Run(ctx, request.command, request.args, cli.Config{ProjectRoot: root, InstallRoot: root, Output: &out, Lifecycle: &service}); err != nil {

@@ -137,28 +137,6 @@ describe('REQUIRED: py/py3 — Cross-Platform Safety', () => {
     assert.doesNotMatch(content, /\b(?:resolvePython|python3?|credentials\.py|spawnSync)\b|shell:\s*true/u, 'no Python/backend fallback or shell argument interpretation');
   });
 
-  it('self-update.mjs uses USERPROFILE fallback', () => {
-    const content = fs.readFileSync(path.join(rootDir, 'scripts', 'lib', 'execution', 'lifecycle', 'setup', 'self-update.mjs'), 'utf8');
-    assert.ok(content.includes('USERPROFILE'), 'should reference USERPROFILE');
-  });
-
-  it('self-update.mjs enables TLS 1.2 before Windows release installer request', () => {
-    const content = fs.readFileSync(path.join(rootDir, 'scripts', 'lib', 'execution', 'lifecycle', 'setup', 'self-update.mjs'), 'utf8');
-    // The installer command (preferred local path, remote `irm` fetch as
-    // fallback) is composed into one PowerShell script. The security contract
-    // is that the TLS assignment is the FIRST statement of that script, so it
-    // holds for both installer paths. Raw-text ordering cannot express this:
-    // the `irm` URL is defined earlier as the fallback branch of installerCmd.
-    assert.match(
-      content,
-      /const script = \[\s*'\[Net\.ServicePointManager\]::SecurityProtocol = \[Net\.SecurityProtocolType\]::Tls12'/u,
-      'the generated PowerShell script must set TLS 1.2 as its first statement',
-    );
-    assert.ok(
-      /irm "\$\{installerAssetBase\}\/aios-install\.ps1"/.test(content),
-      'should keep the remote installer fetch as fallback',
-    );
-  });
 
   it('dispatch opens the GUI for the retired TUI alias', () => {
     const content = fs.readFileSync(path.join(rootDir, 'scripts', 'lib', 'tooling', 'cli', 'dispatch', 'helpers.mjs'), 'utf8');

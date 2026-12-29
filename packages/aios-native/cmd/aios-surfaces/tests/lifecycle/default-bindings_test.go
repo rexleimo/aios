@@ -54,7 +54,7 @@ func TestDefaultSetupInstallsActualSkillsBeforeMissingRexAndKeepsProgressUncommi
 
 func TestDefaultUpdateInstallsActualSkillsWithoutInjectedLifecycle(t *testing.T) {
 	c, _, target := defaultSkillFixture(t)
-	err := cli.Run(context.Background(), "update", []string{"--components", "skills", "--client", "codex", "--scope", "project", "--skip-self-update", "--skip-doctor"}, c)
+	err := cli.Run(context.Background(), "update", []string{"--components", "skills", "--client", "codex", "--scope", "project", "--skip-doctor"}, c)
 	if err == nil || !strings.Contains(err.Error(), "canonical Rex client projection owner unavailable") {
 		t.Fatalf("unexpected error %v", err)
 	}
