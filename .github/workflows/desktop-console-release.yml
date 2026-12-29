@@ -170,6 +170,10 @@ jobs:
           Name: "{autoprograms}\AIOS Desktop Console"; Filename: "{app}\aios-console.exe"
           Name: "{autodesktop}\AIOS Desktop Console"; Filename: "{app}\aios-console.exe"
           "@ | Set-Content -LiteralPath $iss -Encoding UTF8
+          $runtime = Join-Path $root 'runtime'
+          Write-Host "Console package root: $root"
+          Write-Host "Runtime exists: $(Test-Path -LiteralPath $runtime)"
+          Get-ChildItem -LiteralPath $root -Recurse -File | Select-Object -First 20 -ExpandProperty FullName
           $iscc = Join-Path ($env:ProgramFiles + ' (x86)') 'Inno Setup 6\ISCC.exe'
           & $iscc $iss
 
