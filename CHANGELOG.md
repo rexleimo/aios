@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [10.5.6] - 2026-12-29
+
+- Make the desktop GUI mandatory in Bash and PowerShell installers so a release cannot silently become CLI-only.
+- Keep client projections, MCP, Shell runtime, and privacy guard behind the user's preview and confirmation flow.
+- Build the shipped desktop GUI in the release workflow and fix the client-install preview route's TypeScript inference.
+
 ## [10.5.5] - 2026-12-29
 
 - Moved macOS native runtime and browser quality checks into an independent advisory workflow.
