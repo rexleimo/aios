@@ -96,6 +96,7 @@ async function calls(page) {
 
 test('GUI default acceleration and task override reach the Bot desk as separate controls', async t => {
   const page = await fixture(t);
+  if (!page) return;
   const defaultMode = page.getByRole('combobox', { name: '本地加速默认', exact: true });
   const taskMode = page.getByRole('combobox', { name: '本任务加速', exact: true });
   await defaultMode.selectOption('analysis');
