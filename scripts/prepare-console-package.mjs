@@ -53,7 +53,9 @@ export function stageConsolePackage({ root = ROOT, node = process.execPath, targ
   return { destination, manifest };
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
+const modulePath = path.resolve(fileURLToPath(import.meta.url));
+if (invokedPath && invokedPath === modulePath) {
   try {
     const result = stageConsolePackage(parseArgs(process.argv.slice(2)));
     process.stdout.write('[console-package] staged ' + result.manifest.target + ' -> ' + result.destination + '\n');
