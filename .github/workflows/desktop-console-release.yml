@@ -87,7 +87,10 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'aios-console\runtime'
+          Write-Host "Staging Console runtime to: $output"
           node scripts/prepare-console-package.mjs --target "${{ matrix.target }}" --output $output
+          Write-Host "Staged runtime exists: $(Test-Path -LiteralPath $output)"
+          Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Recurse -File | Where-Object { $_.FullName -match 'aios-console' } | Select-Object -First 20 -ExpandProperty FullName
 
       - name: Build native Console launcher
         shell: bash
