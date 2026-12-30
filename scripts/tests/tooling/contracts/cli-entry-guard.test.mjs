@@ -84,6 +84,17 @@ test('the packaged Console entrypoints use the realpath entry helper', () => {
   }
 });
 
+test('the macOS Console launcher routes to its bundled WebView when present', () => {
+  assert.match(
+    fs.readFileSync(path.join(ROOT, 'scripts/aios-console.mjs'), 'utf8'),
+    /AIOS_CONSOLE_WEBVIEW_BIN/u,
+  );
+  assert.match(
+    fs.readFileSync(path.join(ROOT, 'packages/aios-native/cmd/aios-console-launcher/main.go'), 'utf8'),
+    /AIOS_CONSOLE_WEBVIEW_BIN/u,
+  );
+});
+
 test('the CLI really executes through every path form used to invoke it', () => {
   /* 中文注释：直接在子进程里验——相对、Windows 绝对、正斜杠绝对三种 argv 形态都必须真的
    * 跑进 main()。"入口通不通"的客观事实是有没有 usage 输出，读源码判断不了 realpath 差异。 */

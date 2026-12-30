@@ -9,7 +9,7 @@
 //   3. a Node runtime and the verified pure-Go native runtime
 //
 // The caller chooses the package destination. The staged tree is consumed by the
-// browser Console launcher. `npm run ui:setup` / `ui:build` are reused as the owners of the UI build —
+// native Console launcher. `npm run ui:setup` / `ui:build` are reused as the owners of the UI build —
 // this script stages, it does not reimplement the build.
 //
 // Usage: node scripts/prepare-console-bundle.mjs [--root <dir>] [--node <path>] [--target <platform>-<arch>] [--platform <platform>] [--arch <arch>] [--json]
@@ -159,8 +159,8 @@ export function stageTree(root, dest, { fsImpl = fs, target, platform, arch } = 
   return files;
 }
 
-/** Copy the freshly built Console output (.next + its node_modules) into the tree. */
-export function stageBuiltUi(root, dest, { fsImpl = fs } = {}) {
+/** Copy only the production UI output and dependencies into the staged tree. */
+export function stageBuiltUi(root, dest, { fsImpl = fs, spawnImpl = spawnSync } = {}) {
   const sourceUi = path.join(root, UI_REL);
   const targetUi = path.join(dest, UI_REL);
   const buildId = path.join(sourceUi, '.next', 'BUILD_ID');
@@ -171,8 +171,37 @@ export function stageBuiltUi(root, dest, { fsImpl = fs } = {}) {
   if (!fsImpl.existsSync(nextBin)) {
     throw new Error(`[bundle] UI dependencies missing: ${nextBin}; run ui:setup first`);
   }
-  fsImpl.cpSync(path.join(sourceUi, '.next'), path.join(targetUi, '.next'), { recursive: true, force: true });
-  fsImpl.cpSync(path.join(sourceUi, 'node_modules'), path.join(targetUi, 'node_modules'), { recursive: true, force: true });
+  fsImpl.cpSync(path.join(sourceUi, '.next'), path.join(targetUi, '.next'), {
+    recursive: true,
+    force: true,
+    filter: (entry) => path.basename(entry) !== 'cache',
+  });
+  const standaloneServer = path.join(targetUi, '.next', 'standalone', 'server.js');
+  if (fsImpl.existsSync(standaloneServer)) {
+    const standaloneRoot = path.dirname(standaloneServer);
+    fsImpl.mkdirSync(path.join(standaloneRoot, '.next'), { recursive: true });
+    fsImpl.cpSync(path.join(targetUi, '.next', 'static'), path.join(standaloneRoot, '.next', 'static'), {
+      recursive: true,
+      force: true,
+    });
+    const publicDir = path.join(targetUi, 'public');
+    if (fsImpl.existsSync(publicDir)) {
+      fsImpl.cpSync(publicDir, path.join(standaloneRoot, 'public'), { recursive: true, force: true });
+    }
+    fsImpl.rmSync(path.join(targetUi, 'node_modules'), { recursive: true, force: true });
+  } else {
+    fsImpl.rmSync(path.join(targetUi, 'node_modules'), { recursive: true, force: true });
+    const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const result = spawnImpl(command, ['ci', '--omit=dev', '--no-audit', '--no-fund'], {
+      cwd: targetUi,
+      encoding: 'utf8',
+      windowsHide: true,
+      shell: process.platform === 'win32',
+    });
+    if (result.status !== 0) {
+      throw new Error(`[bundle] ${command} ci (UI production dependencies) failed (${result.status}): ${result.stderr || result.stdout}`);
+    }
+  }
   return path.relative(dest, path.join(targetUi, '.next', 'BUILD_ID'));
 }
 

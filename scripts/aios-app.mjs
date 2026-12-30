@@ -1,7 +1,6 @@
 // Open the AIOS Desktop Console through the local web runtime.
 //
-// The Console is a local Next service shown in the system browser. This entrypoint
-// deliberately has no native window shell and no platform-specific GUI runtime.
+// The Console is a local Next service shown in the bundled native WebView on macOS.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

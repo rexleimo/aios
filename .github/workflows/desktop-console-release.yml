@@ -105,6 +105,11 @@ jobs:
           if [[ "$GOOS" == "windows" ]]; then name="$name.exe"; fi
           cd packages/aios-native
           go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/aios-console/bin/$name" ./cmd/aios-console-launcher
+          if [[ "$GOOS" == "darwin" ]]; then
+            swiftc -O -framework Cocoa -framework WebKit \
+              macos/AIOSWebView.swift \
+              -o "$RUNNER_TEMP/aios-console/bin/AIOSWebView"
+          fi
 
       - name: Build Linux package
         if: ${{ matrix.package == 'deb' }}
@@ -193,6 +198,7 @@ jobs:
           app="$RUNNER_TEMP/AIOS.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp "$RUNNER_TEMP/aios-console/bin/aios-console" "$app/Contents/MacOS/AIOS"
+          cp "$RUNNER_TEMP/aios-console/bin/AIOSWebView" "$app/Contents/MacOS/AIOSWebView"
           chmod +x "$app/Contents/MacOS/AIOS"
           cp -R "$RUNNER_TEMP/aios-console/runtime" "$app/Contents/Resources/runtime"
           iconSources="$RUNNER_TEMP/AIOS-icon-sources"
@@ -262,6 +268,7 @@ jobs:
           hdiutil attach -readonly -nobrowse "$dmg" -mountpoint "$mount" >/dev/null
           app="$mount/AIOS.app"
           test -f "$app/Contents/Info.plist"
+          test -x "$app/Contents/MacOS/AIOSWebView"
           test -f "$app/Contents/Resources/AIOS.icns"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist" | grep -Fxq 'AIOS'
           codesign --verify --deep --strict "$app"

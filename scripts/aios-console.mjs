@@ -21,6 +21,12 @@ function parseRoot(argv) {
 }
 
 function openBrowser(url) {
+  const webviewBin = process.env.AIOS_CONSOLE_WEBVIEW_BIN;
+  if (webviewBin) {
+    const child = spawn(webviewBin, [url], { stdio: 'inherit' });
+    child.once('exit', () => process.kill(process.pid, 'SIGTERM'));
+    return;
+  }
   if (process.platform === 'win32') {
     const child = spawn('cmd.exe', ['/c', 'start', '', url], {
       detached: true,

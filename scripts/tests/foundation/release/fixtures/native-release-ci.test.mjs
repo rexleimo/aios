@@ -81,13 +81,18 @@ test('desktop Console macOS packages carry the branded icon and a sealed app bun
   const workflowText = fs.readFileSync(workflowPath, 'utf8');
   const workflow = parseYaml(workflowText);
   const build = workflow.jobs.build;
+  const launcherStep = build.steps.find(step => step.name === 'Build native Console launcher');
   const packageStep = build.steps.find(step => step.name === 'Build macOS package');
   const verifyStep = build.steps.find(step => step.name === 'Verify macOS package contents');
+  assert.ok(launcherStep, 'native launcher step is required');
   assert.ok(packageStep, 'macOS package step is required');
   assert.ok(verifyStep, 'macOS package verification step is required');
   const packageRun = String(packageStep.run);
+  const launcherRun = String(launcherStep.run);
   const verifyRun = String(verifyStep.run);
   assert.match(packageRun, /apps\/shell\/ui\/public\/aios-mark\.png/u);
+  assert.match(packageRun, /AIOSWebView/u);
+  assert.match(launcherRun, /swiftc .*framework Cocoa .*framework WebKit/u);
   assert.match(packageRun, /tiff2icns/u);
   assert.match(packageRun, /CFBundleIconFile.*AIOS/u);
   assert.match(packageRun, /CFBundleIconName.*AIOS/u);
@@ -100,6 +105,7 @@ test('desktop Console macOS packages carry the branded icon and a sealed app bun
   assert.match(packageRun, /xcrun stapler staple/u);
   assert.match(packageRun, /xcrun stapler validate/u);
   assert.match(verifyRun, /Contents\/Resources\/AIOS\.icns/u);
+  assert.match(verifyRun, /Contents\/MacOS\/AIOSWebView/u);
   assert.match(verifyRun, /PlistBuddy.*CFBundleIconFile/u);
   assert.match(verifyRun, /codesign --verify --deep --strict/u);
   assert.match(verifyRun, /ditto/u);

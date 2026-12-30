@@ -104,9 +104,11 @@ export function resolveRepoRoot(fromUrl = import.meta.url) {
 /** 纯函数：缺依赖就说缺了什么，并给出可执行的下一条命令。 */
 export function missingUiDependencies({ rootDir, existsImpl = fs.existsSync } = {}) {
   const uiDir = path.join(rootDir, UI_REL_PATH);
+  const standaloneServer = path.join(uiDir, '.next', 'standalone', 'server.js');
   const required = [
-    path.join(uiDir, 'node_modules'),
-    path.join(uiDir, NEXT_BIN_REL_PATH),
+    ...(existsImpl(standaloneServer)
+      ? [standaloneServer]
+      : [path.join(uiDir, 'node_modules'), path.join(uiDir, NEXT_BIN_REL_PATH)]),
   ];
   return { uiDir, missing: required.filter((entry) => !existsImpl(entry)) };
 }
@@ -139,14 +141,18 @@ export function buildUiCommand({ mode = 'dev', port, uiDir, existsImpl } = {}) {
   const resolvedMode = resolveUiMode({ mode, uiDir, existsImpl });
   const chosen = resolveUiPort(port);
   const bin = path.join(uiDir, NEXT_BIN_REL_PATH);
+  const standaloneServer = path.join(uiDir, '.next', 'standalone', 'server.js');
+  const useStandalone = resolvedMode === 'start' && (existsImpl || fs.existsSync)(standaloneServer);
   const args =
     resolvedMode === 'build'
       // Next 16's Turbopack build currently exits before its CSS worker connects
       // on the supported Windows toolchain. Keep production builds deterministic
       // until that upstream path is reliable in this repository.
       ? [bin, 'build', '--webpack']
-      : [bin, resolvedMode, '-p', String(chosen), '-H', UI_BIND_HOST];
-  return { command: process.execPath, args, uiDir, port: chosen, mode: resolvedMode };
+      : useStandalone
+        ? [standaloneServer]
+        : [bin, resolvedMode, '-p', String(chosen), '-H', UI_BIND_HOST];
+  return { command: process.execPath, args, uiDir, port: chosen, mode: resolvedMode, useStandalone };
 }
 
 export function runUi({
@@ -185,11 +191,15 @@ export function runUi({
     log.write(`[ui] open ${bootstrapUiUrl(plan.port, token)}\n`);
   }
 
+  const childEnv = token ? childEnvironment({ port: plan.port, token }) : process.env;
+  const runtimeEnv = plan.useStandalone
+    ? { ...childEnv, HOSTNAME: UI_BIND_HOST, PORT: String(plan.port) }
+    : childEnv;
   const child = spawnImpl(plan.command, plan.args, {
     windowsHide: true,
     cwd: uiDir,
     stdio: 'inherit',
-    env: token ? childEnvironment({ port: plan.port, token }) : process.env,
+    env: runtimeEnv,
   });
 
   if (token && process.env.AIOS_UI_NO_WARM !== '1') {

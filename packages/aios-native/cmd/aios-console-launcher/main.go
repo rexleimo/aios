@@ -48,6 +48,12 @@ func main() {
 		"AIOS_ROOT_DIR="+root,
 		"AIOS_PROJECT_ROOT="+workingDirectory(),
 	)
+	if runtime.GOOS == "darwin" {
+		webview := filepath.Join(filepath.Dir(exe), "AIOSWebView")
+		if _, statErr := os.Stat(webview); statErr == nil {
+			cmd.Env = append(cmd.Env, "AIOS_CONSOLE_WEBVIEW_BIN="+webview)
+		}
+	}
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
