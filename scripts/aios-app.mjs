@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDirectModuleInvocation } from './lib/foundation/platform/module-entry.mjs';
 
 export function resolveRepoRoot(fromUrl = import.meta.url) {
   return path.resolve(path.dirname(fileURLToPath(fromUrl)), '..');
@@ -31,7 +32,7 @@ export function runApp({ rootDir = resolveRepoRoot(), spawnImpl = spawnSync } = 
   };
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+if (isDirectModuleInvocation(import.meta.url)) {
   const result = runApp();
   process.exitCode = result.exitCode;
 }

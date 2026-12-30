@@ -11,6 +11,7 @@ import {
   resolveUiPort,
   tokenPath,
 } from './aios-ui.mjs';
+import { isDirectModuleInvocation } from './lib/foundation/platform/module-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -92,7 +93,7 @@ async function main(argv = process.argv.slice(2)) {
   await new Promise((resolve) => server.once('exit', resolve));
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+if (isDirectModuleInvocation(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
     process.exitCode = 1;

@@ -139,12 +139,58 @@ jobs:
       - name: Build macOS package
         if: ${{ matrix.package == 'dmg' }}
         shell: bash
+        env:
+          APPLE_DEVELOPER_IDENTITY: ${{ secrets.APPLE_DEVELOPER_IDENTITY }}
+          APPLE_DEVELOPER_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 }}
+          APPLE_DEVELOPER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
         run: |
+          set -euo pipefail
+          : "${APPLE_DEVELOPER_IDENTITY:?APPLE_DEVELOPER_IDENTITY secret is required}"
+          : "${APPLE_DEVELOPER_CERTIFICATE_P12_BASE64:?APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 secret is required}"
+          : "${APPLE_DEVELOPER_CERTIFICATE_PASSWORD:?APPLE_DEVELOPER_CERTIFICATE_PASSWORD secret is required}"
+          : "${APPLE_NOTARY_KEY_ID:?APPLE_NOTARY_KEY_ID secret is required}"
+          : "${APPLE_NOTARY_ISSUER_ID:?APPLE_NOTARY_ISSUER_ID secret is required}"
+          : "${APPLE_NOTARY_KEY_P8_BASE64:?APPLE_NOTARY_KEY_P8_BASE64 secret is required}"
+          keychain="$RUNNER_TEMP/aios-signing.keychain-db"
+          keychainPassword="$(openssl rand -hex 32)"
+          certificate="$RUNNER_TEMP/aios-developer-id.p12"
+          notaryKey="$RUNNER_TEMP/AuthKey_${APPLE_NOTARY_KEY_ID}.p8"
+          printf '%s' "$APPLE_DEVELOPER_CERTIFICATE_P12_BASE64" | base64 -D > "$certificate"
+          printf '%s' "$APPLE_NOTARY_KEY_P8_BASE64" | base64 -D > "$notaryKey"
+          security create-keychain -p "$keychainPassword" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychainPassword" "$keychain"
+          security import "$certificate" -k "$keychain" \
+            -P "$APPLE_DEVELOPER_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security find-identity -v -p codesigning "$keychain" | grep -Fq "$APPLE_DEVELOPER_IDENTITY"
+          cleanupSigning() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -f "$certificate" "$notaryKey"
+          }
+          trap cleanupSigning EXIT
           app="$RUNNER_TEMP/AIOS.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp "$RUNNER_TEMP/aios-console/bin/aios-console" "$app/Contents/MacOS/AIOS"
           chmod +x "$app/Contents/MacOS/AIOS"
           cp -R "$RUNNER_TEMP/aios-console/runtime" "$app/Contents/Resources/runtime"
+          iconSources="$RUNNER_TEMP/AIOS-icon-sources"
+          mkdir -p "$iconSources"
+          for size in 16 32 128 256 512 1024; do
+            sips -s format tiff -z "$size" "$size" apps/shell/ui/public/aios-mark.png \
+              --out "$iconSources/$size.tiff" >/dev/null
+          done
+          tiffutil -cat "$iconSources/16.tiff" "$iconSources/32.tiff" \
+            "$iconSources/128.tiff" "$iconSources/256.tiff" \
+            "$iconSources/512.tiff" "$iconSources/1024.tiff" \
+            -out "$iconSources/AIOS.tiff" >/dev/null
+          tiff2icns "$iconSources/AIOS.tiff" "$app/Contents/Resources/AIOS.icns"
+          # npm installs command shims as symlinks. They are development-only
+          # payload and macOS refuses to seal bundle resources containing them.
+          find "$app/Contents/Resources/runtime" -type l -delete
           version="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
           cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -155,11 +201,72 @@ jobs:
             <key>CFBundleIdentifier</key><string>top.rexai.aios.console</string>
             <key>CFBundleExecutable</key><string>AIOS</string>
             <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleIconFile</key><string>AIOS</string>
+            <key>CFBundleIconName</key><string>AIOS</string>
             <key>CFBundleShortVersionString</key><string>$version</string>
             <key>CFBundleVersion</key><string>$version</string>
           </dict></plist>
           PLIST
-          hdiutil create -volname "AIOS Desktop Console" -srcfolder "$app" -format UDZO -ov "$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg"
+          # Seal the complete bundle with the Developer ID identity used for release.
+          codesign --force --deep --options runtime --timestamp \
+            --keychain "$keychain" --sign "$APPLE_DEVELOPER_IDENTITY" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          dmg="$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg"
+          hdiutil create -volname "AIOS Desktop Console" -srcfolder "$app" -format UDZO -ov "$dmg"
+          codesign --force --timestamp --keychain "$keychain" --sign "$APPLE_DEVELOPER_IDENTITY" "$dmg"
+          xcrun notarytool submit "$dmg" --key "$notaryKey" \
+            --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER_ID" --wait
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+
+      - name: Verify macOS package contents
+        if: ${{ matrix.package == 'dmg' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="$RUNNER_TEMP/AIOS-Console-${{ matrix.target }}.dmg"
+          test -s "$dmg"
+          imageinfo="$(hdiutil imageinfo "$dmg")"
+          grep -Fq 'Format: UDZO' <<<"$imageinfo"
+          mount="$RUNNER_TEMP/aios-console-mounted"
+          mkdir -p "$mount"
+          cleanup() { hdiutil detach "$mount" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          hdiutil attach -readonly -nobrowse "$dmg" -mountpoint "$mount" >/dev/null
+          app="$mount/AIOS.app"
+          test -f "$app/Contents/Info.plist"
+          test -f "$app/Contents/Resources/AIOS.icns"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist" | grep -Fxq 'AIOS'
+          codesign --verify --deep --strict "$app"
+          installed="$RUNNER_TEMP/AIOS-installed.app"
+          ditto "$app" "$installed"
+          project="$RUNNER_TEMP/aios-console-smoke-project"
+          mkdir -p "$project"
+          log="$RUNNER_TEMP/aios-console-smoke.log"
+          cookieJar="$RUNNER_TEMP/aios-console-smoke.cookie"
+          port=47991
+          pid=''
+          cleanup() {
+            if [[ -n "$pid" ]]; then kill "$pid" >/dev/null 2>&1 || true; fi
+            hdiutil detach "$mount" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          AIOS_PROJECT_ROOT="$project" AIOS_UI_PORT="$port" \
+            "$installed/Contents/MacOS/AIOS" >"$log" 2>&1 &
+          pid=$!
+          url=''
+          for _ in $(seq 1 120); do
+            url="$(sed -n 's/^AIOS Desktop Console: //p' "$log" | tail -1)"
+            [[ -n "$url" ]] && break
+            if ! kill -0 "$pid" >/dev/null 2>&1; then
+              cat "$log"
+              exit 1
+            fi
+            sleep 0.25
+          done
+          test -n "$url"
+          curl --fail --silent --show-error --location \
+            --cookie-jar "$cookieJar" --cookie "$cookieJar" "$url" >/dev/null
 
       - name: Build Windows installer
         if: ${{ matrix.package == 'exe' }}

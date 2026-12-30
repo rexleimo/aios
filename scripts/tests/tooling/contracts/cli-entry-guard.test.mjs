@@ -74,6 +74,16 @@ test('the swept-back tools use the realpath entry helper', () => {
   }
 });
 
+test('the packaged Console entrypoints use the realpath entry helper', () => {
+  for (const rel of ['scripts/aios-console.mjs', 'scripts/aios-app.mjs']) {
+    assert.match(
+      fs.readFileSync(path.join(ROOT, rel), 'utf8'),
+      /isDirectModuleInvocation/,
+      `${rel} must use the realpath entry guard`,
+    );
+  }
+});
+
 test('the CLI really executes through every path form used to invoke it', () => {
   /* 中文注释：直接在子进程里验——相对、Windows 绝对、正斜杠绝对三种 argv 形态都必须真的
    * 跑进 main()。"入口通不通"的客观事实是有没有 usage 输出，读源码判断不了 realpath 差异。 */

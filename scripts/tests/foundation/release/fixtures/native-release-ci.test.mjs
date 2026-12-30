@@ -76,6 +76,39 @@ test('release workflow uses supported macOS runners', () => {
   assert.ok(rows.every(row => !['macos-13', 'macos-14'].includes(row.runner)));
 });
 
+test('desktop Console macOS packages carry the branded icon and a sealed app bundle', () => {
+  const workflowPath = path.resolve('.github/workflows/desktop-console-release.yml');
+  const workflowText = fs.readFileSync(workflowPath, 'utf8');
+  const workflow = parseYaml(workflowText);
+  const build = workflow.jobs.build;
+  const packageStep = build.steps.find(step => step.name === 'Build macOS package');
+  const verifyStep = build.steps.find(step => step.name === 'Verify macOS package contents');
+  assert.ok(packageStep, 'macOS package step is required');
+  assert.ok(verifyStep, 'macOS package verification step is required');
+  const packageRun = String(packageStep.run);
+  const verifyRun = String(verifyStep.run);
+  assert.match(packageRun, /apps\/shell\/ui\/public\/aios-mark\.png/u);
+  assert.match(packageRun, /tiff2icns/u);
+  assert.match(packageRun, /CFBundleIconFile.*AIOS/u);
+  assert.match(packageRun, /CFBundleIconName.*AIOS/u);
+  assert.match(packageRun, /find .*Contents\/Resources\/runtime.*-type l -delete/u);
+  assert.match(packageRun, /APPLE_DEVELOPER_IDENTITY/u);
+  assert.match(packageRun, /codesign --force --deep --options runtime --timestamp/u);
+  assert.match(packageRun, /--sign "\$APPLE_DEVELOPER_IDENTITY"/u);
+  assert.match(packageRun, /codesign --verify --deep --strict/u);
+  assert.match(packageRun, /xcrun notarytool submit/u);
+  assert.match(packageRun, /xcrun stapler staple/u);
+  assert.match(packageRun, /xcrun stapler validate/u);
+  assert.match(verifyRun, /Contents\/Resources\/AIOS\.icns/u);
+  assert.match(verifyRun, /PlistBuddy.*CFBundleIconFile/u);
+  assert.match(verifyRun, /codesign --verify --deep --strict/u);
+  assert.match(verifyRun, /ditto/u);
+  assert.match(verifyRun, /AIOS-installed\.app/u);
+  assert.match(verifyRun, /Contents\/MacOS\/AIOS/u);
+  assert.match(verifyRun, /curl --fail/u);
+  assert.match(verifyRun, /--cookie-jar/u);
+});
+
 test('release workflow explicitly declares every native target before universal packaging', () => {
   const workflow = parseYaml(fs.readFileSync(path.resolve('.github/workflows/release.yml'), 'utf8'));
   const steps = workflow.jobs.build.steps;
