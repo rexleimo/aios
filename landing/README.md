@@ -52,7 +52,7 @@ tracked.
 - Analytics removed; `/api/latest` version feed dropped (version is hard-coded
   to the repo's `VERSION`, currently 7.2.0).
 
-### Real screenshots from the running software (latest pass)
+### Real screenshots from the running software
 
 The earlier "AIOS" images came from `docs-site/assets/home/*` (concept art) and
 `docs/reports/evidence/shell-console-2026-11/*` (stale test evidence) — neither
@@ -60,31 +60,24 @@ matches the current product. They were replaced with **live captures of the
 running AIOS Console** (`apps/shell/ui`, started via `scripts/aios-ui.mjs`),
 taken with `scripts/capture-console-live.mjs` at 1440×900:
 
-- `live-home.png` — 首页（客户端与模型、最近请求、配置默认）
-- `live-gateway-flow.png` — **模型网关**：真实的客户端 → AIOS 网关 → 模型路由图（37 请求 / 13 模型 / 21 错误）
-- `live-tools.png` — Agent 客户端接入
-- `live-resources.png` — 资源库（MCP / Skills / Subagents）
-- `live-memory.png` — 项目记忆
-- `live-activity.png` — 活动记录
+- `live-home.png` — 新对话工作区，以及任务、提醒、插件和 Agent 入口
+- `live-gateway.png` — 模型路由页的模型来源、本地网关和客户端接入配置
+- `live-gateway-flow.png` — 模型路由页的网关与客户端接入区域
+- `live-tools.png` — Agent 客户端发现、模型选择和接入预览
+- `live-resources.png` — MCP、Skills、Subagents 资源及验证状态
+- `live-memory.png` — 项目记忆列表、搜索和本地存储状态
+- `live-activity.png` — 本机活动记录和会话事件
 
-`#how` was rebuilt as a real **模型网关** section using the actual gateway flow
-screenshot (the feature the user said was not done properly), with copy that
-matches what the screen shows. `scripts/use-live-console.mjs` is the asserted,
-re-runnable transform.
+`#how` uses the current **模型路由** screen and describes setup state instead of
+claiming that a gateway is already running or that a screenshot contains live
+traffic. `scripts/use-live-console.mjs` is the asserted, re-runnable transform.
 
-### Review-fix pass (`scripts/fix-content.mjs`, idempotent + asserted)
+### Screenshot and copy alignment
 
-1. **Image/copy alignment** — the repo has no real product screenshots, so the
-   existing AIOS UI images were kept as the source of truth and the copy was
-   rewritten to match what each image actually shows: hero (`portrait.png`, a
-   task-execution UI) now reads "把任务真正做完"; the section using
-   `dashboard.png` (Guarded Mode workbench) was retitled 守护模式 / "Agent 动手
-   之前，先过一道策略" instead of the mismatched 上下文压缩 copy.
-2. **Capability grid** — switched from a single column to a 3-per-row CSS grid
-   (6 capabilities, 3+3; 2 cols ≤860px, 1 col ≤560px).
-3. **Client marks** — no correct official icons exist in-repo for Hermes,
-   WorkBuddy or Qoder, so the wrong ones were replaced with unambiguous letter
-   marks `HE` / `WB` / `QO` (same convention as `docs-site/index.md`).
+The tracked PNGs are regenerated from the current `apps/shell/ui` Console at
+1440×900. The landing copy describes the visible Console surfaces and avoids
+machine-specific counts, connected-client claims, or live-traffic claims that
+would become stale when the capture workspace changes.
 
 ## Preview
 

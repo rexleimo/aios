@@ -2,6 +2,7 @@
 // One shot per page at top, plus a focused gateway-flow shot scrolled into view.
 import { chromium } from '../../mcp-server/node_modules/playwright/index.mjs';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -9,10 +10,16 @@ const OUT = path.join(ROOT, 'landing/assets/media/aios');
 fs.mkdirSync(OUT, { recursive: true });
 const BOOT = process.env.BOOT_URL;
 if (!BOOT) throw new Error('set BOOT_URL');
-const CHROME = '/Users/rex/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell';
-const BASE = 'http://127.0.0.1:4300';
+const chromeCandidates = [
+  process.env.AIOS_CHROME_PATH,
+  path.join(os.homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Firefox.app/Contents/MacOS/firefox',
+].filter(Boolean);
+const executablePath = chromeCandidates.find((candidate) => fs.existsSync(candidate));
+const BASE = process.env.AIOS_UI_BASE || 'http://127.0.0.1:4300';
 
-const browser = await chromium.launch({ headless: true, executablePath: fs.existsSync(CHROME) ? CHROME : chromium.executablePath() });
+const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();

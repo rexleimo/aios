@@ -1,6 +1,5 @@
 // Final image+copy pass: replace stale test-evidence screenshots with LIVE captures
-// of the current AIOS Console, and rebuild #how as a real gateway section using
-// the actual client→gateway→provider flow screenshot.
+// of the current AIOS Console and keep the landing copy aligned with the screens.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +8,10 @@ const file = path.join(ROOT, 'landing/index.html');
 let html = fs.readFileSync(file, 'utf8');
 const swap = (from, to, count = 1) => {
   const n = html.split(from).length - 1;
+  if (n === 0 && html.includes(to)) {
+    console.log('already applied:', to.slice(0, 60).replace(/\s+/g, ' '));
+    return;
+  }
   if (n !== count) throw new Error(`expected ${count} match(es), got ${n} for:\n${from.slice(0, 180)}`);
   html = html.replaceAll(from, to);
   console.log('ok:', from.slice(0, 60).replace(/\s+/g, ' '));
@@ -16,12 +19,12 @@ const swap = (from, to, count = 1) => {
 const replaceSection = (id, section) => {
   const start = html.indexOf(`  <section id="${id}">`);
   if (start === -1) throw new Error('section not found: ' + id);
-  const next = html.indexOf('\n  <section', start + 1);
+  const next = html.indexOf('  <section id="', start + 1);
   if (next === -1) throw new Error('next section not found: ' + id);
-  html = html.slice(0, start) + section + html.slice(next + 1);
+  html = html.slice(0, start) + section + '\n' + html.slice(next);
   console.log('replaced section:', id);
 };
-const IMG = 'assets/media/aios';
+const IMG = '/assets/media/aios';
 // live screenshots are 1440x900; for wide slots use width 1440 height 900.
 const pair = (name, alt) => `      <img class="for-light" loading="eager" src="${IMG}/${name}" width="1440" height="900" alt="${alt}">
       <img class="for-dark" loading="eager" src="${IMG}/${name}" width="1440" height="900" alt="${alt}">`;
@@ -30,29 +33,29 @@ const pair = (name, alt) => `      <img class="for-light" loading="eager" src="$
 swap(
   `      <img loading="eager" class="pick for-light" src="${IMG}/real-acc-overview.png" width="1280" height="720" alt="AIOS 控制台总览：十三个客户端的接入状态、能力清单与证据覆盖">
       <img loading="eager" class="pick for-dark" src="${IMG}/real-acc-overview.png" width="1280" height="720" alt="AIOS 控制台总览：十三个客户端的接入状态、能力清单与证据覆盖">`,
-  `      <img loading="eager" class="pick for-light" src="${IMG}/live-home.png" width="1440" height="900" alt="AIOS 控制台首页：客户端与模型、最近请求与配置默认">
-      <img loading="eager" class="pick for-dark" src="${IMG}/live-home.png" width="1440" height="900" alt="AIOS 控制台首页：客户端与模型、最近请求与配置默认">`
+  `      <img loading="eager" class="pick for-light" src="${IMG}/live-home.png" width="1440" height="900" alt="AIOS Console 新对话工作区：任务、提醒、插件和 Agent 入口">
+      <img loading="eager" class="pick for-dark" src="${IMG}/live-home.png" width="1440" height="900" alt="AIOS Console 新对话工作区：任务、提醒、插件和 Agent 入口">`
 );
 swap(
   '<p class="lede">AIOS 是本地优先的 Graph Engine。打开控制台，每个客户端接进了没有、哪些能力可用、证据覆盖到哪、现在卡在哪——一屏看清。不用改你的工作方式。</p>',
-  '<p class="lede">AIOS 是本地优先的 Graph Engine。打开控制台，每个客户端用哪个模型、最近请求走到了哪、配置默认是什么——一屏看清。不用改你的工作方式。</p>'
+  '<p class="lede">AIOS 是本地优先的控制平面。打开 Console，从新对话、项目记忆、Agent 客户端、模型路由、资源库到活动记录，所有工作入口都在一个本地界面里。</p>'
 );
 
 // #how -> real gateway section with the live flow screenshot.
 replaceSection('how', `  <section id="how">
     <p class="eyebrow">模型网关</p>
-    <h2>一个网关，通吃所有客户端和模型。</h2>
-    <p class="sub">AIOS 在你本机跑一个网关（127.0.0.1:8686，上游 magpie）。请求先从客户端到本机网关，再经网关落到模型；有条件的账号优先、失败后退避并转移，每一次决策都实时写在请求记录里。下图是控制台里真实的路由视图。</p>
+    <h2>一个入口，管理客户端和模型路由。</h2>
+    <p class="sub">模型路由页集中管理模型来源、本地网关和 Agent 客户端接入。网关启用并完成配置后，请求才会经 127.0.0.1:8686 进入选定的模型，实际状态和请求记录都在 Console 中查看。</p>
     <div class="wide">
-${pair('live-gateway-flow.png', 'AIOS 网关路由图：默认客户端、Claude Code、Pi 经 AIOS 网关路由到 antigravity、qoder-cn、qwenwork、opencode-go 等模型，显示 37 请求、13 模型、21 错误')}
+${pair('live-gateway.png', 'AIOS 当前模型路由页：模型来源、本地网关状态与 Agent 客户端接入')}
     </div>
     <div class="grid" style="margin-top:32px">
       <div><h3>一次接入，处处可用</h3><p>网关把客户端和模型解耦：客户端只认一个本地地址，模型随时可换。</p></div>
-      <div><h3>按条件路由</h3><p>有条件的账号优先；额度、失败退避和上游优先级都参与选路。</p></div>
-      <div><h3>决策实时可见</h3><p>每条请求的路由、命中的模型与状态写进记录，不靠猜。</p></div>
-      <div><h3>失败自动转移</h3><p>出错的账号退避后再试，换到下一个可用账号，不打断你的 Agent。</p></div>
-      <div><h3>本地运行</h3><p>网关跑在你自己的机器上，密钥与请求记录都不离开这台电脑。</p></div>
-      <div><h3>注册表可见</h3><p>接入了哪些客户端、各自用哪个模型，控制台里逐条列清。</p></div>
+      <div><h3>按条件路由</h3><p>模型来源和路由规则由你配置，客户端不需要为每次请求手动改地址。</p></div>
+      <div><h3>状态实时可见</h3><p>网关是否运行、绑定了哪些模型和客户端，都在当前页面明确显示。</p></div>
+      <div><h3>接入前可预览</h3><p>客户端接入和配置写入先展示预览，再由你确认。</p></div>
+      <div><h3>本地运行</h3><p>网关跑在你自己的机器上，配置与请求记录保留在本地边界内。</p></div>
+      <div><h3>逐项管理</h3><p>模型来源、网关状态和客户端接入按步骤列出，方便从空配置开始设置。</p></div>
     </div>
   </section>`);
 
@@ -60,7 +63,7 @@ ${pair('live-gateway-flow.png', 'AIOS 网关路由图：默认客户端、Claude
 replaceSection('team', `  <section id="team">
     <div class="split rev">
       <div>
-${pair('live-tools.png', 'AIOS Agent 客户端页：Claude Code、Codex、Gemini CLI、Grok、Hermes 等客户端的模型分配与接入开关')}
+${pair('live-tools.png', 'AIOS Agent 客户端页：本机客户端发现、模型选择与接入预览')}
       </div>
       <div>
         <p class="eyebrow">客户端接入</p>
@@ -82,7 +85,7 @@ replaceSection('verify', `  <section id="verify">
     <h2>服务装在哪里、谁的、读没读到。</h2>
     <p class="sub">MCP 服务、Skills 和 Subagents 在一页里读清楚：服务配置实例数、可读落点数、归属与读取状态都来自本机，不是一份装饰清单。</p>
     <div class="wide">
-${pair('live-resources.png', 'AIOS 资源库 MCP 页：服务实例数、落点、归属与落点验证状态的服务清单')}
+${pair('live-resources.png', 'AIOS 资源库：MCP 服务、Skills 和 Subagents 的配置落点与验证状态')}
     </div>
     <div class="grid" style="margin-top:32px">
       <div><h3>一处汇总</h3><p>MCP、Skills、Subagents 三个标签，资源不再散落各处。</p></div>
@@ -100,7 +103,7 @@ replaceSection('memory', `  <section id="memory">
     <h2>经验留下来，下一次接着用。</h2>
     <p class="sub">本机记忆按 space 与 scope 列清：哪些是项目内共享、哪些是常驻，搜索一次真实 memo，上下文就能接着上一次继续。</p>
     <div class="wide">
-${pair('live-memory.png', 'AIOS 项目记忆页：182 条记忆、space 列表、搜索框与一条记忆的详情')}
+${pair('live-memory.png', 'AIOS 项目记忆页：按范围浏览记忆、搜索 memo 与查看本地存储状态')}
     </div>
     <div class="subs" style="margin-top:32px">
       <div><div class="who"><img class="bird" src="${IMG}/mark.png" alt="">按 space 组织</div><p>记忆按命名空间与适用范围列清，项目内共享一目了然。</p></div>
@@ -115,7 +118,7 @@ replaceSection('guarded', `  <section id="guarded">
     <h2>每一次改变，都有迹可循。</h2>
     <p class="sub">这里列出这台机器上真实存在过的会话记录，来自本地会话库：哪个工作区、哪次任务、跑了什么，用事实回答，而不是一句"我们很透明"。</p>
     <div class="wide">
-${pair('live-activity.png', 'AIOS 活动记录页：真实会话列表，含工作区、客户端、状态与事件数')}
+${pair('live-activity.png', 'AIOS 活动记录页：本机已记录会话的工作区、任务、状态与事件数')}
     </div>
   </section>`);
 
