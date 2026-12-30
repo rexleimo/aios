@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import {
   buildUi,
   stageBuiltUi,
+  stageBundledCli,
+  stageBundledBotHost,
+  pruneConsoleSources,
   stageNode,
   stageRuntimeDependencies,
   stageTree,
@@ -36,7 +39,10 @@ export function stageConsolePackage({ root = ROOT, node = process.execPath, targ
   fs.mkdirSync(destination, { recursive: true });
   buildUi(root, { node });
   stageTree(root, destination, { target });
-  stageRuntimeDependencies(destination);
+  stageRuntimeDependencies(root, destination);
+  stageBundledCli(root, destination);
+  pruneConsoleSources(destination, { root });
+  stageBundledBotHost(root, destination);
   stageBuiltUi(root, destination);
   stageNode(destination, node, {
     platform: target.startsWith('win32-') ? 'win32' : target.startsWith('darwin-') ? 'darwin' : 'linux',
