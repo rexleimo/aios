@@ -123,7 +123,40 @@ aios internal browser doctor
 aios internal browser cdp-status
 ~~~
 
-Use the documented browser-use CDP path: launch a visible CDP browser, connect, read a semantic snapshot or targeted text, then act and verify. Keep authentication walls human-controlled. Playwright MCP is a compatibility path.
+The `mcp-browser-use` client entry exposes the native `browser_*` tools. Call
+`browser_health` to see which profiles are configured and whether the MCP session is active.
+A configured profile with `running: false` still needs an attachment step.
+
+**Symptom:** You have a running Chromium browser and want AIOS to attach to it.
+
+Add a named profile to the MCP workspace's `config/browser-profiles.json`. The MCP process
+can also be pointed at a workspace using an absolute `AIOS_WORKSPACE_ROOT` in its environment.
+
+~~~json
+{
+  "profiles": {
+    "existing": {
+      "cdpUrl": "http://127.0.0.1:9222",
+      "requireCdp": true
+    }
+  }
+}
+~~~
+
+Merge the entry with any existing profiles, then restart the MCP client to reload the file.
+For a [hosted Chromium desktop](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation),
+start or resume the browser first and use its full browser-level `wss://` CDP URL in
+`cdpUrl`. Keep credential-bearing URLs in private configuration and redact them from
+diagnostics you share.
+
+1. Call `browser_launch` with `{"profile":"existing"}`. Confirm `launchMode: "cdp"` and
+   `connectedOverCdp: true`.
+2. Call `browser_navigate` with the same profile and `newTab: true` to open a test page in a
+   separate tab. Verify the page with `browser_snapshot`.
+3. Call `browser_close` with the same profile to disconnect the MCP session. The existing
+   browser and its tabs stay open. Close task tabs in the browser when finished.
+
+Keep authentication steps human-controlled.
 
 **Symptom:** MCP servers show "connection closed" after an upgrade or after moving the project/install directory.
 

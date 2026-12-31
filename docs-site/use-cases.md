@@ -99,14 +99,13 @@ Use Orchestrate when phase order and quality gates are more important than paral
 
 ## Browser automation
 
-Use browser-use MCP over CDP as the default documented route:
+Use the `mcp-browser-use` client entry for interactive browser work. Call
+`browser_launch` for the chosen profile, navigate to the page, then read a
+`browser_snapshot` before taking action. The default local profile launches a visible browser.
 
-~~~bash
-aios internal browser doctor
-aios internal browser cdp-status
-~~~
-
-For interactive browser work, launch a visible CDP browser, connect it, read a semantic snapshot or targeted text, then act and verify. Keep authentication walls human-controlled. Playwright MCP remains a compatibility path.
+To reuse a running Chromium browser, follow the
+[Browser MCP troubleshooting steps](../troubleshooting/#browser-mcp). Keep authentication
+steps human-controlled.
 
 ## Protect secrets
 
