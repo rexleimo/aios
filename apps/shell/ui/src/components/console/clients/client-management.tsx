@@ -48,6 +48,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   const rest = ids.filter(id => !detectedIds.includes(id));
   const visibleIds = showRest ? ids : detectedIds;
   const selectedInjectionClient = detectedIds.includes(injectionClient) ? injectionClient : detectedIds[0] ?? '';
+  const clientInventoryFailed = facts.degraded.some((entry) => entry.item === 'clients');
 
   const renderRow = (id: string) => {
     const fact = facts.clients.find(c => c.clientId === id);
@@ -129,7 +130,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
         </dl>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rex-border pt-4">
           <Button size="sm" variant="outline" disabled={!fact} onClick={() => onDetails(id)}>{t("配置详情")}</Button>
-          <ClientIntegration client={id} available={agentDetected} />
+          <ClientIntegration client={id} available={agentDetected} onDone={() => void state.reload()} />
           <Button size="sm" variant="outline" disabled={state.busy || !agentDetected || !installed?.update?.supported} onClick={() => installed && void previewUpdate(installed)}>{t("预览客户端更新")}</Button>
           {connected && <Button size="sm" variant="danger" onClick={() => state.gateway && setConnection({ id, connected: true, target, port: state.gateway.port, revision: state.targetRevision })}>{t("断开并还原")}</Button>}
           {installed && !installed.update?.supported && <p className="min-w-0 text-[11px] leading-5 text-rex-text-muted">{installed.update?.reason || t("此安装来源尚无受支持的更新方式。")}</p>}
@@ -148,27 +149,28 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
           <p className="mt-1 max-w-2xl text-xs leading-6 text-rex-text-muted">{t("选择一个已安装的 Agent，AIOS 会一次写入 Skills、Native 和 Agents。点击后先生成只读预览，确认后才会修改客户端配置。")}</p>
         </div>
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      {detectedIds.length > 0 ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <Select
           aria-label={t("选择要注入 AIOS 的客户端")}
           value={selectedInjectionClient}
           onValueChange={setInjectionClient}
           options={detectedIds.map(id => ({ value: id, label: clientLabel(id).name }))}
           placeholder={t("先选择客户端")}
-          disabled={state.loading || state.busy || detectedIds.length === 0}
+          disabled={state.loading || state.busy}
           className="w-full sm:w-48"
         />
-        {selectedInjectionClient
-          ? <ClientIntegration key={selectedInjectionClient} client={selectedInjectionClient} available />
-          : <Button disabled>{t("一键注入 AIOS")}</Button>}
-      </div>
+        {selectedInjectionClient && <ClientIntegration key={selectedInjectionClient} client={selectedInjectionClient} available onDone={() => void state.reload()} />}
+      </div> : <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        <p className="text-xs leading-5 text-rex-text-muted">{state.loading ? t("正在读取客户端状态…") : clientInventoryFailed ? t("客户端状态暂时读不到，请刷新后重试。") : t("先安装一个支持的 Agent，再回来刷新。")}</p>
+        <Button size="sm" variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>
+      </div>}
     </Panel>
     <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
       <div className="min-w-0">
         <p className="font-medium text-rex-text-body">{t("安装 AIOS 运行时")}</p>
         <p className="mt-1 max-w-2xl leading-6 text-rex-text-muted">{t("Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。")}</p>
       </div>
-      <RuntimeIntegration />
+      <RuntimeIntegration onDone={() => void state.reload()} />
     </Panel>
     {state.loading && <p role="status" className="text-xs text-rex-text-muted">{t("正在读取客户端安装、网关与模型目录…")}</p>}
     {Object.keys(state.errors).length > 0 && <Panel className="border-rex-orange/40 bg-rex-orange/5 p-4">
@@ -189,15 +191,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
     </Panel>}
     {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}
     {notice && <p role="status" className="text-xs leading-6 text-rex-cyan">{notice}</p>}
-    {!state.loading && detectedIds.length === 0 && <Panel className="border-rex-orange/40 p-4 text-xs leading-6 text-rex-text-muted">
-      <p className="font-medium text-rex-text-body">{facts.degraded.some((entry) => entry.item === 'clients') ? t("Agent 检测失败") : t("先安装一个 Agent 客户端")}</p>
-      <p className="mt-1">{facts.degraded.some((entry) => entry.item === 'clients')
-        ? t("写入入口已暂停。刷新客户端状态；如果仍失败，打开诊断查看环境和权限信息。")
-        : t("AIOS 不会替你安装第三方 Agent。请先安装 Claude Code、Codex、Gemini CLI 等任一支持的客户端，回到这里刷新，再点击一键注入 AIOS。")}</p>
-      <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button><a className="inline-flex h-7 items-center rounded-rex-sm border border-rex-border px-2.5 text-xs text-rex-text-muted hover:text-rex-text" href="/settings/diagnostics">{t("打开诊断")}</a></div>
-    </Panel>}
     {upgradable.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-rex-md border border-rex-orange/30 bg-rex-orange/5 px-4 py-2.5 text-xs text-rex-text-body"><span>{upgradable.length}  {t("个 Agent 有新版本：")}{upgradable.map(c => clientLabel(c.id).name).join('、')}</span><Button size="sm" variant="outline" onClick={() => upgradable.forEach(c => void previewUpdate(c))}>{t("全部更新")}</Button></div>}
-    {ids.length === 0 && !state.loading && <Panel className="p-5 text-sm">{t("没有读到客户端条目，请检查上方读取结果。")}</Panel>}
 
     <Panel className="divide-y divide-rex-border overflow-hidden">
       {visibleIds.map(renderRow)}
@@ -208,11 +202,6 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
         </button>
         <span className="text-[11px] text-rex-text-muted">{t("管理安装与显示")}</span>
       </div>}
-    </Panel>
-
-    <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-      <span className="text-rex-text-muted">{t("AIOS 只管理已安装的 Agent")}</span>
-      <span className="text-rex-text-muted">{t("第三方 Agent 需要先在官方渠道安装；安装完成后回到这里刷新。")}</span>
     </Panel>
 
     <AgentProfiles selected={selected} onApply={(targets) => { setSelected(prev => ({ ...prev, ...targets })); setNotice(t("已载入方案目标，点各客户端「应用默认目标」写入配置。")); }} />

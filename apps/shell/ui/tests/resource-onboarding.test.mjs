@@ -10,7 +10,7 @@ test('resource onboarding exposes the client, MCP, and Skills path', () => {
   assert.match(source, /sub: 'mcp'/u);
   assert.match(source, /sub: 'skills'/u);
   assert.match(source, /resources\.setup\.title/u);
-  assert.match(source, /resources\.setup\.subagents\.note/u);
+  assert.doesNotMatch(source, /resources\.setup\.subagents\.note/u);
 });
 
 test('client read failures keep raw details behind an actionable recovery panel', () => {

@@ -3,6 +3,7 @@
 import { t } from '../../../i18n/t.mjs';
 import { useEffect, useState } from 'react';
 import { Button, Modal } from '../console-ui';
+import { RecoveryNotice } from '../recovery-notice';
 
 type SetupAction =
   | 'client.setup.preview'
@@ -26,6 +27,10 @@ interface SetupIntegrationProps {
   dialogTitle: string;
   dialogDescription: string;
   scopeDescription: string;
+  doneTitle: string;
+  doneDescription: string;
+  doneActionLabel: string;
+  onDone?: () => void;
 }
 
 function readStream(text: string): ActionResult {
@@ -98,12 +103,17 @@ export function SetupIntegration({
   dialogTitle,
   dialogDescription,
   scopeDescription,
+  doneTitle,
+  doneDescription,
+  doneActionLabel,
+  onDone,
 }: SetupIntegrationProps) {
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'previewing' | 'ready' | 'applying' | 'done' | 'failed'>('idle');
   const [preview, setPreview] = useState('');
   const [approval, setApproval] = useState<ActionResult['preview']>();
   const [failure, setFailure] = useState('');
+  const [failureDetails, setFailureDetails] = useState('');
 
   useEffect(() => {
     if (!approval) return undefined;
@@ -111,6 +121,7 @@ export function SetupIntegration({
       setApproval(undefined);
       setPhase((current) => current === 'ready' ? 'failed' : current);
       setFailure(t("预览已过期，请重新生成预览。"));
+      setFailureDetails('');
     }, Math.max(0, approval.expiresAt - Date.now()));
     return () => window.clearTimeout(timeout);
   }, [approval]);
@@ -119,6 +130,7 @@ export function SetupIntegration({
     setOpen(true);
     setPhase('previewing');
     setFailure('');
+    setFailureDetails('');
     setApproval(undefined);
     try {
       const result = await runAction(previewAction, client);
@@ -127,7 +139,8 @@ export function SetupIntegration({
       setApproval(result.preview);
       setPhase('ready');
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(t('setup.recovery.message'));
+      setFailureDetails(error instanceof Error ? error.message : String(error));
       setPhase('failed');
     }
   }
@@ -136,18 +149,21 @@ export function SetupIntegration({
     if (!approval || approval.expiresAt <= Date.now()) {
       setApproval(undefined);
       setFailure(t("预览已过期，请重新生成预览。"));
+      setFailureDetails('');
       setPhase('failed');
       return;
     }
     setPhase('applying');
     setFailure('');
+    setFailureDetails('');
     try {
       const result = await runAction(applyAction, client, true, approval.id);
       setPreview(result.output);
       setApproval(undefined);
       setPhase('done');
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(t('setup.recovery.message'));
+      setFailureDetails(error instanceof Error ? error.message : String(error));
       setPhase('failed');
     }
   }
@@ -167,21 +183,38 @@ export function SetupIntegration({
     >
       <div className="space-y-4">
         {phase === 'previewing' && <p role="status" className="text-sm text-rex-text-muted">{t("正在生成安装预览…")}</p>}
-        {preview && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-rex-md border border-rex-border bg-rex-recessed p-3 font-rex-mono text-xs">{preview}</pre>}
-        {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}
-        <p className="text-xs leading-6 text-rex-text-muted">{scopeDescription}</p>
+        {preview && phase !== 'done' && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-rex-md border border-rex-border bg-rex-recessed p-3 font-rex-mono text-xs">{preview}</pre>}
+        {failure && <RecoveryNotice
+          title={t('setup.recovery.title')}
+          message={failure}
+          details={failureDetails}
+          onRetry={() => void previewInstall()}
+        />}
+        {phase === 'done' ? (
+          <div role="status" className="rounded-rex-md border border-rex-green/40 bg-rex-green/5 p-4">
+            <p className="text-sm font-semibold text-rex-text-body">{doneTitle}</p>
+            <p className="mt-1 text-xs leading-6 text-rex-text-muted">{doneDescription}</p>
+          </div>
+        ) : <p className="text-xs leading-6 text-rex-text-muted">{scopeDescription}</p>}
+        {preview && phase === 'done' && (
+          <details className="text-xs text-rex-text-muted">
+            <summary className="cursor-pointer">{t('查看写入详情')}</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-rex-md border border-rex-border bg-rex-recessed p-3 font-rex-mono text-[11px]">{preview}</pre>
+          </details>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>{t("取消")}</Button>
-          <Button disabled={busy || phase !== 'ready' || !approval || approval.expiresAt <= Date.now()} onClick={() => void applyInstall()}>
-            {phase === 'applying' ? t("正在安装…") : phase === 'done' ? t("已完成") : t("确认并安装")}
-          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>{phase === 'done' ? t("关闭") : t("取消")}</Button>
+          {phase === 'done' ? <Button onClick={() => { setOpen(false); onDone?.(); }}>{doneActionLabel}</Button> :
+            <Button disabled={busy || phase !== 'ready' || !approval || approval.expiresAt <= Date.now()} onClick={() => void applyInstall()}>
+              {phase === 'applying' ? t("正在安装…") : t("确认并安装")}
+            </Button>}
         </div>
       </div>
     </Modal>
   </>;
 }
 
-export function ClientIntegration({ client, available }: { client: string; available: boolean }) {
+export function ClientIntegration({ client, available, onDone }: { client: string; available: boolean; onDone?: () => void }) {
   return <SetupIntegration
     available={available}
     client={client}
@@ -191,10 +224,14 @@ export function ClientIntegration({ client, available }: { client: string; avail
     dialogTitle={t("把 AIOS 注入 {value0}", { value0: client })}
     dialogDescription={t("AIOS 会把上下文、Skills、Native 和 Agents 一次接入这个客户端。先查看只读预览，再确认写入。")}
     scopeDescription={t("本次只修改当前客户端的 AIOS 接入文件，不会写入其他客户端，也不会自动启动网关。")}
+    doneTitle={t('setup.completed.client.title')}
+    doneDescription={t('setup.completed.client.message')}
+    doneActionLabel={t('setup.completed.client.action')}
+    onDone={onDone}
   />;
 }
 
-export function RuntimeIntegration() {
+export function RuntimeIntegration({ onDone }: { onDone?: () => void }) {
   return <SetupIntegration
     available
     previewAction="runtime.setup.preview"
@@ -203,5 +240,9 @@ export function RuntimeIntegration() {
     dialogTitle={t("安装 AIOS 运行时")}
     dialogDescription={t("先查看 Shell runtime 和 privacy guard 的只读预览，再授权写入用户目录。")}
     scopeDescription={t("确认后只写入 Shell runtime 和 privacy guard 所需的用户 shell 配置与运行时目录，不会注入客户端上下文、Skill 或 MCP。")}
+    doneTitle={t('setup.completed.runtime.title')}
+    doneDescription={t('setup.completed.runtime.message')}
+    doneActionLabel={t('setup.completed.runtime.action')}
+    onDone={onDone}
   />;
 }

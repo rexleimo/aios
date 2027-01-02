@@ -50,7 +50,6 @@ export function ResourceOnboarding({ facts, navigate }: ResourceOnboardingProps)
           );
         })}
       </ol>
-      <p className="mt-4 border-t border-rex-border/70 pt-3 text-[11px] leading-5 text-rex-text-muted">{t('resources.setup.subagents.note')}</p>
     </Panel>
   );
 }

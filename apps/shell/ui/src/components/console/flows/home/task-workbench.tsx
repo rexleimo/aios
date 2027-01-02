@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Clipboard, Circle, HelpCircle, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Circle, HelpCircle, Sparkles } from 'lucide-react';
 import { useT } from '../../../../i18n/provider';
 import { NON_CLIENT_HOSTS, type ConsoleFacts } from '../../../../lib/console-facts';
 import type { NavId } from '../../../../lib/console-navigation';
@@ -25,7 +25,6 @@ const QUICK_LINKS = [
 export function TaskWorkbench({ facts, navigate, active }: Props) {
   const t = useT();
   const [gatewayKind, setGatewayKind] = useState<string | undefined>();
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!active) return;
@@ -57,16 +56,6 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
     gatewayKind,
   });
 
-  async function copyPrompt() {
-    try {
-      await navigator.clipboard.writeText(t('home.resumePrompt'));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <div className="space-y-5">
       <Panel className="overflow-hidden border-rex-cyan/30 bg-[linear-gradient(120deg,rgba(34,211,238,.10),transparent_46%),var(--color-rex-bg)] p-5 sm:p-7">
@@ -79,16 +68,10 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
             <h2 className="font-rex-display text-2xl font-semibold tracking-tight sm:text-3xl">{t('home.resumeTitle')}</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-rex-text-muted">{t('home.resumeDescription')}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => navigate('tools')}>
-              {t('home.injectAios')}
-              <ArrowRight size={15} />
-            </Button>
-            <Button variant="outline" onClick={() => void copyPrompt()}>
-              <Clipboard size={15} />
-              {copied ? t('home.copied') : t('home.copyPrompt')}
-            </Button>
-          </div>
+          <Button onClick={() => navigate('tools')}>
+            {t('home.injectAios')}
+            <ArrowRight size={15} />
+          </Button>
         </div>
         <p className="mt-5 border-t border-rex-border/70 pt-4 font-rex-mono text-xs text-rex-text-body">{t('home.resumePrompt')}</p>
       </Panel>
