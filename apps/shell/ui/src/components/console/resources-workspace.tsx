@@ -32,8 +32,8 @@ export function ResourcesWorkspace({ facts, sub = 'mcp', navigate }: { facts: Co
           </Tabs.Trigger>
         ))}
       </Tabs.List>
-      <Tabs.Content value="mcp" forceMount className="data-[state=inactive]:hidden"><McpWorkspace facts={facts} /></Tabs.Content>
-      <Tabs.Content value="skills" forceMount className="data-[state=inactive]:hidden">{visited.skills && <SkillsPanel />}</Tabs.Content>
+      <Tabs.Content value="mcp" forceMount className="data-[state=inactive]:hidden"><McpWorkspace facts={facts} navigate={navigate} /></Tabs.Content>
+      <Tabs.Content value="skills" forceMount className="data-[state=inactive]:hidden">{visited.skills && <SkillsPanel navigate={navigate} />}</Tabs.Content>
       <Tabs.Content value="subagents" forceMount className="data-[state=inactive]:hidden">{visited.subagents && <AgentsPanel />}</Tabs.Content>
     </Tabs.Root>
   );

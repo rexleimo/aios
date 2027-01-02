@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 
 import { MEMO_SCOPE_LABELS, type ConsoleFacts, type FactMemory } from '../../lib/console-facts';
+import type { NavId } from '../../lib/console-navigation';
 import { Badge, Button, Empty, Field, Input, Modal, Panel, Textarea } from './console-ui';
 import { MemoryDetail } from './flows/memory-detail';
+import { MemoryOnboarding } from './flows/memory-onboarding';
 import { ProjectButton } from './flows/project-button';
 import { RecoveryNotice } from './recovery-notice';
 import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
@@ -39,7 +41,7 @@ export function MemoryWorkspace({
   facts: ConsoleFacts;
   target: { id: string; nonce: number };
   sub?: string;
-  navigate: (view: 'memory', sub: string) => void;
+  navigate: (view: NavId, sub?: string) => void;
 }) {
   const t = useT();
   const tabs = [
@@ -55,6 +57,7 @@ export function MemoryWorkspace({
         action={sub === 'list' ? <Button variant="outline" onClick={() => window.location.reload()}><Gauge size={15} />{t('重新采集')}</Button> : undefined}
       />
       <SubNav ariaLabel={t('记忆导航')} items={tabs} current={sub === 'storage' ? 'storage' : 'list'} onNavigate={(next) => navigate('memory', next)} />
+      <MemoryOnboarding facts={facts} onOpenAgent={() => navigate('home')} onRetry={() => window.location.reload()} />
       {sub === 'storage' ? <MemoryStorage facts={facts} /> : <MemoryList facts={facts} target={target} />}
     </>
   );

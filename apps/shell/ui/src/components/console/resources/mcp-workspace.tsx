@@ -2,12 +2,13 @@
 
 import { t } from '../../../i18n/t.mjs';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Copy, Plug, Plus, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Copy, Plug, Plus, ShieldCheck } from 'lucide-react';
 
 import { clientLabel, landingTokenLabel, LANDING_TOKEN_EXPLANATION, type ConsoleFacts, type FactServiceRow } from '../../../lib/console-facts';
 import { Badge, Button, Empty, Heading, Panel, SmallTitle } from '../console-ui';
 import { McpWizard, type McpPreset } from '../flows/mcp-wizard';
 import { SectionDetails } from '../../ui/section-shell';
+import type { NavId } from '../../../lib/console-navigation';
 
 const OWNERSHIP_LABELS: Record<string, string> = {
   owned: t("AIOS 登记并持有"),
@@ -26,7 +27,7 @@ const CODE_MAP_CLIENTS = [
     snippet: JSON.stringify({ mcpServers: { [CODE_MAP_NAME]: CODE_MAP_ENTRY } }, null, 2), },
 ] as const;
 
-export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
+export function McpWorkspace({ facts, navigate }: { facts: ConsoleFacts; navigate?: (view: NavId, sub?: string) => void }) {
   const [open, setOpen] = useState(false);
   const [preset, setPreset] = useState<McpPreset | undefined>();
   const [presetError, setPresetError] = useState('');
@@ -80,9 +81,12 @@ export function McpWorkspace({ facts }: { facts: ConsoleFacts }) {
       />
       {installed.length === 0 && (
         <Panel className="mb-6 border-rex-orange/40 p-4 text-xs leading-6 text-rex-text-muted">
-          {facts.degraded.some((entry) => entry.item === 'clients')
-            ? t("Agent 检测失败，MCP 写入入口已暂停。刷新后仍失败时，请检查 PATH 和客户端权限。")
-            : t("本机未检测到可用 Agent。残留配置可以查看，但不会出现在 MCP 安装候选中，也不会触发写入。")}
+          <p>{facts.degraded.some((entry) => entry.item === 'clients')
+            ? t("Agent 检测失败，MCP 写入入口已暂停。先打开 Agent 客户端页刷新状态，仍失败时检查 PATH 和客户端权限。")
+            : t("本机未检测到可用 Agent。先安装一个支持的 Agent，回来刷新后才会出现 MCP 安装候选。")}</p>
+          {navigate && <Button size="sm" variant="outline" className="mt-3" onClick={() => navigate('tools')}>
+            {t("去安装 Agent")} <ArrowRight size={13} />
+          </Button>}
         </Panel>
       )}
       {presetError && <p role="alert" className="mb-4 text-xs text-rex-danger">{presetError}</p>}

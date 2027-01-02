@@ -59,6 +59,8 @@ export function AgentAccessPanel({
   const [failure, setFailure] = useState('');
 
   const connectedCount = status?.clients?.filter((item) => item.connected).length || 0;
+  const installedCount = state.installations.filter((client) => client.installed === true).length;
+  const needsAgentInstall = !state.loading && Object.keys(state.errors).length === 0 && installedCount === 0;
   // 清单是本机事实：三个可接入客户端固定占位（避免逐个读取返回时列表跳动），
   // 再并入安装清单与网关已知客户端里的其它 agent，全部列出。
   const ids = [...new Set([
@@ -116,7 +118,9 @@ export function AgentAccessPanel({
                 details={Object.values(state.errors).join('；')}
                 onRetry={() => void state.reload()}
               />
-              : <InlineFeedback feedback={feedback} idle={canConnect ? status?.defaultRouteReady === false ? t("没有全局默认模型。可选固定目标，或先设置默认分配。") : t("接入前自动备份客户端原配置，断开时可还原。") : t("先让运行中的网关加载就绪的模型路由，再接入客户端；已接入的仍可断开还原。")} />}
+              : <InlineFeedback feedback={feedback} idle={needsAgentInstall
+                ? t("先安装一个支持的 Agent，再刷新客户端状态，接入候选才会可用。")
+                : canConnect ? status?.defaultRouteReady === false ? t("没有全局默认模型。可选固定目标，或先设置默认分配。") : t("接入前自动备份客户端原配置，断开时可还原。") : t("先让运行中的网关加载就绪的模型路由，再接入客户端；已接入的仍可断开还原。")} />}
       </div>
 
       <ul className="mt-3 divide-y divide-rex-border rounded-rex-md border border-rex-border">
@@ -191,6 +195,7 @@ export function AgentAccessPanel({
 
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-rex-text-muted">
         <Button size="sm" variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>
+        {needsAgentInstall && <Button size="sm" variant="outline" onClick={() => onNavigate('tools')}>{t("去安装 Agent")}</Button>}
         <button type="button" className="underline underline-offset-2" onClick={() => onNavigate('tools')}>{t("完整配置与恢复记录")}</button>
       </div>
 

@@ -2,18 +2,19 @@
 
 import { t } from '../../../i18n/t.mjs';
 import { useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import { Badge, Button, Empty, ErrorState, Heading, Loading, Panel, Select } from '../console-ui';
 import { readSkills } from './resource-client';
 import { SkillActionDialog, type SkillSelection } from './skill-action-dialog';
 import type { InstalledSkill, SkillInventory } from './resource-types';
 import { useResourceInventory } from './use-resource-inventory';
 import { LocalAgentPanel } from './local-agent-panel';
+import type { NavId } from '../../../lib/console-navigation';
 
 const OWNERSHIP: Record<string, string> = { owned: t("AIOS 持有"), external: t("外部持有，不覆盖"), conflict: t("内容冲突，不覆盖"),
   linked: t("链接目录，请管理源"), unverified: t("旧安装，归属待验证"), error: t("读取异常") };
 
-export function SkillsPanel() {
+export function SkillsPanel({ navigate }: { navigate?: (view: NavId, sub?: string) => void }) {
   const { state, refresh } = useResourceInventory(readSkills);
   const [clientFilter, setClientFilter] = useState('all');
   const [dialog, setDialog] = useState<{ inventory: SkillInventory; selection: SkillSelection } | null>(null);
@@ -44,7 +45,12 @@ export function SkillsPanel() {
             {rows.length === 0 ? <Empty icon={BookOpen} title={t("清单中没有匹配的技能落点")}><p>{t("这不表示没有可安装技能，也不能据此判断客户端是否支持技能。")}</p></Empty>
               : <ul className="divide-y divide-rex-border">{rows.map((row, index) => <SkillRow key={`${row.client}/${row.scope}/${row.path}/${index}`} row={row} onAction={open} />)}</ul>}
           </Panel>
-          {detectedClients.length === 0 && <Panel className="mt-4 p-4 text-xs leading-6 text-rex-text-muted">{t("本机没有检测到受支持的 Agent。安装 Agent 后刷新此页面，Skills 才会出现可选客户端和安装入口。")}</Panel>}
+          {detectedClients.length === 0 && <Panel className="mt-4 p-4 text-xs leading-6 text-rex-text-muted">
+            <p>{t("本机没有检测到受支持的 Agent。先安装 Agent，再回到这里刷新技能清单，Skills 才会出现可选客户端和安装入口。")}</p>
+            {navigate && <Button size="sm" variant="outline" className="mt-3" onClick={() => navigate('tools')}>
+              {t("去安装 Agent")} <ArrowRight size={13} />
+            </Button>}
+          </Panel>}
           <p className="mt-4 text-xs leading-6 text-rex-text-muted">{t("本次目录提供")} {state.data.available.length}  {t("个可选来源。客户端列表只包含本机检测到的 Agent；加载状态未提供证据时显示「未知」。")}</p>
         </>
       )}

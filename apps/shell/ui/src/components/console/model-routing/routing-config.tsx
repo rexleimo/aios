@@ -2,7 +2,7 @@
 
 import { t } from '../../../i18n/t.mjs';
 import { useState } from 'react';
-import { Badge, Panel, SmallTitle } from '../console-ui';
+import { Badge, Button, Panel, SmallTitle } from '../console-ui';
 import { IntentRoutingSection } from './intent-routing-section';
 import { ROLES } from './labels';
 import type { RoutingController } from './use-routing-config';
@@ -19,7 +19,7 @@ const TASKS = [
   { id: 'groups', name: t("模型组"), hint: t("把多个模型放进一组，选择分配方式，再将这个组设为目标。") },
 ] as const;
 
-export function RoutingConfigPanel({ routing }: { routing: RoutingController }) {
+export function RoutingConfigPanel({ routing, onOpenSources }: { routing: RoutingController; onOpenSources?: () => void }) {
   const [task, setTask] = useState<(typeof TASKS)[number]>(TASKS[0]);
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const { editable, models, setEditable } = routing;
@@ -60,7 +60,11 @@ export function RoutingConfigPanel({ routing }: { routing: RoutingController }) 
         </button>
       ))}
     </nav>
-    {models.length === 0 && <Panel className="border-rex-orange/30 p-5"><h3 className="text-sm font-semibold">{t("尚无可路由模型")}</h3><p className="mt-2 text-xs leading-6 text-rex-text-muted">{t("请先在「供应商与模型」添加来源，再发现模型或手动填写真实上游 ID。")}</p></Panel>}
+    {models.length === 0 && <Panel className="border-rex-orange/30 p-5">
+      <h3 className="text-sm font-semibold">{t("尚无可路由模型")}</h3>
+      <p className="mt-2 text-xs leading-6 text-rex-text-muted">{t("请先在「供应商与模型」添加来源，再发现模型或手动填写真实上游 ID。")}</p>
+      {onOpenSources && <Button size="sm" className="mt-3" onClick={onOpenSources}>{t("去供应商与模型")}</Button>}
+    </Panel>}
     <div hidden={task.id !== 'defaults'}>
       <Panel className="p-5 sm:p-6">
         <SmallTitle action={<Badge tone="neutral">{t("配置推演")}</Badge>}>{t("默认分配")}</SmallTitle>

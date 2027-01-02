@@ -140,7 +140,7 @@ export function GatewayWorkspace({
           </div>
           <div hidden={section !== 'config'}>
             {routing.models.length === 0 && <Button className="mb-4" size="sm" onClick={() => selectSection('providers')}>{t("配置模型来源")}</Button>}
-            <RoutingConfigPanel key={assignmentVisit} routing={routing} />
+            <RoutingConfigPanel key={assignmentVisit} routing={routing} onOpenSources={() => selectSection('providers')} />
           </div>
         </fieldset>
       )}
