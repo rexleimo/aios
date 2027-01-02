@@ -35,6 +35,7 @@ import { ResourcesWorkspace } from './resources-workspace';
 import { Button, Heading, Panel, Select } from './console-ui';
 import { GatewayWorkspace } from './gateway-workspace';
 import { PluginPanelView, type PluginPanelItem } from './plugin-panel-view';
+import { RecoveryNotice } from './recovery-notice';
 import { CommandPalette } from './flows/home/command-palette';
 import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
 
@@ -401,7 +402,10 @@ export function ConsoleWorkspace({
                     </div>
                   ))}
                   {facts.sessions.length === 0 && (
-                    <p className="py-6 text-sm text-rex-text-muted">{t('shell.noSessions')}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-6">
+                      <p className="text-sm text-rex-text-muted">{t('shell.noSessions')}</p>
+                      <Button size="sm" onClick={() => navigate('home')}>{t('shell.startWork')} <ArrowUpRight size={14} /></Button>
+                    </div>
                   )}
                 </Panel>
                 <SectionDetails>
@@ -487,15 +491,23 @@ function SettingsWorkspace({
 function DiagnosticsSettings({ facts, project }: { facts: ConsoleFacts; project: ConsoleFacts['projects'][number] | undefined }) {
   const t = useT();
   return (
-    <SectionDetails>
-      <div className="space-y-2">
-        <p>{t('settings.rootDir')}: <span className="break-all font-rex-mono">{facts.rootDir}</span></p>
-        <p>{t('shell.oneCollection')} · {facts.totalMs}ms · {facts.services.rows.length} {t('shell.serviceInstances')}</p>
-        <p>{facts.memories.length < (project?.memos ?? 0) ? t('shell.readBack', { read: facts.memories.length, total: project?.memos }) : t('common.memoryCount', { count: project?.memos ?? facts.memories.length })}</p>
-        {facts.sessionsAudit?.ok === true && <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p>}
-        <p>{t('shell.readItems')}{facts.timings.map((entry) => `${entry.item} ${entry.ms}ms`).join(' · ')}</p>
-      </div>
-    </SectionDetails>
+    <div className="space-y-5">
+      {facts.degraded.length > 0 && <RecoveryNotice
+        title={t('recovery.diagnostics.title')}
+        message={t('recovery.diagnostics.message')}
+        details={facts.degraded.map((entry) => `${entry.item}: ${entry.error}`).join('\n')}
+        onRetry={() => window.location.reload()}
+      />}
+      <SectionDetails>
+        <div className="space-y-2">
+          <p>{t('settings.rootDir')}: <span className="break-all font-rex-mono">{facts.rootDir}</span></p>
+          <p>{t('shell.oneCollection')} · {facts.totalMs}ms · {facts.services.rows.length} {t('shell.serviceInstances')}</p>
+          <p>{facts.memories.length < (project?.memos ?? 0) ? t('shell.readBack', { read: facts.memories.length, total: project?.memos }) : t('common.memoryCount', { count: project?.memos ?? facts.memories.length })}</p>
+          {facts.sessionsAudit?.ok === true && <p>{t('shell.sessionsAudit', { count: facts.sessions.length, skipped: facts.sessionsAudit.withoutMeta.length })}</p>}
+          <p>{t('shell.readItems')}{facts.timings.map((entry) => `${entry.item} ${entry.ms}ms`).join(' · ')}</p>
+        </div>
+      </SectionDetails>
+    </div>
   );
 }
 

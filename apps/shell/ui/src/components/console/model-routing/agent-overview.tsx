@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleAlert, Waypoints } from 'lucide-react';
 import { clientLabel, NON_CLIENT_HOSTS, type FactClient, type FactIssue } from '../../../lib/console-facts';
 import type { NavId } from '../../../lib/console-navigation';
-import { Badge, Empty, Panel, SmallTitle, TextLink } from '../console-ui';
+import { Badge, Button, Empty, Panel, SmallTitle, TextLink } from '../console-ui';
 import { ClientLogo } from '../clients/client-logo';
 import { RecoveryNotice } from '../recovery-notice';
 
@@ -201,8 +201,8 @@ export function AgentOverview({
         </div>
         {visibleClients.length === 0 && (
           <Empty icon={Waypoints} title={t("没有可展示的客户端")}>
-            
-            {t("当前工作区没有返回客户端事实；配置落点与请求记录分别采集。")}
+            <p>{t("当前工作区没有返回客户端事实；配置落点与请求记录分别采集。")}</p>
+            <Button size="sm" className="mt-4" onClick={() => navigate('tools')}>{t("去 Agent 客户端")}</Button>
           </Empty>
         )}
         <ul className="divide-y divide-rex-border">

@@ -9,6 +9,7 @@ import { Badge, Button, Empty, Heading, Panel, SmallTitle } from '../console-ui'
 import { McpWizard, type McpPreset } from '../flows/mcp-wizard';
 import { SectionDetails } from '../../ui/section-shell';
 import type { NavId } from '../../../lib/console-navigation';
+import { RecoveryNotice } from '../recovery-notice';
 
 const OWNERSHIP_LABELS: Record<string, string> = {
   owned: t("AIOS 登记并持有"),
@@ -91,12 +92,12 @@ export function McpWorkspace({ facts, navigate }: { facts: ConsoleFacts; navigat
       )}
       {presetError && <p role="alert" className="mb-4 text-xs text-rex-danger">{presetError}</p>}
       {!facts.services.loaded ? (
-        <Panel className="mb-6 border-rex-danger/40 p-5">
-          <SmallTitle action={<Badge tone="danger">{t("读取失败")}</Badge>}>{t("服务清单没读到")}</SmallTitle>
-          <p className="text-xs leading-6 text-rex-text-muted">
-            {facts.services.error ?? t("能力进程没有返回可读的清单。")}
-          </p>
-        </Panel>
+        <div className="mb-6"><RecoveryNotice
+          title={t("MCP 服务清单暂时读不到")}
+          message={t("请重新采集服务清单后再判断是否为空。已有配置不会因为这次读取失败而改变。")}
+          details={facts.services.error}
+          onRetry={() => window.location.reload()}
+        /></div>
       ) : (
         <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-rex-border py-3 text-xs">
           <SummaryItem label={t("服务配置实例")} value={String(rows.length)} />

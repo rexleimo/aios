@@ -6,6 +6,7 @@ import { Badge, Button, Field, Input, Modal, Panel } from '../console-ui';
 import { readLocalAgents, runLocalAgentAction } from './resource-client';
 import type { LocalAgent, LocalAgentEntry, LocalAgentInventory, LocalAgentPreflightReport } from './resource-types';
 import { useResourceInventory } from './use-resource-inventory';
+import { RecoveryNotice } from '../recovery-notice';
 
 const empty = (): LocalAgentEntry => ({ id: '', command: '', args: [], preflightArgs: ['--help'], env: {} });
 const lines = (value: string) => value.split(/\r?\n/u).map(item => item.trim()).filter(Boolean);
@@ -20,7 +21,12 @@ export function LocalAgentPanel() {
       <Button size="sm" onClick={() => setEditor(null)}>{t("添加 CLI Agent")}</Button>
     </div>
     {state.status === 'loading' && <p className="mt-3 text-xs text-rex-text-muted">{t("正在读取本地 Agent 配置…")}</p>}
-    {state.status === 'error' && <p role="alert" className="mt-3 text-xs text-rex-danger">{state.error}</p>}
+    {state.status === 'error' && <div className="mt-3"><RecoveryNotice
+      title={t("本地 Agent 配置暂时读不到")}
+      message={t("请重试读取配置；已有本地 Agent 记录不会因这次失败改变。")}
+      details={state.error}
+      onRetry={refresh}
+    /></div>}
     {state.status === 'ready' && <div className="mt-3 space-y-2">
       {state.data.agents.length === 0 && <p className="text-xs text-rex-text-muted">{t("尚未登记本地 CLI Agent。")}</p>}
       {state.data.agents.map(agent => <div key={agent.id} className="flex flex-wrap items-center gap-2 border-t border-rex-border pt-2 text-xs">
