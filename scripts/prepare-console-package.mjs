@@ -8,6 +8,7 @@ import {
   buildUi,
   stageBuiltUi,
   stageBundledCli,
+  stageBundledClientManagement,
   stageBundledBotHost,
   pruneConsoleSources,
   stageNode,
@@ -41,6 +42,7 @@ export function stageConsolePackage({ root = ROOT, node = process.execPath, targ
   stageTree(root, destination, { target });
   stageRuntimeDependencies(root, destination);
   stageBundledCli(root, destination);
+  stageBundledClientManagement(root, destination);
   pruneConsoleSources(destination, { root });
   stageBundledBotHost(root, destination);
   stageBuiltUi(root, destination);
@@ -52,6 +54,7 @@ export function stageConsolePackage({ root = ROOT, node = process.execPath, targ
     kind: 'aios.desktop-console-package.v1',
     target,
     entry: 'scripts/aios-console.mjs',
+    clientManagement: 'scripts/aios-client-management.mjs',
     node: target.startsWith('win32-') ? 'bin/node.exe' : 'bin/node',
     runtime: '.',
   };

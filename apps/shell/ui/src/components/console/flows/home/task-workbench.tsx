@@ -52,6 +52,8 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
     nonClientHosts: NON_CLIENT_HOSTS,
     memoryCount,
     issueCount: facts.issues.length,
+    resourceCount: facts.services.rows.length,
+    resourcesLoaded: facts.services.loaded,
     gatewayKind,
   });
 
@@ -77,10 +79,16 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
             <h2 className="font-rex-display text-2xl font-semibold tracking-tight sm:text-3xl">{t('home.resumeTitle')}</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-rex-text-muted">{t('home.resumeDescription')}</p>
           </div>
-          <Button variant="outline" onClick={() => void copyPrompt()}>
-            <Clipboard size={15} />
-            {copied ? t('home.copied') : t('home.copyPrompt')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => navigate('tools')}>
+              {t('home.injectAios')}
+              <ArrowRight size={15} />
+            </Button>
+            <Button variant="outline" onClick={() => void copyPrompt()}>
+              <Clipboard size={15} />
+              {copied ? t('home.copied') : t('home.copyPrompt')}
+            </Button>
+          </div>
         </div>
         <p className="mt-5 border-t border-rex-border/70 pt-4 font-rex-mono text-xs text-rex-text-body">{t('home.resumePrompt')}</p>
       </Panel>
@@ -99,6 +107,9 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
           {checklist.steps.map((step) => {
             const count = step.key === 'client' ? clientCount : step.key === 'memory' ? memoryCount : step.key === 'resources' ? facts.issues.length : null;
             const stateLabel = step.state === 'unknown' ? t('home.state.unknown') : t('home.state.observed');
+            const copyKey = step.key === 'resources' && facts.services.loaded && facts.services.rows.length === 0 && step.state === 'todo'
+              ? 'home.guide.step.resources.empty'
+              : `home.guide.step.${step.key}.${step.state}`;
             return (
               <li key={step.key} className="group flex min-h-[92px] items-start gap-3 rounded-rex-md border border-rex-border bg-rex-panel/35 p-4 transition-colors hover:border-rex-cyan/50">
                 {step.state === 'done' ? <Check className="mt-0.5 shrink-0 text-rex-green" size={17} /> : step.state === 'unknown' ? <HelpCircle className="mt-0.5 shrink-0 text-rex-text-muted" size={17} /> : <Circle className="mt-0.5 shrink-0 text-rex-cyan" size={17} />}
@@ -108,7 +119,7 @@ export function TaskWorkbench({ facts, navigate, active }: Props) {
                     <span className="text-[10px] font-medium text-rex-text-muted">{stateLabel}</span>
                   </div>
                   <p className="mt-1 text-xs leading-5 text-rex-text-muted">
-                    {t(`home.guide.step.${step.key}.${step.state}`, { count: count ?? 0 })}
+                    {t(copyKey, { count: count ?? 0 })}
                   </p>
                   <button type="button" onClick={() => navigate(step.view as NavId)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-rex-cyan focus-visible:outline-2 focus-visible:outline-rex-cyan">
                     {t(step.state === 'done' ? 'home.guide.view' : 'home.guide.go')} <ArrowRight size={13} />

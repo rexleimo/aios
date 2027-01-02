@@ -46,7 +46,10 @@ func main() {
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(),
 		"AIOS_ROOT_DIR="+root,
-		"AIOS_PROJECT_ROOT="+workingDirectory(),
+		// The packaged Console owns its capability tree. Finder launches an app
+		// with an unrelated cwd (often `/`), which would make the web UI resolve
+		// capability paths such as `/scripts/aios.mjs`.
+		"AIOS_PROJECT_ROOT="+root,
 	)
 	if runtime.GOOS == "darwin" {
 		webview := filepath.Join(filepath.Dir(exe), "AIOSWebView")

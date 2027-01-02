@@ -10,7 +10,7 @@ npm run ui:build
 npm run app
 ~~~
 
-The app command starts or reuses the local capability process on 127.0.0.1, opens the system browser with a one-time token URL, and stops only the process it started. The Console does not require a native window shell.
+The app command starts or reuses the local capability process on 127.0.0.1, then opens a one-time token URL. macOS packages show that URL in the bundled WebView, while development and other platforms use the system browser. The launcher stops only the process it started.
 
 ## Development commands
 
@@ -34,6 +34,6 @@ The UI source lives under apps/shell/ui. The local capability process owns the t
 
 ## Packaging
 
-Release packaging carries the built Console, the bundled Node runtime, the pure-Go native runtime, and the local capability tree. The launcher starts scripts/aios-console.mjs, which opens the Console in the system browser.
+Release packaging carries the built Console, the bundled Node runtime, the pure-Go native runtime, and the local capability tree. The launcher starts scripts/aios-console.mjs, which uses the bundled macOS WebView when present and keeps the launcher sidecar out of the Dock.
 
 The package does not run a source installer, require a second checkout, or publish a source archive as the primary user download.

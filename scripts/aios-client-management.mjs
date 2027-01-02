@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { pathToFileURL } from 'node:url';
 import { ClientManagementError, createClientManager, redactClientOutput } from './lib/tooling/clients/index.mjs';
+import { isDirectModuleInvocation } from './lib/foundation/platform/module-entry.mjs';
 
 function invalid() {
   throw new ClientManagementError('INVALID_REQUEST', 'Use inventory, preview-update <client>, or update <client> --confirm --expected-revision <revision>.');
@@ -44,7 +44,7 @@ export async function runClientManagementCli(args, options = {}) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectModuleInvocation(import.meta.url)) {
   const result = await runClientManagementCli(process.argv.slice(2));
   process.stdout.write(`${JSON.stringify(result)}\n`);
   process.exitCode = result.ok ? 0 : 1;

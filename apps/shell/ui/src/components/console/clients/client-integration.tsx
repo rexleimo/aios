@@ -187,10 +187,10 @@ export function ClientIntegration({ client, available }: { client: string; avail
     client={client}
     previewAction="client.setup.preview"
     applyAction="client.setup.apply"
-    triggerLabel={t("预览 AIOS 接入")}
-    dialogTitle={t("接入 {value0}", { value0: client })}
-    dialogDescription={t("先执行只读预览，确认会安装的上下文、技能和客户端增强后，再由你授权写入。")}
-    scopeDescription={t("只会针对当前选择的客户端执行 skills、native 和 agents 组件。浏览器、Shell 与其他客户端不会因这次授权而写入。")}
+    triggerLabel={t("一键注入 AIOS")}
+    dialogTitle={t("把 AIOS 注入 {value0}", { value0: client })}
+    dialogDescription={t("AIOS 会把上下文、Skills、Native 和 Agents 一次接入这个客户端。先查看只读预览，再确认写入。")}
+    scopeDescription={t("本次只修改当前客户端的 AIOS 接入文件，不会写入其他客户端，也不会自动启动网关。")}
   />;
 }
 
@@ -199,8 +199,8 @@ export function RuntimeIntegration() {
     available
     previewAction="runtime.setup.preview"
     applyAction="runtime.setup.apply"
-    triggerLabel={t("预览运行时接入")}
-    dialogTitle={t("接入 AIOS 运行时")}
+    triggerLabel={t("预览并安装 AIOS 运行时")}
+    dialogTitle={t("安装 AIOS 运行时")}
     dialogDescription={t("先查看 Shell runtime 和 privacy guard 的只读预览，再授权写入用户目录。")}
     scopeDescription={t("确认后只写入 Shell runtime 和 privacy guard 所需的用户 shell 配置与运行时目录，不会注入客户端上下文、Skill 或 MCP。")}
   />;

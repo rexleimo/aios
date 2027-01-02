@@ -24,6 +24,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_REL = path.join('runtime');
 const UI_REL = path.join('apps', 'shell', 'ui');
 const CLI_BUNDLE_REL = path.join('scripts', 'aios.mjs');
+const CLIENT_MANAGEMENT_BUNDLE_REL = path.join('scripts', 'aios-client-management.mjs');
 const CLI_EXTERNAL_DEPENDENCIES = Object.freeze(['yaml', 'commander', '@inquirer/prompts']);
 
 // Stage the self-contained desktop runtime with the built UI, Node and native artifacts.
@@ -280,6 +281,23 @@ export function stageBundledCli(root, dest, { spawnImpl = spawnSync } = {}) {
   return path.relative(dest, output);
 }
 
+/** Bundle the client inventory/update capability that the Console API invokes separately. */
+export function stageBundledClientManagement(root, dest, { spawnImpl = spawnSync } = {}) {
+  const esbuild = path.join(root, 'node_modules', 'esbuild', 'bin', 'esbuild');
+  if (!fs.existsSync(esbuild)) throw new Error(`[bundle] esbuild missing: ${esbuild}`);
+  const output = path.join(dest, CLIENT_MANAGEMENT_BUNDLE_REL);
+  const result = spawnImpl(process.execPath, [
+    esbuild,
+    path.join(root, 'scripts', 'aios-client-management.mjs'),
+    '--bundle', '--platform=node', '--format=esm', '--target=node20',
+    `--outfile=${output}`,
+  ], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (result.status !== 0) {
+    throw new Error(`[bundle] esbuild client management failed (${result.status}): ${result.stderr || result.stdout}`);
+  }
+  return path.relative(dest, output);
+}
+
 export function stageBundledBotHost(root, dest, { spawnImpl = spawnSync } = {}) {
   const esbuild = path.join(root, 'node_modules', 'esbuild', 'bin', 'esbuild');
   if (!fs.existsSync(esbuild)) throw new Error(`[bundle] esbuild missing: ${esbuild}`);
@@ -300,7 +318,7 @@ export function stageBundledBotHost(root, dest, { spawnImpl = spawnSync } = {}) 
 export function pruneConsoleSources(dest, { root = REPO, fsImpl = fs } = {}) {
   const scripts = path.join(dest, 'scripts');
   for (const entry of fsImpl.readdirSync(scripts)) {
-    if (!['aios.mjs', 'aios-ui.mjs', 'aios-console.mjs'].includes(entry)) {
+    if (!['aios.mjs', 'aios-ui.mjs', 'aios-console.mjs', 'aios-client-management.mjs'].includes(entry)) {
       fsImpl.rmSync(path.join(scripts, entry), { recursive: true, force: true });
     }
   }
@@ -360,6 +378,7 @@ export function stage({ root = REPO, node = process.execPath, target, platform, 
     entries,
     deps: depsRel,
     cli: cliRel,
+    clientManagement: stageBundledClientManagement(root, dest),
     botHost: botHostRel,
     build: buildIdRel.replace(/\\/g, '/'),
     node: nodeRel.replace(/\\/g, '/'),

@@ -2,7 +2,7 @@
 
 import { t } from '../../../i18n/t.mjs';
 import { useState } from 'react';
-import { ChevronDown, GripVertical } from 'lucide-react';
+import { ChevronDown, GripVertical, Sparkles } from 'lucide-react';
 import { clientLabel, landingTokenLabel, NON_CLIENT_HOSTS, type ConsoleFacts } from '../../../lib/console-facts';
 import { Badge, Button, Modal, Panel, Select } from '../console-ui';
 import { ClientUpdateDialog, type UpdatePreview } from './client-update-dialog';
@@ -25,6 +25,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   const [failure, setFailure] = useState('');
   const [update, setUpdate] = useState<UpdatePreview | null>(null);
   const [connection, setConnection] = useState<{ id: string; connected: boolean; target: string; port: number; revision: string | null } | null>(null);
+  const [injectionClient, setInjectionClient] = useState('');
   // The console facts carry the single executable-inventory verdict. Do not add
   // clients from a second response here, since stale config must not create a
   // writable candidate when executable detection is missing or failed.
@@ -46,6 +47,7 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   });
   const rest = ids.filter(id => !detectedIds.includes(id));
   const visibleIds = showRest ? ids : detectedIds;
+  const selectedInjectionClient = detectedIds.includes(injectionClient) ? injectionClient : detectedIds[0] ?? '';
 
   const renderRow = (id: string) => {
     const fact = facts.clients.find(c => c.clientId === id);
@@ -137,22 +139,62 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
   };
 
   return <div className="space-y-5">
-<SectionHeader eyebrow={t('console.eyebrow.clients')} title={t("Agent 客户端")} description={t("打开「接入」后，网关的模型会作为可选项出现在 agent 的模型列表里；也可在此直接选模型。点开查看配置落点与版本细节。")} action={<Button variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>} />
+<SectionHeader eyebrow={t('console.eyebrow.clients')} title={t("Agent 客户端")} description={t("先把 AIOS 注入一个 Agent 客户端，再按需接入模型网关。选择客户端后点「一键注入 AIOS」，预览确认后才会写入。")} action={<Button variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>} />
+    <Panel className="flex flex-wrap items-center justify-between gap-4 border-rex-cyan/40 bg-[linear-gradient(120deg,rgba(34,211,238,.12),transparent_60%),var(--color-rex-bg)] p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <Sparkles size={18} className="mt-0.5 shrink-0 text-rex-cyan" />
+        <div className="min-w-0">
+          <p className="font-semibold">{t("一键注入 AIOS")}</p>
+          <p className="mt-1 max-w-2xl text-xs leading-6 text-rex-text-muted">{t("选择一个已安装的 Agent，AIOS 会一次写入 Skills、Native 和 Agents。点击后先生成只读预览，确认后才会修改客户端配置。")}</p>
+        </div>
+      </div>
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <Select
+          aria-label={t("选择要注入 AIOS 的客户端")}
+          value={selectedInjectionClient}
+          onValueChange={setInjectionClient}
+          options={detectedIds.map(id => ({ value: id, label: clientLabel(id).name }))}
+          placeholder={t("先选择客户端")}
+          disabled={state.loading || state.busy || detectedIds.length === 0}
+          className="w-full sm:w-48"
+        />
+        {selectedInjectionClient
+          ? <ClientIntegration key={selectedInjectionClient} client={selectedInjectionClient} available />
+          : <Button disabled>{t("一键注入 AIOS")}</Button>}
+      </div>
+    </Panel>
     <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
       <div className="min-w-0">
-        <p className="font-medium text-rex-text-body">{t("AIOS 运行时接入")}</p>
+        <p className="font-medium text-rex-text-body">{t("安装 AIOS 运行时")}</p>
         <p className="mt-1 max-w-2xl leading-6 text-rex-text-muted">{t("Shell runtime 和 privacy guard 会写入用户目录，安装脚本只完成运行时与客户端检测。请先预览，再决定是否授权。")}</p>
       </div>
       <RuntimeIntegration />
     </Panel>
     {state.loading && <p role="status" className="text-xs text-rex-text-muted">{t("正在读取客户端安装、网关与模型目录…")}</p>}
-    {Object.entries(state.errors).map(([label, error]) => <p key={label} role="alert" className="text-xs leading-6 text-rex-danger">{label}{t("未读到：")}{error}</p>)}
+    {Object.keys(state.errors).length > 0 && <Panel className="border-rex-orange/40 bg-rex-orange/5 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p role="alert" className="text-sm font-semibold">{t("部分客户端状态未读到")}</p>
+          <p className="mt-1 text-xs leading-6 text-rex-text-muted">{t("这不等于客户端未安装。先刷新一次；仍然失败时打开诊断，原始错误保留在下方供排查。")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button>
+          <a className="inline-flex h-8 items-center rounded-rex-sm border border-rex-border px-3 text-xs text-rex-text-muted hover:text-rex-text" href="/settings/diagnostics">{t("打开诊断")}</a>
+        </div>
+      </div>
+      <details className="mt-3 text-xs">
+        <summary className="cursor-pointer text-rex-text-muted">{t("查看原始读取错误")}</summary>
+        <ul className="mt-2 space-y-1 text-rex-danger">{Object.entries(state.errors).map(([label, error]) => <li key={label} className="break-words">{label}{t("未读到：")}{error}</li>)}</ul>
+      </details>
+    </Panel>}
     {failure && <p role="alert" className="text-xs leading-6 text-rex-danger">{failure}</p>}
     {notice && <p role="status" className="text-xs leading-6 text-rex-cyan">{notice}</p>}
     {!state.loading && detectedIds.length === 0 && <Panel className="border-rex-orange/40 p-4 text-xs leading-6 text-rex-text-muted">
-      {facts.degraded.some((entry) => entry.item === 'clients')
-        ? t("Agent 检测失败，客户端写入入口已暂停。请刷新后重试。")
-        : t("本机未检测到可用 Agent。残留配置只用于诊断，不会进入写入候选。")}
+      <p className="font-medium text-rex-text-body">{facts.degraded.some((entry) => entry.item === 'clients') ? t("Agent 检测失败") : t("先安装一个 Agent 客户端")}</p>
+      <p className="mt-1">{facts.degraded.some((entry) => entry.item === 'clients')
+        ? t("写入入口已暂停。刷新客户端状态；如果仍失败，打开诊断查看环境和权限信息。")
+        : t("AIOS 不会替你安装第三方 Agent。请先安装 Claude Code、Codex、Gemini CLI 等任一支持的客户端，回到这里刷新，再点击一键注入 AIOS。")}</p>
+      <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={state.loading || state.busy} onClick={() => void state.reload()}>{t("刷新客户端状态")}</Button><a className="inline-flex h-7 items-center rounded-rex-sm border border-rex-border px-2.5 text-xs text-rex-text-muted hover:text-rex-text" href="/settings/diagnostics">{t("打开诊断")}</a></div>
     </Panel>}
     {upgradable.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-rex-md border border-rex-orange/30 bg-rex-orange/5 px-4 py-2.5 text-xs text-rex-text-body"><span>{upgradable.length}  {t("个 Agent 有新版本：")}{upgradable.map(c => clientLabel(c.id).name).join('、')}</span><Button size="sm" variant="outline" onClick={() => upgradable.forEach(c => void previewUpdate(c))}>{t("全部更新")}</Button></div>}
     {ids.length === 0 && !state.loading && <Panel className="p-5 text-sm">{t("没有读到客户端条目，请检查上方读取结果。")}</Panel>}
@@ -169,8 +211,8 @@ export function ClientManagement({ facts, onDetails }: { facts: ConsoleFacts; on
     </Panel>
 
     <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-      <span className="text-rex-text-muted">{t("安装其他 Agent · 插件中还有更多")}</span>
-      <span className="text-rex-text-muted">{t("可发现的客户端来自本机安装；插件提供的条目由插件系统接入。")}</span>
+      <span className="text-rex-text-muted">{t("AIOS 只管理已安装的 Agent")}</span>
+      <span className="text-rex-text-muted">{t("第三方 Agent 需要先在官方渠道安装；安装完成后回到这里刷新。")}</span>
     </Panel>
 
     <AgentProfiles selected={selected} onApply={(targets) => { setSelected(prev => ({ ...prev, ...targets })); setNotice(t("已载入方案目标，点各客户端「应用默认目标」写入配置。")); }} />

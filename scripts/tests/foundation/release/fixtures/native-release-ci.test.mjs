@@ -96,6 +96,7 @@ test('desktop Console macOS packages carry the branded icon and a sealed app bun
   assert.match(packageRun, /tiff2icns/u);
   assert.match(packageRun, /CFBundleIconFile.*AIOS/u);
   assert.match(packageRun, /CFBundleIconName.*AIOS/u);
+  assert.match(packageRun, /LSUIElement.*true/u);
   assert.match(packageRun, /find .*Contents\/Resources\/runtime.*-type l -delete/u);
   assert.match(packageRun, /APPLE_DEVELOPER_IDENTITY/u);
   assert.match(packageRun, /codesign --force --deep --options runtime --timestamp/u);

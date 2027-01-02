@@ -9,6 +9,8 @@ const base = (overrides = {}) => ({
   nonClientHosts: new Set(['aios-harness']),
   memoryCount: 3,
   issueCount: 0,
+  resourceCount: 1,
+  resourcesLoaded: true,
   gatewayKind: 'ready',
   ...overrides
 });
@@ -28,9 +30,11 @@ test('memory step tracks memoryCount', () => {
   assert.equal(byKey(deriveHomeChecklist(base({ memoryCount: 3 })), 'memory').state, 'done');
 });
 
-test('resources step tracks issueCount', () => {
+test('resources step tracks availability and issueCount', () => {
   assert.equal(byKey(deriveHomeChecklist(base({ issueCount: 0 })), 'resources').state, 'done');
   assert.equal(byKey(deriveHomeChecklist(base({ issueCount: 2 })), 'resources').state, 'todo');
+  assert.equal(byKey(deriveHomeChecklist(base({ resourceCount: 0 })), 'resources').state, 'todo');
+  assert.equal(byKey(deriveHomeChecklist(base({ resourcesLoaded: false })), 'resources').state, 'unknown');
 });
 
 test('gateway step is optional and maps gatewayKind', () => {

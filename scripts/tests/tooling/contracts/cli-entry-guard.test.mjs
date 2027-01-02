@@ -95,6 +95,19 @@ test('the macOS Console launcher routes to its bundled WebView when present', ()
   );
 });
 
+test('the Console launcher keeps the packaged capability root independent from Finder cwd', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'packages/aios-native/cmd/aios-console-launcher/main.go'), 'utf8');
+  assert.match(source, /AIOS_PROJECT_ROOT="\+root/u);
+  assert.doesNotMatch(source, /AIOS_PROJECT_ROOT="\+workingDirectory\(\)/u);
+});
+
+test('the desktop bundle keeps client management as a runnable capability', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'scripts/prepare-console-bundle.mjs'), 'utf8');
+  assert.match(source, /stageBundledClientManagement/u);
+  assert.match(source, /aios-client-management\.mjs/u);
+  assert.match(source, /'aios-client-management\.mjs'/u);
+});
+
 test('the CLI really executes through every path form used to invoke it', () => {
   /* 中文注释：直接在子进程里验——相对、Windows 绝对、正斜杠绝对三种 argv 形态都必须真的
    * 跑进 main()。"入口通不通"的客观事实是有没有 usage 输出，读源码判断不了 realpath 差异。 */

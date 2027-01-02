@@ -227,6 +227,9 @@ jobs:
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleIconFile</key><string>AIOS</string>
             <key>CFBundleIconName</key><string>AIOS</string>
+            <!-- The Go launcher is a background sidecar. The WebView process is
+                 the only visible app, so Finder/Dock must not register both. -->
+            <key>LSUIElement</key><true/>
             <key>CFBundleShortVersionString</key><string>$version</string>
             <key>CFBundleVersion</key><string>$version</string>
           </dict></plist>
