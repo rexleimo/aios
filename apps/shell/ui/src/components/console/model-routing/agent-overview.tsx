@@ -7,8 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleAlert, Waypoints } from 'lucide-react';
 import { clientLabel, NON_CLIENT_HOSTS, type FactClient, type FactIssue } from '../../../lib/console-facts';
 import type { NavId } from '../../../lib/console-navigation';
-import { Badge, Empty, ErrorState, Panel, SmallTitle, TextLink } from '../console-ui';
+import { Badge, Empty, Panel, SmallTitle, TextLink } from '../console-ui';
 import { ClientLogo } from '../clients/client-logo';
+import { RecoveryNotice } from '../recovery-notice';
 
 interface IntentFallback {
   stage: string;
@@ -152,8 +153,10 @@ export function AgentOverview({
   return (
     <div className="space-y-5">
       {decisionsError && (
-        <ErrorState
-          message={`${decisions ? t("日志刷新失败，以下保留上次成功读取的快照") : t("没读到网关决策日志")}：${decisionsError}`}
+        <RecoveryNotice
+          title={t('recovery.decisionLog.title')}
+          message={t('recovery.decisionLog.message')}
+          details={decisionsError}
           onRetry={active ? () => void loadDecisions() : undefined}
         />
       )}

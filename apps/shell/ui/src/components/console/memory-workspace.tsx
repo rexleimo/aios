@@ -19,6 +19,7 @@ import { MEMO_SCOPE_LABELS, type ConsoleFacts, type FactMemory } from '../../lib
 import { Badge, Button, Empty, Field, Input, Modal, Panel, Textarea } from './console-ui';
 import { MemoryDetail } from './flows/memory-detail';
 import { ProjectButton } from './flows/project-button';
+import { RecoveryNotice } from './recovery-notice';
 import { SectionDetails, SectionHeader, SubNav } from '../ui/section-shell';
 
 /** 列表上的筛选片：每一个都对应 events.jsonl 里真实存在的字段值，不是造出来的分类。 */
@@ -73,6 +74,7 @@ function MemoryList({
   const [usefulDone, setUsefulDone] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorDetails, setActionErrorDetails] = useState<string | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [replacement, setReplacement] = useState('');
   const [serverSearch, setServerSearch] = useState<{ query: string; entries: Array<{ id: string; at: string; text: string }>; truncated: boolean; error: string | null } | null>(null);
@@ -115,6 +117,7 @@ function MemoryList({
     const token = ++requestRef.current;
     setSearching(true);
     setActionError(null);
+    setActionErrorDetails(null);
     try {
       const response = await fetch(`/api/memory?q=${encodeURIComponent(term)}&limit=20`, { cache: 'no-store' });
       const payload = (await response.json()) as {
@@ -131,7 +134,12 @@ function MemoryList({
       });
     } catch (error) {
       if (token !== requestRef.current) return;
-      setActionError(t("搜索没跑成：{value0}", { value0: error instanceof Error ? error.message : String(error) }));
+      setServerSearch({
+        query: term,
+        entries: [],
+        truncated: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
     } finally {
       if (token === requestRef.current) setSearching(false);
     }
@@ -142,6 +150,7 @@ function MemoryList({
     if (!selected) return;
     setBusy(true);
     setActionError(null);
+    setActionErrorDetails(null);
     try {
       const response = await fetch('/api/memory', {
         method: 'POST',
@@ -150,13 +159,15 @@ function MemoryList({
       });
       const payload = (await response.json()) as { ok?: boolean; output?: string; error?: string | null };
       if (!response.ok || payload.ok !== true) {
-        setActionError(payload.error || t("{action} 失败（HTTP {value1}）", { action: action, value1: response.status }));
+        setActionError(t('recovery.memoryAction.message'));
+        setActionErrorDetails(payload.error || `HTTP ${response.status}`);
         return false;
       }
       if (action === 'memo.useful') setUsefulDone((previous) => [...previous, selected.id]);
       return true;
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : String(error));
+      setActionError(t('recovery.memoryAction.message'));
+      setActionErrorDetails(error instanceof Error ? error.message : String(error));
       return false;
     } finally {
       setBusy(false);
@@ -172,6 +183,7 @@ function MemoryList({
       setReplacement('');
       // 旧条目退出召回是 CLI 的结果，不是页面自己改的状态：这里只说明接下来会看到什么。
       setActionError(null);
+      setActionErrorDetails(null);
     }
   }
 
@@ -215,8 +227,7 @@ function MemoryList({
           {searching ? (
             <div role="status">
               <Empty icon={CircleDashed} title={t("正在跑 memo search…")}>
-                
-                {t("命令、结果与失败原文都来自子进程，不在页面里模拟。")}
+                {t("正在查询本机记忆，稍后会显示结果。")}
               </Empty>
             </div>
           ) : serverSearch ? (
@@ -224,8 +235,13 @@ function MemoryList({
               <p className="border-b border-[var(--rw-grid,var(--color-rex-border))] px-5 py-3 text-[11px] text-rex-text-muted">
                 `memo search “{serverSearch.query}{t("”` 命中")} {serverSearch.entries.length}  {t("条")}
                 {serverSearch.truncated ? t("（已到上限，可能还有）") : ''}
-                {serverSearch.error ? t(" · 失败原文：{value0}", { value0: serverSearch.error }) : ''}
               </p>
+              {serverSearch.error && <div className="p-4"><RecoveryNotice
+                title={t('recovery.memorySearch.title')}
+                message={t('recovery.memorySearch.message')}
+                details={serverSearch.error}
+                onRetry={() => void runServerSearch()}
+              /></div>}
               {serverSearch.entries.map((entry) => (
                 <button
                   key={entry.id}
@@ -304,6 +320,7 @@ function MemoryList({
               useful={usefulDone.includes(selected.id)}
               busy={busy}
               actionError={actionError}
+              actionErrorDetails={actionErrorDetails}
               onUseful={() => void runAction('memo.useful')}
               onUpdate={() => {
                 setReplacement('');

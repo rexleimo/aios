@@ -79,8 +79,8 @@ export function ModelSourceSection({
       try {
         const result = await onRefresh();
         setFeedback({ text: result.text, tone: result.ok ? 'ok' : 'error' });
-      } catch (error) {
-        setFeedback({ text: error instanceof Error ? error.message : String(error), tone: 'error' });
+      } catch {
+        setFeedback({ text: t('recovery.modelCatalog.message'), tone: 'error' });
       } finally {
         setRefreshing(false);
       }

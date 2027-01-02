@@ -11,6 +11,7 @@ import { clientLabel } from '../../../lib/console-facts';
 import type { NavId } from '../../../lib/console-navigation';
 import { Badge, Button, InlineFeedback, Modal, Panel, SmallTitle, type Feedback } from '../console-ui';
 import { AgentAccessPanel } from './agent-access-panel';
+import { RecoveryNotice } from '../recovery-notice';
 import { GatewaySetupGuide, type GuideActionKind } from './gateway-setup-guide';
 import type { LatestRequest } from './agent-overview';
 import type { RoutingController } from './use-routing-config';
@@ -111,8 +112,7 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
       });
       const body = await res.json();
       if (!res.ok || body.ok === false) {
-        const detail = body.result?.error || body.stderr || body.detail || body.error || t("操作失败");
-        setFeedback({ text: t("{value0}失败：{detail}", { value0: action === 'start' ? t("启动") : t("关闭"), detail: detail }), tone: 'error' });
+        setFeedback({ text: t('recovery.gatewayAction.message'), tone: 'error' });
       } else {
         const result = body.result ?? {};
         const text = action === 'start'
@@ -120,8 +120,8 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
           : (result.stopped ? t("网关已关闭") : t("网关未关闭：{value0}", { value0: result.reason || t("未知") }));
         setFeedback({ text, tone: result.stopped === false && action === 'stop' ? 'error' : 'ok' });
       }
-    } catch (err) {
-      setFeedback({ text: t("{value0}失败：{value1}", { value0: action === 'start' ? t("启动") : t("关闭"), value1: err instanceof Error ? err.message : String(err) }), tone: 'error' });
+    } catch {
+      setFeedback({ text: t('recovery.gatewayAction.message'), tone: 'error' });
     } finally {
       setBusy(null);
       await loadStatus();
@@ -152,9 +152,8 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
         stopped = true;
       }
       setFeedback({ tone: 'ok', text: t("已重新启动，加载结果见运行状态。") });
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : t("操作失败");
-      setFeedback({ tone: 'error', text: stopped ? t("已关闭但启动失败，请重新启动网关。{reason}", { reason }) : reason });
+    } catch {
+      setFeedback({ tone: 'error', text: stopped ? t("已关闭但启动失败，请重新启动网关。") : t('recovery.gatewayAction.message') });
     } finally {
       setBusy(null);
     }
@@ -174,8 +173,7 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
       });
       const body = await res.json();
       if (!res.ok || body.ok === false) {
-        const detail = body.result?.error || body.stderr || body.detail || body.error || t("操作失败");
-        setConnectFeedback({ text: t("{value0}失败：{detail}", { value0: action === 'connect' ? t("接入") : t("还原"), detail: detail }), tone: 'error' });
+        setConnectFeedback({ text: t('recovery.gatewayAction.message'), tone: 'error' });
       } else {
         const result = body.result ?? {};
         const text = action === 'connect'
@@ -183,8 +181,8 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
           : (result.disconnected ? t("{name} 已还原到接入前", { name: name }) : t("{name} 未还原：{value1}", { name: name, value1: result.reason || t("未知") }));
         setConnectFeedback({ text, tone: result.disconnected === false && action === 'disconnect' ? 'error' : 'ok' });
       }
-    } catch (err) {
-      setConnectFeedback({ text: t("{value0}失败：{value1}", { value0: action === 'connect' ? t("接入") : t("还原"), value1: err instanceof Error ? err.message : String(err) }), tone: 'error' });
+    } catch {
+      setConnectFeedback({ text: t('recovery.gatewayAction.message'), tone: 'error' });
     } finally {
       setBusy(null);
       await loadStatus();
@@ -315,10 +313,12 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
           </p>
         </div>
         <div className="mt-2 min-h-20 break-words text-xs leading-5 text-rex-text-muted sm:min-h-8">
-          {error ? <>
-            <span className="text-rex-danger">{pending ? t("状态读取失败") : t("刷新失败")}：{error}</span>
-            <Button className="ml-2" size="sm" variant="ghost" onClick={() => void loadStatus()}>{t("重试")}</Button>
-          </> : <InlineFeedback feedback={feedback} idle={processNotice} />}
+          {error ? <RecoveryNotice
+            title={t('recovery.gatewayStatus.title')}
+            message={t('recovery.gatewayStatus.message')}
+            details={error}
+            onRetry={() => void loadStatus()}
+          /> : <InlineFeedback feedback={feedback} idle={processNotice} />}
         </div>
       </Panel>
 
@@ -330,6 +330,7 @@ export function GatewayControl({ active, navigate, dirty = false, onAssignment, 
         busy={busy !== null}
         error={error}
         feedback={connectFeedback}
+        onRetry={() => void loadStatus()}
         onConnect={(client, target) => {
           if (canConnect && status?.configuredRevision) setConfirm({ kind: 'connect', client, port: status.port, expectedRevision: status.configuredRevision, target });
         }}

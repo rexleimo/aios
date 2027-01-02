@@ -15,6 +15,7 @@ import { ClientUpdateDialog, type UpdatePreview } from '../clients/client-update
 import { ClientLogo } from '../clients/client-logo';
 import { installationSummary } from '../clients/client-management-model.mjs';
 import { useClientManagement, type ClientInstallation } from '../clients/use-client-management';
+import { RecoveryNotice } from '../recovery-notice';
 
 // 与 CLI 的 CONNECT_CLIENTS 一致：全部客户端都支持就地接入（选模型即写入全局配置）。
 const CONNECTABLE = new Set(['claude', 'codex', 'pi', 'opencode', 'zcode', 'qoder', 'gemini', 'hermes', 'grok', 'workbuddy']);
@@ -38,7 +39,7 @@ interface AccessGateway {
 }
 
 export function AgentAccessPanel({
-  status, canConnect, busy, error, feedback, onConnect, onDisconnect, onNavigate,
+  status, canConnect, busy, error, feedback, onConnect, onDisconnect, onNavigate, onRetry,
 }: {
   status: AccessGateway | null;
   canConnect: boolean;
@@ -48,6 +49,7 @@ export function AgentAccessPanel({
   onConnect: (client: string, target: string) => void;
   onDisconnect: (client: string) => void;
   onNavigate: (view: NavId) => void;
+  onRetry: () => void;
 }) {
   const state = useClientManagement();
   const currentCatalog = state.targetRevision === status?.configuredRevision;
@@ -95,10 +97,25 @@ export function AgentAccessPanel({
       <p className="text-xs leading-6 text-rex-text-muted">{t("选择客户端和目标，确认后才会修改配置")}</p>
       {/* 固定高度：异步读取逐个返回时，下面列表/折叠区不因提示文案增减而跳动。 */}
       <div className="mt-1 min-h-12 text-xs leading-5">
-        {error ? <p role="alert" className="text-rex-danger">{t("网关状态刷新失败：")}{error}</p>
-          : failure ? <p role="alert" className="text-rex-danger">{failure}</p>
+        {error ? <RecoveryNotice
+            title={t('recovery.gatewayStatus.title')}
+            message={t('recovery.gatewayStatus.message')}
+            details={error}
+            onRetry={onRetry}
+          />
+          : failure ? <RecoveryNotice
+            title={t('recovery.gatewayAction.title')}
+            message={t('recovery.gatewayAction.message')}
+            details={failure}
+            onRetry={() => void state.reload()}
+          />
             : Object.keys(state.errors).length > 0
-              ? <p role="alert" className="text-rex-danger">{Object.values(state.errors).join('；')}{t("未读到")}</p>
+              ? <RecoveryNotice
+                title={t('recovery.clientStatus.title')}
+                message={t('recovery.clientStatus.message')}
+                details={Object.values(state.errors).join('；')}
+                onRetry={() => void state.reload()}
+              />
               : <InlineFeedback feedback={feedback} idle={canConnect ? status?.defaultRouteReady === false ? t("没有全局默认模型。可选固定目标，或先设置默认分配。") : t("接入前自动备份客户端原配置，断开时可还原。") : t("先让运行中的网关加载就绪的模型路由，再接入客户端；已接入的仍可断开还原。")} />}
       </div>
 

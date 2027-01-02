@@ -54,8 +54,8 @@ export function RoutingProfiles({
         throw new Error(t("本地方案数据格式不正确，未自动覆盖。"));
       setProfiles(value);
       setStorageReady(true);
-    } catch (error) {
-      setFeedback({ tone: 'error', text: error instanceof Error ? error.message : t("无法读取本地方案。") });
+    } catch {
+      setFeedback({ tone: 'error', text: t("无法读取本地方案。") });
     }
   }, []);
   function persist(next: Profile[]) {
@@ -204,8 +204,8 @@ export function RoutingProfiles({
                   }
                   onApply(structuredClone(migratedMatrix));
                   setFeedback({ tone: 'ok', text: t("方案已应用到草稿，尚未写入配置。") });
-                } catch (error) {
-                  setFeedback({ tone: 'error', text: t("方案未应用：{value0}", { value0: error instanceof Error ? error.message : t("目标引用无效。") }) });
+                } catch {
+                  setFeedback({ tone: 'error', text: t("方案未应用，请先确认方案中的模型或模型组仍然可用。") });
                 }
               }
               setSelected(null);

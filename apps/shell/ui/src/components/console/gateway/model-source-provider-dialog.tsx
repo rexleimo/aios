@@ -128,7 +128,7 @@ export function ModelSourceProviderDialog({
     if (!message && invalidHeaders) message = t("请求头名称不能为空，且不能重复（不区分大小写）。");
     if (!message) {
       try { validateDocument(applyEdits({}, { providers: [next] })); }
-      catch (validationError) { message = validationError instanceof Error ? validationError.message : String(validationError); }
+      catch { message = t("供应商配置无法保存，请检查连接地址、认证和协议后重试。"); }
     }
     if (!message && endpointNeedsConfirmation && !endpointConfirmed)
       message = t("请确认所有账号的有效密钥引用都可以发送到新的 API 端点。");

@@ -5,12 +5,14 @@ import { useState } from 'react';
 import { ArrowRight, Check, Clipboard, FileText, Layers3, History, Pencil, Star } from 'lucide-react';
 import { MEMO_SCOPE_LABELS, claimStatusLabel, type FactMemory } from '../../../lib/console-facts';
 import { Badge, Button } from '../console-ui';
+import { RecoveryNotice } from '../recovery-notice';
 
 export function MemoryDetail({
   memory,
   useful,
   busy,
   actionError,
+  actionErrorDetails,
   onUseful,
   onUpdate,
   onFollow,
@@ -19,6 +21,7 @@ export function MemoryDetail({
   useful: boolean;
   busy: boolean;
   actionError: string | null;
+  actionErrorDetails?: string | null;
   onUseful: () => void;
   onUpdate: () => void;
   onFollow: (id: string) => void;
@@ -111,7 +114,11 @@ export function MemoryDetail({
         
         {t("「这条有用」写一条召回反馈（")}<code className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-1 py-0.5 font-rex-mono text-[10px] text-rex-text">aios memo useful &lt;id&gt;</code>{t("），它会提高这条以后被召回的概率；\r\n        「更新这条事实」新增一条并让旧条目退出召回（")}<code className="rounded-none border border-[var(--rw-grid,var(--color-rex-border))] bg-[var(--rw-recessed,var(--color-rex-panel))] px-1 py-0.5 font-rex-mono text-[10px] text-rex-text">aios memo add … --supersedes &lt;id&gt;</code>{t("），历史保留。")}
       </p>
-      {actionError && <p className="mt-2 text-[11px] leading-5 text-rex-danger">{t("上一步没成功：")}{actionError}</p>}
+      {actionError && <div className="mt-4"><RecoveryNotice
+        title={t('recovery.memoryAction.title')}
+        message={actionError}
+        details={actionErrorDetails}
+      /></div>}
     </>
   );
 }

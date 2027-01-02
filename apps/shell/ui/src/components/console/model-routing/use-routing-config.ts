@@ -167,9 +167,9 @@ export function useRoutingConfig() {
         setStatus('ready');
         setFeedback({ tone: 'ok', text });
         return { ok: true, text };
-      } catch (saveError) {
+      } catch {
         setStatus('ready');
-        const text = saveError instanceof Error ? saveError.message : String(saveError);
+        const text = t('recovery.modelConfig.saveMessage');
         setFeedback({ tone: 'error', text });
         return { ok: false, text };
       } finally {
@@ -212,7 +212,7 @@ export function useRoutingConfig() {
       return { ok: true, text };
     } catch (refreshError) {
       setStatus('ready');
-      return { ok: false, text: refreshError instanceof Error ? refreshError.message : String(refreshError) };
+      return { ok: false, text: t('recovery.modelCatalog.message') };
     } finally {
       busy.current = false;
     }

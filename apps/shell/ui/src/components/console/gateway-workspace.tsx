@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import type { ConsoleFacts } from '../../lib/console-facts';
 import type { NavId } from '../../lib/console-navigation';
-import { Badge, Button, ErrorState, Heading, InlineFeedback, Loading, Modal, Panel } from './console-ui';
+import { Badge, Button, Heading, InlineFeedback, Loading, Modal, Panel } from './console-ui';
+import { RecoveryNotice } from './recovery-notice';
 import { AgentOverview, type LatestRequest } from './model-routing/agent-overview';
 import { GatewayControl } from './model-routing/gateway-control';
 import { ModelSourceSection } from './model-routing/model-source-section';
@@ -104,7 +105,12 @@ export function GatewayWorkspace({
       {(section === 'providers' || section === 'config') &&
         !routing.editable &&
         (routing.status === 'error' ? (
-          <ErrorState message={t("配置读取失败：{value0}", { value0: routing.error })} onRetry={() => void routing.reload()} />
+          <RecoveryNotice
+            title={t('recovery.modelConfig.title')}
+            message={t('recovery.modelConfig.message')}
+            details={routing.error}
+            onRetry={() => void routing.reload()}
+          />
         ) : (
           <Loading label={t("正在读取网关配置…")} />
         ))}
@@ -143,8 +149,10 @@ export function GatewayWorkspace({
       {section === 'config' && <div className="min-h-[480px]"><RoutingGraph models={routing.models} /></div>}
 
       {routing.error && routing.editable && (
-        <ErrorState
-          message={t("配置快照未能更新，当前草稿已保留：{value0}", { value0: routing.error })}
+        <RecoveryNotice
+          title={t('recovery.modelConfig.refreshTitle')}
+          message={t('recovery.modelConfig.refreshMessage')}
+          details={routing.error}
           onRetry={() => setConfirm('reload')}
         />
       )}

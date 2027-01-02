@@ -9,7 +9,8 @@ import { t } from '../../../i18n/t.mjs';
 // 也可点「重放」把最近若干条真实决策依次飞一遍（历史 trace 回放，仍是真实数据）。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Cpu, Network, RotateCcw, Waypoints, Zap } from 'lucide-react';
-import { Badge, Button, Empty, ErrorState, Loading, Panel, SmallTitle } from '../console-ui';
+import { Badge, Button, Empty, Loading, Panel, SmallTitle } from '../console-ui';
+import { RecoveryNotice } from '../recovery-notice';
 import type { ModelOption } from './intent-routing-section';
 
 interface DecisionEntry {
@@ -149,7 +150,12 @@ export function RoutingGraph({ models }: { models: ModelOption[] }) {
 
   if (status === 'loading') return <Loading label={t("正在读取路由决策…")} />;
   if (status === 'error' || !data) {
-    return <ErrorState message={t("没读到路由决策：{value0}", { value0: message || t("未知原因") })} onRetry={() => { setStatus('loading'); void load(); }} />;
+    return <RecoveryNotice
+      title={t('recovery.routingGraph.title')}
+      message={t('recovery.routingGraph.message')}
+      details={message || t("未知原因")}
+      onRetry={() => { setStatus('loading'); void load(); }}
+    />;
   }
 
   const { agentNodes, providerNodes } = graph;

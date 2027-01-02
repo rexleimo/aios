@@ -8,7 +8,6 @@ import {
   Badge,
   Button,
   Empty,
-  ErrorState,
   Input,
   Loading,
   Modal,
@@ -16,6 +15,7 @@ import {
   Select,
   SmallTitle,
 } from '../console-ui';
+import { RecoveryNotice } from '../recovery-notice';
 import type { ModelOption } from '../model-routing/intent-routing-section';
 import { ROLE_LABEL } from '../model-routing/labels';
 import type { summarizeUsage } from '../../../lib/config/routing-decisions.mjs';
@@ -168,7 +168,12 @@ export function RequestHistory({ active, models, onSetup }: {
 
   if (!log)
     return error ? (
-      <ErrorState message={t("请求记录读取失败：{error}", { error: error })} onRetry={() => void load()} />
+      <RecoveryNotice
+        title={t('recovery.requestHistory.title')}
+        message={t('recovery.requestHistory.message')}
+        details={error}
+        onRetry={() => void load()}
+      />
     ) : (
       <Loading label={t("正在读取请求记录…")} />
     );
@@ -194,7 +199,12 @@ export function RequestHistory({ active, models, onSetup }: {
 
   return (
     <div className="space-y-5">
-      {error && <ErrorState message={matching ? t("刷新失败，保留上次快照：{error}", { error }) : t("请求记录读取失败：{error}", { error })} onRetry={() => void load()} />}
+      {error && <RecoveryNotice
+        title={t('recovery.requestHistory.title')}
+        message={matching ? t('recovery.requestHistory.snapshotMessage') : t('recovery.requestHistory.message')}
+        details={error}
+        onRetry={() => void load()}
+      />}
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <h2 className="text-base font-semibold">{empty ? t("请求明细") : t("用量概览")}</h2>
